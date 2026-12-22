@@ -98,6 +98,17 @@
   .vc .explain { font-size:12px; color:#455; line-height:1.45; background:#fff; border-left:3px solid #1f6feb;
     padding:8px 10px; margin:8px 0; }
 
+  /* ---------- Variant D — Cylinder-set planning table ---------- */
+  .vd .sheet { width:210mm; padding:12mm 10mm; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  .vd h1 { font-size:16pt; margin:0 0 2mm; }
+  .vd .meta-line { font-size:9pt; color:#333; margin-bottom:4mm; line-height:1.4; }
+  .vd .vdtable { width:100%; border-collapse:collapse; font-size:10pt; font-variant-numeric: tabular-nums; }
+  .vd .vdtable th, .vd .vdtable td { border:1.5px solid #111; padding:2.2mm 1.5mm; text-align:right; }
+  .vd .vdtable th:first-child, .vd .vdtable td:first-child { text-align:left; font-weight:700; white-space:nowrap; }
+  .vd .vdtable thead th { background:#f1f1ee; font-weight:700; text-align:center; }
+  .vd .vdtable thead tr:first-child th[colspan] { border-bottom:1.5px solid #111; }
+  .vd .vdtable tbody tr:nth-child(even) { background:#fafaf7; }
+
   /* ---------- Print rules ---------- */
   @media print {
     html, body { background:#fff; }
@@ -106,6 +117,7 @@
     .sheet { box-shadow:none; }
     .va .card { margin:0; width:105mm; min-height:148mm; }
     .vc .phone { display:none; }
+    .vd .sheet { padding:0; }
     .vc .print-summary { display:block; width:190mm; margin:0 auto; padding:8mm; }
     .vc .print-summary h1 { font-size:16pt; margin:0 0 2mm; }
     .vc .print-summary table { width:100%; border-collapse:collapse; font-size:9pt; margin:2mm 0 4mm; }
@@ -383,7 +395,71 @@ function renderC(d) {
   </div>`;
 }
 
-const NAMES = { A:'A · Wetnotes cards', B:'B · Slate matrix', C:'C · In-app panels + print summary' };
+
+// ---------- Variant D — Cylinder-set planning table (user's chosen column set) ----------
+function planningRow(depth, unit, cyl, fill) {
+  const step = unit === 'metric' ? 10 : 100;
+  const down = v => Math.floor(v/step)*step;
+  let mg, usable, cons5, maxTime;
+  if (unit === 'metric') {
+    const ATA = depth/10 + 1;
+    const A = (ATA + 1)/2;
+    const T = depth/3 + 1;
+    const vol = 40 * A * T;                       // L, two divers
+    mg = Math.max(40, Math.ceil((vol/cyl.wc)/10)*10);
+    usable = Math.max(0, fill - mg);
+    cons5 = Math.ceil(20 * ATA * 5 / cyl.wc);     // bar per 5 min, one diver
+    maxTime = usable <= 0 ? 0 : Math.floor(usable / (20 * ATA / cyl.wc));
+  } else {
+    const ATA = depth/33 + 1;
+    const A = (ATA + 1)/2;
+    const T = depth/10 + 1;
+    const vol = 1.5 * A * T;                      // ft³, two divers
+    mg = Math.max(500, Math.ceil((vol/cyl.tf*100)/100)*100);
+    usable = Math.max(0, fill - mg);
+    cons5 = Math.ceil((0.75 * ATA * 5 / cyl.tf * 100)/10)*10; // psi per 5 min, one diver
+    maxTime = usable <= 0 ? 0 : Math.floor(usable / (0.75 * ATA / cyl.tf * 100));
+  }
+  const turn = f => usable <= 0 ? '—' : String(down(fill - usable*f));
+  return { depth, mg, usable, cons5, maxTime, all: turn(1), half: turn(0.5), third: turn(1/3) };
+}
+
+function renderD(d) {
+  const unit = d.unit;
+  const depths = unit === 'metric' ? Array.from({length:13},(_,i)=>(i+1)*3) : Array.from({length:13},(_,i)=>(i+1)*10);
+  const rows = depths.map(dep => planningRow(dep, unit, d.cyl, d.fill));
+  const unitLabel = unit === 'metric' ? 'bar' : 'psi';
+  const dLabel = unit === 'metric' ? 'm' : 'ft';
+  return `<div class="sheet vd">
+    <h1>${d.cyl.label} · fill ${d.fmtP(d.fill)} · ${unit === 'metric' ? 'Metric' : 'Imperial'}</h1>
+    <div class="meta-line">SCR ${unit === 'metric' ? '20 L/min' : '0.75 ft³/min'} per diver · MG uses 2 divers sharing gas · ascent ${unit === 'metric' ? '3 m/min' : '10 ft/min'} + 1 min · floor ${unit === 'metric' ? '40 bar' : '500 psi'} applied last</div>
+    <table class="vdtable">
+      <thead>
+        <tr>
+          <th rowspan="2">Max depth</th>
+          <th rowspan="2">Minimum gas (${unitLabel})</th>
+          <th rowspan="2">Usable gas (${unitLabel})</th>
+          <th rowspan="2">Consumption (${unitLabel} per 5 min)</th>
+          <th rowspan="2">Max gas time (min)</th>
+          <th colspan="3">Turn pressure (${unitLabel})</th>
+        </tr>
+        <tr>
+          <th>All usable</th><th>½ usable</th><th>⅓ usable</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `<tr>
+          <td>${r.depth} ${dLabel}</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td>
+          <td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="small">PROTOTYPE — sample computation from the settled GUE rules. Turn pressures rounded down to the next ${stepLabel(unit)}; consumption per one diver at max depth over 5 min; max gas time is constant-depth time until Minimum Gas is reached.</div>
+  </div>`;
+}
+function stepLabel(unit) { return unit === 'metric' ? '10 bar' : '100 psi'; }
+
+const ORDER = ['A','B','C','D'];
+const NAMES = { A:'A · Wetnotes cards', B:'B · Slate matrix', C:'C · In-app panels + print summary', D:'D · Cylinder-set planning table' };
 const root = document.getElementById('root');
 const unitSel = document.getElementById('unit');
 const depthSel = document.getElementById('depth');
@@ -405,19 +481,20 @@ function syncControls() {
 function render() {
   syncControls();
   const d = compute();
-  root.innerHTML = state.variant === 'A' ? renderA(d) : state.variant === 'B' ? renderB(d) : renderC(d);
+  root.innerHTML = state.variant === 'A' ? renderA(d) : state.variant === 'B' ? renderB(d) : state.variant === 'C' ? renderC(d) : renderD(d);
   document.getElementById('swlabel').textContent = NAMES[state.variant];
   // per-variant page size for printing
   let ps = document.getElementById('pagestyle');
   if (!ps) { ps = document.createElement('style'); ps.id = 'pagestyle'; document.head.appendChild(ps); }
   ps.textContent = state.variant === 'A' ? '@page { size: A6 portrait; margin: 0; }'
     : state.variant === 'B' ? '@page { size: A5 landscape; margin: 0; }'
+    : state.variant === 'D' ? '@page { size: A4 portrait; margin: 8mm; }'
     : '@page { size: A4 portrait; margin: 8mm; }';
   try { history.replaceState(null, '', '?variant=' + state.variant + '&unit=' + state.unit); } catch (e) {}
 }
 
 function setVariant(v) {
-  const order = ['A','B','C'];
+  const order = ORDER;
   state.variant = order[(order.indexOf(v) + order.length) % order.length];
   render();
 }
@@ -439,8 +516,8 @@ depthSel.onchange = () => { state.depth = Number(depthSel.value); render(); };
 cylSel.onchange = () => { state.cyl = cylSel.value; state.fill = ''; render(); };
 ruleSel.onchange = () => { state.rule = ruleSel.value; render(); };
 fillIn.oninput = () => { state.fill = fillIn.value; render(); };
-document.getElementById('prev').onclick = () => setVariant(['A','B','C'][(['A','B','C'].indexOf(state.variant) + 2) % 3]);
-document.getElementById('next').onclick = () => setVariant(['A','B','C'][(['A','B','C'].indexOf(state.variant) + 1) % 3]);
+document.getElementById('prev').onclick = () => setVariant(ORDER[(ORDER.indexOf(state.variant) + ORDER.length - 1) % ORDER.length]);
+document.getElementById('next').onclick = () => setVariant(ORDER[(ORDER.indexOf(state.variant) + 1) % ORDER.length]);
 document.addEventListener('keydown', e => {
   const tag = (e.target && e.target.tagName) || '';
   if (['INPUT','TEXTAREA','SELECT'].includes(tag)) return;

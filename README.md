@@ -11,3 +11,7 @@ Variants:
 - **C — In-app panels + print summary**: phone-sized app panels with explanations; print collapses to an A4 summary.
 
 Sample data is generated from the settled GUE rules (CAT Minimum Gas, usable-gas rules, per-unit-system constants); cylinder table factors for AL80/HP100/LP104 come from the GUE research, other preset values are sample values.
+
+## Variant D — chosen column set
+
+Variants include **D — Cylinder-set planning table** (the chosen column set): given a cylinder set and fill, rows of max depth in 3 m / 10 ft increments with columns Minimum gas, Usable gas, Consumption (per 5 min), Max gas time, and Turn pressures for All usable / ½ usable / ⅓ usable.
