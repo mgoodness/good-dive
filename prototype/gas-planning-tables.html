@@ -1,0 +1,453 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production.
+  Question: what should the gas-planning tables look like so they are usable on a dive
+  boat (wetnotes / slate-friendly and printable/PDF), given the settled calculation rules?
+  Three structurally different variants, switchable via ?variant=A|B|C (bottom bar or ←/→).
+  Sample data is generated from the settled GUE rules (CAT Minimum Gas, usable-gas rules,
+  per-unit-system constants). Print (Ctrl/Cmd+P) to judge each layout on paper.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Gas planning tables — PROTOTYPE</title>
+<style>
+  :root { --ink:#111; --paper:#fff; --line:#111; --muted:#555; --accent:#0b5; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; background:#e9e9e6; color:var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  .controls { position:fixed; top:8px; left:8px; z-index:20; display:flex; gap:8px; flex-wrap:wrap;
+    background:#fff; border:1px solid #999; border-radius:6px; padding:6px 8px; font-size:13px;
+    box-shadow:0 2px 8px rgba(0,0,0,.15); }
+  .controls label { display:flex; gap:4px; align-items:center; }
+  .controls select, .controls input { font-size:13px; padding:2px 4px; }
+  .switcher { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:30;
+    display:flex; align-items:center; gap:10px; background:#111; color:#fff; border-radius:999px;
+    padding:8px 14px; box-shadow:0 4px 16px rgba(0,0,0,.35); font-size:14px; }
+  .switcher button { background:#fff; color:#111; border:0; border-radius:999px; width:30px; height:30px;
+    font-size:18px; cursor:pointer; line-height:1; }
+  .switcher .label { min-width:210px; text-align:center; font-weight:600; }
+  main { padding:64px 16px 96px; display:flex; justify-content:center; }
+  .sheet { background:var(--paper); padding:18px; box-shadow:0 3px 14px rgba(0,0,0,.2); }
+
+  /* ---------- shared bits ---------- */
+  .small { font-size:11px; color:var(--muted); }
+  .proto-tag { position:fixed; top:8px; right:8px; z-index:20; background:#111; color:#fff;
+    font-size:11px; padding:3px 7px; border-radius:4px; letter-spacing:.04em; }
+
+  /* ---------- Variant A — Wetnotes card stack: A6 portrait cards, huge numbers, high contrast ---------- */
+  .va .card { width:105mm; min-height:148mm; border:3px solid var(--line); padding:8mm 6mm;
+    margin:0 auto 14px; background:#fff; display:flex; flex-direction:column; page-break-after:always; }
+  .va .card h1 { font-size:20pt; margin:0 0 2mm; line-height:1.05; }
+  .va .card h2 { font-size:13pt; margin:0 0 3mm; font-weight:600; }
+  .va .big { font-size:40pt; font-weight:800; line-height:1; margin:2mm 0; }
+  .va .big2 { font-size:20pt; font-weight:700; }
+  .va table { width:100%; border-collapse:collapse; font-size:10pt; }
+  .va th, .va td { border-bottom:2px solid var(--line); padding:3px 2px; text-align:right; }
+  .va th:first-child, .va td:first-child { text-align:left; }
+  .va thead th { border-bottom:3px solid var(--line); }
+  .va .rule-row { display:flex; justify-content:space-between; border-bottom:2px solid var(--line);
+    padding:4px 0; font-size:12pt; }
+  .va .rule-row b { font-size:14pt; }
+  .va .note { margin-top:auto; font-size:9pt; padding-top:3mm; }
+  .va .check { width:12pt; height:12pt; border:2px solid #111; display:inline-block; vertical-align:middle; }
+
+  /* ---------- Variant B — Slate matrix: one landscape A5 dense grid sheet ---------- */
+  .vb .sheet { width:210mm; min-height:148mm; padding:7mm 8mm; font-family: ui-monospace, Menlo, monospace; }
+  .vb h1 { font-size:14pt; margin:0 0 1mm; letter-spacing:.02em; }
+  .vb .meta { font-size:8pt; margin-bottom:3mm; display:flex; gap:6mm; }
+  .vb .gridwrap { display:grid; grid-template-columns: 1.35fr 1fr; gap:6mm; }
+  .vb table.mx { width:100%; border-collapse:collapse; font-size:9pt; }
+  .vb table.mx th, .vb table.mx td { border:1.5px solid #111; padding:2px 4px; text-align:center; white-space:nowrap; }
+  .vb table.mx th:first-child, .vb table.mx td:first-child { text-align:left; font-weight:700; background:#111; color:#fff; }
+  .vb table.mx tr.floored td { position:relative; }
+  .vb table.mx td.floored { outline:2px dashed #111; outline-offset:-4px; }
+  .vb table.mx thead th { background:#f1f1ee; }
+  .vb .formstrip { border:2.5px solid #111; padding:3mm; }
+  .vb .formstrip h2 { font-size:10pt; margin:0 0 2mm; }
+  .vb .fields { display:grid; grid-template-columns: 1fr 1fr; gap:2mm 4mm; font-size:9pt; }
+  .vb .field { border:1.5px solid #111; padding:2mm; min-height:16mm; }
+  .vb .field .lbl { font-size:7.5pt; text-transform:uppercase; letter-spacing:.04em; }
+  .vb .field .val { font-size:14pt; font-weight:700; margin-top:1mm; }
+  .vb .gases { margin-top:3mm; display:flex; gap:0; border:2.5px solid #111; }
+  .vb .gases div { flex:1; padding:1.5mm 2mm; border-right:1.5px solid #111; font-size:8pt; }
+  .vb .gases div:last-child { border-right:0; }
+  .vb .gases b { display:block; font-size:10pt; }
+
+  /* ---------- Variant C — In-app panels + A4 print summary ---------- */
+  .vc .phone { width:390px; background:#fff; border-radius:26px; border:1px solid #bbb;
+    box-shadow:0 8px 30px rgba(0,0,0,.18); overflow:hidden; }
+  .vc .phone .top { background:#1f6feb; color:#fff; padding:16px 18px 14px; }
+  .vc .phone .top .t { font-weight:700; font-size:17px; }
+  .vc .phone .top .s { font-size:12px; opacity:.85; }
+  .vc .chips { display:flex; gap:8px; padding:10px 14px; background:#f4f6f8; border-bottom:1px solid #ddd; }
+  .vc .chip { font-size:12px; padding:5px 10px; border-radius:999px; background:#fff; border:1px solid #bbb; }
+  .vc .chip.on { background:#1f6feb; color:#fff; border-color:#1f6feb; }
+  .vc .panel { padding:14px 16px 18px; }
+  .vc .stat { background:#f7f9fb; border:1px solid #d8dee6; border-radius:12px; padding:12px 14px; margin-bottom:12px; }
+  .vc .stat .k { font-size:12px; color:#566; text-transform:uppercase; letter-spacing:.04em; }
+  .vc .stat .v { font-size:30px; font-weight:800; margin:2px 0; }
+  .vc .stat .d { font-size:12px; color:#566; }
+  .vc table { width:100%; border-collapse:collapse; font-size:12px; margin-bottom:10px; }
+  .vc th, .vc td { padding:6px 4px; border-bottom:1px solid #e1e5ea; text-align:right; }
+  .vc th:first-child, .vc td:first-child { text-align:left; }
+  .vc thead th { color:#566; font-weight:600; border-bottom:1px solid #bbb; }
+  .vc .subhead { font-size:13px; font-weight:700; margin:14px 0 6px; }
+  .vc .print-summary { display:none; }
+  .vc .explain { font-size:12px; color:#455; line-height:1.45; background:#fff; border-left:3px solid #1f6feb;
+    padding:8px 10px; margin:8px 0; }
+
+  /* ---------- Print rules ---------- */
+  @media print {
+    html, body { background:#fff; }
+    main { padding:0; display:block; }
+    .no-print, .controls, .switcher, .proto-tag { display:none !important; }
+    .sheet { box-shadow:none; }
+    .va .card { margin:0; width:105mm; min-height:148mm; }
+    .vc .phone { display:none; }
+    .vc .print-summary { display:block; width:190mm; margin:0 auto; padding:8mm; }
+    .vc .print-summary h1 { font-size:16pt; margin:0 0 2mm; }
+    .vc .print-summary table { width:100%; border-collapse:collapse; font-size:9pt; margin:2mm 0 4mm; }
+    .vc .print-summary th, .vc .print-summary td { border:1px solid #111; padding:2mm 1.5mm; text-align:right; }
+    .vc .print-summary th:first-child, .vc .print-summary td:first-child { text-align:left; }
+  }
+</style>
+</head>
+<body>
+<div class="proto-tag">PROTOTYPE</div>
+<div class="controls no-print">
+  <label>Unit <select id="unit"><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
+  <label>Max depth <select id="depth"></select></label>
+  <label>Cylinder set <select id="cyl"></select></label>
+  <label>Gas rule <select id="rule">
+    <option value="thirds">Thirds</option><option value="half">Half usable</option><option value="all">All usable</option>
+  </select></label>
+  <label>Fill <input id="fill" type="number" style="width:70px" step="1"/></label>
+  <button onclick="window.print()" style="font-size:13px">Print</button>
+</div>
+<main id="root"></main>
+<div class="switcher no-print">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <div class="label" id="swlabel"></div>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+<script>
+// ---------- cylinder presets (prototype sample values; settled presets in the spec) ----------
+const CYLS = {
+  metric: [
+    { id:'11',  label:'11 L',        wc:11,   fill:200 },
+    { id:'d12', label:'D12 (24 L)',  wc:24,   fill:200 },
+    { id:'12',  label:'12 L',        wc:12,   fill:200 },
+    { id:'d15', label:'D15 (30 L)',  wc:30,   fill:200 },
+    { id:'15',  label:'15 L',        wc:15,   fill:200 },
+    { id:'d18', label:'D18 (36 L)',  wc:36,   fill:200 },
+    { id:'al80',label:'AL80 (11 L)', wc:11.1, fill:200 },
+    { id:'d80', label:'D80 (22 L)',  wc:22.2, fill:200 },
+    { id:'hp100',label:'HP100 (13 L)',wc:12.9,fill:200 },
+    { id:'dhp100',label:'DHP100 (26 L)',wc:25.8,fill:200 },
+    { id:'lp104',label:'LP104 (15 L)',wc:14.6,fill:200 },
+    { id:'dlp104',label:'DLP104 (29 L)',wc:29.2,fill:200 }
+  ],
+  imperial: [
+    { id:'al80',  label:'AL80',  tf:2.5, fill:3000 },
+    { id:'d80',   label:'D80',   tf:5,   fill:3000 },
+    { id:'hp100', label:'HP100', tf:3,   fill:3442 },
+    { id:'dhp100',label:'DHP100',tf:6,   fill:3442 },
+    { id:'lp85',  label:'LP85',  tf:3,   fill:2640 },
+    { id:'dlp85', label:'DLP85', tf:6,   fill:2640 },
+    { id:'lp104', label:'LP104', tf:4,   fill:2640 },
+    { id:'dlp104',label:'DLP104',tf:8,   fill:2640 },
+    { id:'al100', label:'AL100', tf:3,   fill:3300 },
+    { id:'dal100',label:'DAL100',tf:6,   fill:3300 }
+  ]
+};
+const DEPTHS = { metric:[10,18,20,30,40], imperial:[30,60,100,130] };
+const RULE_LABEL = { thirds:'Thirds (⅓ of usable)', half:'Half usable (½ of usable)', all:'All usable' };
+
+const state = { variant:'A', unit:'metric', depth:30, cyl:'d12', rule:'thirds', fill:200 };
+
+// ---------- calculations (settled GUE rules, per-unit-system constants) ----------
+function ata(depth, unit) { return unit === 'metric' ? depth/10 + 1 : depth/33 + 1; }
+
+function compute() {
+  const unit = state.unit;
+  const cylList = CYLS[unit];
+  const cyl = cylList.find(c => c.id === state.cyl) || cylList[0];
+  const depth = state.depth;
+  const fill = (state.fill === '' || isNaN(state.fill)) ? cyl.fill : Number(state.fill);
+  const perDiverSCR = unit === 'metric' ? 20 : 0.75;
+  const C = 2 * perDiverSCR;                       // 2 divers sharing gas
+  const A = (ata(depth, unit) + 1) / 2;            // Ascent average depth
+  const T = (unit === 'metric' ? depth/3 : depth/10) + 1; // linear ascent + 1 problem-solving minute
+  const vol = C * A * T;                          // Litres or ft³
+
+  let volText, mgRaw, mg, floorApplied;
+  if (unit === 'metric') {
+    volText = Math.ceil(vol/10)*10 + ' L';
+    mgRaw = vol / cyl.wc;                          // bar
+    mg = Math.max(40, Math.ceil(mgRaw/10)*10);     // 40 bar floor, rounded up to 10 bar
+    floorApplied = mgRaw < 40;
+  } else {
+    volText = Math.ceil(vol) + ' ft³';
+    mgRaw = vol / cyl.tf * 100;                    // psi
+    mg = Math.max(500, Math.ceil(mgRaw/100)*100);  // 500 psi floor, rounded up to 100 psi
+    floorApplied = mgRaw < 500;
+  }
+  const usable = fill - mg;
+  const insufficient = usable <= 0;
+  let share;
+  if (state.rule === 'thirds') share = usable / 3;
+  else if (state.rule === 'half') share = usable / 2;
+  else share = usable;
+  let turn;
+  if (unit === 'metric') turn = Math.floor((fill - share)/10)*10;
+  else turn = Math.floor((fill - share)/100)*100;
+
+  const fmtP = p => unit === 'metric' ? `${p} bar` : `${p.toLocaleString()} psi`;
+  const fmtD = d => unit === 'metric' ? `${d} m` : `${d} ft`;
+
+  const planSegs = unit === 'metric'
+    ? [{ name:'Descent + bottom', max:30, avg:24, time:20 },
+       { name:'Ascent to stop',   max:30, avg:15, time:5 },
+       { name:'Safety stop 6 m',  max:6,  avg:6,  time:3 },
+       { name:'Final ascent',     max:6,  avg:3,  time:1 }]
+    : [{ name:'Descent + bottom', max:100, avg:80, time:20 },
+       { name:'Ascent to stop',   max:100, avg:50, time:5 },
+       { name:'Safety stop 20 ft',max:20,  avg:20, time:3 },
+       { name:'Final ascent',     max:20,  avg:10, time:1 }];
+
+  let runtime = 0, cumVol = 0, cumPress = 0;
+  const rows = planSegs.map(s => {
+    const a = ata(s.avg, unit);
+    const v = s.time * perDiverSCR * a;            // litres or ft³ for one diver
+    const p = unit === 'metric' ? v / cyl.wc : v / cyl.tf * 100;
+    runtime += s.time; cumVol += v; cumPress += p;
+    return { ...s, ata:a, vol:v, press:p, runtime, cumPress, remaining: fill - cumPress };
+  });
+
+  const gases = unit === 'metric'
+    ? [ ['0–30 m','32/0 (NX32)','1.28','30 m'], ['30–45 m','21/35','1.15','27 m'],
+        ['45–60 m','18/45','1.26','28 m'], ['60–75 m','15/55','1.27','22 m'], ['75–92 m','12/65','1.22','20 m'] ]
+    : [ ['0–100 ft','32/0 (NX32)','1.28','100 ft'], ['100–150 ft','21/35','1.15','90 ft'],
+        ['150–200 ft','18/45','1.26','85 ft'], ['200–250 ft','15/55','1.27','73 ft'], ['250–300 ft','12/65','1.22','64 ft'] ];
+
+  return { unit, cyl, depth, fill, rule:state.rule, volText, mgRaw, mg, floorApplied,
+           usable, insufficient, share, turn, perDiverSCR, C, A, T,
+           fmtP, fmtD, rows, gases, runtime, cumVol, cumPress, cumRemaining: fill - cumPress };
+}
+
+// ---------- variant rendering ----------
+function renderA(d) {
+  const p = d.fmtP, m = d.fmtD;
+  return `<div class="sheet va" style="padding:0;background:transparent;box-shadow:none">
+    <div class="card">
+      <h1>Minimum Gas</h1>
+      <h2>${m(d.depth)} max · ${d.cyl.label}${d.floorApplied ? ' · floor' : ''}</h2>
+      <div class="big">${p(d.mg)}</div>
+      <div class="big2">${d.volText}</div>
+      <div class="rule-row"><span>Fill</span><b>${p(d.fill)}</b></div>
+      <div class="rule-row"><span>Usable (fill − MG)</span><b>${d.insufficient ? '—' : p(Math.round(d.usable))}</b></div>
+      <div class="note small">CAT · 2 divers · SCR ${d.unit==='metric'?'20 L/min':'0.75 ft³/min'} · ascent ${d.unit==='metric'?'3 m/min':'10 ft/min'} + 1 min${d.floorApplied ? ' · floor applied last' : ''}</div>
+    </div>
+    <div class="card">
+      <h1>Gas rules</h1>
+      <h2>${d.cyl.label} · fill ${p(d.fill)}</h2>
+      <div class="rule-row"><span>MG floor</span><b>${p(d.mg)}</b></div>
+      ${(() => {
+        const step = d.unit === 'metric' ? 10 : 100;
+        const down = v => Math.floor(v/step)*step;
+        const turnFor = share => d.insufficient ? '—' : p(down(d.fill - share));
+        return `<div class="rule-row"><span>All usable → turn</span><b>${turnFor(d.usable)}</b></div>
+        <div class="rule-row"><span>Half usable → turn</span><b>${turnFor(d.usable/2)}</b></div>
+        <div class="rule-row"><span>Thirds → turn</span><b>${turnFor(d.usable/3)}</b></div>`;
+      })()}
+      <div class="rule-row"><span>Selected rule</span><b>${d.rule === 'thirds' ? 'Thirds' : d.rule === 'half' ? 'Half' : 'All'}</b></div>
+      <div class="note small">Usable = fill − MG; round turn down to next ${d.unit==='metric'?'10 bar':'100 psi'}.</div>
+    </div>
+    <div class="card">
+      <h1>Dive plan</h1>
+      <h2>${m(d.depth)} max · SCR ${d.unit==='metric'?'20 L/min':'0.75 ft³/min'}</h2>
+      <table>
+        <thead><tr><th>Seg</th><th>D</th><th>T</th><th>Rt</th><th>Gas</th><th>P</th><th>Rem</th></tr></thead>
+        <tbody>${d.rows.map(r => `<tr>
+          <td>${r.name}</td><td>${m(r.max)}</td><td>${r.time}</td><td>${r.runtime}</td>
+          <td>${d.unit==='metric' ? Math.round(r.vol)+' L' : Math.round(r.vol)+' ft³'}</td>
+          <td>${p(Math.round(r.press))}</td><td>${p(Math.round(r.remaining))}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      <div class="rule-row" style="margin-top:2mm"><span>MG (reserve)</span><b>${p(d.mg)}</b></div>
+      <div class="rule-row"><span>Turn pressure (${d.rule==='thirds'?'thirds':d.rule==='half'?'half':'all'})</span><b>${d.insufficient ? '—' : p(d.turn)}</b></div>
+      <div class="note small">☐ gas check before entry · ☐ at turn · ☐ at MG</div>
+    </div>
+  </div>`;
+}
+
+function renderB(d) {
+  const p = d.fmtP, m = d.fmtD;
+  const depthRows = DEPTHS[d.unit];
+  const cylCols = CYLS[d.unit].filter(c => ['11','d12','12','d15','al80','d80','hp100','dhp100','lp104','dlp104','al100','dal100'].includes(c.id)).slice(0, 8);
+  const matrixRow = (depth) => {
+    const cells = cylCols.map(c => {
+      const saved = { depth:state.depth, cyl:state.cyl, fill:state.fill };
+      state.depth = depth; state.cyl = c.id; state.fill = '';
+      // compute only MG for this cell without touching visible controls
+      const unit = d.unit;
+      const perDiver = unit === 'metric' ? 20 : 0.75;
+      const C = 2*perDiver;
+      const A = (ata(depth, unit) + 1)/2;
+      const T = (unit === 'metric' ? depth/3 : depth/10) + 1;
+      const vol = C*A*T;
+      let raw = unit === 'metric' ? vol/c.wc : vol/c.tf*100;
+      const floor = unit === 'metric' ? 40 : 500;
+      const step = unit === 'metric' ? 10 : 100;
+      const val = Math.max(floor, Math.ceil(raw/step)*step);
+      state.depth = saved.depth; state.cyl = saved.cyl; state.fill = saved.fill;
+      return `<td class="${raw < floor ? 'floored' : ''}">${val}</td>`;
+    }).join('');
+    return `<tr><td>${m(depth)}</td>${cells}</tr>`;
+  };
+  const field = (lbl, val) => `<div class="field"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`;
+  return `<div class="sheet vb">
+    <h1>GUE GAS PLAN · ${d.unit === 'metric' ? 'METRIC' : 'IMPERIAL'}</h1>
+    <div class="meta"><span>MAX ${m(d.depth)}</span><span>${d.cyl.label}</span><span>RULE ${d.rule.toUpperCase()}</span><span>FILL ${p(d.fill)}</span><span>PROTOTYPE</span></div>
+    <div class="gridwrap">
+      <div>
+        <table class="mx">
+          <thead><tr><th>MG depth</th>${cylCols.map(c => `<th>${c.label.replace(/\(.*\)/,'').trim()}</th>`).join('')}</tr></thead>
+          <tbody>${depthRows.map(matrixRow).join('')}</tbody>
+        </table>
+        <div class="small" style="margin-top:1.5mm">MG (${d.unit==='metric'?'bar':'psi'}) · dashed = 40 bar / 500 psi floor · singles &amp; doubles</div>
+      </div>
+      <div class="formstrip">
+        <h2>PLAN NUMBERS</h2>
+        <div class="fields">
+          ${field('Max depth', m(d.depth))}
+          ${field('Minimum gas', d.insufficient ? '—' : p(d.mg))}
+          ${field('Usable (fill − MG)', d.insufficient ? '—' : p(Math.round(d.usable)))}
+          ${field('Turn pressure', d.insufficient ? '—' : p(d.turn))}
+          ${field('Runtime', d.runtime + ' min')}
+          ${field('Remaining at end', p(Math.round(d.cumRemaining)))}
+        </div>
+      </div>
+    </div>
+    <div class="gases">${d.gases.map(g => `<div><b>${g[1]}</b>${g[0]}<br>pO₂ ${g[2]} · END ${g[3]}</div>`).join('')}</div>
+  </div>`;
+}
+
+function renderC(d) {
+  const p = d.fmtP, m = d.fmtD;
+  const planTable = `<table>
+      <thead><tr><th>Segment</th><th>Max</th><th>Avg</th><th>Time</th><th>Rt</th><th>Gas</th><th>Rem</th></tr></thead>
+      <tbody>${d.rows.map(r => `<tr><td>${r.name}</td><td>${m(r.max)}</td><td>${m(r.avg)}</td><td>${r.time}</td><td>${r.runtime}</td>
+        <td>${d.unit==='metric'?Math.round(r.vol)+' L':Math.round(r.vol)+' ft³'}</td><td>${p(Math.round(r.remaining))}</td></tr>`).join('')}</tbody>
+    </table>`;
+  const mtxRows = DEPTHS[d.unit].map(dep => {
+    const saved = { depth:state.depth, cyl:state.cyl, fill:state.fill };
+    state.depth = dep; state.fill = '';
+    const cells = CYLS[d.unit].slice(0, 5).map(c => {
+      state.cyl = c.id;
+      const dd = compute();
+      return `<td>${dd.mg}</td>`;
+    }).join('');
+    state.depth = saved.depth; state.cyl = saved.cyl; state.fill = saved.fill;
+    return `<tr><td>${m(dep)}</td>${cells}</tr>`;
+  }).join('');
+  const colLabels = CYLS[d.unit].slice(0,5).map(c => `<th>${c.label.replace(/\(.*\)/,'').trim()}</th>`).join('');
+  return `<div class="sheet vc" style="padding:0;background:transparent;box-shadow:none">
+    <div class="phone">
+      <div class="top"><div class="t">Gas plan</div><div class="s">${m(d.depth)} max · ${d.cyl.label} · ${RULE_LABEL[d.rule]}</div></div>
+      <div class="chips"><span class="chip on">Gas plan</span><span class="chip">Minimum Gas</span><span class="chip">Standard gases</span></div>
+      <div class="panel">
+        <div class="stat"><div class="k">Minimum Gas</div><div class="v">${p(d.mg)}</div><div class="d">${d.volText} · CAT · 2 divers · ${d.floorApplied ? 'floor applied' : 'computed'}</div></div>
+        <div class="subhead">Turn pressure</div>
+        <div class="stat"><div class="k">${RULE_LABEL[d.rule]}</div><div class="v">${d.insufficient ? 'Insufficient' : p(d.turn)}</div><div class="d">Fill ${p(d.fill)} · usable ${d.insufficient ? '—' : p(Math.round(d.usable))}</div></div>
+        <div class="subhead">Dive plan</div>
+        ${planTable}
+        <div class="explain">MG = C × A × T: two divers sharing gas at ${d.unit==='metric'?'20 L/min':'0.75 ft³/min'} each, ascent average ${d.A.toFixed(2)} ATA, ascent ${d.T} min. Gas rule applied to fill − MG, never to fill.</div>
+        <div class="subhead">Minimum Gas matrix (${d.unit==='metric'?'bar':'psi'})</div>
+        <table><thead><tr><th>Depth</th>${colLabels}</tr></thead><tbody>${mtxRows}</tbody></table>
+        <div class="subhead">GUE standard gases (2021)</div>
+        <table><thead><tr><th>Depth</th><th>Gas</th><th>pO₂</th><th>END</th></tr></thead>
+          <tbody>${d.gases.map(g => `<tr><td>${g[0]}</td><td>${g[1]}</td><td>${g[2]}</td><td>${g[3]}</td></tr>`).join('')}</tbody></table>
+      </div>
+    </div>
+    <div class="print-summary">
+      <h1>Good Dive — gas plan summary</h1>
+      <div class="small">${m(d.depth)} max · ${d.cyl.label} · ${RULE_LABEL[d.rule]} · fill ${p(d.fill)} · MG ${p(d.mg)} · turn ${d.insufficient ? '—' : p(d.turn)}</div>
+      ${planTable}
+      <table><thead><tr><th>Depth</th>${colLabels}</tr></thead><tbody>${mtxRows}</tbody></table>
+      <table><thead><tr><th>Depth</th><th>Gas</th><th>pO₂</th><th>END</th></tr></thead>
+        <tbody>${d.gases.map(g => `<tr><td>${g[0]}</td><td>${g[1]}</td><td>${g[2]}</td><td>${g[3]}</td></tr>`).join('')}</tbody></table>
+    </div>
+  </div>`;
+}
+
+const NAMES = { A:'A · Wetnotes cards', B:'B · Slate matrix', C:'C · In-app panels + print summary' };
+const root = document.getElementById('root');
+const unitSel = document.getElementById('unit');
+const depthSel = document.getElementById('depth');
+const cylSel = document.getElementById('cyl');
+const ruleSel = document.getElementById('rule');
+const fillIn = document.getElementById('fill');
+
+function syncControls() {
+  unitSel.value = state.unit;
+  depthSel.innerHTML = DEPTHS[state.unit].map(d => `<option value="${d}">${d} ${state.unit==='metric'?'m':'ft'}</option>`).join('');
+  depthSel.value = state.depth;
+  cylSel.innerHTML = CYLS[state.unit].map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+  cylSel.value = state.cyl;
+  ruleSel.value = state.rule;
+  const c = CYLS[state.unit].find(c => c.id === state.cyl);
+  fillIn.value = state.fill === '' && c ? c.fill : state.fill;
+}
+
+function render() {
+  syncControls();
+  const d = compute();
+  root.innerHTML = state.variant === 'A' ? renderA(d) : state.variant === 'B' ? renderB(d) : renderC(d);
+  document.getElementById('swlabel').textContent = NAMES[state.variant];
+  // per-variant page size for printing
+  let ps = document.getElementById('pagestyle');
+  if (!ps) { ps = document.createElement('style'); ps.id = 'pagestyle'; document.head.appendChild(ps); }
+  ps.textContent = state.variant === 'A' ? '@page { size: A6 portrait; margin: 0; }'
+    : state.variant === 'B' ? '@page { size: A5 landscape; margin: 0; }'
+    : '@page { size: A4 portrait; margin: 8mm; }';
+  try { history.replaceState(null, '', '?variant=' + state.variant + '&unit=' + state.unit); } catch (e) {}
+}
+
+function setVariant(v) {
+  const order = ['A','B','C'];
+  state.variant = order[(order.indexOf(v) + order.length) % order.length];
+  render();
+}
+const params = new URLSearchParams(location.search);
+if (params.get('variant')) state.variant = params.get('variant').toUpperCase();
+if (params.get('unit')) state.unit = params.get('unit');
+state.depth = DEPTHS[state.unit].includes(state.depth) ? state.depth : DEPTHS[state.unit][DEPTHS[state.unit].length-2];
+state.cyl = CYLS[state.unit].some(c => c.id === state.cyl) ? state.cyl : CYLS[state.unit][0].id;
+state.fill = '';
+
+unitSel.onchange = () => {
+  state.unit = unitSel.value;
+  state.depth = DEPTHS[state.unit][2];
+  state.cyl = CYLS[state.unit][0].id;
+  state.fill = '';
+  render();
+};
+depthSel.onchange = () => { state.depth = Number(depthSel.value); render(); };
+cylSel.onchange = () => { state.cyl = cylSel.value; state.fill = ''; render(); };
+ruleSel.onchange = () => { state.rule = ruleSel.value; render(); };
+fillIn.oninput = () => { state.fill = fillIn.value; render(); };
+document.getElementById('prev').onclick = () => setVariant(['A','B','C'][(['A','B','C'].indexOf(state.variant) + 2) % 3]);
+document.getElementById('next').onclick = () => setVariant(['A','B','C'][(['A','B','C'].indexOf(state.variant) + 1) % 3]);
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (['INPUT','TEXTAREA','SELECT'].includes(tag)) return;
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+});
+render();
+</script>
+</body>
+</html>
