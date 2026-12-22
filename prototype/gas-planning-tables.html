@@ -420,7 +420,7 @@ function planningRow(depth, unit, cyl, fill) {
     mg = Math.max(500, Math.ceil((vol/cyl.tf*100)/100)*100);
     usable = Math.max(0, fill - mg);
     // consumption: one diver, 5 min at max depth: (5 × 0.75 × ATA) ft³ → psi via tank factor
-    cons5 = Math.ceil((0.75 * ATA * 5 / cyl.tf * 100)/50)*50; // psi per 5 min, rounded up to next 50 psi
+    cons5 = Math.round((0.75 * ATA * 5 / cyl.tf * 100)/50)*50; // psi per 5 min, rounded to nearest 50 psi
     maxTime = usable <= 0 ? 0 : Math.floor(usable / (cons5 / 5));
   }
   const turn = f => usable <= 0 ? '—' : String(down(fill - usable*f));
@@ -456,7 +456,7 @@ function renderD(d) {
           <td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}
       </tbody>
     </table>
-    <div class="small">PROTOTYPE — sample computation from the settled GUE rules. Turn pressures rounded down to the next ${stepLabel(unit)}; consumption = one diver's SCR (20 L/min or 0.75 ft³/min) at max depth for 5 min, rounded up; max gas time = usable gas ÷ displayed consumption rate (floored, conservative) — time at depth until Minimum Gas is reached.</div>
+    <div class="small">PROTOTYPE — sample computation from the settled GUE rules. Turn pressures rounded down to the next ${stepLabel(unit)}; consumption = one diver's SCR (20 L/min or 0.75 ft³/min) at max depth for 5 min — rounded up to whole bar (metric), nearest 50 psi (imperial); max gas time = usable gas ÷ displayed consumption rate (floored) — time at depth until Minimum Gas is reached.</div>
   </div>`;
 }
 function stepLabel(unit) { return unit === 'metric' ? '10 bar' : '100 psi'; }
