@@ -398,8 +398,8 @@ function renderC(d) {
 
 // ---------- Variant D — Cylinder-set planning table (user's chosen column set) ----------
 function planningRow(depth, unit, cyl, fill) {
-  const step = unit === 'metric' ? 10 : 100;
-  const down = v => Math.floor(v/step)*step;
+  // turn pressures: metric rounded down to next 10 bar; imperial rounded up to next 100 psi
+  const roundTurn = unit === 'metric' ? (v => Math.floor(v/10)*10) : (v => Math.ceil(v/100)*100);
   let mg, usable, cons5, maxTime;
   if (unit === 'metric') {
     const ATA = depth/10 + 1;
@@ -426,7 +426,7 @@ function planningRow(depth, unit, cyl, fill) {
     // max gas time uses the exact (unrounded) rate, not the rounded consumption column
     maxTime = usable <= 0 ? 0 : Math.floor(usable / (raw5 / 5));
   }
-  const turn = f => usable <= 0 ? '—' : String(down(fill - usable*f));
+  const turn = f => usable <= 0 ? '—' : String(roundTurn(fill - usable*f));
   return { depth, mg, usable, cons5, maxTime, all: turn(1), half: turn(0.5), third: turn(1/3) };
 }
 
@@ -459,7 +459,7 @@ function renderD(d) {
           <td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}
       </tbody>
     </table>
-    <div class="small">PROTOTYPE — sample computation from the settled GUE rules. Turn pressures rounded down to the next ${stepLabel(unit)}; consumption = one diver's SCR (20 L/min or 0.75 ft³/min) at max depth for 5 min — rounded up to whole bar (metric), nearest 50 psi (imperial); max gas time = usable gas ÷ exact (unrounded) one-diver consumption per minute at max depth, floored — not derived from the rounded consumption column.</div>
+    <div class="small">PROTOTYPE — sample computation from the settled GUE rules. Turn pressures: ${unit === 'metric' ? 'rounded down to the next 10 bar' : 'rounded up to the next 100 psi'}; consumption = one diver's SCR (20 L/min or 0.75 ft³/min) at max depth for 5 min — rounded up to whole bar (metric), nearest 50 psi (imperial); max gas time = usable gas ÷ exact (unrounded) one-diver consumption per minute at max depth, floored — not derived from the rounded consumption column.</div>
   </div>`;
 }
 function stepLabel(unit) { return unit === 'metric' ? '10 bar' : '100 psi'; }
