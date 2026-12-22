@@ -1,0 +1,518 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production.
+  Question: what should the app's navigation and platform-specific layout look like on
+  macOS, iOS and iPadOS? Three structurally different variants (A sidebar, B hub, C three-pane),
+  switchable via ?variant=A|B|C (bottom bar or ←/→), and a platform toggle macOS / iPhone / iPad.
+  Screens: dives list, dive detail, equipment & weight, gas plan, import, settings.
+  All content is sample data; no persistence.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Good Dive app layout — PROTOTYPE</title>
+<style>
+  :root { --ink:#121417; --muted:#5b6470; --bg:#e9ecef; --panel:#ffffff; --line:#d7dce2; --accent:#1f6feb; --accent2:#0b6b53; --soft:#f4f6f8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif; font-size:14px; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .topbar { position:fixed; top:8px; left:8px; z-index:40; display:flex; gap:8px; align-items:center;
+    background:#fff; border:1px solid #999; border-radius:8px; padding:6px 8px; box-shadow:0 2px 10px rgba(0,0,0,.12); font-size:13px; }
+  .topbar .seg { display:flex; border:1px solid #bbb; border-radius:6px; overflow:hidden; }
+  .topbar .seg button { border:0; background:#fff; padding:3px 9px; }
+  .topbar .seg button.on { background:var(--ink); color:#fff; }
+  .proto-tag { position:fixed; top:8px; right:8px; z-index:40; background:var(--ink); color:#fff; font-size:11px; padding:3px 7px; border-radius:4px; letter-spacing:.04em; }
+  .switcher { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:50;
+    display:flex; align-items:center; gap:10px; background:var(--ink); color:#fff; border-radius:999px;
+    padding:8px 14px; box-shadow:0 4px 16px rgba(0,0,0,.35); font-size:14px; }
+  .switcher button { background:#fff; color:#111; border:0; border-radius:999px; width:30px; height:30px; font-size:18px; line-height:1; }
+  .switcher .label { min-width:240px; text-align:center; font-weight:600; }
+  main { padding:60px 16px 96px; display:flex; justify-content:center; align-items:flex-start; min-height:100vh; }
+
+  /* ---------- device frames ---------- */
+  .frame { background:#fff; overflow:hidden; box-shadow:0 6px 30px rgba(0,0,0,.22); }
+  .frame.macos { width:1180px; height:740px; border-radius:10px; border:1px solid #b7bdc4; }
+  .frame.ipad  { width:820px; height:1020px; border-radius:22px; border:10px solid #1b1d20; }
+  .frame.iphone{ width:392px; height:800px; border-radius:34px; border:10px solid #1b1d20; }
+  .winbar { height:34px; background:#dfe3e7; border-bottom:1px solid #c3c9d0; display:flex; align-items:center; gap:7px; padding:0 10px; }
+  .winbar .dot { width:11px; height:11px; border-radius:50%; }
+  .dot.r { background:#ff5f57; } .dot.y { background:#febc2e; } .dot.g { background:#28c840; }
+  .winbar .title { flex:1; text-align:center; font-size:12px; color:#5b6470; }
+  .winbar .tools { display:flex; gap:6px; font-size:12px; color:#333; }
+  .ipad .winbar, .iphone .winbar { display:none; }
+
+  /* ---------- shared components ---------- */
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:var(--soft); border:1px solid var(--line); font-size:11px; color:#333; }
+  .pill.train { background:#e8f1ff; border-color:#b9d3ff; color:#144a9c; }
+  .pill.rec { background:#e7f6ee; border-color:#b6e0c8; color:#0b5940; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .card h3 { margin:0 0 6px; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; font-weight:700; }
+  .big { font-size:30px; font-weight:800; line-height:1.05; }
+  .sub { font-size:12px; color:var(--muted); }
+  .row { display:flex; justify-content:space-between; gap:10px; padding:4px 0; border-bottom:1px solid #eef1f4; font-size:13px; }
+  .row:last-child { border-bottom:0; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:7px 12px; font-weight:600; font-size:13px; }
+  .back { display:inline-flex; align-items:center; gap:6px; background:none; border:0; color:var(--accent); font-weight:600; padding:0; margin-bottom:10px; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid #b9d3ff; }
+  .btn.dark { background:var(--ink); }
+  table.mini { width:100%; border-collapse:collapse; font-size:11.5px; font-variant-numeric:tabular-nums; }
+  table.mini th, table.mini td { padding:3px 4px; border-bottom:1px solid #eef1f4; text-align:right; }
+  table.mini th:first-child, table.mini td:first-child { text-align:left; }
+  table.mini thead th { color:var(--muted); font-weight:600; }
+  .profile { width:100%; height:120px; background:#0f2a3d; border-radius:8px; display:block; }
+  .prof-wrap { position:relative; }
+  .prof-wrap .ov { position:absolute; left:10px; top:8px; color:#cfe8ff; font-size:11px; }
+
+  /* ---------- Variant A — sidebar / tabs ---------- */
+  .va .shell { display:flex; height:100%; }
+  .va .side { width:220px; background:#f4f6f8; border-right:1px solid var(--line); padding:12px 10px; display:flex; flex-direction:column; gap:2px; }
+  .va .side .brand { font-weight:800; font-size:16px; padding:4px 8px 10px; }
+  .va .navitem { display:flex; gap:8px; align-items:center; padding:8px 10px; border-radius:8px; color:#333; background:none; border:0; text-align:left; width:100%; font-size:13.5px; }
+  .va .navitem.on { background:#dfe7f2; color:#123; font-weight:700; }
+  .va .navitem .ico { width:18px; text-align:center; }
+  .va .content { flex:1; overflow:auto; padding:18px 20px; }
+  .va .content h2 { margin:0 0 12px; font-size:20px; }
+  .va .iphone-tabs { display:none; }
+  .va.iphone .shell { flex-direction:column; height:100%; }
+  .va.iphone .side { display:none; }
+  .va.iphone .content { padding:14px; padding-bottom:70px; }
+  .va.iphone .iphone-tabs { display:flex; position:absolute; bottom:0; left:0; right:0; height:58px; background:#fff; border-top:1px solid var(--line); justify-content:space-around; align-items:center; }
+  .va.iphone .iphone-tabs button { background:none; border:0; font-size:11px; color:var(--muted); display:flex; flex-direction:column; gap:2px; align-items:center; }
+  .va.iphone .iphone-tabs button.on { color:var(--accent); font-weight:700; }
+  .va.ipad .side { width:240px; }
+
+  /* ---------- Variant B — hub / dashboard ---------- */
+  .vb .hub { padding:20px 22px; height:100%; overflow:auto; }
+  .vb .hub h2 { margin:0 0 4px; font-size:22px; }
+  .vb .hub .welcome { color:var(--muted); margin-bottom:14px; }
+  .vb .hubgrid { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; }
+  .vb.ipad .hubgrid, .vb.iphone .hubgrid { grid-template-columns:1fr; }
+  .vb .hero { background:linear-gradient(160deg,#102f45,#1c5d7a); color:#fff; border-radius:14px; padding:16px; }
+  .vb .hero h3 { color:#cfe8ff; margin:0 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  .vb .hero .big { font-size:34px; }
+  .vb .hero .deltas { font-size:12px; color:#cfe8ff; margin-top:6px; line-height:1.5; }
+  .vb .hub .tile { cursor:pointer; }
+  .vb .subnav { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 14px; }
+  .vb .subnav button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font-size:12.5px; }
+  .vb .subnav button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+
+  /* ---------- Variant C — three-pane workspace ---------- */
+  .vc .cols { display:flex; height:100%; }
+  .vc .rail { width:64px; background:#14171a; color:#cfd6dd; display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 0; }
+  .vc .rail .rico { width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; border:0; background:none; color:#cfd6dd; }
+  .vc .rail .rico.on { background:#2a323a; color:#fff; }
+  .vc .listcol { width:290px; background:#f6f8fa; border-right:1px solid var(--line); overflow:auto; padding:12px; }
+  .vc .listcol h3 { margin:0 0 8px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .vc .lrow { padding:9px 10px; border-radius:8px; margin-bottom:4px; cursor:pointer; border:1px solid transparent; background:#fff; }
+  .vc .lrow.on { border-color:#b9d3ff; background:#e8f1ff; }
+  .vc .lrow .t { font-weight:700; font-size:13px; }
+  .vc .detailcol { flex:1; overflow:auto; padding:16px 18px; }
+  .vc .insp { width:280px; border-left:1px solid var(--line); background:#fbfcfd; overflow:auto; padding:14px; }
+  .vc.iphone .rail { display:none; }
+  .vc.iphone .cols { flex-direction:column; }
+  .vc.iphone .listcol { width:auto; border-right:0; border-bottom:1px solid var(--line); max-height:34%; }
+  .vc.iphone .insp { width:auto; border-left:0; border-top:1px solid var(--line); }
+  .vc.ipad .rail { width:56px; }
+  .vc.ipad .listcol { width:230px; }
+  .vc.ipad .insp { width:240px; }
+
+  /* ---------- screen fragments (shared) ---------- */
+  .screengrid { display:grid; gap:12px; }
+  .diveRows .drow { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:#fff; cursor:pointer; }
+  .diveRows .drow:hover, .diveRows .drow.sel { border-color:#9bbcf5; background:#f3f8ff; }
+  .drow .name { font-weight:700; }
+  .drow .meta { font-size:12px; color:var(--muted); }
+  .kpi { display:flex; gap:10px; flex-wrap:wrap; }
+  .kpi .k { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:8px 12px; min-width:110px; }
+  .kpi .k .v { font-size:20px; font-weight:800; }
+  .kpi .k .l { font-size:11px; color:var(--muted); }
+  .field { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #eef1f4; font-size:13px; }
+  .field .lbl { color:var(--muted); }
+  .pillrow { display:flex; gap:6px; flex-wrap:wrap; }
+  .stack > * + * { margin-top:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .iphone .two { grid-template-columns:1fr; }
+  .formrow { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .formrow label { width:150px; color:var(--muted); font-size:12px; }
+  .formrow input, .formrow select { flex:1; padding:6px 8px; border:1px solid #c3c9d0; border-radius:7px; font:inherit; font-size:13px; }
+  .hint { font-size:12px; color:var(--muted); }
+  .warn { background:#fff6e5; border:1px solid #f0d39b; border-radius:8px; padding:8px 10px; font-size:12px; }
+  .status { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--muted); }
+
+  @media print { .topbar,.switcher,.proto-tag { display:none !important; } main { padding:0; } .frame { box-shadow:none; } }
+</style>
+</head>
+<body>
+<div class="proto-tag">PROTOTYPE</div>
+<div class="topbar">
+  <span>Platform</span>
+  <div class="seg" id="platseg">
+    <button data-plat="macos">macOS</button>
+    <button data-plat="iphone">iPhone</button>
+    <button data-plat="ipad">iPad</button>
+  </div>
+  <span class="hint" id="screenhint">screen: dives</span>
+</div>
+<main id="root"></main>
+<div class="switcher">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <div class="label" id="swlabel"></div>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+<script>
+// ---------- sample data ----------
+const DIVES = [
+  { id:'d1', name:'Fundamentals skills', site:'Porteau Cove', date:'Dec 6', dur:'38 min', depth:'18 m', labels:['Training'], scr:'18 L/min', wc:'Neutral · 14 kg' },
+  { id:'d2', name:'Training — buoyancy', site:'Whytecliff Park', date:'Dec 20', dur:'45 min', depth:'30 m', labels:['Training'], scr:'19 L/min', wc:'Neutral · 14 kg' },
+  { id:'d3', name:'Recreational drift', site:'Bowen Island', date:'Dec 14', dur:'52 min', depth:'22 m', labels:['Recreational'], scr:'20 L/min', wc:'—' },
+  { id:'d4', name:'Rec 1 checkout', site:'Seymour Bay', date:'Nov 29', dur:'41 min', depth:'24 m', labels:['Training'], scr:'—', wc:'Neutral · 6 kg' }
+];
+const selectedDive = () => DIVES.find(d => d.id === state.diveId) || DIVES[0];
+
+// D12 metric planning table (same rules as the gas-planning prototype, sample rows)
+function planRows() {
+  const wc = 24, fill = 200, out = [];
+  for (const d of [12, 18, 24, 30, 39]) {
+    const ATA = d/10 + 1, A = (ATA + 1)/2, T = d/3 + 1, vol = 40 * A * T;
+    const mg = Math.max(40, Math.ceil((vol/wc)/10) * 10);
+    const usable = Math.max(0, fill - mg);
+    const raw5 = 20 * ATA * 5 / wc;
+    const cons5 = Math.ceil(raw5);
+    const maxTime = usable <= 0 ? 0 : Math.floor(usable / (raw5/5));
+    const turn = f => usable <= 0 ? '—' : Math.ceil((fill - usable*f)/10) * 10;
+    out.push({ d, mg, usable, cons5, maxTime, all:turn(1), half:turn(0.5), third:turn(1/3) });
+  }
+  return out;
+}
+
+// ---------- shared screen content ----------
+function scrDives() {
+  return `<h2>Dive log</h2>
+    <div class="hint" style="margin-bottom:10px">Filter: any label · site · teammate · date</div>
+    <div class="pillrow" style="margin-bottom:10px">
+      <span class="pill train">Training</span><span class="pill rec">Recreational</span>
+      <span class="pill">+ Label</span>
+    </div>
+    <div class="diveRows">${DIVES.map(d => `
+      <div class="drow ${d.id===state.diveId?'sel':''}" onclick="openDive('${d.id}')">
+        <div><div class="name">${d.name}</div>
+          <div class="meta">${d.site} · ${d.date} · ${d.dur} · ${d.depth}</div></div>
+        <div class="pillrow">${d.labels.map(l => `<span class="pill ${l==='Training'?'train':'rec'}">${l}</span>`).join('')}</div>
+      </div>`).join('')}</div>
+    <button class="btn ghost">Import dives</button>`;
+}
+
+function scrDive() {
+  const d = selectedDive();
+  return `<h2>${d.name}</h2>
+    <div class="hint" style="margin-bottom:8px">${d.site} · ${d.date} · ${d.dur} · ${d.depth} max</div>
+    <div class="two">
+      <div class="card prof-wrap">
+        <svg class="profile" viewBox="0 0 320 120" preserveAspectRatio="none">
+          <polyline points="0,14 20,30 55,96 110,104 150,72 190,88 230,34 270,10 320,6" fill="none" stroke="#cfe8ff" stroke-width="2"/>
+          <polyline points="0,40 320,40" fill="none" stroke="#3c6d8a" stroke-dasharray="3 4" stroke-width="1"/>
+        </svg>
+        <div class="ov">Profile · 10 s samples · in-water window ${d.dur}</div>
+        <div class="kpi" style="margin-top:10px">
+          <div class="k"><div class="v">${d.scr}</div><div class="l">SCR (in-water)</div></div>
+          <div class="k"><div class="v">${d.wc}</div><div class="l">Weight check</div></div>
+          <div class="k"><div class="v">1100 L</div><div class="l">Minimum Gas · 30 m · D12</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Metadata &amp; logbook</h3>
+        <div class="field"><span class="lbl">Site</span><span>${d.site}</span></div>
+        <div class="field"><span class="lbl">Teammates</span><span>Maya, Jonas</span></div>
+        <div class="field"><span class="lbl">Labels</span><span>${d.labels.join(', ')}</span></div>
+        <div class="field"><span class="lbl">Entry</span><span>Boat</span></div>
+        <div class="field"><span class="lbl">Equipment</span><span>D12 · Drysuit · Steel plate</span></div>
+        <div class="field"><span class="lbl">Notes</span><span>Trim settled after 10 min…</span></div>
+      </div>
+    </div>
+    <div style="margin-top:12px" class="two">
+      <div class="card"><h3>Weight check</h3>
+        <div class="row"><span>Neutral at 5 m with reserve gas</span><b>${d.wc}</b></div>
+        <div class="row"><span>Gas state at check</span><span>Reserve (50 bar)</span></div>
+        <div class="row"><span>Linked dive</span><span>yes</span></div>
+        <button class="btn">Log weight check</button>
+      </div>
+      <div class="card"><h3>Derived</h3>
+        <div class="row"><span>Surface interval before this dive</span><span>2 h 14 min</span></div>
+        <div class="row"><span>Device duration</span><span>39 min</span></div>
+        <div class="row"><span>In-water duration</span><span>${d.dur}</span></div>
+        <div class="row"><span>Imported legacy strings (read-only)</span><span>Dress: Drysuit · Weight: 14</span></div>
+      </div>
+    </div>`;
+}
+
+function scrEquipment() {
+  return `<h2>Equipment &amp; weighting</h2>
+    <div class="two">
+      <div class="card"><h3>Equipment configurations</h3>
+        <div class="row"><span><b>D12 · Drysuit · Steel plate</b><br><span class="hint">D12 doubles · drysuit+undergarment · steel plate</span></span><span class="pill">4 dives</span></div>
+        <div class="row"><span><b>AL80 · Wetsuit 7 mm · AL plate</b><br><span class="hint">AL80 · 7 mm wetsuit · alu plate</span></span><span class="pill">1 dive</span></div>
+        <button class="btn ghost">+ New configuration</button>
+      </div>
+      <div class="card"><h3>Weight recommendation</h3>
+        <div class="big">14.0 kg</div>
+        <div class="hint">based on 3 neutral Anchor checks (median) · D12 · Drysuit · Steel plate</div>
+        <div class="row"><span>Anchor checks</span><span>13.5 · 14.0 · 14.5 kg</span></div>
+        <div class="row"><span>Water-type delta (salt vs fresh)</span><span>+2.0 kg</span></div>
+        <div class="row"><span>Gas state (full → reserve)</span><span>−0.3 kg</span></div>
+        <div class="row"><span>Distribution</span><span>Ditchable 4 · plate 4 · trim 6</span></div>
+        <button class="btn">Log weight check</button>
+      </div>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <div class="card"><h3>Log a weight check</h3>
+        <div class="formrow"><label>Configuration</label><select><option>D12 · Drysuit · Steel plate</option></select></div>
+        <div class="formrow"><label>Water type</label><select><option>Salt</option></select></div>
+        <div class="formrow"><label>Total weight</label><input value="14.0" /></div>
+        <div class="formrow"><label>Gas state</label><select><option>Reserve</option></select></div>
+        <div class="formrow"><label>Outcome</label><select><option>Neutral</option></select></div>
+      </div>
+      <div class="card"><h3>Pre-dive lookup</h3>
+        <div class="row"><span>D12 · Drysuit · Salt</span><b>14.0 kg</b></div>
+        <div class="row"><span>AL80 · 7 mm · Salt</span><b>6.0 kg</b></div>
+        <div class="row"><span>No anchor / unknown delta</span><span class="warn">Withheld — log a check</span></div>
+      </div>
+    </div>`;
+}
+
+function scrPlan() {
+  const rows = planRows();
+  return `<h2>Gas plan</h2>
+    <div class="pillrow" style="margin-bottom:10px">
+      <span class="pill">Cylinder set: D12 (24 L)</span><span class="pill">Fill 200 bar</span><span class="pill">Metric</span><span class="pill">SCR 20 L/min</span>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <h3>Minimum Gas · D12</h3>
+      <div class="kpi">
+        <div class="k"><div class="v">50 bar</div><div class="l">at 30 m · 1100 L</div></div>
+        <div class="k"><div class="v">150 bar</div><div class="l">usable (fill − MG)</div></div>
+        <div class="k"><div class="v">44 min</div><div class="l">max gas time at 30 m</div></div>
+        <div class="k"><div class="v">50 / 130 / 150</div><div class="l">turn pressures bar (all / ½ / ⅓)</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Planning table</h3>
+      <table class="mini">
+        <thead><tr><th>Max depth</th><th>MG bar</th><th>Usable bar</th><th>Cons /5 min</th><th>Max gas time</th><th>All</th><th>½</th><th>⅓</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${r.d} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="hint" style="margin-top:8px">GUE standard gases reference: NX32 · 21/35 · 18/45 · 15/55 · 12/65</div>
+    </div>`;
+}
+
+function scrImport() {
+  return `<h2>Import</h2>
+    <div class="two">
+      <div class="card"><h3>Peregrine TX over Bluetooth</h3>
+        <div class="hint">System Setup → Start Bluetooth on the computer.</div>
+        <div class="status" style="margin:10px 0"><span class="pill">foreground · user-initiated</span><span>last: 3 dives</span></div>
+        <div class="warn" style="margin-bottom:10px">Computer not found or out of range — wake it and start Bluetooth (attempt times out ~20 s).</div>
+        <button class="btn">Scan for computer</button>
+      </div>
+      <div class="card"><h3>Shearwater Cloud database (.db)</h3>
+        <div class="hint">Files / share sheet · validated read-only · per-dive atomic</div>
+        <div class="row"><span>Imported / refreshed / skipped</span><span>38 / 2 / 1</span></div>
+        <div class="row"><span>Skipped: row 41</span><span>corrupt log</span></div>
+        <button class="btn ghost" style="margin-top:8px">Choose file…</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>Import diagnostics</h3>
+      <div class="hint">Local only — not synced, not in the export archive. Last 10 sessions.</div>
+      <button class="btn ghost" style="margin-top:8px">Export diagnostics</button>
+    </div>`;
+}
+
+function scrSettings() {
+  return `<h2>Settings</h2>
+    <div class="two">
+      <div class="card"><h3>Units &amp; profile</h3>
+        <div class="formrow"><label>Display units</label><select><option>Metric</option><option>Imperial</option></select></div>
+        <div class="formrow"><label>Diver body mass (optional)</label><input value="86 kg" /></div>
+        <div class="formrow"><label>Default planning SCR</label><input value="20 L/min" /></div>
+        <div class="formrow"><label>Team size default</label><input value="2" /></div>
+      </div>
+      <div class="card"><h3>Sync &amp; backup</h3>
+        <div class="row"><span>iCloud sync</span><span>On · last synced 2 min ago</span></div>
+        <div class="row"><span>Account</span><span>mgoodness (iCloud)</span></div>
+        <div class="row"><span>Export archive</span><span>versioned zip (JSON + raw PNF)</span></div>
+        <button class="btn ghost" style="margin-top:8px">Export archive…</button>
+      </div>
+    </div>`;
+}
+
+const SCREENS = { dives:scrDives, dive:scrDive, equipment:scrEquipment, plan:scrPlan, import:scrImport, settings:scrSettings };
+
+// ---------- navigation helpers ----------
+function go(screen) { state.screen = screen; render(); }
+function openDive(id) { state.diveId = id; state.screen = 'dive'; render(); }
+
+// ---------- variant A — sidebar / tabs ----------
+function renderA() {
+  const nav = [
+    ['dives','Dive log','▤'], ['equipment','Equipment & weights','⚖'], ['plan','Gas plan','◈'], ['import','Import','⇩'], ['settings','Settings','⚙']
+  ];
+  const cur = state.screen === 'dive' ? 'dives' : state.screen;
+  const content = SCREENS[state.screen]();
+  const plat = state.platform;
+  const winbar = `<div class="winbar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="title">Good Dive — ${selectedDive().name}</span>
+      <span class="tools"><span>Import</span><span>+ Plan</span><span>⚙</span></span></div>`;
+  if (plat === 'iphone') {
+    return `<div class="frame ${plat} va iphone" style="position:relative">
+      <div class="shell"><div class="content">${state.screen==='dive' ? `<button class="back" onclick="go('dives')">‹ Dive log</button>` : ''}${content}</div></div>
+      <div class="iphone-tabs">${nav.slice(0,4).map(n => `<button class="${cur===n[0]?'on':''}" onclick="go('${n[0]}')"><span>${n[2]}</span><span>${n[1].split(' ')[0]}</span></button>`).join('')}</div>
+    </div>`;
+  }
+  return `<div class="frame ${plat} va">
+    ${plat==='macos' ? winbar : ''}
+    <div class="shell">
+      <div class="side">
+        <div class="brand">Good Dive</div>
+        ${nav.map(n => `<button class="navitem ${cur===n[0]?'on':''}" onclick="go('${n[0]}')"><span class="ico">${n[2]}</span>${n[1]}</button>`).join('')}
+      </div>
+      <div class="content">${state.screen==='dive' ? `<button class="back" onclick="go('dives')">‹ Dive log</button>` : ''}${content}</div>
+    </div>
+  </div>`;
+}
+
+// ---------- variant B — hub / dashboard ----------
+function renderB() {
+  const plat = state.platform;
+  const hub = () => `
+    <div class="hub">
+      <h2>Good Dive</h2>
+      <div class="welcome">Next dive: D12 · Drysuit · Salt</div>
+      <div class="hubgrid">
+        <div class="hero" onclick="go('equipment')" style="cursor:pointer">
+          <h3>Weight recommendation · pre-dive lookup</h3>
+          <div class="big">14.0 kg</div>
+          <div class="deltas">D12 · Drysuit · Steel plate · Salt<br>Based on 3 Anchor checks (median) · +2.0 kg salt vs fresh · −0.3 kg gas state</div>
+        </div>
+        <div class="card tile" onclick="go('plan')">
+          <h3>Gas plan · latest</h3>
+          <div class="big">50 bar</div>
+          <div class="hint">Minimum Gas · D12 · 30 m max · turn 50 / 130 / 150 bar</div>
+        </div>
+        <div class="card tile" onclick="go('import')">
+          <h3>Import</h3>
+          <div class="hint">Peregrine TX over Bluetooth or a Shearwater Cloud .db</div>
+        </div>
+        <div class="card tile" onclick="go('dives')">
+          <h3>Recent dives</h3>
+          ${DIVES.slice(0,3).map(d => `<div class="row"><span>${d.name} <span class="hint">· ${d.site}</span></span><span>${d.dur}</span></div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  const subnav = `<div class="subnav">
+      <button class="${state.screen==='home'?'on':''}" onclick="go('home')">Home</button>
+      <button class="${state.screen==='dives'?'on':''}" onclick="go('dives')">Dive log</button>
+      <button class="${state.screen==='equipment'?'on':''}" onclick="go('equipment')">Equipment &amp; weights</button>
+      <button class="${state.screen==='plan'?'on':''}" onclick="go('plan')">Gas plan</button>
+      <button class="${state.screen==='import'?'on':''}" onclick="go('import')">Import</button>
+      <button class="${state.screen==='settings'?'on':''}" onclick="go('settings')">Settings</button>
+    </div>`;
+  const body = state.screen === 'home' ? hub() : `
+    <div class="hub">
+      <button class="back" onclick="go('home')">‹ Home</button>
+      ${state.screen==='dive' ? `<button class="back" onclick="go('dives')" style="margin-left:12px">‹ Dive log</button>` : ''}
+      ${subnav}
+      ${SCREENS[state.screen]()}
+    </div>`;
+  const chrome = plat === 'macos'
+    ? `<div class="winbar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="title">Good Dive</span><span class="tools"><span>⌂ Home</span><span>⇩ Import</span></span></div>`
+    : '';
+  return `<div class="frame ${plat} vb">${chrome}${body}</div>`;
+}
+
+// ---------- variant C — three-pane workspace ----------
+function renderC() {
+  const plat = state.platform;
+  const rails = [
+    ['dives','▤','Dives'], ['plan','◈','Plans'], ['equipment','⚖','Gear'], ['import','⇩','Import'], ['settings','⚙','Settings']
+  ];
+  const activeRail = state.screen === 'dive' ? 'dives' : state.screen;
+  const listCol = () => {
+    if (state.screen === 'plan') return `<h3>Gas plans</h3>
+      <div class="lrow on"><div class="t">D12 · 30 m training dive</div><div class="hint">MG 50 bar · 44 min</div></div>
+      <div class="lrow"><div class="t">AL80 · 100 ft rec dive</div><div class="hint">MG 1700 psi · 10 min</div></div>
+      <button class="btn ghost">+ New gas plan</button>`;
+    if (state.screen === 'equipment') return `<h3>Configurations</h3>
+      <div class="lrow on"><div class="t">D12 · Drysuit · Steel plate</div><div class="hint">weight 14.0 kg</div></div>
+      <div class="lrow"><div class="t">AL80 · Wetsuit 7 mm · AL plate</div><div class="hint">weight 6.0 kg</div></div>`;
+    return `<h3>Dives</h3>${DIVES.map(d => `<div class="lrow ${d.id===state.diveId?'on':''}" onclick="openDive('${d.id}')"><div class="t">${d.name}</div><div class="hint">${d.site} · ${d.date} · ${d.dur}</div></div>`).join('')}`;
+  };
+  const inspector = () => {
+    if (state.screen === 'dive') { const d = selectedDive(); return `
+      <h3>Inspector</h3>
+      <div class="card"><h3>Weight check</h3><div class="big">${d.wc}</div><div class="hint">Linked dive · neutral at 5 m</div><button class="btn" style="margin-top:8px">Edit / log check</button></div>
+      <div class="card" style="margin-top:10px"><h3>Derived</h3><div class="row"><span>SCR</span><b>${d.scr}</b></div><div class="row"><span>Surface interval</span><span>2 h 14 m</span></div></div>`;
+    }
+    if (state.screen === 'equipment') return `<h3>Inspector</h3>
+      <div class="card"><h3>Recommendation</h3><div class="big">14.0 kg</div><div class="hint">median of 3 neutral anchors</div>
+      <div class="row"><span>Salt vs fresh</span><span>+2.0 kg</span></div><div class="row"><span>Gas state</span><span>−0.3 kg</span></div>
+      <button class="btn" style="margin-top:8px">Log check</button></div>`;
+    if (state.screen === 'plan') return `<h3>Inspector</h3>
+      <div class="card"><h3>Plan inputs</h3><div class="row"><span>Cylinder set</span><b>D12</b></div><div class="row"><span>Fill</span><b>200 bar</b></div><div class="row"><span>Gas rule</span><b>Thirds</b></div><div class="row"><span>Unit system</span><b>Metric (pinned)</b></div></div>`;
+    return `<h3>Inspector</h3><div class="hint">Contextual details for the selected item.</div>`;
+  };
+  const main = `<div class="detailcol">${SCREENS[state.screen]()}</div>`;
+  const colsInner = `<div class="cols">
+      ${plat === 'iphone' ? '' : `<div class="rail">${rails.map(r => `<button class="rico ${activeRail===r[0]?'on':''}" title="${r[2]}" onclick="go('${r[0]}')">${r[1]}</button>`).join('')}</div>`}
+      <div class="listcol">${listCol()}</div>
+      ${main}
+      ${plat === 'iphone' ? '' : `<div class="insp">${inspector()}</div>`}
+    </div>`;
+  const iphoneNav = plat === 'iphone' ? `<div class="subnav" style="padding:10px 12px 0">
+      ${rails.map(r => `<button class="${activeRail===r[0]?'on':''}" onclick="go('${r[0]}')">${r[2]}</button>`).join('')}
+    </div>` : '';
+  const chrome = plat === 'macos'
+    ? `<div class="winbar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="title">Good Dive — workspace</span><span class="tools"><span>⇩ Import</span><span>+ Plan</span></span></div>`
+    : '';
+  return `<div class="frame ${plat} vc">${chrome}${iphoneNav}${colsInner}</div>`;
+}
+
+// ---------- switcher / state ----------
+const NAMES = { A:'A · Sidebar / tabs', B:'B · Hub + subnav', C:'C · Three-pane workspace' };
+const ORDER = ['A','B','C'];
+const state = { variant:'A', platform:'macos', screen:'dives', diveId:'d2' };
+const root = document.getElementById('root');
+const screenhint = document.getElementById('screenhint');
+
+function render() {
+  root.innerHTML = state.variant === 'A' ? renderA() : state.variant === 'B' ? renderB() : renderC();
+  document.getElementById('swlabel').textContent = NAMES[state.variant];
+  screenhint.textContent = 'screen: ' + state.screen;
+  document.querySelectorAll('#platseg button').forEach(b => b.classList.toggle('on', b.dataset.plat === state.platform));
+  try { history.replaceState(null, '', `?variant=${state.variant}&platform=${state.platform}`); } catch (e) {}
+}
+function setVariant(v) {
+  const prev = state.variant;
+  state.variant = ORDER[(ORDER.indexOf(v) + ORDER.length) % ORDER.length];
+  if (state.variant === 'B' && prev !== 'B' && state.screen === 'dives') state.screen = 'home';
+  if (state.variant !== 'B' && state.screen === 'home') state.screen = 'dives';
+  render();
+}
+const params = new URLSearchParams(location.search);
+if (params.get('variant')) state.variant = params.get('variant').toUpperCase();
+if (params.get('platform')) state.platform = params.get('platform');
+if (params.get('screen')) state.screen = params.get('screen');
+if (state.variant === 'B' && !params.get('screen')) state.screen = 'home';
+document.getElementById('prev').onclick = () => setVariant(ORDER[(ORDER.indexOf(state.variant) + ORDER.length - 1) % ORDER.length]);
+document.getElementById('next').onclick = () => setVariant(ORDER[(ORDER.indexOf(state.variant) + 1) % ORDER.length]);
+document.querySelectorAll('#platseg button').forEach(b => b.onclick = () => { state.platform = b.dataset.plat; render(); });
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (['INPUT','TEXTAREA','SELECT'].includes(tag)) return;
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+});
+render();
+</script>
+</body>
+</html>
