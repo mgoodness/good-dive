@@ -417,7 +417,7 @@ function planningRow(depth, unit, cyl, fill) {
     const vol = 1.5 * A * T;                      // ft³, two divers
     mg = Math.max(500, Math.ceil((vol/cyl.tf*100)/100)*100);
     usable = Math.max(0, fill - mg);
-    cons5 = Math.ceil((0.75 * ATA * 5 / cyl.tf * 100)/10)*10; // psi per 5 min, one diver
+    cons5 = Math.ceil((0.75 * ATA * 5 / cyl.tf * 100)/50)*50; // psi per 5 min, one diver (50 psi gauge step)
     maxTime = usable <= 0 ? 0 : Math.floor(usable / (0.75 * ATA / cyl.tf * 100));
   }
   const turn = f => usable <= 0 ? '—' : String(down(fill - usable*f));
