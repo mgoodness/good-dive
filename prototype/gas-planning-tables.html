@@ -135,7 +135,6 @@
   <label>Gas rule <select id="rule">
     <option value="thirds">Thirds</option><option value="half">Half usable</option><option value="all">All usable</option>
   </select></label>
-  <label>Fill <input id="fill" type="number" style="width:70px" step="1"/></label>
   <button onclick="window.print()" style="font-size:13px">Print</button>
 </div>
 <main id="root"></main>
@@ -187,7 +186,7 @@ function compute() {
   const cylList = CYLS[unit];
   const cyl = cylList.find(c => c.id === state.cyl) || cylList[0];
   const depth = state.depth;
-  const fill = (state.fill === '' || isNaN(state.fill)) ? cyl.fill : Number(state.fill);
+  const fill = cyl.fill; // fill is always the cylinder's rated pressure
   const perDiverSCR = unit === 'metric' ? 20 : 0.75;
   const C = 2 * perDiverSCR;                       // 2 divers sharing gas
   const A = (ata(depth, unit) + 1) / 2;            // Ascent average depth
@@ -438,7 +437,7 @@ function renderD(d) {
   const dLabel = unit === 'metric' ? 'm' : 'ft';
   return `<div class="sheet vd">
     <h1>${d.cyl.label} · fill ${d.fmtP(d.fill)} · ${unit === 'metric' ? 'Metric' : 'Imperial'}</h1>
-    <div class="meta-line">SCR ${unit === 'metric' ? '20 L/min' : '0.75 ft³/min'} per diver · MG uses 2 divers sharing gas · ascent ${unit === 'metric' ? '3 m/min' : '10 ft/min'} + 1 min · floor ${unit === 'metric' ? '40 bar' : '500 psi'} applied last</div>
+    <div class="meta-line">fill = rated pressure · SCR ${unit === 'metric' ? '20 L/min' : '0.75 ft³/min'} per diver · MG uses 2 divers sharing gas · ascent ${unit === 'metric' ? '3 m/min' : '10 ft/min'} + 1 min · floor ${unit === 'metric' ? '40 bar' : '500 psi'} applied last</div>
     <table class="vdtable">
       <thead>
         <tr>
@@ -471,7 +470,6 @@ const unitSel = document.getElementById('unit');
 const depthSel = document.getElementById('depth');
 const cylSel = document.getElementById('cyl');
 const ruleSel = document.getElementById('rule');
-const fillIn = document.getElementById('fill');
 
 function syncControls() {
   unitSel.value = state.unit;
@@ -480,8 +478,6 @@ function syncControls() {
   cylSel.innerHTML = CYLS[state.unit].map(c => `<option value="${c.id}">${c.label}</option>`).join('');
   cylSel.value = state.cyl;
   ruleSel.value = state.rule;
-  const c = CYLS[state.unit].find(c => c.id === state.cyl);
-  fillIn.value = state.fill === '' && c ? c.fill : state.fill;
 }
 
 function render() {
@@ -521,7 +517,6 @@ unitSel.onchange = () => {
 depthSel.onchange = () => { state.depth = Number(depthSel.value); render(); };
 cylSel.onchange = () => { state.cyl = cylSel.value; state.fill = ''; render(); };
 ruleSel.onchange = () => { state.rule = ruleSel.value; render(); };
-fillIn.oninput = () => { state.fill = fillIn.value; render(); };
 document.getElementById('prev').onclick = () => setVariant(ORDER[(ORDER.indexOf(state.variant) + ORDER.length - 1) % ORDER.length]);
 document.getElementById('next').onclick = () => setVariant(ORDER[(ORDER.indexOf(state.variant) + 1) % ORDER.length]);
 document.addEventListener('keydown', e => {

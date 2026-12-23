@@ -19,3 +19,8 @@ Variants include **D — Cylinder-set planning table** (the chosen column set): 
 ## Notecards — the wetnotes print
 
 `prototype/gas-planning-notecards.html` is the refined wetnotes print: multi-select cylinder sets, **one full cylinder-set table per Avery 3×5" notecard** on Avery template 5388 (5"×3" cards, 3 per US Letter portrait sheet, 1" top/bottom margins, 1.75" left/right, print at 100%). No weight recommendation card.
+
+## Refinements
+
+- **Fill = the cylinder's rated pressure** for all planning (no fill input/override).
+- **Notecards**: no footer on the card; column headers are multi-row (stacked labels + a grouped Turn pressure super-header) so the table gets more width and larger type.

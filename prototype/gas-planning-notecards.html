@@ -32,18 +32,19 @@
     box-shadow:0 4px 18px rgba(0,0,0,.2); }
   .cardslot { position:absolute; left:1.75in; width:5in; height:3in; }
   .cardslot:nth-child(1) { top:1in; } .cardslot:nth-child(2) { top:4in; } .cardslot:nth-child(3) { top:7in; }
-  .card { width:5in; height:3in; border:1px dashed #bbb; padding:0.12in 0.13in 0.1in; display:flex; flex-direction:column;
+  .card { width:5in; height:3in; border:1px dashed #bbb; padding:0.1in 0.12in 0.08in; display:flex; flex-direction:column;
     background:#fff; overflow:hidden; }
   .card .chead { display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid var(--line); padding-bottom:2px; margin-bottom:2px; }
   .card .cname { font-weight:800; font-size:9.5pt; letter-spacing:-0.01em; }
   .card .cmeta { font-size:6.6pt; color:#222; }
-  .card table { width:100%; border-collapse:collapse; font-size:6.7pt; font-variant-numeric:tabular-nums; flex:1; }
-  .card th, .card td { padding:1.1pt 1.5pt; text-align:right; border-bottom:0.5pt solid #bbb; white-space:nowrap; }
+  .card table { width:100%; border-collapse:collapse; font-size:7.2pt; line-height:1.02; font-variant-numeric:tabular-nums; flex:1; }
+  .card th, .card td { padding:0.85pt 1.4pt; text-align:right; border-bottom:0.5pt solid #bbb; white-space:nowrap; }
   .card th:first-child, .card td:first-child { text-align:left; }
-  .card thead th { border-bottom:1pt solid var(--line); font-size:6.3pt; color:#111; font-weight:700; }
+  .card thead th { border-bottom:0.9pt solid var(--line); font-size:6.4pt; color:#111; font-weight:700; vertical-align:bottom; padding-top:1.2pt; padding-bottom:1.2pt; }
+  .card thead th span { display:block; line-height:1.03; }
+  .card thead tr:first-child th[colspan] { border-bottom:0.6pt solid var(--line); text-align:center; padding-bottom:1pt; }
   .card .turnhead { border-left:0.8pt solid var(--line); }
   .card tbody tr:last-child td { border-bottom:0; }
-  .card .cfoot { font-size:5.6pt; color:var(--muted); border-top:0.5pt solid #bbb; padding-top:1px; margin-top:1px; }
 
   @media print {
     html,body { background:#fff; }
@@ -61,7 +62,6 @@
 <div class="controls">
   <div class="row">
     <label>Unit <select id="unit"><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
-    <label>Fill <input id="fill" type="number" style="width:70px" step="1"/></label>
     <button onclick="window.print()">Print</button>
   </div>
   <div class="row"><strong style="font-size:12px">Cylinder sets (multi-select → one card each)</strong></div>
@@ -98,7 +98,7 @@ const CYLS = {
     { id:'dal100',label:'DAL100',tf:6,   fill:3300 }
   ]
 };
-const state = { unit:'metric', fill:'', selected: new Set(['d12','d80']) };
+const state = { unit:'metric', selected: new Set(['d12','d80']) };
 
 function planningRow(depth, unit, cyl, fill) {
   const roundTurn = unit === 'metric' ? (v => Math.ceil(v/10)*10) : (v => Math.ceil(v/100)*100);
@@ -130,28 +130,34 @@ function planningRow(depth, unit, cyl, fill) {
 
 function renderCard(cyl) {
   const unit = state.unit;
-  const fill = (state.fill === '' || isNaN(state.fill)) ? cyl.fill : Number(state.fill);
+  const fill = cyl.fill; // fill is always the cylinder's rated pressure
   const depths = unit === 'metric' ? Array.from({length:13},(_,i)=>(i+1)*3) : Array.from({length:13},(_,i)=>(i+1)*10);
   const rows = depths.map(d => planningRow(d, unit, cyl, fill));
   const u = unit === 'metric' ? 'bar' : 'psi';
   const dLabel = unit === 'metric' ? 'm' : 'ft';
+  const H = (...lines) => lines.map(l => `<span>${l}</span>`).join('');
   return `<div class="cardslot"><div class="card">
     <div class="chead">
-      <div class="cname">${cyl.label} · fill ${fill} ${u}</div>
+      <div class="cname">${cyl.label} · rated fill ${fill} ${u}</div>
       <div class="cmeta">${unit === 'metric' ? 'Metric' : 'Imperial'} · SCR ${unit==='metric'?'20 L/min':'0.75 ft³/min'} · MG 2 divers · floor ${unit==='metric'?'40 bar':'500 psi'}</div>
     </div>
     <table>
       <thead>
         <tr>
-          <th>Max depth</th><th>Minimum gas (${u})</th><th>Usable gas (${u})</th>
-          <th>Consumption (${u}/5 min)</th><th>Max gas time (min)</th>
-          <th class="turnhead">Turn · all</th><th>Turn · ½</th><th>Turn · ⅓</th>
+          <th rowspan="2">${H('Max','depth')}</th>
+          <th rowspan="2">${H('Minimum','gas',`(${u})`)}</th>
+          <th rowspan="2">${H('Usable','gas',`(${u})`)}</th>
+          <th rowspan="2">${H('Consumption',`(${u} / 5 min)`)}</th>
+          <th rowspan="2">${H('Max gas','time','(min)')}</th>
+          <th class="turnhead" colspan="3">${H('Turn pressure',`(${u})`)}</th>
+        </tr>
+        <tr>
+          <th class="turnhead">${H('All','usable')}</th><th>${H('½','usable')}</th><th>${H('⅓','usable')}</th>
         </tr>
       </thead>
       <tbody>${rows.map(r => `<tr><td>${r.depth} ${dLabel}</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td>
         <td class="turnhead">${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
     </table>
-    <div class="cfoot">Turn pressures: ${unit==='metric'?'rounded up to next 10 bar':'rounded up to next 100 psi'} · consumption ${unit==='metric'?'rounded up to whole bar':'rounded to nearest 50 psi'} · max gas time from exact consumption, floored · PROTOTYPE</div>
   </div></div>`;
 }
 
@@ -165,9 +171,6 @@ function render() {
     render();
   });
   document.getElementById('unit').value = state.unit;
-  const fillEl = document.getElementById('fill');
-  fillEl.placeholder = String(cylList[0].fill);
-  fillEl.value = state.fill;
 
   const chosen = cylList.filter(c => state.selected.has(c.id));
   const root = document.getElementById('root');
@@ -179,8 +182,7 @@ function render() {
   }
   root.innerHTML = html;
 }
-document.getElementById('unit').onchange = e => { state.unit = e.target.value; state.fill = ''; state.selected = new Set([CYLS[state.unit][0].id]); render(); };
-document.getElementById('fill').oninput = e => { state.fill = e.target.value; render(); };
+document.getElementById('unit').onchange = e => { state.unit = e.target.value; state.selected = new Set([CYLS[state.unit][0].id]); render(); };
 render();
 </script>
 </body>
