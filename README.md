@@ -2,7 +2,7 @@
 
 Primary source for the wayfinder ticket **Prototype the app navigation and platform-specific layout across macOS, iOS, and iPadOS**.
 
-Open `prototype/app-layout.html` in a browser (no server needed). Switch variants with `?variant=A|B|C`, the bottom bar, or ←/→ keys; switch platform (macOS window / iPhone / iPad) with the top-left toggle. Screens: dive log, dive detail (profile, metadata, weight check, SCR), equipment & weighting (configurations, weight recommendation, weight-check entry, pre-dive lookup), gas plan (Minimum Gas + planning table), import (BLE + `.db` file + diagnostics), settings (units, body mass, planning SCR, sync/export).
+Open `prototype/app-layout.html` in a browser (no server needed). Switch variants with `?variant=A|B|C`, the bottom bar, or ←/→ keys; switch platform (macOS window / iPhone / iPad) with the top-left toggle. Screens: dive log, dive detail (profile, metadata, weight check, SCR), equipment & weighting (configurations, weight recommendation, weight-check entry, pre-dive lookup), gas plan (Minimum Gas + planning table), import (BLE + diagnostics), settings (units, body mass, planning SCR, sync/export).
 
 Variants (structurally different navigation):
 
@@ -19,3 +19,5 @@ Variant A is the chosen navigation/layout structure. iPad mini (744 pt portrait 
 ## Gas plan screen prototype
 
 `prototype/gas-plan-screen.html` explores the Gas plan screen inside chosen Variant A, with three variants (?variant=1|2|3): plan list + print-notecards sheet; table-first with inline cylinder-set checkboxes; card studio with live 3×5 notecard preview. Multi-select cylinder sets → one full cylinder-set table per Avery 5388 notecard; no weight recommendation print output.
+
+BLE-only import: the Import screen shows the Bluetooth import flow, summary and local diagnostics — no Shearwater `.db` file import.

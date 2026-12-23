@@ -314,19 +314,15 @@ function scrPlan() {
 
 function scrImport() {
   return `<h2>Import</h2>
-    <div class="two">
-      <div class="card"><h3>Peregrine TX over Bluetooth</h3>
-        <div class="hint">System Setup → Start Bluetooth on the computer.</div>
-        <div class="status" style="margin:10px 0"><span class="pill">foreground · user-initiated</span><span>last: 3 dives</span></div>
-        <div class="warn" style="margin-bottom:10px">Computer not found or out of range — wake it and start Bluetooth (attempt times out ~20 s).</div>
-        <button class="btn">Scan for computer</button>
-      </div>
-      <div class="card"><h3>Shearwater Cloud database (.db)</h3>
-        <div class="hint">Files / share sheet · validated read-only · per-dive atomic</div>
-        <div class="row"><span>Imported / refreshed / skipped</span><span>38 / 2 / 1</span></div>
-        <div class="row"><span>Skipped: row 41</span><span>corrupt log</span></div>
-        <button class="btn ghost" style="margin-top:8px">Choose file…</button>
-      </div>
+    <div class="card" style="margin-bottom:12px"><h3>Peregrine TX over Bluetooth</h3>
+      <div class="hint">System Setup → Start Bluetooth on the computer. Foreground, user-initiated — manifest-driven download of new dives only.</div>
+      <div class="status" style="margin:10px 0"><span class="pill">last: 3 dives</span><span class="pill">dives committed per-dive atomically</span></div>
+      <div class="warn" style="margin-bottom:10px">Computer not found or out of range — wake it and start Bluetooth (attempt times out ~20 s).</div>
+      <button class="btn">Scan for computer</button>
+    </div>
+    <div class="card"><h3>Import summary</h3>
+      <div class="row"><span>Imported / refreshed / skipped</span><span>38 / 2 / 1</span></div>
+      <div class="row"><span>Skipped: dive</span><span>corrupt log</span></div>
     </div>
     <div class="card" style="margin-top:12px"><h3>Import diagnostics</h3>
       <div class="hint">Local only — not synced, not in the export archive. Last 10 sessions.</div>
