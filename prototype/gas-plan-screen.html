@@ -1,0 +1,265 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production.
+  Question: what should the Gas plan screen look like inside the chosen Variant A app layout
+  (macOS sidebar + toolbar), including multi-select of cylinder sets and "Print notecards"?
+  Three variants, switchable via ?variant=1|2|3 (bottom bar or ←/→).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Gas plan screen — PROTOTYPE</title>
+<style>
+  :root { --ink:#121417; --muted:#5b6470; --bg:#e9ecef; --line:#d7dce2; --accent:#1f6feb; --soft:#f4f6f8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif; font-size:13px; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .proto-tag { position:fixed; top:8px; right:8px; z-index:40; background:var(--ink); color:#fff; font-size:11px; padding:3px 7px; border-radius:4px; }
+  .switcher { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:50; display:flex; align-items:center; gap:10px; background:var(--ink); color:#fff; border-radius:999px; padding:8px 14px; box-shadow:0 4px 16px rgba(0,0,0,.35); font-size:14px; }
+  .switcher button { background:#fff; color:#111; border:0; border-radius:999px; width:30px; height:30px; font-size:18px; line-height:1; }
+  .switcher .label { min-width:250px; text-align:center; font-weight:600; }
+  main { padding:30px 16px 96px; display:flex; justify-content:center; align-items:flex-start; }
+  .frame { width:1180px; height:720px; background:#fff; border-radius:10px; border:1px solid #b7bdc4; box-shadow:0 6px 30px rgba(0,0,0,.22); overflow:hidden; display:flex; flex-direction:column; }
+  .winbar { height:34px; background:#dfe3e7; border-bottom:1px solid #c3c9d0; display:flex; align-items:center; gap:7px; padding:0 10px; }
+  .dot { width:11px; height:11px; border-radius:50%; } .dot.r{background:#ff5f57} .dot.y{background:#febc2e} .dot.g{background:#28c840}
+  .winbar .title { flex:1; text-align:center; font-size:12px; color:#5b6470; }
+  .winbar .tools { display:flex; gap:8px; font-size:12px; align-items:center; }
+  .shell { display:flex; flex:1; min-height:0; }
+  .side { width:220px; background:#f4f6f8; border-right:1px solid var(--line); padding:12px 10px; display:flex; flex-direction:column; gap:2px; }
+  .brand { font-weight:800; font-size:16px; padding:4px 8px 10px; }
+  .navitem { display:flex; gap:8px; align-items:center; padding:8px 10px; border-radius:8px; color:#333; background:none; border:0; text-align:left; width:100%; font-size:13.5px; }
+  .navitem.on { background:#dfe7f2; color:#123; font-weight:700; }
+  .content { flex:1; overflow:auto; padding:16px 18px; display:flex; flex-direction:column; min-width:0; }
+  h2 { margin:0 0 10px; font-size:19px; }
+  h3 { margin:0 0 6px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:7px 12px; font-weight:600; font-size:13px; }
+  .btn.ghost { background:#fff; color:var(--accent); border:1px solid #b9d3ff; }
+  .btn.small { padding:4px 9px; font-size:12px; }
+  .toolbar { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; }
+  .pillrow { display:flex; gap:6px; flex-wrap:wrap; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:var(--soft); border:1px solid var(--line); font-size:11px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .hint { font-size:12px; color:var(--muted); }
+  .split { display:flex; gap:14px; flex:1; min-height:0; }
+  .listpane { width:280px; border-right:1px solid var(--line); padding-right:12px; overflow:auto; }
+  .detailpane { flex:1; min-width:0; overflow:auto; }
+  .prow { padding:9px 10px; border-radius:8px; border:1px solid var(--line); margin-bottom:6px; background:#fff; cursor:pointer; }
+  .prow.on { border-color:#9bbcf5; background:#f3f8ff; }
+  .prow .t { font-weight:700; font-size:13px; } .prow .m { font-size:11.5px; color:var(--muted); }
+  .checklist label { display:flex; gap:8px; align-items:center; padding:7px 9px; border:1px solid var(--line); border-radius:8px; margin-bottom:5px; background:#fff; font-size:13px; cursor:pointer; }
+  .checklist label.on { border-color:#9bbcf5; background:#f3f8ff; }
+  .checklist input { accent-color:var(--accent); }
+  table.mini { width:100%; border-collapse:collapse; font-size:11.5px; font-variant-numeric:tabular-nums; }
+  table.mini th, table.mini td { padding:4px 6px; border-bottom:1px solid #eef1f4; text-align:center; }
+  table.mini thead th { color:var(--muted); font-weight:600; }
+  .kpi { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .kpi .k { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:8px 12px; min-width:110px; }
+  .kpi .k .v { font-size:19px; font-weight:800; } .kpi .k .l { font-size:11px; color:var(--muted); }
+  .sheetmodal { position:absolute; inset:34px 0 0 0; background:rgba(15,20,25,.35); display:flex; align-items:center; justify-content:center; z-index:10; }
+  .sheetbox { background:#fff; border-radius:14px; padding:16px 18px; width:420px; box-shadow:0 12px 40px rgba(0,0,0,.3); }
+  .notecard { width:5in; height:3in; border:1px solid #999; box-shadow:0 4px 14px rgba(0,0,0,.18); background:#fff; padding:0.1in 0.12in; display:flex; flex-direction:column; overflow:hidden; }
+  .notecard .chead { display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid #111; padding-bottom:2px; margin-bottom:2px; }
+  .notecard .cname { font-weight:800; font-size:9.5pt; } .notecard .cmeta { font-size:6.6pt; }
+  .notecard table { width:100%; border-collapse:collapse; font-size:7.2pt; line-height:1.02; font-variant-numeric:tabular-nums; }
+  .notecard th, .notecard td { padding:0.85pt 1.4pt; text-align:center; border-bottom:0.5pt solid #bbb; white-space:nowrap; }
+  .notecard thead th { border-bottom:0.9pt solid #111; font-size:6.4pt; vertical-align:bottom; padding-top:1.2pt; padding-bottom:1.2pt; }
+  .notecard thead th span { display:block; line-height:1.03; }
+  .notecard thead tr:first-child th[colspan] { border-bottom:0.6pt solid #111; }
+  .previewwrap { display:flex; justify-content:center; padding:8px 0; }
+  .stepper { display:flex; align-items:center; gap:6px; }
+  .stepper button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:2px 7px; }
+  @media print { .switcher,.proto-tag { display:none !important; } main{padding:0} }
+</style>
+</head>
+<body>
+<div class="proto-tag">PROTOTYPE</div>
+<main id="root"></main>
+<div class="switcher">
+  <button id="prev">←</button><div class="label" id="swlabel"></div><button id="next">→</button>
+</div>
+<script>
+// ---------- data ----------
+const CYLS = [
+  { id:'d12', label:'D12 (24 L)', unit:'metric', wc:24, fill:200 },
+  { id:'12',  label:'12 L',       unit:'metric', wc:12, fill:200 },
+  { id:'15',  label:'15 L',       unit:'metric', wc:15, fill:200 },
+  { id:'al80m',label:'AL80 (11 L)',unit:'metric', wc:11.1, fill:200 },
+  { id:'hp100m',label:'HP100 (13 L)',unit:'metric', wc:12.9, fill:200 }
+];
+const PLANS = [
+  { id:'p1', name:'Training — 30 m', cylId:'d12', max:30, rule:'Thirds', note:'D12 · Metric · fill 200 bar' },
+  { id:'p2', name:'Drift — 18 m',    cylId:'12',  max:18, rule:'All usable', note:'12 L · Metric · fill 200 bar' },
+  { id:'p3', name:'Deep rec — 30 m', cylId:'15',  max:30, rule:'Half usable', note:'15 L · Metric · fill 200 bar' }
+];
+const state = { variant:'1', planId:'p1', selected:new Set(['d12','12']), showPrint:false };
+
+function row(depth, cyl) {
+  const ATA = depth/10 + 1, A = (ATA + 1)/2, T = depth/3 + 1;
+  const vol = 40 * A * T;
+  const mg = Math.max(40, Math.ceil((vol/cyl.wc)/10)*10);
+  const usable = Math.max(0, cyl.fill - mg);
+  const raw5 = 20 * ATA * 5 / cyl.wc;
+  const cons5 = Math.ceil(raw5);
+  const maxTime = usable <= 0 ? 0 : Math.floor(usable / (raw5/5));
+  const turn = f => usable <= 0 ? '—' : String(Math.ceil((cyl.fill - usable*f)/10)*10);
+  return { depth, mg, usable, cons5, maxTime, all:turn(1), half:turn(0.5), third:turn(1/3) };
+}
+const depths = Array.from({length:13},(_,i)=>(i+1)*3);
+
+function planSummary(plan) {
+  const cyl = CYLS.find(c => c.id === plan.cylId);
+  const r = row(plan.max, cyl);
+  return { cyl, r };
+}
+
+function miniTable(cyl) {
+  const rows = depths.map(d => row(d, cyl));
+  return `<table class="mini">
+    <thead><tr><th>Max depth</th><th>MG bar</th><th>Usable bar</th><th>Cons /5 min</th><th>Max time</th><th>Turn all</th><th>Turn ½</th><th>Turn ⅓</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody></table>`;
+}
+function notecard(cyl) {
+  const rows = depths.map(d => row(d, cyl));
+  const H = (...ls) => ls.map(l => `<span>${l}</span>`).join('');
+  return `<div class="notecard">
+    <div class="chead"><div class="cname">${cyl.label} · rated fill ${cyl.fill} bar</div><div class="cmeta">Metric · SCR 20 L/min · MG 2 divers · floor 40 bar</div></div>
+    <table>
+      <thead><tr>
+        <th rowspan="2">${H('Max','depth')}</th><th rowspan="2">${H('Minimum','gas','(bar)')}</th><th rowspan="2">${H('Usable','gas','(bar)')}</th>
+        <th rowspan="2">${H('Consumption','(bar / 5 min)')}</th><th rowspan="2">${H('Max gas','time','(min)')}</th>
+        <th colspan="3">${H('Turn pressure','(bar)')}</th></tr>
+        <tr><th>${H('All','usable')}</th><th>${H('½','usable')}</th><th>${H('⅓','usable')}</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
+    </table>
+  </div>`;
+}
+
+const sidebar = () => `<div class="side"><div class="brand">Good Dive</div>
+  ${[['Dive log','▤'],['Equipment & weights','⚖'],['Gas plan','◈'],['Import','⇩'],['Settings','⚙']]
+    .map(([n,i]) => `<button class="navitem ${n==='Gas plan'?'on':''}">${i} ${n}</button>`).join('')}
+</div>`;
+const winbar = (extra='') => `<div class="winbar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+  <span class="title">Good Dive — Gas plan</span><span class="tools">${extra}</span></div>`;
+
+// ---------- Variant 1 — Plan-first: saved plans list + detail, Print notecards sheet ----------
+function render1() {
+  const plans = PLANS.map(p => {
+    const { cyl, r } = planSummary(p);
+    return `<div class="prow ${p.id===state.planId?'on':''}" onclick="selectPlan('${p.id}')">
+      <div class="t">${p.name}</div><div class="m">${cyl.label} · MG ${r.mg} bar · turn ${r.all}/${r.half}/${r.third} bar · ${p.rule}</div></div>`;
+  }).join('');
+  const plan = PLANS.find(p => p.id === state.planId);
+  const { cyl, r } = planSummary(plan);
+  const modal = state.showPrint ? `<div class="sheetmodal">
+    <div class="sheetbox">
+      <div class="toolbar"><h2 style="margin:0;font-size:16px">Print notecards</h2><button class="btn ghost small" onclick="togglePrint()">Cancel</button></div>
+      <div class="hint" style="margin-bottom:8px">Avery 5388 · 3×5" cards · one full cylinder-set table per card · 3 per Letter sheet</div>
+      <div class="checklist">${CYLS.map(c => `<label class="${state.selected.has(c.id)?'on':''}" onclick="toggleCyl('${c.id}')"><input type="checkbox" ${state.selected.has(c.id)?'checked':''}/> ${c.label} <span class="hint" style="margin-left:auto">rated fill ${c.fill} bar</span></label>`).join('')}</div>
+      <div class="hint" style="margin:8px 0">${state.selected.size} card${state.selected.size===1?'':'s'} → ${Math.ceil(state.selected.size/3)} Letter sheet${Math.ceil(state.selected.size/3)===1?'':'s'}</div>
+      <div style="display:flex; gap:8px; justify-content:flex-end"><button class="btn ghost" onclick="togglePrint()">Cancel</button><button class="btn">Print ${state.selected.size} notecard${state.selected.size===1?'':'s'}</button></div>
+    </div></div>` : '';
+  return `<div class="frame" style="position:relative">${winbar(`<span>Print notecards…</span><span>+ New plan</span>`)}
+    <div class="shell">${sidebar()}
+      <div class="content">
+        <div class="toolbar"><h2 style="margin:0">Gas plan</h2><button class="btn" onclick="togglePrint()">Print notecards…</button></div>
+        <div class="split">
+          <div class="listpane">
+            <div class="hint" style="margin-bottom:6px">Saved gas plans</div>
+            ${plans}
+            <button class="btn ghost small" style="margin-top:6px">+ New plan</button>
+          </div>
+          <div class="detailpane">
+            <h2 style="font-size:16px;margin-bottom:2px">${plan.name}</h2>
+            <div class="hint" style="margin-bottom:10px">${plan.note} · ${plan.rule}</div>
+            <div class="kpi">
+              <div class="k"><div class="v">${r.mg} bar</div><div class="l">Minimum Gas at ${plan.max} m</div></div>
+              <div class="k"><div class="v">${r.usable} bar</div><div class="l">usable (rated fill − MG)</div></div>
+              <div class="k"><div class="v">${r.maxTime} min</div><div class="l">max gas time at ${plan.max} m</div></div>
+              <div class="k"><div class="v">${r.all} / ${r.half} / ${r.third}</div><div class="l">turn pressures bar</div></div>
+            </div>
+            <div class="card"><h3>Cylinder-set planning table · ${cyl.label}</h3>${miniTable(cyl)}</div>
+          </div>
+        </div>
+      </div>
+    </div>${modal}</div>`;
+}
+
+// ---------- Variant 2 — Table-first: cylinder-set tables live, checkbox selection inline ----------
+function render2() {
+  const rows = depths.map(d => row(d, CYLS[0]));
+  return `<div class="frame">${winbar(`<span>Print notecards (${state.selected.size})</span>`)}
+    <div class="shell">${sidebar()}
+      <div class="content">
+        <div class="toolbar">
+          <div><h2 style="margin:0">Gas plan</h2><div class="hint">Cylinder-set planning tables · rated fill</div></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn">Print notecards (${state.selected.size})</button>
+          </div>
+        </div>
+        <div class="split">
+          <div class="listpane">
+            <div class="hint" style="margin-bottom:6px">Cylinder sets to print</div>
+            <div class="checklist">${CYLS.map(c => `<label class="${state.selected.has(c.id)?'on':''}" onclick="toggleCyl('${c.id}')"><input type="checkbox" ${state.selected.has(c.id)?'checked':''}/> ${c.label}<span class="hint" style="margin-left:auto">${c.fill} bar</span></label>`).join('')}</div>
+            <div class="hint" style="margin-top:8px">${state.selected.size} selected → ${Math.ceil(state.selected.size/3)} sheet${Math.ceil(state.selected.size/3)===1?'':'s'} (Avery 5388)</div>
+          </div>
+          <div class="detailpane">
+            <div class="pillrow" style="margin-bottom:8px"><span class="pill">D12 (24 L)</span><span class="pill">Metric</span><span class="pill">Rated fill 200 bar</span><span class="pill">SCR 20 L/min</span><span class="pill">Thirds</span></div>
+            <div class="card"><h3>Planning table · D12</h3><table class="mini">
+              <thead><tr><th>Max depth</th><th>Minimum gas</th><th>Usable gas</th><th>Consumption /5 min</th><th>Max gas time</th><th>Turn · all</th><th>Turn · ½</th><th>Turn · ⅓</th></tr></thead>
+              <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
+            </table></div>
+          </div>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+// ---------- Variant 3 — Card studio: checkbox list + live 3×5 card preview ----------
+function render3() {
+  const first = CYLS.find(c => state.selected.has(c.id)) || CYLS[0];
+  return `<div class="frame">${winbar(`<span>Print ${state.selected.size} card${state.selected.size===1?'':'s'}</span>`)}
+    <div class="shell">${sidebar()}
+      <div class="content">
+        <div class="toolbar"><div><h2 style="margin:0">Gas plan</h2><div class="hint">Wetnotes print · Avery 5388 · one full cylinder-set table per card</div></div>
+          <button class="btn">Print ${state.selected.size} card${state.selected.size===1?'':'s'} (${Math.ceil(state.selected.size/3)} sheet${Math.ceil(state.selected.size/3)===1?'':'s'})</button></div>
+        <div class="split">
+          <div class="listpane">
+            <div class="hint" style="margin-bottom:6px">Select cylinder sets</div>
+            <div class="checklist">${CYLS.map(c => `<label class="${state.selected.has(c.id)?'on':''}" onclick="toggleCyl('${c.id}')"><input type="checkbox" ${state.selected.has(c.id)?'checked':''}/> ${c.label}</label>`).join('')}</div>
+            <div class="hint" style="margin-top:8px">Preview shows ${first.label}.<br>Back saved plans live separately.</div>
+          </div>
+          <div class="detailpane">
+            <div class="previewwrap">${notecard(first)}</div>
+            <div class="hint" style="text-align:center">Actual size 5" × 3" · print at 100% (Actual size / no fit-to-page) · 3 cards per US Letter sheet</div>
+          </div>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+const NAMES = { '1':'1 · Plan list + print sheet', '2':'2 · Table-first + inline checkboxes', '3':'3 · Card studio (live 3×5 preview)' };
+const ORDER = ['1','2','3'];
+const root = document.getElementById('root');
+function selectPlan(id) { state.planId = id; render(); }
+function togglePrint() { state.showPrint = !state.showPrint; render(); }
+function toggleCyl(id) { if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id); render(); }
+function render() {
+  root.innerHTML = state.variant === '1' ? render1() : state.variant === '2' ? render2() : render3();
+  document.getElementById('swlabel').textContent = NAMES[state.variant];
+  try { history.replaceState(null, '', '?variant=' + state.variant); } catch(e) {}
+}
+const params = new URLSearchParams(location.search);
+if (params.get('variant')) state.variant = params.get('variant');
+document.getElementById('prev').onclick = () => { state.variant = ORDER[(ORDER.indexOf(state.variant)+ORDER.length-1)%ORDER.length]; render(); };
+document.getElementById('next').onclick = () => { state.variant = ORDER[(ORDER.indexOf(state.variant)+1)%ORDER.length]; render(); };
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (['INPUT','TEXTAREA','SELECT'].includes(tag)) return;
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+});
+render();
+</script>
+</body>
+</html>

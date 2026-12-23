@@ -15,3 +15,7 @@ All content is sample data; no persistence.
 ## Outcome — Variant A chosen (sidebar / tabs), iPad mini supported
 
 Variant A is the chosen navigation/layout structure. iPad mini (744 pt portrait / 1133 pt landscape) is a supported target: on widths below ~900 pt the sidebar collapses to a 72 pt icon rail so content keeps its width; both orientations supported. iPhone uses the bottom tab bar; macOS keeps the full sidebar + toolbar.
+
+## Gas plan screen prototype
+
+`prototype/gas-plan-screen.html` explores the Gas plan screen inside chosen Variant A, with three variants (?variant=1|2|3): plan list + print-notecards sheet; table-first with inline cylinder-set checkboxes; card studio with live 3×5 notecard preview. Multi-select cylinder sets → one full cylinder-set table per Avery 5388 notecard; no weight recommendation print output.
