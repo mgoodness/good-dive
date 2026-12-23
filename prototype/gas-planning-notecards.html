@@ -1,0 +1,187 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production.
+  Requirement: the wetnotes print = Avery 3x5" notecards (Avery template 5388: 5"w x 3"h card,
+  3 per US Letter portrait sheet, 1" top/bottom margins, 1.75" left/right, print at 100%).
+  Multi-select cylinder sets; ONE full cylinder-set table per notecard; no weight recommendation card.
+  Screen preview shows the cards scaled; Cmd/Ctrl+P prints the 5388 sheet layout.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Gas-planning notecards — PROTOTYPE</title>
+<style>
+  :root { --ink:#111; --line:#111; --muted:#555; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; background:#e9e9e6; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif; }
+  .proto-tag { position:fixed; top:8px; right:8px; background:#111; color:#fff; font-size:11px; padding:3px 7px; border-radius:4px; }
+  .controls { position:fixed; top:8px; left:8px; z-index:20; display:flex; flex-direction:column; gap:6px;
+    background:#fff; border:1px solid #999; border-radius:8px; padding:8px 10px; font-size:13px;
+    box-shadow:0 2px 10px rgba(0,0,0,.15); max-width:360px; }
+  .controls .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .controls select { font-size:13px; padding:2px 4px; }
+  .controls button { font-size:13px; }
+  .checks { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; font-size:12px; }
+  .checks label { display:flex; gap:4px; align-items:center; }
+  main { padding:140px 16px 40px; }
+
+  /* Avery 5388 geometry: Letter 8.5x11in, 3 cards 5x3in stacked, top 1in, left 1.75in */
+  .page { position:relative; width:8.5in; height:11in; margin:0 auto 18px; background:#fff;
+    box-shadow:0 4px 18px rgba(0,0,0,.2); }
+  .cardslot { position:absolute; left:1.75in; width:5in; height:3in; }
+  .cardslot:nth-child(1) { top:1in; } .cardslot:nth-child(2) { top:4in; } .cardslot:nth-child(3) { top:7in; }
+  .card { width:5in; height:3in; border:1px dashed #bbb; padding:0.12in 0.13in 0.1in; display:flex; flex-direction:column;
+    background:#fff; overflow:hidden; }
+  .card .chead { display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid var(--line); padding-bottom:2px; margin-bottom:2px; }
+  .card .cname { font-weight:800; font-size:9.5pt; letter-spacing:-0.01em; }
+  .card .cmeta { font-size:6.6pt; color:#222; }
+  .card table { width:100%; border-collapse:collapse; font-size:6.7pt; font-variant-numeric:tabular-nums; flex:1; }
+  .card th, .card td { padding:1.1pt 1.5pt; text-align:right; border-bottom:0.5pt solid #bbb; white-space:nowrap; }
+  .card th:first-child, .card td:first-child { text-align:left; }
+  .card thead th { border-bottom:1pt solid var(--line); font-size:6.3pt; color:#111; font-weight:700; }
+  .card .turnhead { border-left:0.8pt solid var(--line); }
+  .card tbody tr:last-child td { border-bottom:0; }
+  .card .cfoot { font-size:5.6pt; color:var(--muted); border-top:0.5pt solid #bbb; padding-top:1px; margin-top:1px; }
+
+  @media print {
+    html,body { background:#fff; }
+    .controls,.proto-tag { display:none !important; }
+    main { padding:0; }
+    .page { box-shadow:none; margin:0; page-break-after:always; }
+    .page:last-child { page-break-after:auto; }
+    .card { border:0; }
+  }
+  @page { size: letter portrait; margin: 0; }
+</style>
+</head>
+<body>
+<div class="proto-tag">PROTOTYPE</div>
+<div class="controls">
+  <div class="row">
+    <label>Unit <select id="unit"><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
+    <label>Fill <input id="fill" type="number" style="width:70px" step="1"/></label>
+    <button onclick="window.print()">Print</button>
+  </div>
+  <div class="row"><strong style="font-size:12px">Cylinder sets (multi-select → one card each)</strong></div>
+  <div class="checks" id="checks"></div>
+  <div style="font-size:11px;color:#555">Avery 5388 · 5"×3" cards · 3 per US Letter sheet · print at 100% (Actual size / no fit-to-page), card setting, feed one sheet at a time.</div>
+</div>
+<main id="root"></main>
+<script>
+const CYLS = {
+  metric: [
+    { id:'11',  label:'11 L',        wc:11, fill:200 },
+    { id:'d12', label:'D12 (24 L)',  wc:24, fill:200 },
+    { id:'12',  label:'12 L',        wc:12, fill:200 },
+    { id:'d15', label:'D15 (30 L)',  wc:30, fill:200 },
+    { id:'15',  label:'15 L',        wc:15, fill:200 },
+    { id:'d18', label:'D18 (36 L)',  wc:36, fill:200 },
+    { id:'al80',label:'AL80 (11 L)', wc:11.1,fill:200 },
+    { id:'d80', label:'D80 (22 L)',  wc:22.2,fill:200 },
+    { id:'hp100',label:'HP100 (13 L)',wc:12.9,fill:200 },
+    { id:'dhp100',label:'DHP100 (26 L)',wc:25.8,fill:200 },
+    { id:'lp104',label:'LP104 (15 L)',wc:14.6,fill:200 },
+    { id:'dlp104',label:'DLP104 (29 L)',wc:29.2,fill:200 }
+  ],
+  imperial: [
+    { id:'al80',  label:'AL80',  tf:2.5, fill:3000 },
+    { id:'d80',   label:'D80',   tf:5,   fill:3000 },
+    { id:'hp100', label:'HP100', tf:3,   fill:3442 },
+    { id:'dhp100',label:'DHP100',tf:6,   fill:3442 },
+    { id:'lp85',  label:'LP85',  tf:3,   fill:2640 },
+    { id:'dlp85', label:'DLP85', tf:6,   fill:2640 },
+    { id:'lp104', label:'LP104', tf:4,   fill:2640 },
+    { id:'dlp104',label:'DLP104',tf:8,   fill:2640 },
+    { id:'al100', label:'AL100', tf:3,   fill:3300 },
+    { id:'dal100',label:'DAL100',tf:6,   fill:3300 }
+  ]
+};
+const state = { unit:'metric', fill:'', selected: new Set(['d12','d80']) };
+
+function planningRow(depth, unit, cyl, fill) {
+  const roundTurn = unit === 'metric' ? (v => Math.ceil(v/10)*10) : (v => Math.ceil(v/100)*100);
+  let mg, usable, cons5, maxTime;
+  if (unit === 'metric') {
+    const ATA = depth/10 + 1;
+    const A = (ATA + 1)/2;
+    const T = depth/3 + 1;
+    const vol = 40 * A * T;
+    mg = Math.max(40, Math.ceil((vol/cyl.wc)/10)*10);
+    usable = Math.max(0, fill - mg);
+    const raw5 = 20 * ATA * 5 / cyl.wc;
+    cons5 = Math.ceil(raw5);
+    maxTime = usable <= 0 ? 0 : Math.floor(usable / (raw5 / 5));
+  } else {
+    const ATA = depth/33 + 1;
+    const A = (ATA + 1)/2;
+    const T = depth/10 + 1;
+    const vol = 1.5 * A * T;
+    mg = Math.max(500, Math.ceil((vol/cyl.tf*100)/100)*100);
+    usable = Math.max(0, fill - mg);
+    const raw5 = 0.75 * ATA * 5 / cyl.tf * 100;
+    cons5 = Math.round(raw5/50)*50;
+    maxTime = usable <= 0 ? 0 : Math.floor(usable / (raw5 / 5));
+  }
+  const turn = f => usable <= 0 ? '—' : String(roundTurn(fill - usable*f));
+  return { depth, mg, usable, cons5, maxTime, all: turn(1), half: turn(0.5), third: turn(1/3) };
+}
+
+function renderCard(cyl) {
+  const unit = state.unit;
+  const fill = (state.fill === '' || isNaN(state.fill)) ? cyl.fill : Number(state.fill);
+  const depths = unit === 'metric' ? Array.from({length:13},(_,i)=>(i+1)*3) : Array.from({length:13},(_,i)=>(i+1)*10);
+  const rows = depths.map(d => planningRow(d, unit, cyl, fill));
+  const u = unit === 'metric' ? 'bar' : 'psi';
+  const dLabel = unit === 'metric' ? 'm' : 'ft';
+  return `<div class="cardslot"><div class="card">
+    <div class="chead">
+      <div class="cname">${cyl.label} · fill ${fill} ${u}</div>
+      <div class="cmeta">${unit === 'metric' ? 'Metric' : 'Imperial'} · SCR ${unit==='metric'?'20 L/min':'0.75 ft³/min'} · MG 2 divers · floor ${unit==='metric'?'40 bar':'500 psi'}</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Max depth</th><th>Minimum gas (${u})</th><th>Usable gas (${u})</th>
+          <th>Consumption (${u}/5 min)</th><th>Max gas time (min)</th>
+          <th class="turnhead">Turn · all</th><th>Turn · ½</th><th>Turn · ⅓</th>
+        </tr>
+      </thead>
+      <tbody>${rows.map(r => `<tr><td>${r.depth} ${dLabel}</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td>
+        <td class="turnhead">${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
+    </table>
+    <div class="cfoot">Turn pressures: ${unit==='metric'?'rounded up to next 10 bar':'rounded up to next 100 psi'} · consumption ${unit==='metric'?'rounded up to whole bar':'rounded to nearest 50 psi'} · max gas time from exact consumption, floored · PROTOTYPE</div>
+  </div></div>`;
+}
+
+function render() {
+  const cylList = CYLS[state.unit];
+  // controls
+  const checks = document.getElementById('checks');
+  checks.innerHTML = cylList.map(c => `<label><input type="checkbox" value="${c.id}" ${state.selected.has(c.id)?'checked':''}/> ${c.label}</label>`).join('');
+  checks.querySelectorAll('input').forEach(inp => inp.onchange = () => {
+    if (inp.checked) state.selected.add(inp.value); else state.selected.delete(inp.value);
+    render();
+  });
+  document.getElementById('unit').value = state.unit;
+  const fillEl = document.getElementById('fill');
+  fillEl.placeholder = String(cylList[0].fill);
+  fillEl.value = state.fill;
+
+  const chosen = cylList.filter(c => state.selected.has(c.id));
+  const root = document.getElementById('root');
+  if (!chosen.length) { root.innerHTML = `<div style="text-align:center;color:#555">Select one or more cylinder sets above.</div>`; return; }
+  let html = '';
+  for (let i = 0; i < chosen.length; i += 3) {
+    const pageCards = chosen.slice(i, i+3).map(renderCard).join('');
+    html += `<div class="page">${pageCards}</div>`;
+  }
+  root.innerHTML = html;
+}
+document.getElementById('unit').onchange = e => { state.unit = e.target.value; state.fill = ''; state.selected = new Set([CYLS[state.unit][0].id]); render(); };
+document.getElementById('fill').oninput = e => { state.fill = e.target.value; render(); };
+render();
+</script>
+</body>
+</html>

@@ -15,3 +15,7 @@ Sample data is generated from the settled GUE rules (CAT Minimum Gas, usable-gas
 ## Variant D — chosen column set
 
 Variants include **D — Cylinder-set planning table** (the chosen column set): given a cylinder set and fill, rows of max depth in 3 m / 10 ft increments with columns Minimum gas, Usable gas, Consumption (per 5 min), Max gas time, and Turn pressures for All usable / ½ usable / ⅓ usable.
+
+## Notecards — the wetnotes print
+
+`prototype/gas-planning-notecards.html` is the refined wetnotes print: multi-select cylinder sets, **one full cylinder-set table per Avery 3×5" notecard** on Avery template 5388 (5"×3" cards, 3 per US Letter portrait sheet, 1" top/bottom margins, 1.75" left/right, print at 100%). No weight recommendation card.
