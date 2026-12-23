@@ -92,7 +92,7 @@ const PLANS = [
   { id:'p2', name:'Drift — 18 m',    cylId:'12',  max:18, rule:'All usable', note:'12 L · Metric · fill 200 bar' },
   { id:'p3', name:'Deep rec — 30 m', cylId:'15',  max:30, rule:'Half usable', note:'15 L · Metric · fill 200 bar' }
 ];
-const state = { variant:'1', planId:'p1', selected:new Set(['d12','12']), showPrint:false };
+const state = { variant:'4', planId:'p1', viewCyl:'d12', preview:false, selected:new Set(['d12','12']), showPrint:false };
 
 function row(depth, cyl) {
   const ATA = depth/10 + 1, A = (ATA + 1)/2, T = depth/3 + 1;
@@ -238,14 +238,64 @@ function render3() {
     </div></div>`;
 }
 
-const NAMES = { '1':'1 · Plan list + print sheet', '2':'2 · Table-first + inline checkboxes', '3':'3 · Card studio (live 3×5 preview)' };
-const ORDER = ['1','2','3'];
+const NAMES = { '1':'1 · Plan list + print sheet', '2':'2 · Table-first + inline checkboxes', '3':'3 · Card studio (live 3×5 preview)', '4':'4 · Blend: table-first + live notecard preview' };
+
+// ---------- Variant 4 — Blend: table-first default + toggleable live 3×5 notecard preview ----------
+function render4() {
+  const cyl = CYLS.find(c => c.id === state.viewCyl) || CYLS[0];
+  const rows = depths.map(d => row(d, cyl));
+  const list = CYLS.map(c => `<div class="checklist">
+      <label class="${state.selected.has(c.id)?'on':''}" style="margin-bottom:0;border:0;padding:5px 2px" onclick="toggleCyl('${c.id}')">
+        <input type="checkbox" ${state.selected.has(c.id)?'checked':''}/> <span style="flex:1">${c.label}</span>
+      </label>
+      <button class="btn ghost small" style="${c.id===state.viewCyl?'background:#e8f1ff;border-color:#9bbcf5':''}" onclick="viewCyl('${c.id}')">view</button>
+    </div>`).join('');
+  const tableBlock = `<div class="card"><h3>Planning table · ${cyl.label} · rated fill ${cyl.fill} bar</h3>
+      <table class="mini">
+        <thead><tr><th>Max depth</th><th>Minimum gas (bar)</th><th>Usable gas (bar)</th><th>Consumption (bar / 5 min)</th><th>Max gas time (min)</th><th>Turn · all usable</th><th>Turn · ½ usable</th><th>Turn · ⅓ usable</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+  const previewBlock = state.preview ? `<div class="card" style="display:flex;flex-direction:column;align-items:center">
+      <h3 style="align-self:stretch">Notecard preview · 5" × 3" (Avery 5388)</h3>
+      <div style="transform:scale(0.82);transform-origin:top center;height:236px">${notecard(cyl)}</div>
+      <div class="hint">One full cylinder-set table per card · 3 cards per US Letter sheet · print at 100%</div>
+    </div>` : '';
+  return `<div class="frame">${winbar(`<span>Print ${state.selected.size} card${state.selected.size===1?'':'s'}</span>`)}
+    <div class="shell">${sidebar()}
+      <div class="content">
+        <div class="toolbar">
+          <div><h2 style="margin:0">Gas plan</h2><div class="hint">Cylinder-set planning tables · wetnotes print = 3×5 notecards (Avery 5388)</div></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn ghost" onclick="togglePreview()">${state.preview ? 'Hide notecard preview' : 'Notecard preview'}</button>
+            <button class="btn">Print ${state.selected.size} card${state.selected.size===1?'':'s'} (${Math.ceil(state.selected.size/3)} sheet${Math.ceil(state.selected.size/3)===1?'':'s'})</button>
+          </div>
+        </div>
+        <div class="split">
+          <div class="listpane">
+            <div class="hint" style="margin-bottom:6px">Cylinder sets — check to print, view to show table</div>
+            ${list}
+            <div class="hint" style="margin-top:8px">${state.selected.size} checked → ${Math.ceil(state.selected.size/3)} Letter sheet${Math.ceil(state.selected.size/3)===1?'':'s'} · no saved gas plans</div>
+          </div>
+          <div class="detailpane">
+            <div class="pillrow" style="margin-bottom:8px"><span class="pill">${cyl.label}</span><span class="pill">Metric</span><span class="pill">Rated fill ${cyl.fill} bar</span><span class="pill">SCR 20 L/min</span><span class="pill">MG 2 divers</span></div>
+            <div style="${state.preview ? 'display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start' : ''}">
+              ${tableBlock}
+              ${previewBlock}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>`;
+}
+const ORDER = ['1','2','3','4'];
 const root = document.getElementById('root');
 function selectPlan(id) { state.planId = id; render(); }
 function togglePrint() { state.showPrint = !state.showPrint; render(); }
 function toggleCyl(id) { if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id); render(); }
+function viewCyl(id) { state.viewCyl = id; render(); }
+function togglePreview() { state.preview = !state.preview; render(); }
 function render() {
-  root.innerHTML = state.variant === '1' ? render1() : state.variant === '2' ? render2() : render3();
+  root.innerHTML = state.variant === '1' ? render1() : state.variant === '2' ? render2() : state.variant === '3' ? render3() : render4();
   document.getElementById('swlabel').textContent = NAMES[state.variant];
   try { history.replaceState(null, '', '?variant=' + state.variant); } catch(e) {}
 }
