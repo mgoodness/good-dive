@@ -11,3 +11,7 @@ Variants (structurally different navigation):
 - **C — Three-pane workspace**: icon rail + list column + detail column + contextual inspector (weight check, recommendation, plan inputs); iPhone collapses the rail and stacks list/detail (inspector as a sheet in the real app).
 
 All content is sample data; no persistence.
+
+## Outcome — Variant A chosen (sidebar / tabs), iPad mini supported
+
+Variant A is the chosen navigation/layout structure. iPad mini (744 pt portrait / 1133 pt landscape) is a supported target: on widths below ~900 pt the sidebar collapses to a 72 pt icon rail so content keeps its width; both orientations supported. iPhone uses the bottom tab bar; macOS keeps the full sidebar + toolbar.

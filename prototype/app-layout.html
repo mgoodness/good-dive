@@ -35,6 +35,7 @@
   .frame { background:#fff; overflow:hidden; box-shadow:0 6px 30px rgba(0,0,0,.22); }
   .frame.macos { width:1180px; height:740px; border-radius:10px; border:1px solid #b7bdc4; }
   .frame.ipad  { width:820px; height:1020px; border-radius:22px; border:10px solid #1b1d20; }
+  .frame.ipadmini { width:744px; height:1000px; border-radius:20px; border:10px solid #1b1d20; }
   .frame.iphone{ width:392px; height:800px; border-radius:34px; border:10px solid #1b1d20; }
   .winbar { height:34px; background:#dfe3e7; border-bottom:1px solid #c3c9d0; display:flex; align-items:center; gap:7px; padding:0 10px; }
   .winbar .dot { width:11px; height:11px; border-radius:50%; }
@@ -82,6 +83,10 @@
   .va.iphone .iphone-tabs button { background:none; border:0; font-size:11px; color:var(--muted); display:flex; flex-direction:column; gap:2px; align-items:center; }
   .va.iphone .iphone-tabs button.on { color:var(--accent); font-weight:700; }
   .va.ipad .side { width:240px; }
+  .va.ipadmini .side { width:72px; padding:10px 6px; }
+  .va.ipadmini .side .brand, .va.ipadmini .side .lbl { display:none; }
+  .va.ipadmini .navitem { justify-content:center; padding:10px 6px; }
+  .va.ipadmini .content { padding:16px 18px; }
 
   /* ---------- Variant B — hub / dashboard ---------- */
   .vb .hub { padding:20px 22px; height:100%; overflow:auto; }
@@ -152,6 +157,7 @@
     <button data-plat="macos">macOS</button>
     <button data-plat="iphone">iPhone</button>
     <button data-plat="ipad">iPad</button>
+    <button data-plat="ipadmini">iPad mini</button>
   </div>
   <span class="hint" id="screenhint">screen: dives</span>
 </div>
@@ -374,7 +380,7 @@ function renderA() {
     <div class="shell">
       <div class="side">
         <div class="brand">Good Dive</div>
-        ${nav.map(n => `<button class="navitem ${cur===n[0]?'on':''}" onclick="go('${n[0]}')"><span class="ico">${n[2]}</span>${n[1]}</button>`).join('')}
+        ${nav.map(n => `<button class="navitem ${cur===n[0]?'on':''}" title="${n[1]}" onclick="go('${n[0]}')"><span class="ico">${n[2]}</span><span class="lbl">${n[1]}</span></button>`).join('')}
       </div>
       <div class="content">${state.screen==='dive' ? `<button class="back" onclick="go('dives')">‹ Dive log</button>` : ''}${content}</div>
     </div>
