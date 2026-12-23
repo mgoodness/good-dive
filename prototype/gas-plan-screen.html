@@ -322,7 +322,14 @@ function render5() {
         <div class="pillrow" style="margin-bottom:8px"><span class="pill">${cyl.label}</span><span class="pill">Metric</span><span class="pill">Rated fill ${cyl.fill} bar</span><span class="pill">SCR 20 L/min</span><span class="pill">MG 2 divers</span></div>
         <div class="card"><h3>Planning table · ${cyl.label} · rated fill ${cyl.fill} bar</h3>
           <table class="mini">
-            <thead><t// ---------- Variant 6 — Drop-down picker (single-select) + notecard-layout table; print dialog has no preview ----------
+            <thead><tr><th>Max depth</th><th>Minimum gas (bar)</th><th>Usable gas (bar)</th><th>Consumption (bar / 5 min)</th><th>Max gas time (min)</th><th>Turn · all usable</th><th>Turn · ½ usable</th><th>Turn · ⅓ usable</th></tr></thead>
+            <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
+          </table></div>
+      </div>
+    </div>${modal}</div>`;
+}
+
+// ---------- Variant 6 — Drop-down picker (single-select) + notecard-layout table; print dialog has no preview ----------
 function render6() {
   const cyl = CYLS.find(c => c.id === state.viewCyl) || CYLS[0];
   const rows = depths.map(d => row(d, cyl));
@@ -367,138 +374,6 @@ function render6() {
     </div>${modal}</div>`;
 }
 
-> ${c.label}</label>`).join('')}</div>
-            <div class="hint" style="margin-top:8px">Preview shows ${first.label}.<br>Back saved plans live separately.</div>
-          </div>
-          <div class="detailpane">
-            <div class="previewwrap">${notecard(first)}</div>
-            <div class="hint" style="text-align:center">Actual size 5" × 3" · print at 100% (Actual size / no fit-to-page) · 3 cards per US Letter sheet</div>
-          </div>
-        </div>
-      </div>
-    </div></div>`;
-}
-
-const NAMES = { '1':'1 · Plan list + print sheet', '2':'2 · Table-first + inline checkboxes', '3':'3 · Card studio (live 3×5 preview)', '4':'4 · Gas plan first + secondary print sheet', '5':'5 · Pills picker + pills multi-select (compare to 4)', '6':'6 · Drop-down picker + print sheet checklist' };
-
-// ---------- Variant 4 — Gas plan first: cylinder-set selector + table; printing is a secondary sheet ----------
-function render4() {
-  const cyl = CYLS.find(c => c.id === state.viewCyl) || CYLS[0];
-  const rows = depths.map(d => row(d, cyl));
-  const list = CYLS.map(c => `<div class="prow ${c.id===state.viewCyl?'on':''}" onclick="viewCyl('${c.id}')" style="margin-bottom:5px">
-      <div class="t">${c.label}</div><div class="m">rated fill ${c.fill} bar</div>
-    </div>`).join('');
-  const modal = state.showPrint ? `<div class="sheetmodal">
-    <div class="sheetbox" style="width:520px">
-      <div class="toolbar"><h2 style="margin:0;font-size:16px">Print notecards</h2><button class="btn ghost small" onclick="togglePrint()">Cancel</button></div>
-      <div class="hint" style="margin-bottom:8px">Avery 5388 · 5"×3" cards · one full cylinder-set table per card · 3 per Letter sheet · 100% scale</div>
-      <div style="display:grid;grid-template-columns:1fr 1.05fr;gap:14px;align-items:start">
-        <div class="checklist">${CYLS.map(c => `<label class="${state.selected.has(c.id)?'on':''}" onclick="toggleCyl('${c.id}')"><input type="checkbox" ${state.selected.has(c.id)?'checked':''}/> ${c.label}<span class="hint" style="margin-left:auto">${c.fill} bar</span></label>`).join('')}
-          <div class="hint" style="margin-top:8px">${state.selected.size} card${state.selected.size===1?'':'s'} → ${Math.ceil(state.selected.size/3)} Letter sheet${Math.ceil(state.selected.size/3)===1?'':'s'}</div>
-        </div>
-        <div style="text-align:center">
-          <div style="transform:scale(0.56);transform-origin:top left;width:5in;height:3in;margin-bottom:-118px">${notecard(cyl)}</div>
-          <div class="hint" style="text-align:left;margin-top:16px">Preview: ${cyl.label} (the set you are viewing)</div>
-        </div>
-      </div>
-      <div style="display:flex; gap:8px; justify-content:flex-end;margin-top:10px"><button class="btn ghost" onclick="togglePrint()">Cancel</button><button class="btn">Print ${state.selected.size} notecard${state.selected.size===1?'':'s'}</button></div>
-    </div></div>` : '';
-  return `<div class="frame" style="position:relative">${winbar(`<span>Print notecards…</span>`)}
-    <div class="shell">${sidebar()}
-      <div class="content">
-        <div class="toolbar">
-          <div><h2 style="margin:0">Gas plan</h2><div class="hint">Pick a cylinder set to view its gas plan</div></div>
-          <button class="btn ghost" onclick="togglePrint()">Print notecards…</button>
-        </div>
-        <div class="split">
-          <div class="listpane">
-            <div class="hint" style="margin-bottom:6px">Cylinder sets</div>
-            ${list}
-          </div>
-          <div class="detailpane">
-            <div class="pillrow" style="margin-bottom:8px"><span class="pill">${cyl.label}</span><span class="pill">Metric</span><span class="pill">Rated fill ${cyl.fill} bar</span><span class="pill">SCR 20 L/min</span><span class="pill">MG 2 divers</span></div>
-            <div class="card"><h3>Planning table · ${cyl.label} · rated fill ${cyl.fill} bar</h3>
-              <table class="mini">
-                <thead><tr><th>Max depth</th><th>Minimum gas (bar)</th><th>Usable gas (bar)</th><th>Consumption (bar / 5 min)</th><th>Max gas time (min)</th><th>Turn · all usable</th><th>Turn · ½ usable</th><th>Turn · ⅓ usable</th></tr></thead>
-                <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
-              </table></div>
-          </div>
-        </div>
-      </div>
-    </div>${modal}</div>`;
-}
-
-// ---------- Variant 5 — Pills picker + pills multi-select (comparison to variant 4's list/checkboxes) ----------
-function render5() {
-  const cyl = CYLS.find(c => c.id === state.viewCyl) || CYLS[0];
-  const rows = depths.map(d => row(d, cyl));
-  const modal = state.showPrint ? `<div class="sheetmodal">
-    <div class="sheetbox" style="width:520px">
-      <div class="toolbar"><h2 style="margin:0;font-size:16px">Print notecards</h2><button class="btn ghost small" onclick="togglePrint()">Cancel</button></div>
-      <div class="hint" style="margin-bottom:8px">Tap pills to multi-select cylinder sets · Avery 5388 · 3 per Letter sheet</div>
-      <div style="margin-bottom:8px">${CYLS.map(c => `<button class="pillbtn ${state.selected.has(c.id)?'on':''}" onclick="toggleCyl('${c.id}')">${c.label}</button>`).join('')}</div>
-      <div class="hint" style="margin-bottom:8px">${state.selected.size} card${state.selected.size===1?'':'s'} → ${Math.ceil(state.selected.size/3)} Letter sheet${Math.ceil(state.selected.size/3)===1?'':'s'}</div>
-      <div style="display:flex; gap:8px; justify-content:flex-end"><button class="btn ghost" onclick="togglePrint()">Cancel</button><button class="btn">Print ${state.selected.size} notecard${state.selected.size===1?'':'s'}</button></div>
-    </div></div>` : '';
-  return `<div class="frame" style="position:relative">${winbar(`<span>Print notecards…</span>`)}
-    <div class="shell">${sidebar()}
-      <div class="content">
-        <div class="toolbar">
-          <div><h2 style="margin:0">Gas plan</h2><div class="hint">Pick a cylinder set to view its gas plan</div></div>
-          <button class="btn ghost" onclick="togglePrint()">Print notecards…</button>
-        </div>
-        <div style="margin-bottom:10px">${CYLS.map(c => `<button class="pillbtn ${c.id===state.viewCyl?'on':''}" onclick="viewCyl('${c.id}')">${c.label}</button>`).join('')}</div>
-        <div class="pillrow" style="margin-bottom:8px"><span class="pill">${cyl.label}</span><span class="pill">Metric</span><span class="pill">Rated fill ${cyl.fill} bar</span><span class="pill">SCR 20 L/min</span><span class="pill">MG 2 divers</span></div>
-        <div class="card"><h3>Planning table · ${cyl.label} · rated fill ${cyl.fill} bar</h3>
-          <table class="mini">
-            <thead><tr><th>Max depth</th><th>Minimum gas (bar)</th><th>Usable gas (bar)</th><th>Consumption (bar / 5 min)</th><th>Max gas time (min)</th><th>Turn · all usable</th><th>Turn · ½ usable</th><th>Turn · ⅓ usable</th></tr></thead>
-            <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
-          </table></div>
-      </div>
-    </div>${modal}</div>`;
-}
-
-// ---------- Variant 6 — Drop-down picker (single-select) + print sheet checklist ----------
-function render6() {
-  const cyl = CYLS.find(c => c.id === state.viewCyl) || CYLS[0];
-  const rows = depths.map(d => row(d, cyl));
-  const opts = CYLS.map(c => `<option value="${c.id}" ${c.id===state.viewCyl?'selected':''}>${c.label} · ${c.fill} bar</option>`).join('');
-  const modal = state.showPrint ? `<div class="sheetmodal">
-    <div class="sheetbox" style="width:520px">
-      <div class="toolbar"><h2 style="margin:0;font-size:16px">Print notecards</h2><button class="btn ghost small" onclick="togglePrint()">Cancel</button></div>
-      <div class="hint" style="margin-bottom:8px">Avery 5388 · 5"×3" cards · one full cylinder-set table per card · 3 per Letter sheet</div>
-      <div style="display:grid;grid-template-columns:1fr 1.05fr;gap:14px;align-items:start">
-        <div class="checklist">${CYLS.map(c => `<label class="${state.selected.has(c.id)?'on':''}" onclick="toggleCyl('${c.id}')"><input type="checkbox" ${state.selected.has(c.id)?'checked':''}/> ${c.label}<span class="hint" style="margin-left:auto">${c.fill} bar</span></label>`).join('')}
-          <div class="hint" style="margin-top:8px">${state.selected.size} card${state.selected.size===1?'':'s'} → ${Math.ceil(state.selected.size/3)} Letter sheet${Math.ceil(state.selected.size/3)===1?'':'s'}</div>
-        </div>
-        <div style="text-align:center">
-          <div style="transform:scale(0.56);transform-origin:top left;width:5in;height:3in;margin-bottom:-118px">${notecard(cyl)}</div>
-          <div class="hint" style="text-align:left;margin-top:16px">Preview: ${cyl.label}</div>
-        </div>
-      </div>
-      <div style="display:flex; gap:8px; justify-content:flex-end;margin-top:10px"><button class="btn ghost" onclick="togglePrint()">Cancel</button><button class="btn">Print ${state.selected.size} notecard${state.selected.size===1?'':'s'}</button></div>
-    </div></div>` : '';
-  return `<div class="frame" style="position:relative">${winbar(`<span>Print notecards…</span>`)}
-    <div class="shell">${sidebar()}
-      <div class="content">
-        <div class="toolbar">
-          <div><h2 style="margin:0">Gas plan</h2><div class="hint">Pick a cylinder set to view its gas plan</div></div>
-          <button class="btn ghost" onclick="togglePrint()">Print notecards…</button>
-        </div>
-        <div class="pickrow">
-          <label for="cylpick">Cylinder set</label>
-          <select id="cylpick" class="pickersel" onchange="viewCyl(this.value)">${opts}</select>
-          <span class="hint">rated fill ${cyl.fill} bar · Metric</span>
-        </div>
-        <div class="pillrow" style="margin-bottom:8px"><span class="pill">${cyl.label}</span><span class="pill">Metric</span><span class="pill">Rated fill ${cyl.fill} bar</span><span class="pill">SCR 20 L/min</span><span class="pill">MG 2 divers</span></div>
-        <div class="card"><h3>Planning table · ${cyl.label} · rated fill ${cyl.fill} bar</h3>
-          <table class="mini">
-            <thead><tr><th>Max depth</th><th>Minimum gas (bar)</th><th>Usable gas (bar)</th><th>Consumption (bar / 5 min)</th><th>Max gas time (min)</th><th>Turn · all usable</th><th>Turn · ½ usable</th><th>Turn · ⅓ usable</th></tr></thead>
-            <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
-          </table></div>
-      </div>
-    </div>${modal}</div>`;
-}
 const ORDER = ['1','2','3','4','5','6'];
 const root = document.getElementById('root');
 function selectPlan(id) { state.planId = id; render(); }
