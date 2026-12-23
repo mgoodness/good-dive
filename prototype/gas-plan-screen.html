@@ -39,6 +39,8 @@
   .toolbar { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; }
   .pillrow { display:flex; gap:6px; flex-wrap:wrap; }
   .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:var(--soft); border:1px solid var(--line); font-size:11px; }
+  .pillbtn { display:inline-block; padding:6px 12px; border-radius:999px; border:1px solid #bbb; background:#fff; font-size:12.5px; margin:0 6px 6px 0; cursor:pointer; }
+  .pillbtn.on { background:var(--ink); color:#fff; border-color:var(--ink); font-weight:600; }
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
   .hint { font-size:12px; color:var(--muted); }
   .split { display:flex; gap:14px; flex:1; min-height:0; }
@@ -238,7 +240,7 @@ function render3() {
     </div></div>`;
 }
 
-const NAMES = { '1':'1 · Plan list + print sheet', '2':'2 · Table-first + inline checkboxes', '3':'3 · Card studio (live 3×5 preview)', '4':'4 · Gas plan first + secondary print sheet' };
+const NAMES = { '1':'1 · Plan list + print sheet', '2':'2 · Table-first + inline checkboxes', '3':'3 · Card studio (live 3×5 preview)', '4':'4 · Gas plan first + secondary print sheet', '5':'5 · Pills picker + pills multi-select (compare to 4)' };
 
 // ---------- Variant 4 — Gas plan first: cylinder-set selector + table; printing is a secondary sheet ----------
 function render4() {
@@ -286,7 +288,37 @@ function render4() {
       </div>
     </div>${modal}</div>`;
 }
-const ORDER = ['1','2','3','4'];
+
+// ---------- Variant 5 — Pills picker + pills multi-select (comparison to variant 4's list/checkboxes) ----------
+function render5() {
+  const cyl = CYLS.find(c => c.id === state.viewCyl) || CYLS[0];
+  const rows = depths.map(d => row(d, cyl));
+  const modal = state.showPrint ? `<div class="sheetmodal">
+    <div class="sheetbox" style="width:520px">
+      <div class="toolbar"><h2 style="margin:0;font-size:16px">Print notecards</h2><button class="btn ghost small" onclick="togglePrint()">Cancel</button></div>
+      <div class="hint" style="margin-bottom:8px">Tap pills to multi-select cylinder sets · Avery 5388 · 3 per Letter sheet</div>
+      <div style="margin-bottom:8px">${CYLS.map(c => `<button class="pillbtn ${state.selected.has(c.id)?'on':''}" onclick="toggleCyl('${c.id}')">${c.label}</button>`).join('')}</div>
+      <div class="hint" style="margin-bottom:8px">${state.selected.size} card${state.selected.size===1?'':'s'} → ${Math.ceil(state.selected.size/3)} Letter sheet${Math.ceil(state.selected.size/3)===1?'':'s'}</div>
+      <div style="display:flex; gap:8px; justify-content:flex-end"><button class="btn ghost" onclick="togglePrint()">Cancel</button><button class="btn">Print ${state.selected.size} notecard${state.selected.size===1?'':'s'}</button></div>
+    </div></div>` : '';
+  return `<div class="frame" style="position:relative">${winbar(`<span>Print notecards…</span>`)}
+    <div class="shell">${sidebar()}
+      <div class="content">
+        <div class="toolbar">
+          <div><h2 style="margin:0">Gas plan</h2><div class="hint">Pick a cylinder set to view its gas plan</div></div>
+          <button class="btn ghost" onclick="togglePrint()">Print notecards…</button>
+        </div>
+        <div style="margin-bottom:10px">${CYLS.map(c => `<button class="pillbtn ${c.id===state.viewCyl?'on':''}" onclick="viewCyl('${c.id}')">${c.label}</button>`).join('')}</div>
+        <div class="pillrow" style="margin-bottom:8px"><span class="pill">${cyl.label}</span><span class="pill">Metric</span><span class="pill">Rated fill ${cyl.fill} bar</span><span class="pill">SCR 20 L/min</span><span class="pill">MG 2 divers</span></div>
+        <div class="card"><h3>Planning table · ${cyl.label} · rated fill ${cyl.fill} bar</h3>
+          <table class="mini">
+            <thead><tr><th>Max depth</th><th>Minimum gas (bar)</th><th>Usable gas (bar)</th><th>Consumption (bar / 5 min)</th><th>Max gas time (min)</th><th>Turn · all usable</th><th>Turn · ½ usable</th><th>Turn · ⅓ usable</th></tr></thead>
+            <tbody>${rows.map(r => `<tr><td>${r.depth} m</td><td>${r.mg}</td><td>${r.usable}</td><td>${r.cons5}</td><td>${r.maxTime}</td><td>${r.all}</td><td>${r.half}</td><td>${r.third}</td></tr>`).join('')}</tbody>
+          </table></div>
+      </div>
+    </div>${modal}</div>`;
+}
+const ORDER = ['1','2','3','4','5'];
 const root = document.getElementById('root');
 function selectPlan(id) { state.planId = id; render(); }
 function togglePrint() { state.showPrint = !state.showPrint; render(); }
@@ -294,7 +326,7 @@ function toggleCyl(id) { if (state.selected.has(id)) state.selected.delete(id); 
 function viewCyl(id) { state.viewCyl = id; render(); }
 function togglePreview() { state.preview = !state.preview; render(); }
 function render() {
-  root.innerHTML = state.variant === '1' ? render1() : state.variant === '2' ? render2() : state.variant === '3' ? render3() : render4();
+  root.innerHTML = state.variant === '1' ? render1() : state.variant === '2' ? render2() : state.variant === '3' ? render3() : state.variant === '4' ? render4() : render5();
   document.getElementById('swlabel').textContent = NAMES[state.variant];
   try { history.replaceState(null, '', '?variant=' + state.variant); } catch(e) {}
 }
