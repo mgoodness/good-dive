@@ -1,0 +1,102 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+@testable import GoodDiveUI
+
+@Suite("Equipment configuration form")
+@MainActor
+struct EquipmentConfigurationFormTests {
+    @Test("Builds and saves a full configuration with cylinder set, suit, rig and accessories")
+    func savesFullConfiguration() async throws {
+        let store = InMemoryGoodDiveStore()
+        let form = EquipmentConfigurationFormModel()
+        form.name = "D12 · Drysuit · Steel plate"
+        form.includesCylinderSet = true
+        form.cylinderName = "12 L"
+        form.cylinderCount = .doubles
+        form.waterCapacityText = "12"
+        form.ratedPressureText = "200"
+        form.valveConnection = .din
+        form.hasIsolationManifold = true
+        form.includesExposureSuit = true
+        form.suitKind = .drysuit
+        form.undergarmentName = "Thermal"
+        form.undergarmentThicknessText = "400"
+        form.includesRig = true
+        form.rigName = "Halcyon DIR"
+        form.backplateMaterial = .stainlessSteel
+        form.wingName = "Eclipse 30"
+        form.harnessName = "DIR harness"
+        form.addAccessory(name: "Halcyon Explorer 9", category: .canisterLight)
+        form.addAccessory(name: "Nauticam", category: .camera)
+
+        #expect(form.validationIssues.isEmpty)
+        let saved = try await form.save(using: store)
+
+        #expect(saved.name == "D12 · Drysuit · Steel plate")
+        let cylinderSet = try #require(saved.cylinderSet)
+        #expect(cylinderSet.cylinder.name == "12 L")
+        #expect(cylinderSet.cylinder.waterCapacity.millilitres == 12_000)
+        #expect(cylinderSet.cylinder.ratedPressure.millibars == 200_000)
+        #expect(cylinderSet.count == .doubles)
+        #expect(cylinderSet.valveConfiguration == ValveConfiguration(
+            connection: .din,
+            hasIsolationManifold: true
+        ))
+
+        let suit = try #require(saved.exposureSuit)
+        #expect(suit.kind == .drysuit)
+        #expect(suit.thicknessMillimetres == nil)
+        #expect(suit.undergarment == Undergarment(name: "Thermal", thicknessMillimetres: 400))
+
+        let rig = try #require(saved.rig)
+        #expect(rig.name == "Halcyon DIR")
+        #expect(rig.backplateMaterial == .stainlessSteel)
+        #expect(rig.wing == "Eclipse 30")
+        #expect(rig.harness == "DIR harness")
+
+        #expect(saved.accessories.map(\.name) == ["Halcyon Explorer 9", "Nauticam"])
+        #expect(saved.accessories.map(\.category) == [.canisterLight, .camera])
+        #expect(try await store.equipmentConfiguration(id: saved.id) == saved)
+    }
+
+    @Test("Requires a name and valid cylinder / wetsuit values")
+    func validationIssues() {
+        let form = EquipmentConfigurationFormModel()
+        form.name = "   "
+        form.includesCylinderSet = true
+        form.cylinderName = ""
+        form.waterCapacityText = "abc"
+        form.ratedPressureText = "0"
+        form.includesExposureSuit = true
+        form.suitKind = .wetsuit
+        form.wetsuitThicknessText = ""
+
+        #expect(form.validationIssues.contains(.missingName))
+        #expect(form.validationIssues.contains(.missingCylinderName))
+        #expect(form.validationIssues.contains(.invalidCylinderCapacity))
+        #expect(form.validationIssues.contains(.invalidCylinderPressure))
+        #expect(form.validationIssues.contains(.missingWetsuitThickness))
+    }
+
+    @Test("Editing an existing configuration keeps its identity")
+    func editingPreservesIdentity() async throws {
+        let store = InMemoryGoodDiveStore()
+        let existing = EquipmentConfiguration(
+            id: UUID(),
+            createdAt: Date(timeIntervalSince1970: 1_000),
+            name: "Old name"
+        )
+        try await store.saveEquipmentConfiguration(existing)
+
+        let form = EquipmentConfigurationFormModel(configuration: existing)
+        form.name = "New name"
+        form.includesCylinderSet = false
+        let saved = try await form.save(using: store)
+
+        #expect(saved.id == existing.id)
+        #expect(saved.createdAt == existing.createdAt)
+        #expect(saved.name == "New name")
+        #expect(saved.cylinderSet == nil)
+    }
+}
