@@ -1,0 +1,152 @@
+# Good Dive
+
+A personal dive logbook and gas planning app for GUE-style recreational and Fundamentals diving with the Shearwater Peregrine TX.
+
+## Language
+
+### Dives and records
+
+**Dive**:
+A logged dive as the user sees it — derived from one **Source record**, merged from several, or manually entered.
+_Avoid_: Log, record
+
+**Source record**:
+The immutable computer-recorded dive as imported — raw samples and device fields — that derived dives reference.
+_Avoid_: Raw dive, imported dive (for the internal record)
+
+**In-water window**:
+The portion of a **Dive**'s samples deeper than the 0.75 m surface threshold, over which duration, average depth, temperature and SCR are computed.
+_Avoid_: Bottom time
+
+**Device duration**:
+The dive time in the dive computer's closing record, distinct from the computed in-water duration.
+
+**Dive split**:
+A derived operation that cuts one **Source record** at a surface interval into two **Dives**.
+
+**Dive merge**:
+A derived operation that joins two or more **Dives** into one, re-timing and concatenating their sample streams.
+
+### Metadata
+
+**Dive site**:
+A reusable named place where a dive happens: a name, optional location text, and optional coordinates.
+_Avoid_: Location (for the entity), spot
+
+**Teammate**:
+A reusable person who dives with the diver: a name plus optional notes; a **Dive** references zero or more.
+_Avoid_: Buddy, partner, team member
+
+**Label**:
+A flat, user-defined classification tag applied to **Dives** for filtering and querying.
+_Avoid_: Tag
+
+**Entry**:
+How a dive entered the water — Shore, Boat, or Other.
+_Avoid_: Platform, mode
+
+### Imported dives
+
+**Gas supply**:
+A breathing-gas source used on a dive — a single cylinder, a doubles set, or a stage — carrying its own **Cylinder set** and pressure series.
+_Avoid_: Tank, cylinder (when meaning the supply as a whole)
+
+**Transmitter**:
+A Shearwater Swift air-integration sender, identified by its six-digit serial and paired to a dive computer tank slot (T1–T4), that feeds one pressure series into a **Gas supply**.
+_Avoid_: Tank, sensor
+
+**Pressure gap**:
+A break in a tank's pressure series where a **Transmitter** sent no reading — AI off, out of range, or not paired — preserved with its reason and never interpolated.
+_Avoid_: Pressure dropout, missing pressure
+
+**Override**:
+A user-entered value that takes precedence over an imported or derived value while the original is preserved.
+_Avoid_: Edit, correction
+
+### Cylinders and gas
+
+**Cylinder**:
+A physical gas cylinder with a water capacity and a rated pressure.
+_Avoid_: Tank
+
+**Cylinder set**:
+A **Cylinder** and its count — a single or a doubles set — together with its valve/manifold configuration, as a unit of gas capacity and cylinder-assembly buoyancy/weight.
+_Avoid_: Twinset, doubles (as the type name)
+
+**Gas mix**:
+A breathing-gas composition given as O₂/He percentages, optionally carrying a named preset such as NX32.
+_Avoid_: Gas (when meaning composition)
+
+**Triox**:
+A GUE helium-based breathing gas with at least 21% O₂ and some helium — e.g. 30/30, 21/35.
+_Avoid_: Helitrox
+
+**GUE tank factor**:
+GUE's Imperial conversion of cylinder pressure to gas volume, in ft³ per 100 psi.
+_Avoid_: Factor
+
+### Consumption and planning
+
+**SCR**:
+Surface consumption rate — the volume of gas a diver consumes per minute at the surface.
+_Avoid_: SAC, RMV
+
+**Planning SCR**:
+The per-diver **SCR** a **Gas plan** is calculated with: a GUE default, an aggregate of recent dives, or an **Override**.
+
+**Minimum Gas**:
+The reserve required for two divers sharing gas to ascend from a dive's max depth to the next gas source.
+_Avoid_: Rock Bottom, MGR
+
+**Usable gas**:
+Starting fill minus **Minimum Gas**, of which all, half, or one third may be used according to the **Gas rule**.
+_Avoid_: Reserve
+
+**Gas rule**:
+The share of **Usable gas** a plan may consume — All usable, Half usable, or Thirds.
+_Avoid_: Reserve rule
+
+**Average depth**:
+The mean depth of a dive or plan segment over its exposure window.
+
+**Ascent average depth**:
+The **Minimum Gas** term `A` — the arithmetic mean of max depth and the next gas source in ATA, not a dive's **Average depth**.
+_Avoid_: Average depth (for this term)
+
+**Gas plan**:
+A pre-dive plan of segments, depths, times, **Planning SCR**, **Gas rule**, **Minimum Gas**, and turn pressures.
+_Avoid_: Dive plan
+
+### Weighting
+
+**Equipment configuration**:
+A named reusable set of gear components — **Cylinder set**, **Exposure suit**, **Rig**, and **Accessory** items — attached to dives and **Weight checks**.
+_Avoid_: Kit, setup, profile
+
+**Exposure suit**:
+A wetsuit, specified by thickness, or a drysuit with its undergarment.
+_Avoid_: Suit
+
+**Rig**:
+The diver's backplate, BCD, wing, and harness configuration.
+_Avoid_: BCD (for the whole rig)
+
+**Accessory**:
+An optional buoyancy-affecting gear item such as a canister light or camera.
+_Avoid_: Gear
+
+**Water type**:
+The water density class in which a dive or **Weight check** takes place — Fresh, EN13319, Salt, or Brackish.
+_Avoid_: Salinity (for this concept)
+
+**Weight check**:
+A logged observation of the weight carried in an **Equipment configuration** and **Water type**, its distribution and tank gas state, and the resulting buoyancy outcome: neutral, overweighted, or underweighted by an amount.
+_Avoid_: Weight log, weight test
+
+**Anchor check**:
+A neutral **Weight check** whose configuration and water type feed a **Weight recommendation**.
+_Avoid_: Baseline
+
+**Weight recommendation**:
+The suggested total weight for an **Equipment configuration** and **Water type**, derived from **Anchor checks** plus computed deltas for water type, gas state, and known component changes.
+_Avoid_: Chart, weight chart
