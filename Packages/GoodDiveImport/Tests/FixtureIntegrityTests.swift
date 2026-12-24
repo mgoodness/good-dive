@@ -1,16 +1,17 @@
 import Foundation
 import Testing
+import GoodDiveDomain
 @testable import GoodDiveImport
 
 @Suite("Fixture integrity")
 struct FixtureIntegrityTests {
     @Test func sha256HelperMatchesKnownVector() {
         #expect(
-            TestSHA256.digestHex(Data("abc".utf8))
+            SHA256.hexDigest(Data("abc".utf8))
                 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         )
         #expect(
-            TestSHA256.digestHex(Data())
+            SHA256.hexDigest(Data())
                 == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         )
     }
@@ -28,7 +29,7 @@ struct FixtureIntegrityTests {
         for fixture in fixtures {
             #expect(fixture.data.count == fixture.summary.bytes, "\(fixture.summary.file) size")
             #expect(
-                TestSHA256.digestHex(fixture.data) == fixture.summary.sha256,
+                SHA256.hexDigest(fixture.data) == fixture.summary.sha256,
                 "\(fixture.summary.file) sha256"
             )
             #expect(fixture.data.count % 32 == 0, "\(fixture.summary.file) record alignment")
@@ -81,7 +82,7 @@ struct FixtureIntegrityTests {
             #expect(!fixture.purpose.isEmpty)
             #expect(fixture.file.hasSuffix(fixture.kind == "compressed-block" ? ".bin" : ".pnf"))
             #expect(
-                TestSHA256.digestHex(loaded.data) == fixture.sha256,
+                SHA256.hexDigest(loaded.data) == fixture.sha256,
                 "\(fixture.id) sha256"
             )
             if fixture.expected.error == nil {
@@ -121,7 +122,7 @@ struct FixtureIntegrityTests {
         let summary = try FixtureLoader.loadObservedSummary()
         for (path, expectedHash) in zip(transcript.provenance.sourceDives, transcript.provenance.sourceSha256) {
             let sourceData = try Data(contentsOf: FixtureLoader.importRoot.appendingPathComponent(path))
-            #expect(TestSHA256.digestHex(sourceData) == expectedHash, "\(path) source sha256")
+            #expect(SHA256.hexDigest(sourceData) == expectedHash, "\(path) source sha256")
             let summaryFile = path.replacingOccurrences(of: "observed/peregrine-tx/", with: "")
             #expect(summary.dives.first { $0.file == summaryFile }?.sha256 == expectedHash)
         }
@@ -135,7 +136,7 @@ struct FixtureIntegrityTests {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let parts = sidecar.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
         #expect(parts.count == 2)
-        #expect(parts.first == TestSHA256.digestHex(data))
+        #expect(parts.first == SHA256.hexDigest(data))
         #expect(parts.last == "manifest-two-dives.json")
     }
 

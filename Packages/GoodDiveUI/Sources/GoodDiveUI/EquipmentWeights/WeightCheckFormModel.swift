@@ -21,6 +21,7 @@ public enum WeightCheckFormIssue: Hashable, Sendable {
     case missingOutcomeAmount
     case invalidOutcomeAmount
     case invalidStopDepth
+    case invalidReserveGas
     case linkedDiveAlreadyHasWeightCheck(diveID: UUID)
 
     public var message: String {
@@ -41,6 +42,8 @@ public enum WeightCheckFormIssue: Hashable, Sendable {
             return "Enter a positive outcome amount."
         case .invalidStopDepth:
             return "Enter a positive stop depth."
+        case .invalidReserveGas:
+            return "Enter a positive reserve gas pressure."
         case .linkedDiveAlreadyHasWeightCheck:
             return "That dive already has a weight check; a dive links at most one."
         }
@@ -126,6 +129,7 @@ public final class WeightCheckFormModel {
     public var outcomeChoice: WeightCheckOutcomeChoice = .neutral
     public var outcomeAmountText: String = ""
     public var stopDepthText: String = ""
+    public var reserveGasText: String = ""
     public var notes: String = ""
     public var linkedDiveID: UUID?
     public var dateTime: Date
@@ -191,11 +195,16 @@ public final class WeightCheckFormModel {
             )
         }
         switch check.outcome {
-        case let .neutral(stopDepth, _):
+        case let .neutral(stopDepth, reserveGas):
             outcomeChoice = .neutral
             if let stopDepth {
                 stopDepthText = Self.format(
                     UnitConversion.value(of: stopDepth, in: unitSystem.depthUnit)
+                )
+            }
+            if let reserveGas {
+                reserveGasText = Self.format(
+                    UnitConversion.value(of: reserveGas, in: unitSystem.pressureUnit)
                 )
             }
         case let .overweighted(amount):
@@ -209,7 +218,7 @@ public final class WeightCheckFormModel {
     }
 
     public var massUnitSymbol: String {
-        unitSystem == .metric ? "kg" : "lb"
+        unitSystem.massUnit.symbol
     }
 
     /// Parsed total weight for UI feedback (nil when invalid).
@@ -223,11 +232,11 @@ public final class WeightCheckFormModel {
     }
 
     public var pressureUnitSymbol: String {
-        unitSystem == .metric ? "bar" : "psi"
+        unitSystem.pressureUnit.symbol
     }
 
     public var depthUnitSymbol: String {
-        unitSystem == .metric ? "m" : "ft"
+        unitSystem.depthUnit.symbol
     }
 
     /// True when all four distribution buckets parse and sum to the total.
@@ -327,6 +336,9 @@ public final class WeightCheckFormModel {
         case .neutral:
             if !trimmedStopDepth.isEmpty && parsedStopDepth == nil {
                 issues.append(.invalidStopDepth)
+            }
+            if !trimmedReserveGas.isEmpty && parsedReserveGas == nil {
+                issues.append(.invalidReserveGas)
             }
         case .overweighted, .underweighted:
             let trimmedAmount = outcomeAmountText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -441,6 +453,15 @@ public final class WeightCheckFormModel {
         return UnitConversion.depth(decimal, in: unitSystem.depthUnit)
     }
 
+    private var trimmedReserveGas: String {
+        reserveGasText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var parsedReserveGas: Pressure? {
+        guard let decimal = parsedPositiveDecimal(reserveGasText) else { return nil }
+        return UnitConversion.pressure(decimal, in: unitSystem.pressureUnit)
+    }
+
     private var resolvedOutcome: WeightCheckOutcome? {
         switch outcomeChoice {
         case .neutral:
@@ -448,7 +469,11 @@ public final class WeightCheckFormModel {
             if !trimmedStopDepth.isEmpty && depth == nil {
                 return nil
             }
-            return .neutral(stopDepth: depth, reserveGas: nil)
+            let reserveGas: Pressure? = trimmedReserveGas.isEmpty ? nil : parsedReserveGas
+            if !trimmedReserveGas.isEmpty && reserveGas == nil {
+                return nil
+            }
+            return .neutral(stopDepth: depth, reserveGas: reserveGas)
         case .overweighted:
             guard let amount = parsedOutcomeAmount else { return nil }
             return .overweighted(amount: amount)

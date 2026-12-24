@@ -119,11 +119,11 @@ public final class EquipmentConfigurationFormModel {
     }
 
     public var volumeUnitSymbol: String {
-        unitSystem == .metric ? "L" : "ft³"
+        unitSystem.volumeUnit.symbol
     }
 
     public var pressureUnitSymbol: String {
-        unitSystem == .metric ? "bar" : "psi"
+        unitSystem.pressureUnit.symbol
     }
 
     /// Applies a published cylinder preset to the editable fields.

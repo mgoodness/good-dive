@@ -128,9 +128,9 @@ struct MetadataEntityTests {
         let display = try await service.displayName(for: stored!, dateFormatter: .utcTesting)
         #expect(display.value == "New site")
         #expect(display.source == .diveSite)
-        #expect(try await service.diveSite(id: site.id)?.name == "New site")
-        #expect(try await service.teammate(id: teammate.id)?.name == "New mate")
-        #expect(try await service.label(id: label.id)?.name == "New label")
+        #expect(try await store.diveSite(id: site.id)?.name == "New site")
+        #expect(try await store.teammate(id: teammate.id)?.name == "New mate")
+        #expect(try await store.label(id: label.id)?.name == "New label")
     }
 
     @Test("deleting a teammate unlinks it and deleting a label removes it from all dives")

@@ -85,7 +85,7 @@ public struct ArchiveRestorer: Sendable {
         let gasSupplies: [GasSupply]
         let transmitters: [Transmitter]
         let pressureGaps: [PressureGap]
-        let gasPlans: [GasPlan]
+        let derivations: [DiveDerivationRecord]
         let equipmentConfigurations: [EquipmentConfiguration]
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
@@ -105,7 +105,7 @@ public struct ArchiveRestorer: Sendable {
         let gasSupplies: [GasSupply]
         let transmitters: [Transmitter]
         let pressureGaps: [PressureGap]
-        let gasPlans: [GasPlan]
+        let derivations: [DiveDerivationRecord]
         let equipmentConfigurations: [EquipmentConfiguration]
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
@@ -145,7 +145,10 @@ public struct ArchiveRestorer: Sendable {
         let gasSupplies: [GasSupply] = try decodeTable(ArchiveLayout.gasSupplies, from: archive)
         let transmitters: [Transmitter] = try decodeTable(ArchiveLayout.transmitters, from: archive)
         let pressureGaps: [PressureGap] = try decodeTable(ArchiveLayout.pressureGaps, from: archive)
-        let gasPlanRows: [ArchiveGasPlan] = try decodeTable(ArchiveLayout.gasPlans, from: archive)
+        let derivations: [DiveDerivationRecord] = try decodeTable(
+            ArchiveLayout.diveDerivations,
+            from: archive
+        )
         let equipmentConfigurations: [EquipmentConfiguration] = try decodeTable(
             ArchiveLayout.equipmentConfigurations,
             from: archive
@@ -166,7 +169,7 @@ public struct ArchiveRestorer: Sendable {
             gasSupplies: gasSupplies,
             transmitters: transmitters,
             pressureGaps: pressureGaps,
-            gasPlans: gasPlanRows.map { $0.toGasPlan() },
+            derivations: derivations,
             equipmentConfigurations: equipmentConfigurations,
             weightChecks: weightChecks,
             diveSites: diveSites,
@@ -204,7 +207,7 @@ public struct ArchiveRestorer: Sendable {
             gasSupplies: try await store.allGasSupplies(),
             transmitters: try await store.allTransmitters(),
             pressureGaps: try await store.allPressureGaps(),
-            gasPlans: try await store.allGasPlans(),
+            derivations: try await store.allDiveDerivations(),
             equipmentConfigurations: try await store.allEquipmentConfigurations(),
             weightChecks: try await store.allWeightChecks(),
             diveSites: try await store.allDiveSites(),
@@ -242,9 +245,9 @@ public struct ArchiveRestorer: Sendable {
                 existing.pressureGaps.map(\.id),
                 present: Set(archived.pressureGaps.map(\.id))
             ),
-            gasPlanIDs: missingIDs(
-                existing.gasPlans.map(\.id),
-                present: Set(archived.gasPlans.map(\.id))
+            derivationIDs: missingIDs(
+                existing.derivations.map(\.id),
+                present: Set(archived.derivations.map(\.id))
             ),
             equipmentConfigurationIDs: missingIDs(
                 existing.equipmentConfigurations.map(\.id),
@@ -302,8 +305,8 @@ public struct ArchiveRestorer: Sendable {
         for id in plan.transmitterIDs {
             try await store.deleteTransmitter(id: id)
         }
-        for id in plan.gasPlanIDs {
-            try await store.deleteGasPlan(id: id)
+        for id in plan.derivationIDs {
+            try await store.deleteDiveDerivation(id: id)
         }
         for id in plan.weightCheckIDs {
             try await store.deleteWeightCheck(id: id)
@@ -362,8 +365,8 @@ public struct ArchiveRestorer: Sendable {
         for gap in archived.pressureGaps {
             try await store.savePressureGap(gap)
         }
-        for plan in archived.gasPlans {
-            try await store.saveGasPlan(plan)
+        for derivation in archived.derivations {
+            try await store.saveDiveDerivation(derivation)
         }
         for check in archived.weightChecks {
             try await store.saveWeightCheck(check)

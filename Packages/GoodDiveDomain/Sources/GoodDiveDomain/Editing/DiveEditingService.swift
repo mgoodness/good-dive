@@ -85,6 +85,31 @@ public enum DiveUndoKind: String, Hashable, Sendable, Codable {
     case merge
 }
 
+/// Durable record of one split or merge recipe (SPEC §2.1; ADR-0005).
+public struct DiveDerivationRecord: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public let kind: DiveUndoKind
+    public let splitRecord: DiveSplitRecord?
+    public let mergeRecord: DiveMergeRecord?
+    public let createdAt: Date
+
+    public init(splitRecord: DiveSplitRecord) {
+        self.id = splitRecord.secondHalfDiveID
+        self.kind = .split
+        self.splitRecord = splitRecord
+        self.mergeRecord = nil
+        self.createdAt = splitRecord.createdAt
+    }
+
+    public init(mergeRecord: DiveMergeRecord) {
+        self.id = mergeRecord.mergedDiveID
+        self.kind = .merge
+        self.splitRecord = nil
+        self.mergeRecord = mergeRecord
+        self.createdAt = mergeRecord.createdAt
+    }
+}
+
 /// Outcome of an Unmerge request.
 public enum DiveUnmergeOutcome: Hashable, Sendable {
     case unmerged(restoredDives: [Dive])
@@ -109,8 +134,6 @@ public actor DiveEditingService {
 
     private let store: any GoodDiveStore
     private let now: Clock
-    private var splitRecords: [DiveSplitRecord] = []
-    private var mergeRecords: [DiveMergeRecord] = []
 
     public init(
         store: any GoodDiveStore,
@@ -124,13 +147,16 @@ public actor DiveEditingService {
 
     /// Returns which undo operation (Unsplit or Unmerge) is recorded for
     /// `diveID`, or nil when no derived operation can be undone on it.
-    public func pendingUndo(for diveID: UUID) -> DiveUndoKind? {
-        if mergeRecords.contains(where: { $0.mergedDiveID == diveID }) {
+    public func pendingUndo(for diveID: UUID) async -> DiveUndoKind? {
+        let derivations = try? await loadDerivations()
+        if let merges = derivations?.merges,
+           merges.contains(where: { $0.mergedDiveID == diveID })
+        {
             return .merge
         }
-        if splitRecords.contains(where: {
-            $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID
-        }) {
+        if let splits = derivations?.splits,
+           splits.contains(where: { $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID })
+        {
             return .split
         }
         return nil
@@ -140,7 +166,14 @@ public actor DiveEditingService {
     /// re-timed/seam-inserted samples. Times are relative to `dive.startTime`.
     public func samples(for diveID: UUID) async throws -> [DiveSample] {
         let dive = try await store.dive(id: diveID)
-        return try await resolveSamples(for: diveID, dive: dive, visited: [])
+        let derivations = try await loadDerivations()
+        return try await resolveSamples(
+            for: diveID,
+            dive: dive,
+            visited: [],
+            splits: derivations.splits,
+            merges: derivations.merges
+        )
     }
 
     /// Eligible split candidates detected in the dive's current sample stream.
@@ -157,7 +190,14 @@ public actor DiveEditingService {
         threshold: Depth = InWaterWindow.defaultSurfaceThreshold
     ) async throws -> DerivedDiveSummary? {
         guard let dive = try await store.dive(id: diveID) else { return nil }
-        let stream = try await resolveSamples(for: diveID, dive: dive, visited: [])
+        let derivations = try await loadDerivations()
+        let stream = try await resolveSamples(
+            for: diveID,
+            dive: dive,
+            visited: [],
+            splits: derivations.splits,
+            merges: derivations.merges
+        )
         let resolvedSupplies: [GasSupply]
         if let supplies {
             resolvedSupplies = supplies
@@ -194,10 +234,17 @@ public actor DiveEditingService {
         calendar: Calendar = .current
     ) async throws -> [DiveSurfaceInterval] {
         let dives = try await store.dives()
+        let derivations = try await loadDerivations()
         var streams: [DiveSampleStream] = []
         streams.reserveCapacity(dives.count)
         for dive in dives {
-            let stream = try await resolveSamples(for: dive.id, dive: dive, visited: [])
+            let stream = try await resolveSamples(
+                for: dive.id,
+                dive: dive,
+                visited: [],
+                splits: derivations.splits,
+                merges: derivations.merges
+            )
             streams.append(DiveSampleStream(dive: dive, samples: stream))
         }
         return SurfaceIntervalCalculator.surfaceIntervals(for: streams, calendar: calendar)
@@ -214,7 +261,14 @@ public actor DiveEditingService {
         guard let dive = try await store.dive(id: diveID) else {
             throw DiveSplitError.diveNotFound(diveID)
         }
-        let stream = try await resolveSamples(for: diveID, dive: dive, visited: [])
+        let derivations = try await loadDerivations()
+        let stream = try await resolveSamples(
+            for: diveID,
+            dive: dive,
+            visited: [],
+            splits: derivations.splits,
+            merges: derivations.merges
+        )
         let timestamp = now()
         let plan = try DiveSplitter.split(
             dive: dive,
@@ -244,21 +298,20 @@ public actor DiveEditingService {
             )
         }
 
-        splitRecords.append(
-            DiveSplitRecord(
-                originalDiveID: plan.firstHalfDive.id,
-                secondHalfDiveID: plan.secondHalfDive.id,
-                splitPoint: candidate.splitPoint,
-                candidate: candidate,
-                metadataPlan: plan.metadataPlan,
-                originalDive: plan.firstHalfDive,
-                secondHalfDive: plan.secondHalfDive,
-                firstHalfRevision: plan.firstHalfDive.logbookRevision,
-                secondHalfRevision: plan.secondHalfDive.logbookRevision,
-                aliasSourceIdentities: identities,
-                createdAt: timestamp
-            )
+        let record = DiveSplitRecord(
+            originalDiveID: plan.firstHalfDive.id,
+            secondHalfDiveID: plan.secondHalfDive.id,
+            splitPoint: candidate.splitPoint,
+            candidate: candidate,
+            metadataPlan: plan.metadataPlan,
+            originalDive: plan.firstHalfDive,
+            secondHalfDive: plan.secondHalfDive,
+            firstHalfRevision: plan.firstHalfDive.logbookRevision,
+            secondHalfRevision: plan.secondHalfDive.logbookRevision,
+            aliasSourceIdentities: identities,
+            createdAt: timestamp
         )
+        try await store.saveDiveDerivation(DiveDerivationRecord(splitRecord: record))
         return plan
     }
 
@@ -268,12 +321,12 @@ public actor DiveEditingService {
         diveID: UUID,
         confirmDiscardEdits: Bool = false
     ) async throws -> DiveUnsplitOutcome {
-        guard let recordIndex = splitRecords.lastIndex(where: {
+        let derivations = try await loadDerivations()
+        guard let record = derivations.splits.last(where: {
             $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID
         }) else {
             throw DiveEditingError.operationNotFound(diveID)
         }
-        let record = splitRecords[recordIndex]
         guard let firstHalf = try await store.dive(id: record.originalDiveID),
               let secondHalf = try await store.dive(id: record.secondHalfDiveID)
         else {
@@ -302,7 +355,9 @@ public actor DiveEditingService {
         for identity in record.aliasSourceIdentities {
             try await store.deleteAlias(sourceIdentity: identity)
         }
-        splitRecords.remove(at: recordIndex)
+        try await store.deleteDiveDerivation(
+            id: DiveDerivationRecord(splitRecord: record).id
+        )
         return .unsplit(restored)
     }
 
@@ -318,12 +373,19 @@ public actor DiveEditingService {
             let duplicate = diveIDs.first { id in diveIDs.filter { $0 == id }.count > 1 }!
             throw DiveMergeError.duplicateDive(duplicate)
         }
+        let derivations = try await loadDerivations()
         var streams: [DiveSampleStream] = []
         for diveID in diveIDs {
             guard let dive = try await store.dive(id: diveID) else {
                 throw DiveMergeError.diveNotFound(diveID)
             }
-            let stream = try await resolveSamples(for: diveID, dive: dive, visited: [])
+            let stream = try await resolveSamples(
+                for: diveID,
+                dive: dive,
+                visited: [],
+                splits: derivations.splits,
+                merges: derivations.merges
+            )
             streams.append(DiveSampleStream(dive: dive, samples: stream))
         }
         let timestamp = now()
@@ -346,17 +408,16 @@ public actor DiveEditingService {
             try await store.saveAlias(alias)
         }
 
-        mergeRecords.append(
-            DiveMergeRecord(
-                mergedDiveID: plan.mergedDive.id,
-                orderedSourceDives: plan.orderedDives,
-                metadataPlan: plan.metadataPlan,
-                mergedRevision: plan.mergedDive.logbookRevision,
-                aliasSourceIdentities: plan.aliases.map(\.sourceIdentity),
-                removedSplitAliases: removedSplitAliases,
-                createdAt: timestamp
-            )
+        let record = DiveMergeRecord(
+            mergedDiveID: plan.mergedDive.id,
+            orderedSourceDives: plan.orderedDives,
+            metadataPlan: plan.metadataPlan,
+            mergedRevision: plan.mergedDive.logbookRevision,
+            aliasSourceIdentities: plan.aliases.map(\.sourceIdentity),
+            removedSplitAliases: removedSplitAliases,
+            createdAt: timestamp
         )
+        try await store.saveDiveDerivation(DiveDerivationRecord(mergeRecord: record))
         return plan
     }
 
@@ -366,12 +427,12 @@ public actor DiveEditingService {
         mergedDiveID: UUID,
         confirmDiscardEdits: Bool = false
     ) async throws -> DiveUnmergeOutcome {
-        guard let recordIndex = mergeRecords.lastIndex(where: {
+        let derivations = try await loadDerivations()
+        guard let record = derivations.merges.last(where: {
             $0.mergedDiveID == mergedDiveID
         }) else {
             throw DiveEditingError.operationNotFound(mergedDiveID)
         }
-        let record = mergeRecords[recordIndex]
         guard let current = try await store.dive(id: mergedDiveID) else {
             throw DiveEditingError.diveNotFound(mergedDiveID)
         }
@@ -401,16 +462,35 @@ public actor DiveEditingService {
         for alias in record.removedSplitAliases {
             try await store.saveAlias(alias)
         }
-        mergeRecords.remove(at: recordIndex)
+        try await store.deleteDiveDerivation(
+            id: DiveDerivationRecord(mergeRecord: record).id
+        )
         return .unmerged(restoredDives: restored)
     }
 
     // MARK: - Sample resolution
 
+    private func loadDerivations() async throws -> (
+        splits: [DiveSplitRecord], merges: [DiveMergeRecord]
+    ) {
+        let all = try await store.allDiveDerivations()
+        let splits = all.compactMap(\.splitRecord).sorted { lhs, rhs in
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+            return lhs.secondHalfDiveID.uuidString < rhs.secondHalfDiveID.uuidString
+        }
+        let merges = all.compactMap(\.mergeRecord).sorted { lhs, rhs in
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+            return lhs.mergedDiveID.uuidString < rhs.mergedDiveID.uuidString
+        }
+        return (splits, merges)
+    }
+
     private func resolveSamples(
         for diveID: UUID,
         dive: Dive?,
         visited: Set<UUID>,
+        splits: [DiveSplitRecord],
+        merges: [DiveMergeRecord],
         ignoringSplit: DiveSplitRecord? = nil,
         ignoringMerge: DiveMergeRecord? = nil
     ) async throws -> [DiveSample] {
@@ -420,7 +500,7 @@ public actor DiveEditingService {
         var nextVisited = visited
         nextVisited.insert(diveID)
 
-        if let mergeRecord = mergeRecords.last(where: {
+        if let mergeRecord = merges.last(where: {
             $0.mergedDiveID == diveID && $0 != ignoringMerge
         }) {
             var streams: [DiveSampleStream] = []
@@ -429,6 +509,8 @@ public actor DiveEditingService {
                     for: sourceDive.id,
                     dive: sourceDive,
                     visited: sourceDive.id == diveID ? visited : nextVisited,
+                    splits: splits,
+                    merges: merges,
                     ignoringMerge: mergeRecord
                 )
                 streams.append(DiveSampleStream(dive: sourceDive, samples: sourceSamples))
@@ -436,7 +518,7 @@ public actor DiveEditingService {
             return try DiveMerger.merge(streams, now: mergeRecord.createdAt).samples
         }
 
-        if let splitRecord = splitRecords.last(where: {
+        if let splitRecord = splits.last(where: {
             ($0.secondHalfDiveID == diveID || $0.originalDiveID == diveID)
                 && $0 != ignoringSplit
         }) {
@@ -445,6 +527,8 @@ public actor DiveEditingService {
                     for: splitRecord.originalDiveID,
                     dive: try await store.dive(id: splitRecord.originalDiveID),
                     visited: nextVisited,
+                    splits: splits,
+                    merges: merges,
                     ignoringSplit: splitRecord,
                     ignoringMerge: ignoringMerge
                 )
@@ -456,17 +540,19 @@ public actor DiveEditingService {
                         timeMilliseconds: sample.timeMilliseconds - first.timeMilliseconds,
                         depth: sample.depth,
                         temperature: sample.temperature,
-                        tankPressures: sample.tankPressures
+                        gasSupplyPressures: sample.gasSupplyPressures
                     )
                 }
             }
 
             let base: [DiveSample]
-            if let parentSplit = splitRecords.last(where: { $0.secondHalfDiveID == diveID }) {
+            if let parentSplit = splits.last(where: { $0.secondHalfDiveID == diveID }) {
                 let parent = try await resolveSamples(
                     for: parentSplit.originalDiveID,
                     dive: try await store.dive(id: parentSplit.originalDiveID),
                     visited: nextVisited,
+                    splits: splits,
+                    merges: merges,
                     ignoringSplit: parentSplit,
                     ignoringMerge: ignoringMerge
                 )
@@ -478,7 +564,7 @@ public actor DiveEditingService {
                         timeMilliseconds: sample.timeMilliseconds - shift,
                         depth: sample.depth,
                         temperature: sample.temperature,
-                        tankPressures: sample.tankPressures
+                        gasSupplyPressures: sample.gasSupplyPressures
                     )
                 }
             } else {
@@ -548,7 +634,7 @@ private extension Array where Element == DiveSample {
                 timeMilliseconds: sample.timeMilliseconds + offset,
                 depth: sample.depth,
                 temperature: sample.temperature,
-                tankPressures: sample.tankPressures
+                gasSupplyPressures: sample.gasSupplyPressures
             )
         }
     }

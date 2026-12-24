@@ -71,20 +71,52 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         try context.fetch(FetchDescriptor<T>())
     }
 
+    /// Generic idempotent upsert used by every entity save method.
+    @discardableResult
+    private func upsert<T: PersistentModel>(
+        _ type: T.Type,
+        in context: ModelContext,
+        matching predicate: (T) -> Bool,
+        update: (T) -> Void,
+        make: () -> T
+    ) throws -> T {
+        let existing = try fetchAll(type, in: context).filter(predicate)
+        if let first = existing.first {
+            for model in existing {
+                update(model)
+            }
+            return first
+        }
+        let model = make()
+        update(model)
+        context.insert(model)
+        return model
+    }
+
+    /// Generic delete-every-matching helper; deleting nothing is a no-op.
+    private func deleteAll<T: PersistentModel>(
+        _ type: T.Type,
+        in context: ModelContext,
+        matching predicate: (T) -> Bool
+    ) throws {
+        let models = try fetchAll(type, in: context).filter(predicate)
+        guard !models.isEmpty else { return }
+        for model in models {
+            context.delete(model)
+        }
+    }
+
     // MARK: - Dives
 
     public func saveDive(_ dive: Dive) async throws {
         let context = makeContext()
-        let existing = try fetchAll(DiveRecord.self, in: context).filter { $0.id == dive.id }
-        if existing.isEmpty {
-            let model = DiveRecord()
-            model.apply(dive)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(dive)
-            }
-        }
+        try upsert(
+            DiveRecord.self,
+            in: context,
+            matching: { $0.id == dive.id },
+            update: { $0.apply(dive) },
+            make: { DiveRecord() }
+        )
         try context.save()
     }
 
@@ -97,59 +129,15 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
     public func dives(matching query: DiveQuery) async throws -> [Dive] {
         let context = makeContext()
         let tombstonedIDs = Set(try fetchAll(DiveTombstoneEntity.self, in: context).map(\.absorbedDiveID))
-        let allDives = try fetchAll(DiveRecord.self, in: context).map { $0.toDomain() }
-        let labelFilter = Set(query.labelIDs)
-
-        let filtered = allDives.filter { dive in
-            if !query.includeTombstoned, tombstonedIDs.contains(dive.id) {
-                return false
-            }
-            if !labelFilter.isEmpty, labelFilter.isDisjoint(with: dive.labelIDs) {
-                return false
-            }
-            if let siteID = query.diveSiteID, dive.diveSiteID != siteID {
-                return false
-            }
-            if let teammateID = query.teammateID, !dive.teammateIDs.contains(teammateID) {
-                return false
-            }
-            if let startDate = query.startDate {
-                guard let startTime = dive.startTime, startTime >= startDate else {
-                    return false
-                }
-            }
-            if let endDate = query.endDate {
-                guard let startTime = dive.startTime, startTime <= endDate else {
-                    return false
-                }
-            }
-            return true
-        }
-
-        return filtered.sorted { lhs, rhs in
-            switch (lhs.startTime, rhs.startTime) {
-            case let (left?, right?):
-                if left != right {
-                    return left > right
-                }
-            case (nil, _?):
-                return false
-            case (_?, nil):
-                return true
-            case (nil, nil):
-                break
-            }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
+        return try fetchAll(DiveRecord.self, in: context)
+            .map { $0.toDomain() }
+            .filter { query.matches($0, isTombstoned: tombstonedIDs.contains($0.id)) }
+            .sorted(by: Dive.ordering)
     }
 
     public func deleteDive(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(DiveRecord.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(DiveRecord.self, in: context) { $0.id == id }
         try context.save()
     }
 
@@ -157,17 +145,13 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     @discardableResult
     private func upsertSourceRecord(_ record: SourceRecord, in context: ModelContext) throws -> SourceRecordEntity {
-        let existing = try fetchAll(SourceRecordEntity.self, in: context).filter { $0.id == record.id }
-        if let first = existing.first {
-            for model in existing {
-                model.apply(record)
-            }
-            return first
-        }
-        let model = SourceRecordEntity()
-        model.apply(record)
-        context.insert(model)
-        return model
+        try upsert(
+            SourceRecordEntity.self,
+            in: context,
+            matching: { $0.id == record.id },
+            update: { $0.apply(record) },
+            make: { SourceRecordEntity() }
+        )
     }
 
     private func replaceChunks(
@@ -363,35 +347,28 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     @discardableResult
     private func upsertGasSupply(_ supply: GasSupply, in context: ModelContext) throws -> GasSupplyEntity {
-        let existing = try fetchAll(GasSupplyEntity.self, in: context).filter { $0.id == supply.id }
-        if let first = existing.first {
-            for model in existing {
-                model.apply(supply)
-            }
-            return first
-        }
-        let model = GasSupplyEntity()
-        model.apply(supply)
-        context.insert(model)
-        return model
+        try upsert(
+            GasSupplyEntity.self,
+            in: context,
+            matching: { $0.id == supply.id },
+            update: { $0.apply(supply) },
+            make: { GasSupplyEntity() }
+        )
     }
 
     @discardableResult
     private func upsertPressureGap(_ gap: PressureGap, in context: ModelContext) throws -> PressureGapEntity {
-        let existing = try fetchAll(PressureGapEntity.self, in: context).filter { $0.id == gap.id }
         let supply = try fetchAll(GasSupplyEntity.self, in: context).first { $0.id == gap.gasSupplyID }
-        if let first = existing.first {
-            for model in existing {
-                model.apply(gap)
-                model.gasSupply = supply
-            }
-            return first
-        }
-        let model = PressureGapEntity()
-        model.apply(gap)
-        model.gasSupply = supply
-        context.insert(model)
-        return model
+        return try upsert(
+            PressureGapEntity.self,
+            in: context,
+            matching: { $0.id == gap.id },
+            update: {
+                $0.apply(gap)
+                $0.gasSupply = supply
+            },
+            make: { PressureGapEntity() }
+        )
     }
 
     public func saveGasSupply(_ supply: GasSupply) async throws {
@@ -429,11 +406,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteGasSupply(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(GasSupplyEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(GasSupplyEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
@@ -442,17 +415,13 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         _ transmitter: Transmitter,
         in context: ModelContext
     ) throws -> TransmitterEntity {
-        let existing = try fetchAll(TransmitterEntity.self, in: context).filter { $0.id == transmitter.id }
-        if let first = existing.first {
-            for model in existing {
-                model.apply(transmitter)
-            }
-            return first
-        }
-        let model = TransmitterEntity()
-        model.apply(transmitter)
-        context.insert(model)
-        return model
+        try upsert(
+            TransmitterEntity.self,
+            in: context,
+            matching: { $0.id == transmitter.id },
+            update: { $0.apply(transmitter) },
+            make: { TransmitterEntity() }
+        )
     }
 
     public func saveTransmitter(_ transmitter: Transmitter) async throws {
@@ -477,11 +446,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteTransmitter(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(TransmitterEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(TransmitterEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
@@ -520,50 +485,44 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deletePressureGap(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(PressureGapEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(PressureGapEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
-    public func saveGasPlan(_ plan: GasPlan) async throws {
+    public func saveDiveDerivation(_ record: DiveDerivationRecord) async throws {
         let context = makeContext()
-        let existing = try fetchAll(GasPlanEntity.self, in: context).filter { $0.id == plan.id }
-        if existing.isEmpty {
-            let model = GasPlanEntity()
-            model.apply(plan)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(plan)
-            }
-        }
+        try upsert(
+            DiveDerivationEntity.self,
+            in: context,
+            matching: { $0.id == record.id },
+            update: { $0.apply(record) },
+            make: { DiveDerivationEntity() }
+        )
         try context.save()
     }
 
-    public func gasPlan(id: UUID) async throws -> GasPlan? {
+    public func diveDerivation(id: UUID) async throws -> DiveDerivationRecord? {
         let context = makeContext()
-        return try fetchAll(GasPlanEntity.self, in: context)
+        return try fetchAll(DiveDerivationEntity.self, in: context)
             .first { $0.id == id }?
             .toDomain()
     }
 
-    public func allGasPlans() async throws -> [GasPlan] {
+    public func allDiveDerivations() async throws -> [DiveDerivationRecord] {
         let context = makeContext()
-        return try fetchAll(GasPlanEntity.self, in: context)
-            .map { $0.toDomain() }
-            .sorted { $0.id.uuidString < $1.id.uuidString }
+        return try fetchAll(DiveDerivationEntity.self, in: context)
+            .compactMap { $0.toDomain() }
+            .sorted { lhs, rhs in
+                if lhs.createdAt != rhs.createdAt {
+                    return lhs.createdAt < rhs.createdAt
+                }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
     }
 
-    public func deleteGasPlan(id: UUID) async throws {
+    public func deleteDiveDerivation(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(GasPlanEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(DiveDerivationEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
@@ -571,17 +530,13 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func saveEquipmentConfiguration(_ configuration: EquipmentConfiguration) async throws {
         let context = makeContext()
-        let existing = try fetchAll(EquipmentConfigurationEntity.self, in: context)
-            .filter { $0.id == configuration.id }
-        if existing.isEmpty {
-            let model = EquipmentConfigurationEntity()
-            model.apply(configuration)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(configuration)
-            }
-        }
+        try upsert(
+            EquipmentConfigurationEntity.self,
+            in: context,
+            matching: { $0.id == configuration.id },
+            update: { $0.apply(configuration) },
+            make: { EquipmentConfigurationEntity() }
+        )
         try context.save()
     }
 
@@ -601,26 +556,19 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteEquipmentConfiguration(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(EquipmentConfigurationEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(EquipmentConfigurationEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
     public func saveWeightCheck(_ check: WeightCheck) async throws {
         let context = makeContext()
-        let existing = try fetchAll(WeightCheckEntity.self, in: context).filter { $0.id == check.id }
-        if existing.isEmpty {
-            let model = WeightCheckEntity()
-            model.apply(check)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(check)
-            }
-        }
+        try upsert(
+            WeightCheckEntity.self,
+            in: context,
+            matching: { $0.id == check.id },
+            update: { $0.apply(check) },
+            make: { WeightCheckEntity() }
+        )
         try context.save()
     }
 
@@ -654,11 +602,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteWeightCheck(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(WeightCheckEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(WeightCheckEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
@@ -666,16 +610,13 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func saveDiveSite(_ site: DiveSite) async throws {
         let context = makeContext()
-        let existing = try fetchAll(DiveSiteEntity.self, in: context).filter { $0.id == site.id }
-        if existing.isEmpty {
-            let model = DiveSiteEntity()
-            model.apply(site)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(site)
-            }
-        }
+        try upsert(
+            DiveSiteEntity.self,
+            in: context,
+            matching: { $0.id == site.id },
+            update: { $0.apply(site) },
+            make: { DiveSiteEntity() }
+        )
         try context.save()
     }
 
@@ -695,26 +636,19 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteDiveSite(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(DiveSiteEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(DiveSiteEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
     public func saveTeammate(_ teammate: Teammate) async throws {
         let context = makeContext()
-        let existing = try fetchAll(TeammateEntity.self, in: context).filter { $0.id == teammate.id }
-        if existing.isEmpty {
-            let model = TeammateEntity()
-            model.apply(teammate)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(teammate)
-            }
-        }
+        try upsert(
+            TeammateEntity.self,
+            in: context,
+            matching: { $0.id == teammate.id },
+            update: { $0.apply(teammate) },
+            make: { TeammateEntity() }
+        )
         try context.save()
     }
 
@@ -734,26 +668,19 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteTeammate(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(TeammateEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(TeammateEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
     public func saveLabel(_ label: Label) async throws {
         let context = makeContext()
-        let existing = try fetchAll(LabelEntity.self, in: context).filter { $0.id == label.id }
-        if existing.isEmpty {
-            let model = LabelEntity()
-            model.apply(label)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(label)
-            }
-        }
+        try upsert(
+            LabelEntity.self,
+            in: context,
+            matching: { $0.id == label.id },
+            update: { $0.apply(label) },
+            make: { LabelEntity() }
+        )
         try context.save()
     }
 
@@ -773,11 +700,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteLabel(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(LabelEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(LabelEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
@@ -785,16 +708,13 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func saveOverride(_ override: Override) async throws {
         let context = makeContext()
-        let existing = try fetchAll(OverrideEntity.self, in: context).filter { $0.id == override.id }
-        if existing.isEmpty {
-            let model = OverrideEntity()
-            model.apply(override)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(override)
-            }
-        }
+        try upsert(
+            OverrideEntity.self,
+            in: context,
+            matching: { $0.id == override.id },
+            update: { $0.apply(override) },
+            make: { OverrideEntity() }
+        )
         try context.save()
     }
 
@@ -827,11 +747,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteOverride(id: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(OverrideEntity.self, in: context).filter { $0.id == id }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(OverrideEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 
@@ -839,17 +755,13 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func saveAlias(_ alias: IdentityAlias) async throws {
         let context = makeContext()
-        let existing = try fetchAll(IdentityAliasEntity.self, in: context)
-            .filter { $0.sourceIdentity == alias.sourceIdentity }
-        if existing.isEmpty {
-            let model = IdentityAliasEntity()
-            model.apply(alias)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(alias)
-            }
-        }
+        try upsert(
+            IdentityAliasEntity.self,
+            in: context,
+            matching: { $0.sourceIdentity == alias.sourceIdentity },
+            update: { $0.apply(alias) },
+            make: { IdentityAliasEntity() }
+        )
         try context.save()
     }
 
@@ -871,28 +783,19 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteAlias(sourceIdentity: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(IdentityAliasEntity.self, in: context)
-            .filter { $0.sourceIdentity == sourceIdentity }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(IdentityAliasEntity.self, in: context) { $0.sourceIdentity == sourceIdentity }
         try context.save()
     }
 
     public func saveTombstone(_ tombstone: DiveTombstone) async throws {
         let context = makeContext()
-        let existing = try fetchAll(DiveTombstoneEntity.self, in: context)
-            .filter { $0.absorbedDiveID == tombstone.absorbedDiveID }
-        if existing.isEmpty {
-            let model = DiveTombstoneEntity()
-            model.apply(tombstone)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(tombstone)
-            }
-        }
+        try upsert(
+            DiveTombstoneEntity.self,
+            in: context,
+            matching: { $0.absorbedDiveID == tombstone.absorbedDiveID },
+            update: { $0.apply(tombstone) },
+            make: { DiveTombstoneEntity() }
+        )
         try context.save()
     }
 
@@ -912,12 +815,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteTombstone(absorbedDiveID: UUID) async throws {
         let context = makeContext()
-        let models = try fetchAll(DiveTombstoneEntity.self, in: context)
-            .filter { $0.absorbedDiveID == absorbedDiveID }
-        guard !models.isEmpty else { return }
-        for model in models {
-            context.delete(model)
-        }
+        try deleteAll(DiveTombstoneEntity.self, in: context) { $0.absorbedDiveID == absorbedDiveID }
         try context.save()
     }
 
@@ -925,17 +823,17 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func saveSettings(_ settings: AppSettings) async throws {
         let context = makeContext()
-        let existing = try fetchAll(AppSettingsEntity.self, in: context)
-        if existing.isEmpty {
-            let model = AppSettingsEntity()
-            model.id = goodDiveSettingsRecordID
-            model.apply(settings)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(settings)
+        try upsert(
+            AppSettingsEntity.self,
+            in: context,
+            matching: { _ in true },
+            update: { $0.apply(settings) },
+            make: {
+                let model = AppSettingsEntity()
+                model.id = goodDiveSettingsRecordID
+                return model
             }
-        }
+        )
         try context.save()
     }
 
@@ -1014,31 +912,23 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
     }
 
     private func upsertAlias(_ alias: IdentityAlias, in context: ModelContext) throws {
-        let existing = try fetchAll(IdentityAliasEntity.self, in: context)
-            .filter { $0.sourceIdentity == alias.sourceIdentity }
-        if !existing.isEmpty {
-            for model in existing {
-                model.apply(alias)
-            }
-        } else {
-            let model = IdentityAliasEntity()
-            model.apply(alias)
-            context.insert(model)
-        }
+        try upsert(
+            IdentityAliasEntity.self,
+            in: context,
+            matching: { $0.sourceIdentity == alias.sourceIdentity },
+            update: { $0.apply(alias) },
+            make: { IdentityAliasEntity() }
+        )
     }
 
     private func upsertTombstone(_ tombstone: DiveTombstone, in context: ModelContext) throws {
-        let existing = try fetchAll(DiveTombstoneEntity.self, in: context)
-            .filter { $0.absorbedDiveID == tombstone.absorbedDiveID }
-        if existing.isEmpty {
-            let model = DiveTombstoneEntity()
-            model.apply(tombstone)
-            context.insert(model)
-        } else {
-            for model in existing {
-                model.apply(tombstone)
-            }
-        }
+        try upsert(
+            DiveTombstoneEntity.self,
+            in: context,
+            matching: { $0.absorbedDiveID == tombstone.absorbedDiveID },
+            update: { $0.apply(tombstone) },
+            make: { DiveTombstoneEntity() }
+        )
     }
 }
 #endif

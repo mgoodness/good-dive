@@ -24,6 +24,12 @@ struct WeightCheckFormSection: View {
                     }
                 }
 
+                DatePicker(
+                    "Date & time",
+                    selection: $form.dateTime,
+                    displayedComponents: [.date, .hourAndMinute]
+                )
+
                 Picker("Water type", selection: $form.waterType) {
                     ForEach(WaterType.allCases, id: \.self) { type in
                         Text(WeightPresentationFormatting.waterType(type)).tag(type)
@@ -108,6 +114,14 @@ struct WeightCheckFormSection: View {
                             .textFieldStyle(.roundedBorder)
                             .frame(maxWidth: 120)
                         Text(form.depthUnitSymbol)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Reserve gas (optional)")
+                        TextField("0", text: $form.reserveGasText)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 120)
+                        Text(form.pressureUnitSymbol)
                             .foregroundStyle(.secondary)
                     }
                 }

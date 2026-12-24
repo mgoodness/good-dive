@@ -36,3 +36,23 @@ public extension DiveQuery {
         return true
     }
 }
+
+public extension Dive {
+    /// Dives-list ordering: `startTime` descending (nil last), then `id`
+    /// ascending (SPEC §7.3 / store contract).
+    static func ordering(_ lhs: Dive, _ rhs: Dive) -> Bool {
+        switch (lhs.startTime, rhs.startTime) {
+        case let (left?, right?):
+            if left != right {
+                return left > right
+            }
+        case (nil, _?):
+            return false
+        case (_?, nil):
+            return true
+        case (nil, nil):
+            break
+        }
+        return lhs.id.uuidString < rhs.id.uuidString
+    }
+}

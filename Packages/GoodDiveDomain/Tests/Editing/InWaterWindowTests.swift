@@ -11,10 +11,10 @@ private func sample(
     startPressureBar: Decimal? = nil,
     endPressureBar: Decimal? = nil
 ) -> DiveSample {
-    var pressures: [TankPressureSample] = []
+    var pressures: [GasSupplyPressureSample] = []
     if let startPressureBar {
         pressures.append(
-            TankPressureSample(
+            GasSupplyPressureSample(
                 tankSlot: .t1,
                 reading: .pressure(
                     UnitConversion.pressure(startPressureBar, in: .bar),
@@ -24,7 +24,7 @@ private func sample(
         )
     } else if let endPressureBar {
         pressures.append(
-            TankPressureSample(
+            GasSupplyPressureSample(
                 tankSlot: .t1,
                 reading: .pressure(
                     UnitConversion.pressure(endPressureBar, in: .bar),
@@ -37,7 +37,7 @@ private func sample(
         timeMilliseconds: seconds * 1_000,
         depth: UnitConversion.depth(depthMetres, in: .metres),
         temperature: temperatureCelsius.map { UnitConversion.temperature($0, in: .celsius) },
-        tankPressures: pressures
+        gasSupplyPressures: pressures
     )
 }
 
@@ -74,8 +74,8 @@ struct InWaterWindowTests {
         #expect(summary.maximumTemperature == Temperature(centidegreesCelsius: 2_600))
         #expect(summary.meanTemperature == Temperature(centidegreesCelsius: 2_400))
         // Tank readings outside the window (210 bar at t=0, 140 bar at t=60) are ignored.
-        #expect(summary.tankStartPressure == Pressure(millibars: 200_000))
-        #expect(summary.tankEndPressure == Pressure(millibars: 150_000))
+        #expect(summary.gasSupplyStartPressure == Pressure(millibars: 200_000))
+        #expect(summary.gasSupplyEndPressure == Pressure(millibars: 150_000))
     }
 
     @Test("threshold is strict: 0.75 m is surface and 0.751 m is in-water")

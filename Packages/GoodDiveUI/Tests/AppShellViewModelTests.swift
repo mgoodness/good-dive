@@ -217,6 +217,64 @@ struct AppShellViewModelTests {
         #expect(model.isExporting == false)
         #expect(model.screen == .section(.diveLog))
     }
+
+    @Test("Restore archive action merges, gates replace deletions behind confirmation and reports errors")
+    @MainActor
+    func restoreArchiveFlows() async throws {
+        let archiveStore = InMemoryGoodDiveStore()
+        let archivedDive = Dive(
+            id: UUID(uuidString: "00000000-0000-0000-0000-0000000000c1")!,
+            identityKind: .manual,
+            createdAt: Date(timeIntervalSince1970: 1_000),
+            name: "Archived dive"
+        )
+        try await archiveStore.saveDive(archivedDive)
+        let archiveData = try await ArchiveExporter().export(
+            from: archiveStore,
+            exportedAt: Date(timeIntervalSince1970: 2_000),
+            appVersion: "1.0.0"
+        )
+
+        let targetStore = InMemoryGoodDiveStore()
+        let existingDive = Dive(
+            id: UUID(uuidString: "00000000-0000-0000-0000-0000000000c2")!,
+            identityKind: .manual,
+            createdAt: Date(timeIntervalSince1970: 1_500),
+            name: "Existing dive"
+        )
+        try await targetStore.saveDive(existingDive)
+        let model = AppShellViewModel(
+            store: targetStore,
+            restoreService: StoreArchiveRestoreService(
+                store: targetStore,
+                now: { Date(timeIntervalSince1970: 3_000) }
+            )
+        )
+        await model.load()
+
+        await model.restoreArchiveData(archiveData)
+        #expect(model.pendingRestoreConfirmation == nil)
+        #expect(model.restoreMessage?.contains("Restored archive") == true)
+        #expect(Set(try await targetStore.allDives().map(\.id)) == [archivedDive.id, existingDive.id])
+
+        // Replace without confirmation reports the deletion plan and changes nothing.
+        await model.restoreArchiveData(archiveData, mode: .replace)
+        #expect(model.pendingRestoreConfirmation?.deletionPlan.diveIDs == [existingDive.id])
+        #expect(try await targetStore.dive(id: existingDive.id) != nil)
+
+        model.cancelPendingRestore()
+        #expect(model.pendingRestoreConfirmation == nil)
+        #expect(try await targetStore.dive(id: existingDive.id) != nil)
+
+        await model.restoreArchiveData(archiveData, mode: .replace)
+        await model.confirmPendingRestore()
+        #expect(model.pendingRestoreConfirmation == nil)
+        #expect(try await targetStore.dive(id: existingDive.id) == nil)
+        #expect(try await targetStore.dive(id: archivedDive.id) == archivedDive)
+
+        await model.restoreArchiveData(Data("not an archive".utf8))
+        #expect(model.restoreMessage?.contains("Restore failed") == true)
+    }
 }
 
 private actor FakeArchiveExporter: ExportArchiveService {

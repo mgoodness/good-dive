@@ -90,7 +90,7 @@ struct ImportView: View {
                 .font(.callout)
             if case .failed(let failure) = model.phase {
                 switch failure {
-                case .connectionTimeout, .disconnected:
+                case .connectionTimeout, .sessionTimeout, .disconnected:
                     Button("Retry") {
                         model.retry()
                     }

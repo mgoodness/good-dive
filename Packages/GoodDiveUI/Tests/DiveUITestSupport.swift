@@ -46,12 +46,12 @@ func diveUITestSample(
     temperatureCelsius: Decimal? = nil,
     tankSlot: TankSlot = .t1
 ) -> DiveSample {
-    var tanks: [TankPressureSample] = []
+    var tanks: [GasSupplyPressureSample] = []
     if let gap {
-        tanks.append(TankPressureSample(tankSlot: tankSlot, reading: .gap(gap)))
+        tanks.append(GasSupplyPressureSample(tankSlot: tankSlot, reading: .gap(gap)))
     } else if let pressure {
         tanks.append(
-            TankPressureSample(
+            GasSupplyPressureSample(
                 tankSlot: tankSlot,
                 reading: .pressure(
                     UnitConversion.pressure(pressure, in: .bar),
@@ -66,7 +66,7 @@ func diveUITestSample(
         temperature: temperatureCelsius.map {
             UnitConversion.temperature($0, in: .celsius)
         },
-        tankPressures: tanks
+        gasSupplyPressures: tanks
     )
 }
 

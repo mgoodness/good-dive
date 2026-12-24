@@ -213,4 +213,45 @@ struct WeightCheckFormTests {
             )
         )
     }
+
+    @Test("Weight-check form records an explicit date/time and reserve gas for a neutral check")
+    func dateTimeAndReserveGas() {
+        let configuration = makeConfiguration()
+        let explicitDate = Date(timeIntervalSince1970: 1_234_567)
+        let form = WeightCheckFormModel(
+            configurationID: configuration.id,
+            waterType: .salt,
+            unitSystem: .metric,
+            existingChecks: [],
+            now: Date(timeIntervalSince1970: 100)
+        )
+        form.dateTime = explicitDate
+        form.totalWeightText = "14"
+        form.ditchableText = "14"
+        form.gasStateChoice = .reserve
+        form.outcomeChoice = .neutral
+        form.stopDepthText = "3"
+        form.reserveGasText = "50"
+
+        #expect(form.validationIssues.isEmpty)
+        let check = try! #require(form.makeCheck())
+        #expect(check.dateTime == explicitDate)
+        #expect(check.outcome == .neutral(
+            stopDepth: UnitConversion.depth(3, in: .metres),
+            reserveGas: UnitConversion.pressure(50, in: .bar)
+        ))
+
+        form.reserveGasText = "not a pressure"
+        #expect(form.validationIssues.contains(.invalidReserveGas))
+        #expect(form.makeCheck() == nil)
+
+        let editing = WeightCheckFormModel(
+            check: check,
+            unitSystem: .metric,
+            existingChecks: []
+        )
+        #expect(editing.dateTime == explicitDate)
+        #expect(editing.reserveGasText == "50")
+        #expect(editing.stopDepthText == "3")
+    }
 }

@@ -53,7 +53,14 @@ final class CoreBluetoothTransportProvider: BleTransportProvider, @unchecked Sen
             throw ImportFailure.refused(
                 .protocolViolation("Bluetooth access is denied")
             )
+        } catch is CancellationError {
+            await transport.close()
+            throw CancellationError()
         } catch {
+            if Task.isCancelled {
+                await transport.close()
+                throw CancellationError()
+            }
             await transport.close()
             throw ImportFailure.connectionTimeout
         }
@@ -144,25 +151,40 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
     func connect(timeout: Duration) async throws {
         let seconds = Double(timeout.components.seconds)
             + Double(timeout.components.attoseconds) / 1e18
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Void, Error>) in
+                queue.async {
+                    guard !Task.isCancelled else {
+                        continuation.resume(throwing: CancellationError())
+                        return
+                    }
+                    guard !self.closed else {
+                        continuation.resume(throwing: CoreBluetoothTransportError.notConnected)
+                        return
+                    }
+                    self.connectContinuation = continuation
+                    let timeoutItem = DispatchWorkItem {
+                        self.completeConnect(.failure(CoreBluetoothTransportError.timeout))
+                    }
+                    self.connectTimeout = timeoutItem
+                    self.queue.asyncAfter(deadline: .now() + seconds, execute: timeoutItem)
+                    self.central = CBCentralManager(
+                        delegate: self,
+                        queue: self.queue,
+                        options: [CBCentralManagerOptionShowPowerAlertKey: false]
+                    )
+                }
+            }
+        } onCancel: {
             queue.async {
-                guard !self.closed else {
-                    continuation.resume(throwing: CoreBluetoothTransportError.notConnected)
-                    return
-                }
-                self.connectContinuation = continuation
-                let timeoutItem = DispatchWorkItem {
-                    self.completeConnect(.failure(CoreBluetoothTransportError.timeout))
-                }
-                self.connectTimeout = timeoutItem
-                self.queue.asyncAfter(deadline: .now() + seconds, execute: timeoutItem)
-                self.central = CBCentralManager(
-                    delegate: self,
-                    queue: self.queue,
-                    options: [CBCentralManagerOptionShowPowerAlertKey: false]
-                )
+                self.cancelConnect()
             }
         }
+    }
+
+    private func cancelConnect() {
+        completeConnect(.failure(CancellationError()))
     }
 
     func write(_ chunk: Data) async throws {
@@ -188,30 +210,52 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
     }
 
     func read() async throws -> Data {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
-            queue.async {
-                if self.closed {
-                    continuation.resume(throwing: BleV1Error.timeout)
-                    return
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Data, Error>) in
+                queue.async {
+                    guard !Task.isCancelled else {
+                        continuation.resume(throwing: CancellationError())
+                        return
+                    }
+                    if self.closed {
+                        continuation.resume(throwing: BleV1Error.timeout)
+                        return
+                    }
+                    if !self.buffer.isEmpty {
+                        continuation.resume(returning: self.buffer.removeFirst())
+                        return
+                    }
+                    guard self.readContinuation == nil else {
+                        continuation.resume(throwing: BleV1Error.timeout)
+                        return
+                    }
+                    self.readContinuation = continuation
+                    let timeoutItem = DispatchWorkItem {
+                        self.timeoutRead()
+                    }
+                    self.readTimeout = timeoutItem
+                    self.queue.asyncAfter(
+                        deadline: .now() + Self.readTimeoutSeconds,
+                        execute: timeoutItem
+                    )
                 }
-                if !self.buffer.isEmpty {
-                    continuation.resume(returning: self.buffer.removeFirst())
-                    return
-                }
-                guard self.readContinuation == nil else {
-                    continuation.resume(throwing: BleV1Error.timeout)
-                    return
-                }
-                self.readContinuation = continuation
-                let timeoutItem = DispatchWorkItem {
-                    self.timeoutRead()
-                }
-                self.readTimeout = timeoutItem
-                self.queue.asyncAfter(
-                    deadline: .now() + Self.readTimeoutSeconds,
-                    execute: timeoutItem
-                )
             }
+        } onCancel: {
+            queue.async {
+                self.cancelRead()
+            }
+        }
+    }
+
+    private func cancelRead() {
+        if let continuation = readContinuation {
+            readContinuation = nil
+            readTimeout?.cancel()
+            readTimeout = nil
+            continuation.resume(throwing: CancellationError())
+        } else {
+            failPending(CancellationError())
         }
     }
 

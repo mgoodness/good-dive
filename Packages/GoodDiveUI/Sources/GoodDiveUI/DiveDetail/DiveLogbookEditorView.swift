@@ -152,6 +152,45 @@ struct DiveLogbookEditorView: View {
                     }
                 }
 
+                Section("Pressures & SCR override") {
+                    HStack {
+                        TextField("Start pressure", text: $draft.startPressureText)
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                        Text(model.displayUnitSystem.pressureUnit.symbol)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        TextField("End pressure", text: $draft.endPressureText)
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                        Text(model.displayUnitSystem.pressureUnit.symbol)
+                            .foregroundStyle(.secondary)
+                    }
+                    TextField("Duration (mm:ss)", text: $draft.durationText)
+                    HStack {
+                        TextField("Average depth", text: $draft.averageDepthText)
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                        Text(model.displayUnitSystem.depthUnit.symbol)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        TextField("SCR override", text: $draft.scrOverrideText)
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                        Text(model.dive?.unitSystem.scrUnitSymbol ?? model.displayUnitSystem.scrUnitSymbol)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Entered values are saved as Overrides with user + time provenance.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .lineLimit(3...6)

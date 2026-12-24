@@ -74,11 +74,8 @@ struct ArchiveRoundTripTests {
         #expect(zip.entry(named: ArchiveLayoutForTests.sampleChunks) != nil)
         #expect(zip.entry(named: ArchiveLayoutForTests.pnfPath(for: fixture.sourceRecord.id)) == fixture.sourceRecord.rawPNF)
 
-        let gasPlanJSON = try #require(zip.entry(named: "tables/gas-plans.json"))
-        let gasPlanText = String(decoding: gasPlanJSON, as: UTF8.self)
-        #expect(!gasPlanText.contains("minimumGas"))
-        #expect(!gasPlanText.contains("usableGas"))
-        #expect(!gasPlanText.contains("turnPressures"))
+        #expect(zip.entry(named: "tables/gas-plans.json") == nil)
+        #expect(zip.entry(named: "tables/dive-derivations.json") != nil)
 
         let csv = try #require(zip.entry(named: "dives.csv"))
         let csvText = String(decoding: csv, as: UTF8.self)
@@ -103,7 +100,6 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.allGasSupplies() == [fixture.gasSupply])
         #expect(try await freshStore.allTransmitters() == [fixture.transmitter])
         #expect(try await freshStore.allPressureGaps() == [fixture.pressureGap])
-        #expect(try await freshStore.allGasPlans() == [fixture.expectedRestoredGasPlan])
         #expect(try await freshStore.allEquipmentConfigurations() == [fixture.equipmentConfiguration])
         #expect(try await freshStore.allWeightChecks() == [fixture.weightCheck])
         #expect(try await freshStore.allDiveSites() == [fixture.site])
@@ -131,6 +127,41 @@ struct ArchiveRoundTripTests {
         #expect(zip.entry(named: "dives.csv") == nil)
         #expect(zip.entry(named: "tables/dives.json") != nil)
     }
+
+    @Test("derivation records export and restore so split/merge undo survives archive restore")
+    func derivationRecordsRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let primary = Dive(id: archiveUUID(30), createdAt: archiveCreatedAt, startTime: archiveStartTime)
+        let absorbed = Dive(
+            id: archiveUUID(31),
+            createdAt: archiveCreatedAt,
+            startTime: archiveStartTime.addingTimeInterval(120)
+        )
+        let plan = try #require(DiveMetadataInheritance.planMerge(of: [primary, absorbed]))
+        let record = DiveDerivationRecord(
+            mergeRecord: DiveMergeRecord(
+                mergedDiveID: primary.id,
+                orderedSourceDives: [primary, absorbed],
+                metadataPlan: plan,
+                mergedRevision: 0,
+                aliasSourceIdentities: [absorbed.id],
+                createdAt: archiveCreatedAt
+            )
+        )
+        try await store.saveDiveDerivation(record)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "1.0.0"
+        )
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        #expect(try await freshStore.allDiveDerivations() == [record])
+    }
 }
 
 /// Mirrors the archive layout paths used by the production writer.
@@ -149,8 +180,6 @@ private struct FullArchiveFixture {
     let transmitter: Transmitter
     let gasSupply: GasSupply
     let pressureGap: PressureGap
-    let gasPlan: GasPlan
-    let expectedRestoredGasPlan: GasPlan
     let equipmentConfiguration: EquipmentConfiguration
     let weightCheck: WeightCheck
     let site: DiveSite
@@ -287,44 +316,6 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         endSampleIndex: 104,
         reason: .noSignal30Seconds
     )
-    let planningSCR = PlanningSCR(
-        scr: SCR(value: Decimal(string: "18.5")!, unitSystem: .metric),
-        origin: .gueDefault
-    )
-    let gasPlan = GasPlan(
-        id: archiveUUID(22),
-        createdAt: archiveCreatedAt,
-        unitSystem: .metric,
-        cylinderSet: cylinderSet,
-        planningSCR: planningSCR,
-        gasRule: .allUsable,
-        teamSize: 2,
-        minimumGas: MinimumGas(
-            pressure: Pressure(millibars: 50_000),
-            volume: Volume(millilitres: 1_200_000),
-            unitSystem: .metric
-        ),
-        usableGas: UsableGas(
-            pressure: Pressure(millibars: 150_000),
-            gasRule: .allUsable,
-            unitSystem: .metric
-        ),
-        turnPressures: [
-            GasRuleTurnPressure(gasRule: .allUsable, pressure: Pressure(millibars: 50_000))
-        ],
-        segments: [
-            GasPlanSegment(
-                maxDepth: Depth(millimetres: 30_000),
-                duration: DeviceDuration(seconds: 1_800),
-                averageDepth: AverageDepth(depth: Depth(millimetres: 18_000))
-            )
-        ]
-    )
-    let expectedRestoredGasPlan = GasPlanCalculator.apply(to: gasPlan).plan
-    #expect(expectedRestoredGasPlan.minimumGas != nil)
-    #expect(expectedRestoredGasPlan.usableGas != nil)
-    #expect(!expectedRestoredGasPlan.turnPressures.isEmpty)
-
     let distribution = WeightDistribution(
         ditchable: Mass(grams: 4_000),
         backplate: Mass(grams: 4_000),
@@ -385,8 +376,6 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         transmitter: transmitter,
         gasSupply: gasSupply,
         pressureGap: pressureGap,
-        gasPlan: gasPlan,
-        expectedRestoredGasPlan: expectedRestoredGasPlan,
         equipmentConfiguration: equipmentConfiguration,
         weightCheck: weightCheck,
         site: site,
@@ -408,7 +397,6 @@ private func populate(_ store: InMemoryGoodDiveStore, with fixture: FullArchiveF
     try await store.saveTransmitter(fixture.transmitter)
     try await store.saveGasSupply(fixture.gasSupply)
     try await store.savePressureGap(fixture.pressureGap)
-    try await store.saveGasPlan(fixture.gasPlan)
     try await store.saveEquipmentConfiguration(fixture.equipmentConfiguration)
     try await store.saveWeightCheck(fixture.weightCheck)
     try await store.saveDiveSite(fixture.site)

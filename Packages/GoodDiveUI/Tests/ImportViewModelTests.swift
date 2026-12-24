@@ -329,8 +329,8 @@ struct ImportViewModelTests {
         model.startImport()
         await model.waitForImportCompletion()
 
-        #expect(model.phase == .failed(.connectionTimeout))
-        #expect(model.failureMessage == ImportFailure.connectionTimeout.message)
+        #expect(model.phase == .failed(.sessionTimeout(importedCount: 0)))
+        #expect(model.failureMessage == ImportFailure.sessionTimeout(importedCount: 0).message)
         let sessions = await log.sessions()
         #expect(sessions.count == 1)
         #expect(sessions[0].outcome == .failed)
@@ -341,5 +341,108 @@ struct ImportViewModelTests {
         #expect(model.diagnosticsText.contains("Good Dive Import Diagnostics"))
         #expect(model.diagnosticsText.contains("Outcome: failed"))
         #expect(model.diagnosticsText.contains("error=timeout"))
+    }
+
+    @Test("Mid-session timeout reports the imported count and Retry instead of connect guidance")
+    func sessionTimeoutReportsImportedCount() async {
+        let session = ScriptedImportSession(steps: [
+            .failure(.sessionTimeout(importedCount: 2)),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+        model.startImport()
+        await model.waitForImportCompletion()
+        #expect(model.phase == .failed(.sessionTimeout(importedCount: 2)))
+        #expect(model.failureMessage == "Import timed out after 2 dives — Retry")
+        #expect(ImportFailure.sessionTimeout(importedCount: 1).message.contains("1 dive"))
+    }
+
+    @Test("Cancelling while connecting stops cleanly with no error card")
+    func cancelDuringConnect() async throws {
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(
+            store: store,
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let provider = ConnectingGateProvider()
+        let session = PipelineImportSession(pipeline: pipeline, transportProvider: provider)
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await provider.waitUntilConnectStarted()
+        #expect(model.phase == .connecting)
+        model.cancelImport()
+        await model.waitForImportCompletion()
+
+        #expect(model.phase == .completed(summary: ImportSummary(), wasCancelled: true))
+        #expect(model.failureMessage == nil)
+        #expect(model.isRunning == false)
+        #expect(try await store.dives().isEmpty)
+    }
+
+    @Test("Pre-cancelled import task returns cancelled without connecting")
+    func preCancelledTask() async throws {
+        let provider = ConnectingGateProvider()
+        let pipeline = ImportPipeline(
+            store: InMemoryGoodDiveStore(),
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let session = PipelineImportSession(pipeline: pipeline, transportProvider: provider)
+        let task = Task { () -> ImportResult in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await session.runImport { _ in }
+        }
+        let result = try await task.value
+        #expect(result.wasCancelled)
+        #expect(await provider.connectCallCount == 0)
+    }
+}
+
+/// Provider whose connect suspends until the task is cancelled.
+actor ConnectingGateProvider: BleTransportProvider {
+    private var started = false
+    private var connectCallCountStorage = 0
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var continuation: CheckedContinuation<any BleTransport, Error>?
+
+    var connectCallCount: Int { connectCallCountStorage }
+
+    func environmentState() async -> ImportEnvironmentState { .ready }
+
+    func openBluetoothSettings() async {}
+
+    func waitUntilConnectStarted() async {
+        if started { return }
+        await withCheckedContinuation { continuation in
+            waiters.append(continuation)
+        }
+    }
+
+    func connect() async throws -> any BleTransport {
+        connectCallCountStorage += 1
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<any BleTransport, Error>) in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                self.continuation = continuation
+                self.started = true
+                let pending = self.waiters
+                self.waiters = []
+                for waiter in pending {
+                    waiter.resume()
+                }
+            }
+        } onCancel: {
+            Task { await self.cancelConnect() }
+        }
+    }
+
+    private func cancelConnect() {
+        continuation?.resume(throwing: CancellationError())
+        continuation = nil
     }
 }

@@ -39,6 +39,7 @@ enum PNFTest {
 
     static func opening0(
         timestamp: UInt32 = 1_766_486_121,
+        diveNumber: UInt16 = 0,
         units: UInt8 = 0,
         gfLow: UInt8 = 50,
         gfHigh: UInt8 = 85,
@@ -46,6 +47,7 @@ enum PNFTest {
         heliumPercent: [UInt8] = [0, 0]
     ) -> [UInt8] {
         var r = record(0x10)
+        r.set16(at: 2, diveNumber)
         r[4] = gfLow
         r[5] = gfHigh
         r[8] = units
@@ -230,12 +232,13 @@ enum PNFTest {
         aiMode: UInt8 = 5,
         gtrMode: UInt8 = 1,
         gasMask: UInt16 = 0x0001,
+        diveNumber: UInt16 = 0,
         opening5Record: [UInt8]? = nil,
         opening6Record: [UInt8]? = nil,
         opening7Record: [UInt8]? = nil
     ) -> [[UInt8]] {
         var records = [
-            opening0(units: units),
+            opening0(diveNumber: diveNumber, units: units),
             opening1(),
             opening2(),
             opening3(),

@@ -90,17 +90,14 @@ public struct SCRResult: Hashable, Sendable {
     }
 }
 
+/// Deprecated string spellings kept for source compatibility; all keys and
+/// aliases live in `OverrideFieldKey`.
 public enum SCRFieldKey {
-    public static let scr = "scr"
-    public static let startPressure = "scr.startPressure"
-    public static let endPressure = "scr.endPressure"
-    public static let duration = "scr.duration"
-    public static let averageDepth = "scr.averageDepth"
-
-    static let startPressureAliases = [startPressure, "startPressure"]
-    static let endPressureAliases = [endPressure, "endPressure"]
-    static let durationAliases = [duration, "duration"]
-    static let averageDepthAliases = [averageDepth, "averageDepth"]
+    public static let scr = OverrideFieldKey.scr.rawValue
+    public static let startPressure = OverrideFieldKey.startPressure.rawValue
+    public static let endPressure = OverrideFieldKey.endPressure.rawValue
+    public static let duration = OverrideFieldKey.duration.rawValue
+    public static let averageDepth = OverrideFieldKey.averageDepth.rawValue
 }
 
 /// Computes GUE SCR from a dive's in-water window and applies Overrides.
@@ -125,7 +122,7 @@ public enum SCRCalculator {
         var applied: [Override] = []
         var reasons: [SCRUnavailabilityReason] = []
 
-        if let direct = latestOverride(keys: [SCRFieldKey.scr]),
+        if let direct = latestOverride(keys: OverrideFieldKey.scr.aliases),
            case let .number(value) = direct.value {
             applied.append(direct)
             let scr = SCR(value: value, unitSystem: inputs.unitSystem)
@@ -158,13 +155,13 @@ public enum SCRCalculator {
         // Start/end pressure.
         var start = extracted.startPressure ?? inputs.enteredStartPressure
         var end = extracted.endPressure ?? inputs.enteredEndPressure
-        if let override = latestOverride(keys: SCRFieldKey.startPressureAliases) {
+        if let override = latestOverride(keys: OverrideFieldKey.startPressure.aliases) {
             if case let .pressure(value) = override.value {
                 start = value
                 applied.append(override)
             }
         }
-        if let override = latestOverride(keys: SCRFieldKey.endPressureAliases) {
+        if let override = latestOverride(keys: OverrideFieldKey.endPressure.aliases) {
             if case let .pressure(value) = override.value {
                 end = value
                 applied.append(override)
@@ -178,7 +175,7 @@ public enum SCRCalculator {
 
         // Duration.
         var duration = inputs.enteredDuration ?? extracted.duration
-        if let override = latestOverride(keys: SCRFieldKey.durationAliases) {
+        if let override = latestOverride(keys: OverrideFieldKey.duration.aliases) {
             if case let .duration(value) = override.value {
                 duration = value
                 applied.append(override)
@@ -192,7 +189,7 @@ public enum SCRCalculator {
 
         // Average depth.
         var averageDepth = inputs.enteredAverageDepth ?? extracted.averageDepth ?? inputs.fallbackAverageDepth
-        if let override = latestOverride(keys: SCRFieldKey.averageDepthAliases) {
+        if let override = latestOverride(keys: OverrideFieldKey.averageDepth.aliases) {
             if case let .depth(value) = override.value {
                 averageDepth = value
                 applied.append(override)
@@ -331,7 +328,7 @@ public enum SCRCalculator {
             depthSum += Int128(sample.depth.millimetres)
             depthCount += 1
             if supply != nil {
-                for tank in sample.tankPressures where tank.tankSlot == inputs.primaryTankSlot {
+                for tank in sample.gasSupplyPressures where tank.tankSlot == inputs.primaryTankSlot {
                     if case let .pressure(pressure, _) = tank.reading {
                         if firstPressure == nil {
                             firstPressure = pressure

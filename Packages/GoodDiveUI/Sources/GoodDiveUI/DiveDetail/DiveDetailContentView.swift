@@ -8,6 +8,9 @@ struct DiveDetailContentView: View {
     @State private var model: DiveDetailViewModel
     @State private var showLogbookEditor = false
     @State private var showMergeSheet = false
+    @State private var showPreDiveLookup = false
+    @State private var showWeightCheckEditor = false
+    @State private var gasSupplyEditingDraft: DiveGasSupplyDraft?
 
     private let displayUnitSystem: UnitSystem
     private let onBack: () -> Void
@@ -60,6 +63,7 @@ struct DiveDetailContentView: View {
                     logbookCard
                     weightCheckCard
                     equipmentCard
+                    gasSupplyCard
                     derivedCard
                     if let imported = model.importedData {
                         importedCard(imported)
@@ -88,6 +92,22 @@ struct DiveDetailContentView: View {
                     onOpenDive(mergedDiveID)
                 }
             }
+        }
+        .sheet(isPresented: $showPreDiveLookup) {
+            if let dive = model.dive {
+                DiveWeightCheckLookupPanel(
+                    dive: dive,
+                    check: model.linkedWeightCheck,
+                    allowsSelection: false
+                )
+                .padding()
+            }
+        }
+        .sheet(isPresented: $showWeightCheckEditor) {
+            DiveWeightCheckEditorSheet(model: model)
+        }
+        .sheet(item: $gasSupplyEditingDraft) { draft in
+            DiveGasSupplyEditorSheet(model: model, draft: draft)
         }
         .alert(
             "Discard edits?",
@@ -297,6 +317,17 @@ struct DiveDetailContentView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            HStack(spacing: 8) {
+                Button(model.linkedWeightCheck == nil ? "Log weight check" : "Edit weight check") {
+                    showWeightCheckEditor = true
+                }
+                .buttonStyle(.bordered)
+
+                Button("Pre-dive lookup") {
+                    showPreDiveLookup = true
+                }
+                .buttonStyle(.bordered)
+            }
         }
     }
 
@@ -320,6 +351,55 @@ struct DiveDetailContentView: View {
                 Text("No equipment configuration linked")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Gas supply
+
+    private var gasSupplyCard: some View {
+        DiveDetailCard(title: "Gas supplies") {
+            if model.gasSupplies.isEmpty {
+                Text("No gas supply on this dive")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button("Add 12 L gas supply") {
+                    Task { _ = await model.addGasSupply(preset: .twelveLitre) }
+                }
+                .buttonStyle(.bordered)
+            } else {
+                ForEach(model.gasSupplies) { supply in
+                    let cylinder = supply.cylinderSet.cylinder
+                    let capacity = UnitConversion.value(
+                        of: cylinder.waterCapacity,
+                        in: model.displayUnitSystem.volumeUnit
+                    )
+                    let rated = UnitConversion.value(
+                        of: cylinder.ratedPressure,
+                        in: model.displayUnitSystem.pressureUnit
+                    )
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(cylinder.name)
+                                .font(.callout.weight(.semibold))
+                            Text(
+                                "\(DiveDisplayFormat.formatted(capacity, maxFractionDigits: 1)) \(model.displayUnitSystem.volumeUnit.symbol) · \(DiveDisplayFormat.formatted(rated, maxFractionDigits: 0)) \(model.displayUnitSystem.pressureUnit.symbol) · \(supply.cylinderSet.count == .doubles ? "Doubles" : "Single")"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            if cylinder.waterCapacity.millilitres <= 0 {
+                                Text("Water capacity needed for Dive SCR")
+                                    .font(.caption2)
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        Spacer()
+                        Button("Edit cylinder") {
+                            gasSupplyEditingDraft = model.gasSupplyDraft(for: supply)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
             }
         }
     }
@@ -377,11 +457,11 @@ struct DiveDetailContentView: View {
                 fieldRow("Temperature", value)
             }
             fieldRow("Surface interval", model.derived.surfaceIntervalText ?? "—")
-            if let start = model.derived.tankStartPressureText {
-                fieldRow("Tank start pressure", start)
+            if let start = model.derived.gasSupplyStartPressureText {
+                fieldRow("Gas supply start pressure", start)
             }
-            if let end = model.derived.tankEndPressureText {
-                fieldRow("Tank end pressure", end)
+            if let end = model.derived.gasSupplyEndPressureText {
+                fieldRow("Gas supply end pressure", end)
             }
 
             if !model.derived.overrideProvenance.isEmpty {

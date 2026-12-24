@@ -108,6 +108,37 @@ public enum CylinderPresetCatalog {
         }
     }
 
+    /// Resolves a tank label/name (for example "AL80", "HP 100", "12 L") to a
+    /// published preset when identifiable; generic computer labels like "T1"
+    /// return nil.
+    public static func preset(matchingName name: String?) -> CylinderPreset? {
+        guard let name else { return nil }
+        let normalized = name
+            .lowercased()
+            .filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
+        guard !normalized.isEmpty else { return nil }
+        let aliases: [CylinderPreset: Set<String>] = [
+            .al80: ["al80", "80"],
+            .al100: ["al100", "100"],
+            .hp100: ["hp100"],
+            .lp85: ["lp85", "85"],
+            .lp104: ["lp104", "104"],
+            .elevenLitre: ["11l", "11"],
+            .twelveLitre: ["12l", "12"],
+            .fifteenLitre: ["15l", "15"],
+        ]
+        for preset in presetOrder {
+            let candidate = cylinder(for: preset)
+                .name
+                .lowercased()
+                .filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
+            if normalized == candidate || aliases[preset]?.contains(normalized) == true {
+                return preset
+            }
+        }
+        return nil
+    }
+
     public static func cylinderSet(
         preset: CylinderPreset,
         count: CylinderCount = .single,

@@ -42,8 +42,10 @@ public enum ImportRefusal: Equatable, Sendable {
 public enum ImportFailure: Error, Equatable, Sendable {
     /// Strict identity or protocol refusal; no partial dive is imported.
     case refused(ImportRefusal)
-    /// The bounded connect attempt timed out.
+    /// The bounded connect attempt timed out (~20 s).
     case connectionTimeout
+    /// A read/handshake timed out after the session connected.
+    case sessionTimeout(importedCount: Int)
     /// The connection dropped after some dives had already been committed.
     case disconnected(importedCount: Int)
 
@@ -56,6 +58,7 @@ public enum ImportFailure: Error, Equatable, Sendable {
         switch self {
         case .refused(let refusal): refusal.errorCode
         case .connectionTimeout: "timeout"
+        case .sessionTimeout: "session_timeout"
         case .disconnected: "disconnected"
         }
     }
@@ -66,6 +69,9 @@ public enum ImportFailure: Error, Equatable, Sendable {
             return refusal.message
         case .connectionTimeout:
             return Self.connectTimeoutGuidance
+        case .sessionTimeout(let importedCount):
+            let noun = importedCount == 1 ? "dive" : "dives"
+            return "Import timed out after \(importedCount) \(noun) — Retry"
         case .disconnected(let importedCount):
             let noun = importedCount == 1 ? "dive" : "dives"
             return "Connection lost after \(importedCount) \(noun) — Retry"
@@ -79,7 +85,7 @@ enum ImportFailureMapper {
             return failure
         }
         if let bleError = error as? BleV1Error {
-            return mapBle(bleError)
+            return mapBle(bleError, importedCount: importedCount)
         }
         if error is PNFManifestError {
             return .refused(.malformedResponse("Manifest response was malformed"))
@@ -90,7 +96,7 @@ enum ImportFailureMapper {
         return .disconnected(importedCount: importedCount)
     }
 
-    private static func mapBle(_ error: BleV1Error) -> ImportFailure {
+    private static func mapBle(_ error: BleV1Error, importedCount: Int) -> ImportFailure {
         switch error {
         case .unsupportedModel(let model):
             return .refused(.unsupportedModel(model))
@@ -107,7 +113,7 @@ enum ImportFailureMapper {
                 .malformedResponse(String(format: "malformed WDBI 0x%04X", id))
             )
         case .timeout:
-            return .connectionTimeout
+            return .sessionTimeout(importedCount: importedCount)
         case .invalidResponseHeader,
              .responseLengthMismatch,
              .emptyResponsePayload,

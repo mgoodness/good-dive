@@ -183,7 +183,7 @@ public enum DiveSplitter {
                 timeMilliseconds: sample.timeMilliseconds - secondStartShift,
                 depth: sample.depth,
                 temperature: sample.temperature,
-                tankPressures: sample.tankPressures
+                gasSupplyPressures: sample.gasSupplyPressures
             )
         }
 

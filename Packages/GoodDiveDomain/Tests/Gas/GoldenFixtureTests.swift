@@ -75,15 +75,15 @@ struct GoldenFixtureTests {
             DiveSample(
                 timeMilliseconds: 0,
                 depth: depth,
-                tankPressures: [
-                    TankPressureSample(tankSlot: .t1, reading: .pressure(startPressure, battery: .normal))
+                gasSupplyPressures: [
+                    GasSupplyPressureSample(tankSlot: .t1, reading: .pressure(startPressure, battery: .normal))
                 ]
             ),
             DiveSample(
                 timeMilliseconds: Int64(duration) * 1_000,
                 depth: depth,
-                tankPressures: [
-                    TankPressureSample(tankSlot: .t1, reading: .pressure(endPressure, battery: .normal))
+                gasSupplyPressures: [
+                    GasSupplyPressureSample(tankSlot: .t1, reading: .pressure(endPressure, battery: .normal))
                 ]
             ),
         ]

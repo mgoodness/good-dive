@@ -41,6 +41,8 @@ struct EquipmentAndWeightsContent: View {
 
 struct WeightRecommendationSection: View {
     let model: EquipmentWeightsViewModel
+    @State private var dryGearMassText: String = ""
+    @State private var offsetTexts: [String: String] = [:]
 
     var body: some View {
         EquipmentCard(title: "Weight recommendation") {
@@ -85,6 +87,51 @@ struct WeightRecommendationSection: View {
                     Text("Empty").tag(TankGasState.empty)
                 }
 
+                Picker(
+                    "Gas mix",
+                    selection: Binding(
+                        get: { model.gasMixPreset },
+                        set: { model.setGasMixPreset($0) }
+                    )
+                ) {
+                    ForEach(GasMixCatalog.definitions, id: \.preset) { definition in
+                        Text(definition.name).tag(definition.preset)
+                    }
+                }
+
+                HStack {
+                    Text("Dry gear mass (optional)")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    TextField("Optional", text: $dryGearMassText)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 110)
+                        .onChange(of: dryGearMassText) { _, newText in
+                            updateDryGearMass(newText)
+                        }
+                    Text(model.settings.displayUnitSystem.massUnit.symbol)
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Per-component offsets")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    ForEach(EquipmentWeightsViewModel.editableComponentKeys, id: \.rawValue) { key in
+                        HStack {
+                            Text(WeightPresentationFormatting.component(key))
+                                .font(.caption)
+                            Spacer()
+                            TextField("0", text: bindingForOffset(key))
+                                .textFieldStyle(.roundedBorder)
+                                .frame(maxWidth: 90)
+                            Text(model.settings.displayUnitSystem.massUnit.symbol)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 if let presentation = model.recommendation {
                     WeightRecommendationBodyView(
                         presentation: presentation,
@@ -104,6 +151,40 @@ struct WeightRecommendationSection: View {
                 }
             }
         }
+    }
+
+    private func updateDryGearMass(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            model.setDryGearMass(nil)
+            return
+        }
+        let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
+        guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX")),
+              value >= 0
+        else { return }
+        model.setDryGearMass(UnitConversion.mass(value, in: model.settings.displayUnitSystem.massUnit))
+    }
+
+    private func bindingForOffset(_ key: WeightingComponentKey) -> Binding<String> {
+        Binding(
+            get: { offsetTexts[key.rawValue] ?? "" },
+            set: { newValue in
+                offsetTexts[key.rawValue] = newValue
+                let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else {
+                    model.setComponentOffset(nil, for: key)
+                    return
+                }
+                let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
+                guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX"))
+                else { return }
+                model.setComponentOffset(
+                    UnitConversion.mass(value, in: model.settings.displayUnitSystem.massUnit),
+                    for: key
+                )
+            }
+        )
     }
 }
 
@@ -152,7 +233,7 @@ struct WeightChecksSection: View {
                             .buttonStyle(.bordered)
                         }
                         Text(
-                            "\(WeightPresentationFormatting.date(check.dateTime)) · \(WeightPresentationFormatting.waterType(check.waterType)) · \(WeightPresentationFormatting.gasState(check.tankGasState)) · \(EquipmentWeightsDisplay.outcomeText(check.outcome, unitSystem: model.settings.displayUnitSystem))"
+                            "\(WeightPresentationFormatting.date(check.dateTime)) · \(WeightPresentationFormatting.waterType(check.waterType)) · \(WeightPresentationFormatting.gasState(check.tankGasState, in: model.settings.displayUnitSystem)) · \(EquipmentWeightsDisplay.outcomeText(check.outcome, unitSystem: model.settings.displayUnitSystem))"
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)

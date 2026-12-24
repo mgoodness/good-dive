@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+@testable import GoodDiveUI
+
+@Suite("Metadata management view model")
+@MainActor
+struct MetadataManagementTests {
+    @Test("Sites, teammates and labels can be created, edited, renamed and deleted")
+    func metadataManagementLifecycle() async throws {
+        let store = InMemoryGoodDiveStore()
+        let diveID = UUID()
+        try await store.saveDive(Dive(
+            id: diveID,
+            createdAt: diveUITestReference,
+            startTime: diveUITestReference
+        ))
+        let model = MetadataManagementViewModel(store: store)
+        await model.load()
+
+        let coordinates = GeoCoordinates(
+            latitude: Decimal(string: "36.6094")!,
+            longitude: Decimal(string: "-121.8830")!
+        )
+        #expect(await model.createSite(
+            name: "Breakwater",
+            location: "Monterey",
+            coordinates: coordinates
+        ))
+        #expect(await model.createTeammate(name: "Sam", notes: "GUE-F"))
+        #expect(await model.createLabel(name: "Deep"))
+        #expect(model.sites.first?.location == "Monterey")
+        #expect(model.sites.first?.coordinates == coordinates)
+        #expect(model.teammates.first?.notes == "GUE-F")
+        #expect(model.labels.first?.name == "Deep")
+
+        var site = try #require(model.sites.first)
+        site.name = "Renamed site"
+        site.location = "Cove"
+        let movedCoordinates = GeoCoordinates(latitude: Decimal(1), longitude: Decimal(2))
+        site.coordinates = movedCoordinates
+        #expect(await model.updateSite(site))
+        var teammate = try #require(model.teammates.first)
+        teammate.name = "Samantha"
+        teammate.notes = "Updated notes"
+        #expect(await model.updateTeammate(teammate))
+        let label = try #require(model.labels.first)
+        #expect(await model.renameLabel(id: label.id, to: "Deeper"))
+
+        let storedSite = try #require(try await store.diveSite(id: site.id))
+        #expect(storedSite.name == "Renamed site")
+        #expect(storedSite.location == "Cove")
+        #expect(storedSite.coordinates == movedCoordinates)
+        #expect(try await store.teammate(id: teammate.id)?.notes == "Updated notes")
+        #expect(try await store.label(id: label.id)?.name == "Deeper")
+
+        // Link the dive to prove delete propagation, then delete all three.
+        var linked = try #require(try await store.dive(id: diveID))
+        linked.diveSiteID = site.id
+        linked.teammateIDs = [teammate.id]
+        linked.labelIDs = [label.id]
+        try await store.saveDive(linked)
+        await model.deleteSite(id: site.id)
+        await model.deleteTeammate(id: teammate.id)
+        await model.deleteLabel(id: label.id)
+        #expect(model.sites.isEmpty && model.teammates.isEmpty && model.labels.isEmpty)
+        let unlinked = try #require(try await store.dive(id: diveID))
+        #expect(unlinked.diveSiteID == nil)
+        #expect(unlinked.teammateIDs.isEmpty)
+        #expect(unlinked.labelIDs.isEmpty)
+    }
+}

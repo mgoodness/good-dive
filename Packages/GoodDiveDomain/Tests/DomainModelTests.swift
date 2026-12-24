@@ -57,21 +57,21 @@ struct DomainModelTests {
             timeMilliseconds: 10_000,
             depth: Depth(millimetres: 12_300),
             temperature: Temperature(centidegreesCelsius: 1_850),
-            tankPressures: [
-                TankPressureSample(
+            gasSupplyPressures: [
+                GasSupplyPressureSample(
                     tankSlot: .t1,
                     reading: .pressure(Pressure(millibars: 200_000), battery: .normal)
                 ),
-                TankPressureSample(
+                GasSupplyPressureSample(
                     tankSlot: .t2,
                     reading: .gap(.noSignal30Seconds)
                 ),
             ]
         )
 
-        #expect(sample.tankPressures.count == 2)
-        #expect(sample.tankPressures[0].reading == .pressure(Pressure(millibars: 200_000), battery: .normal))
-        #expect(sample.tankPressures[1].reading == .gap(.noSignal30Seconds))
+        #expect(sample.gasSupplyPressures.count == 2)
+        #expect(sample.gasSupplyPressures[0].reading == .pressure(Pressure(millibars: 200_000), battery: .normal))
+        #expect(sample.gasSupplyPressures[1].reading == .gap(.noSignal30Seconds))
         #expect(PressureGapReason.aiOff.rawValue == "aiOff")
         #expect(TransmitterBatteryLevel.critical.rawValue == 1)
         #expect(try roundTrip(sample) == sample)
@@ -190,5 +190,41 @@ struct DomainModelTests {
         // deltas withhold unless a documented value is supplied (ADR-0006).
         #expect(WaterType.brackish.densityKilogramsPerCubicMetre == nil)
         #expect(WaterType.allCases.count == 4)
+    }
+
+    @Test("OverrideFieldKey holds keys, legacy aliases and display names once")
+    func overrideFieldKeyTable() {
+        #expect(OverrideFieldKey.scr.rawValue == "scr")
+        #expect(OverrideFieldKey.startPressure.rawValue == "scr.startPressure")
+        #expect(OverrideFieldKey(rawOrAlias: "startPressure") == .startPressure)
+        #expect(OverrideFieldKey(rawOrAlias: "scr.endPressure") == .endPressure)
+        #expect(OverrideFieldKey(rawOrAlias: "unknown") == nil)
+        #expect(OverrideFieldKey.scr.displayName == "SCR")
+        #expect(OverrideFieldKey.startPressure.displayName == "Start pressure")
+        #expect(OverrideFieldKey.weightRecommendation.displayName == "Weight recommendation")
+        #expect(OverrideFieldKey.startPressure.aliases.contains("startPressure"))
+        let override = Override(
+            targetID: UUID(),
+            fieldKey: "endPressure",
+            value: .pressure(Pressure(millibars: 100_000)),
+            recordedAt: Date(timeIntervalSince1970: 0)
+        )
+        #expect(override.field == .endPressure)
+    }
+
+    @Test("MeasurementUnit symbols are domain-owned per unit system")
+    func measurementUnitSymbols() {
+        #expect(DepthUnit.metres.symbol == "m")
+        #expect(DepthUnit.feet.symbol == "ft")
+        #expect(PressureUnit.bar.symbol == "bar")
+        #expect(PressureUnit.psi.symbol == "psi")
+        #expect(TemperatureUnit.celsius.symbol == "°C")
+        #expect(TemperatureUnit.fahrenheit.symbol == "°F")
+        #expect(VolumeUnit.litres.symbol == "L")
+        #expect(VolumeUnit.cubicFeet.symbol == "ft³")
+        #expect(MassUnit.kilograms.symbol == "kg")
+        #expect(MassUnit.pounds.symbol == "lb")
+        #expect(UnitSystem.metric.scrUnitSymbol == "L/min")
+        #expect(UnitSystem.imperial.scrUnitSymbol == "ft³/min")
     }
 }

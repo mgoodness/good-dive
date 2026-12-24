@@ -102,6 +102,15 @@ struct DiveLogContentView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button("New dive") {
+                Task {
+                    if let id = await model.createManualDive() {
+                        onOpenDive(id)
+                    }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("dive-log-new-dive")
             if !model.rows.isEmpty || model.isSelectingForMerge {
                 Button(model.isSelectingForMerge ? "Cancel" : "Select") {
                     model.setMergeSelectionMode(!model.isSelectingForMerge)

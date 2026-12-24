@@ -2,6 +2,20 @@ import Foundation
 import GoodDiveDomain
 import Observation
 
+/// One visible dive in the log-derived Planning SCR pool.
+struct PlanningSCRDiveRow: Identifiable, Hashable, Sendable {
+    let diveID: UUID
+    let occurredAt: Date
+    let scrText: String
+    let windowText: String
+    let isShortWindow: Bool
+    let isExcluded: Bool
+    let isManuallyIncluded: Bool
+    let isContributing: Bool
+
+    var id: UUID { diveID }
+}
+
 /// `@MainActor` view model for the Gas plan screen (SPEC §6.3, prototype
 /// variant 6).
 ///
@@ -16,7 +30,14 @@ final class GasPlanViewModel {
 
     private(set) var unitSystem: UnitSystem
     private(set) var planningSCR: Decimal?
+    private(set) var overrideSCRValue: Decimal?
     private(set) var isPinned: Bool
+    private(set) var useLogDerivedSCR: Bool = false
+    private(set) var aggregationMethod: PlanningSCRAggregationMethod = .percentile75
+    private(set) var recentDiveEntries: [RecentDiveSCR] = []
+    private(set) var aggregationResult: PlanningSCRAggregationResult?
+    private(set) var manuallyIncludedDiveIDs: Set<UUID> = []
+    private(set) var excludedDiveIDs: Set<UUID> = []
     private(set) var options: [GasPlanCylinderOption]
     private(set) var selectedOptionID: String
     private(set) var table: PlanningTable
@@ -49,6 +70,7 @@ final class GasPlanViewModel {
         )
         self.unitSystem = resolvedUnit
         self.planningSCR = planningSCR
+        self.overrideSCRValue = planningSCR
         self.isPinned = unitSystem != nil
         self.options = catalog
         self.selectedOptionID = defaultID
@@ -60,18 +82,182 @@ final class GasPlanViewModel {
     /// Pins the unit system and optional Planning SCR override once. Later calls
     /// are ignored so a display-preference change never recomputes a pinned plan
     /// (SPEC §5.1; ADR-0004).
-    func pin(unitSystem: UnitSystem, planningSCR: Decimal?) {
+    func pin(
+        unitSystem: UnitSystem,
+        planningSCR: Decimal?,
+        recentDiveEntries: [RecentDiveSCR] = []
+    ) {
         guard !isPinned else { return }
         isPinned = true
         self.unitSystem = unitSystem
-        self.planningSCR = planningSCR
+        self.overrideSCRValue = planningSCR
+        self.recentDiveEntries = recentDiveEntries
         let catalog = GasPlanCylinderCatalog.options(for: unitSystem)
         options = catalog
         let defaultID = GasPlanCylinderCatalog.defaultOptionID(for: unitSystem)
         selectedOptionID = defaultID
         printSelection = [defaultID]
-        let option = catalog.first { $0.id == defaultID } ?? catalog[0]
-        refreshTable(for: option)
+        applyPlanningSCRSelection()
+    }
+
+    // MARK: Log-derived Planning SCR (SPEC §5.2)
+
+    /// Supplies valid recent dives; the plan keeps the pinned unit system and
+    /// recomputes the aggregate only when log-derived SCR is selected.
+    func setRecentDiveEntries(_ entries: [RecentDiveSCR]) {
+        recentDiveEntries = entries
+        applyPlanningSCRSelection()
+    }
+
+    func setUseLogDerivedSCR(_ enabled: Bool) {
+        useLogDerivedSCR = enabled
+        applyPlanningSCRSelection()
+    }
+
+    func setAggregationMethod(_ method: PlanningSCRAggregationMethod) {
+        aggregationMethod = method
+        applyPlanningSCRSelection()
+    }
+
+    func setDiveIncluded(_ diveID: UUID, isIncluded: Bool) {
+        guard let entry = recentDiveEntries.first(where: { $0.diveID == diveID }) else { return }
+        if isIncluded {
+            excludedDiveIDs.remove(diveID)
+            let minimum = GUEConstants.forUnitSystem(unitSystem).recentDiveMinimumWindowSeconds
+            if entry.pressureWindow.seconds < minimum {
+                manuallyIncludedDiveIDs.insert(diveID)
+            }
+        } else {
+            excludedDiveIDs.insert(diveID)
+            manuallyIncludedDiveIDs.remove(diveID)
+        }
+        applyPlanningSCRSelection()
+    }
+
+    func setOverride(_ value: Decimal?) {
+        overrideSCRValue = value
+        applyPlanningSCRSelection()
+    }
+
+    var planningSCROverrideText: String {
+        guard let overrideSCRValue else { return "" }
+        return DisplayNumber.string(overrideSCRValue, maxFractionDigits: 2)
+    }
+
+    func updateOverrideText(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            setOverride(nil)
+            return
+        }
+        let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
+        guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX")),
+              value > 0
+        else { return }
+        setOverride(value)
+    }
+
+    var planningSCROriginText: String {
+        if overrideSCRValue != nil { return "Override" }
+        if useLogDerivedSCR, aggregationResult?.planningSCR.origin == .recentDiveAggregate {
+            switch aggregationMethod {
+            case .percentile75: return "Log-derived · 75th percentile"
+            case .mean: return "Log-derived · Mean"
+            case .median: return "Log-derived · Median"
+            }
+        }
+        return "GUE default"
+    }
+
+    var planningSCRValueText: String {
+        let value = planningSCR
+            ?? GUEConstants.forUnitSystem(unitSystem).defaultPlanningSCR
+        return "\(DisplayNumber.string(value, maxFractionDigits: 2)) \(unitSystem.scrUnitSymbol)"
+    }
+
+    var planningSCRAggregateCountText: String {
+        guard let result = aggregationResult,
+              result.planningSCR.origin == .recentDiveAggregate
+        else {
+            return "No valid recent dives contribute yet"
+        }
+        let count = result.contributingDiveIDs.count
+        return "\(count) contributing \(count == 1 ? "dive" : "dives")"
+    }
+
+    /// Recent valid dives in the plan's unit system, newest first, with their
+    /// per-dive include/exclude and contributing state visible.
+    var recentDiveRows: [PlanningSCRDiveRow] {
+        let minimum = GUEConstants.forUnitSystem(unitSystem).recentDiveMinimumWindowSeconds
+        let contributing = Set(aggregationResult?.contributingDiveIDs ?? [])
+        return recentDiveEntries
+            .filter { $0.unitSystem == unitSystem }
+            .sorted { lhs, rhs in
+                if lhs.occurredAt != rhs.occurredAt {
+                    return lhs.occurredAt > rhs.occurredAt
+                }
+                return lhs.diveID.uuidString < rhs.diveID.uuidString
+            }
+            .map { entry in
+                let excluded = excludedDiveIDs.contains(entry.diveID)
+                let manual = manuallyIncludedDiveIDs.contains(entry.diveID)
+                let minutes = max(0, entry.pressureWindow.seconds) / 60
+                let seconds = max(0, entry.pressureWindow.seconds) % 60
+                let windowText = String(format: "%d:%02d", minutes, seconds)
+                return PlanningSCRDiveRow(
+                    diveID: entry.diveID,
+                    occurredAt: entry.occurredAt,
+                    scrText: "\(entry.scr.displayString) \(entry.unitSystem.scrUnitSymbol)",
+                    windowText: windowText,
+                    isShortWindow: entry.pressureWindow.seconds < minimum,
+                    isExcluded: excluded,
+                    isManuallyIncluded: manual,
+                    isContributing: contributing.contains(entry.diveID)
+                )
+            }
+    }
+
+    private func applyPlanningSCRSelection() {
+        if let overrideSCRValue {
+            planningSCR = overrideSCRValue
+            aggregationResult = PlanningSCRBuilder.recentDiveAggregate(
+                entries: effectiveEntries(),
+                unitSystem: unitSystem,
+                method: aggregationMethod,
+                override: SCR(value: overrideSCRValue, unitSystem: unitSystem)
+            )
+        } else if useLogDerivedSCR, !recentDiveEntries.isEmpty {
+            let result = PlanningSCRBuilder.recentDiveAggregate(
+                entries: effectiveEntries(),
+                unitSystem: unitSystem,
+                method: aggregationMethod
+            )
+            aggregationResult = result
+            if result.planningSCR.origin == .recentDiveAggregate {
+                planningSCR = result.planningSCR.scr.value
+            } else {
+                planningSCR = nil
+            }
+        } else {
+            aggregationResult = nil
+            planningSCR = nil
+        }
+        refreshTable(for: selectedOption)
+    }
+
+    private func effectiveEntries() -> [RecentDiveSCR] {
+        recentDiveEntries.map { entry in
+            RecentDiveSCR(
+                diveID: entry.diveID,
+                occurredAt: entry.occurredAt,
+                scr: entry.scr,
+                pressureWindow: entry.pressureWindow,
+                unitSystem: entry.unitSystem,
+                cylinderSetID: entry.cylinderSetID,
+                isManuallyIncluded: manuallyIncludedDiveIDs.contains(entry.diveID),
+                isExcluded: excludedDiveIDs.contains(entry.diveID)
+            )
+        }
     }
 
     var selectedOption: GasPlanCylinderOption {
@@ -187,5 +373,34 @@ final class GasPlanViewModel {
             preset: option.preset,
             label: option.name
         )
+    }
+}
+
+
+/// Loads valid recent dives from the store for the log-derived Planning SCR
+/// pool (SPEC §5.2: last 10 valid dives, no cylinder-set filter).
+@MainActor
+enum GasPlanRecentDiveLoader {
+    static func load(
+        store: any GoodDiveStore,
+        editingService: DiveEditingService
+    ) async -> [RecentDiveSCR] {
+        let dives = (try? await store.dives()) ?? []
+        var entries: [RecentDiveSCR] = []
+        for dive in dives {
+            guard let summary = try? await editingService.derivedSummary(for: dive.id),
+                  let scr = summary.scrResult.scr
+            else { continue }
+            entries.append(
+                RecentDiveSCR(
+                    diveID: dive.id,
+                    occurredAt: dive.startTime ?? dive.createdAt,
+                    scr: scr,
+                    pressureWindow: summary.pressureWindow,
+                    unitSystem: scr.unitSystem
+                )
+            )
+        }
+        return entries
     }
 }

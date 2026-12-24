@@ -706,7 +706,7 @@ struct SyntheticRecordStreamTests {
         let dive = try PNFDecoder.decode(fixture.data)
         #expect(dive.units == .metric)
         #expect(dive.waterDensityKgM3 == 1000)
-        #expect(dive.salinity == .fresh)
+        #expect(dive.waterType == .fresh)
         #expect(dive.samples[0].depthRaw == 123)
         #expect(dive.samples[0].temperatureRaw == 22)
     }

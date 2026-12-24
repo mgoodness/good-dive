@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Run a package's test suite with code coverage and enforce its line gates.
+# Run a package's test suite once with code coverage and enforce its line gates.
 #
 # Works locally and in both CI runners (Linux Swift container and macOS):
-# `swift test --enable-code-coverage` writes the coverage JSON, and
-# `--show-codecov-path` prints its location. No third-party tooling required.
+# `swift test --enable-code-coverage` writes the coverage JSON under
+# `.build/**/codecov/<Package>.json`; we locate the newest one directly so the
+# suite is never executed twice. No third-party tooling required.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -17,9 +18,20 @@ package_path="$repo_root/Packages/$package"
 
 echo "::group::coverage ${package}"
 swift test --package-path "$package_path" --enable-code-coverage
-coverage_json="$(swift test --package-path "$package_path" --show-codecov-path | tail -n 1)"
-if [[ ! -f "$coverage_json" ]]; then
-    echo "coverage: expected coverage JSON at '$coverage_json'" >&2
+coverage_json="$(python3 - "$package_path" "$package" <<'PY'
+import pathlib
+import sys
+
+build = pathlib.Path(sys.argv[1]) / ".build"
+name = f"{sys.argv[2]}.json"
+candidates = [p for p in build.rglob(name) if p.parent.name == "codecov"]
+if not candidates:
+    sys.exit(0)
+print(max(candidates, key=lambda p: p.stat().st_mtime))
+PY
+)"
+if [[ -z "$coverage_json" || ! -f "$coverage_json" ]]; then
+    echo "coverage: expected coverage JSON in '$package_path/.build' for $package" >&2
     exit 1
 fi
 echo "coverage: reading $coverage_json"

@@ -6,7 +6,7 @@ import Foundation
 /// The domain package is pure Swift and must build identically on Linux and
 /// Apple platforms without pulling in a crypto dependency, so the hash is
 /// implemented here and pinned by the published SHA-256 test vectors.
-enum SHA256 {
+public enum SHA256 {
     private static let roundConstants: [UInt32] = [
         0x428a_2f98, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5,
         0x3956_c25b, 0x59f1_11f1, 0x923f_82a4, 0xab1c_5ed5,
@@ -31,7 +31,7 @@ enum SHA256 {
         0x510e_527f, 0x9b05_688c, 0x1f83_d9ab, 0x5be0_cd19,
     ]
 
-    static func hash(_ data: Data) -> [UInt8] {
+    public static func hash(_ data: Data) -> [UInt8] {
         var message = [UInt8](data)
         let bitLength = UInt64(message.count) * 8
 
@@ -64,11 +64,11 @@ enum SHA256 {
         return digest
     }
 
-    static func hexDigest(_ data: Data) -> String {
+    public static func hexDigest(_ data: Data) -> String {
         hexString(hash(data))
     }
 
-    static func hexString(_ bytes: [UInt8]) -> String {
+    public static func hexString(_ bytes: [UInt8]) -> String {
         let digits = Array("0123456789abcdef".utf8)
         var result = [UInt8]()
         result.reserveCapacity(bytes.count * 2)

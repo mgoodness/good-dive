@@ -1,0 +1,149 @@
+import Foundation
+import GoodDiveDomain
+import Observation
+
+/// `@MainActor` state for managing reusable metadata entities in Settings:
+/// rename/delete sites, teammates and labels; edit site location/coordinates
+/// and teammate notes (SPEC §2.4).
+@MainActor
+@Observable
+final class MetadataManagementViewModel {
+    @ObservationIgnored let store: any GoodDiveStore
+
+    private(set) var sites: [DiveSite] = []
+    private(set) var teammates: [Teammate] = []
+    private(set) var labels: [Label] = []
+    private(set) var errorMessage: String?
+    private(set) var statusMessage: String?
+    private(set) var isLoaded: Bool = false
+
+    private var service: MetadataService {
+        MetadataService(store: store)
+    }
+
+    init(store: any GoodDiveStore) {
+        self.store = store
+    }
+
+    func load() async {
+        do {
+            try await reload()
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not load metadata: \(error.localizedDescription)"
+        }
+        isLoaded = true
+    }
+
+    private func reload() async throws {
+        sites = try await store.allDiveSites().sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+        teammates = try await store.allTeammates().sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+        labels = try await store.allLabels().sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    // MARK: Dive sites
+
+    @discardableResult
+    func createSite(name: String, location: String? = nil, coordinates: GeoCoordinates? = nil) async -> Bool {
+        await perform("Could not create dive site") {
+            _ = try await service.createDiveSite(
+                name: name,
+                location: location,
+                coordinates: coordinates
+            )
+        }
+    }
+
+    @discardableResult
+    func updateSite(_ site: DiveSite) async -> Bool {
+        await perform("Could not update dive site") {
+            _ = try await service.updateDiveSite(site)
+        }
+    }
+
+    @discardableResult
+    func renameSite(id: UUID, to name: String) async -> Bool {
+        await perform("Could not rename dive site") {
+            _ = try await service.renameDiveSite(id: id, to: name)
+        }
+    }
+
+    func deleteSite(id: UUID) async {
+        _ = await perform("Could not delete dive site") {
+            try await service.deleteDiveSite(id: id)
+        }
+    }
+
+    // MARK: Teammates
+
+    @discardableResult
+    func createTeammate(name: String, notes: String? = nil) async -> Bool {
+        await perform("Could not create teammate") {
+            _ = try await service.createTeammate(name: name, notes: notes)
+        }
+    }
+
+    @discardableResult
+    func updateTeammate(_ teammate: Teammate) async -> Bool {
+        await perform("Could not update teammate") {
+            _ = try await service.updateTeammate(teammate)
+        }
+    }
+
+    @discardableResult
+    func renameTeammate(id: UUID, to name: String) async -> Bool {
+        await perform("Could not rename teammate") {
+            _ = try await service.renameTeammate(id: id, to: name)
+        }
+    }
+
+    func deleteTeammate(id: UUID) async {
+        _ = await perform("Could not delete teammate") {
+            try await service.deleteTeammate(id: id)
+        }
+    }
+
+    // MARK: Labels
+
+    @discardableResult
+    func createLabel(name: String) async -> Bool {
+        await perform("Could not create label") {
+            _ = try await service.createLabel(name: name)
+        }
+    }
+
+    @discardableResult
+    func renameLabel(id: UUID, to name: String) async -> Bool {
+        await perform("Could not rename label") {
+            _ = try await service.renameLabel(id: id, to: name)
+        }
+    }
+
+    func deleteLabel(id: UUID) async {
+        _ = await perform("Could not delete label") {
+            try await service.deleteLabel(id: id)
+        }
+    }
+
+    private func perform(
+        _ failurePrefix: String,
+        _ operation: () async throws -> Void
+    ) async -> Bool {
+        do {
+            try await operation()
+            try await reload()
+            errorMessage = nil
+            statusMessage = "Metadata updated"
+            return true
+        } catch {
+            errorMessage = "\(failurePrefix): \(error.localizedDescription)"
+            return false
+        }
+    }
+}

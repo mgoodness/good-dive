@@ -7,6 +7,9 @@ public protocol MeasurementUnit: Hashable, Sendable, Codable {
     /// The unit system this native unit belongs to.
     var unitSystem: UnitSystem { get }
 
+    /// Short user-facing unit symbol (e.g. "bar", "psi", "m", "ft").
+    var symbol: String { get }
+
     /// Converts a value in this unit to its canonical fixed-point quantity.
     func canonical(from value: Decimal) -> Quantity
 }
@@ -22,6 +25,13 @@ public enum DepthUnit: String, Codable, Sendable, CaseIterable, MeasurementUnit 
         switch self {
         case .metres: .metric
         case .feet: .imperial
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .metres: "m"
+        case .feet: "ft"
         }
     }
 
@@ -44,6 +54,13 @@ public enum PressureUnit: String, Codable, Sendable, CaseIterable, MeasurementUn
         }
     }
 
+    public var symbol: String {
+        switch self {
+        case .bar: "bar"
+        case .psi: "psi"
+        }
+    }
+
     public func canonical(from value: Decimal) -> Pressure {
         UnitConversion.pressure(value, in: self)
     }
@@ -60,6 +77,13 @@ public enum TemperatureUnit: String, Codable, Sendable, CaseIterable, Measuremen
         switch self {
         case .celsius: .metric
         case .fahrenheit: .imperial
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .celsius: "°C"
+        case .fahrenheit: "°F"
         }
     }
 
@@ -82,6 +106,13 @@ public enum VolumeUnit: String, Codable, Sendable, CaseIterable, MeasurementUnit
         }
     }
 
+    public var symbol: String {
+        switch self {
+        case .litres: "L"
+        case .cubicFeet: "ft³"
+        }
+    }
+
     public func canonical(from value: Decimal) -> Volume {
         UnitConversion.volume(value, in: self)
     }
@@ -98,6 +129,13 @@ public enum MassUnit: String, Codable, Sendable, CaseIterable, MeasurementUnit {
         switch self {
         case .kilograms: .metric
         case .pounds: .imperial
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .kilograms: "kg"
+        case .pounds: "lb"
         }
     }
 

@@ -46,4 +46,13 @@ public enum UnitSystem: String, Codable, Sendable, CaseIterable {
         case .imperial: .pounds
         }
     }
+
+    /// SCR display unit symbol for this unit system (GUE-pinned, never
+    /// converted).
+    public var scrUnitSymbol: String {
+        switch self {
+        case .metric: "L/min"
+        case .imperial: "ft³/min"
+        }
+    }
 }

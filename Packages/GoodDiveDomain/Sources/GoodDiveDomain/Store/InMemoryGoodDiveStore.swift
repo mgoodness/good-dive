@@ -13,7 +13,7 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
     private var gasSupplyStorage: [UUID: GasSupply] = [:]
     private var transmitterStorage: [UUID: Transmitter] = [:]
     private var pressureGapStorage: [UUID: PressureGap] = [:]
-    private var gasPlanStorage: [UUID: GasPlan] = [:]
+    private var derivationStorage: [UUID: DiveDerivationRecord] = [:]
     private var equipmentConfigurationStorage: [UUID: EquipmentConfiguration] = [:]
     private var weightCheckStorage: [UUID: WeightCheck] = [:]
     private var diveSiteStorage: [UUID: DiveSite] = [:]
@@ -38,49 +38,9 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func dives(matching query: DiveQuery) async throws -> [Dive] {
         let tombstonedIDs = Set(tombstoneStorage.values.map(\.absorbedDiveID))
-        let labelFilter = Set(query.labelIDs)
-
-        let filtered = diveStorage.values.filter { dive in
-            if !query.includeTombstoned, tombstonedIDs.contains(dive.id) {
-                return false
-            }
-            if !labelFilter.isEmpty, labelFilter.isDisjoint(with: dive.labelIDs) {
-                return false
-            }
-            if let siteID = query.diveSiteID, dive.diveSiteID != siteID {
-                return false
-            }
-            if let teammateID = query.teammateID, !dive.teammateIDs.contains(teammateID) {
-                return false
-            }
-            if let startDate = query.startDate {
-                guard let startTime = dive.startTime, startTime >= startDate else {
-                    return false
-                }
-            }
-            if let endDate = query.endDate {
-                guard let startTime = dive.startTime, startTime <= endDate else {
-                    return false
-                }
-            }
-            return true
-        }
-
-        return filtered.sorted { lhs, rhs in
-            switch (lhs.startTime, rhs.startTime) {
-            case let (left?, right?):
-                if left != right {
-                    return left > right
-                }
-            case (nil, _?):
-                return false
-            case (_?, nil):
-                return true
-            case (nil, nil):
-                break
-            }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
+        return diveStorage.values
+            .filter { query.matches($0, isTombstoned: tombstonedIDs.contains($0.id)) }
+            .sorted(by: Dive.ordering)
     }
 
     public func deleteDive(id: UUID) async throws {
@@ -306,20 +266,25 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         pressureGapStorage.removeValue(forKey: id)
     }
 
-    public func saveGasPlan(_ plan: GasPlan) async throws {
-        gasPlanStorage[plan.id] = plan
+    public func saveDiveDerivation(_ record: DiveDerivationRecord) async throws {
+        derivationStorage[record.id] = record
     }
 
-    public func gasPlan(id: UUID) async throws -> GasPlan? {
-        gasPlanStorage[id]
+    public func diveDerivation(id: UUID) async throws -> DiveDerivationRecord? {
+        derivationStorage[id]
     }
 
-    public func allGasPlans() async throws -> [GasPlan] {
-        gasPlanStorage.values.sorted { $0.id.uuidString < $1.id.uuidString }
+    public func allDiveDerivations() async throws -> [DiveDerivationRecord] {
+        derivationStorage.values.sorted { lhs, rhs in
+            if lhs.createdAt != rhs.createdAt {
+                return lhs.createdAt < rhs.createdAt
+            }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
     }
 
-    public func deleteGasPlan(id: UUID) async throws {
-        gasPlanStorage.removeValue(forKey: id)
+    public func deleteDiveDerivation(id: UUID) async throws {
+        derivationStorage.removeValue(forKey: id)
     }
 
     // MARK: - Equipment and checks

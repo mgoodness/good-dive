@@ -126,18 +126,11 @@ final class PressureGapEntity {
 }
 
 @Model
-final class GasPlanEntity {
+final class DiveDerivationEntity {
     var id: UUID = UUID()
+    var kindRaw: String = DiveUndoKind.merge.rawValue
+    var payload: Data = Data()
     var createdAt: Date = Date(timeIntervalSince1970: 0)
-    var unitSystemRaw: String = UnitSystem.metric.rawValue
-    var cylinderSetData: Data = Data()
-    var planningSCRData: Data = Data()
-    var gasRuleRaw: String = GasRule.allUsable.rawValue
-    var teamSize: Int = 2
-    var minimumGasData: Data?
-    var usableGasData: Data?
-    var turnPressuresData: Data = Data()
-    var segmentsData: Data = Data()
     var schemaVersion: Int = 1
 
     init() {}

@@ -179,3 +179,59 @@ are covered by `.github/workflows/ci.yml` (macOS + iOS Simulator) on CI.
   into immutable ≤4 KiB `SampleChunk` records keyed by identity + index; no
   additional compression codec is applied (record sizes remain far below the
   CloudKit 1 MiB limit).
+
+## 10. Code-review fix pass (integration/v1 vs main)
+
+A two-axis code review (standards + spec) was closed in a follow-up branch.
+Decisions and fixes applied:
+
+- **Imported cylinder capacity / Dive SCR:** imported Gas supplies resolve
+  identifiable PNF tank labels ("12", "AL80", …) to published Cylinder presets
+  in `ImportMapping`; generic labels remain editable via dive detail's Gas
+  supplies cylinder editor (persisted through `GoodDiveStore`). Manual dives
+  can add a Gas supply and enter start/end pressure, duration, average depth or
+  a direct SCR Override (provenance user+time), making SCR available end-to-end.
+- **Durable split/merge:** `DiveDerivationRecord` persists split points and
+  merge membership in the store (and archive) so sample resolution and
+  Unsplit/Unmerge work after relaunch or on another device; aliases still
+  resolve re-imports.
+- **Bluetooth permissions:** App target declares
+  `NSBluetoothAlwaysUsageDescription` for iOS/iPadOS/macOS and ships a macOS
+  entitlements file with `com.apple.security.app-sandbox` +
+  `com.apple.security.device.bluetooth`.
+- **Manual dives and overrides:** Dive log has a New dive path; dive detail
+  logbook editor saves SCR/pressure Overrides with provenance.
+- **Log-derived Planning SCR:** Gas plan screen surfaces recent valid dives
+  (last 10, per-dive include/exclude, 75th percentile default with mean/median
+  selectable, underlying dives visible) and an Override that travels with the
+  plan and print tables.
+- **Dive-detail weighting + weight checks:** pre-dive lookup is reachable from
+  the dive weight-check card prefilled from check/dive configuration + water
+  type; weight-check entry is on dive detail; the form has date/time and
+  neutral-check reserve gas.
+- **Archive restore:** Settings exposes restore with merge/replace modes,
+  schema validation and replace deletion confirmation via
+  `StoreArchiveRestoreService`; `ArchiveRestorer` remains the implementation.
+- **Sync chip:** `CloudKitSyncMonitor` in the app observes account status and
+  `NSPersistentCloudKitContainer` events and feeds
+  `AppShellViewModel.updateSyncStatus` through `SyncStatusReducer`; signed-out
+  and local-only states remain graceful.
+- **Metadata management:** Settings manages reusable Dive sites (location +
+  coordinates), Teammates (notes) and Labels with rename/delete propagation.
+- **Cancellation and timeouts:** CoreBluetooth connect/read honour task
+  cancellation; cancelling connect stops cleanly with no error card; a
+  mid-session timeout is `.sessionTimeout(importedCount:)` distinct from the
+  ~20 s connect timeout guidance.
+- **Sample chunks:** compressed `Data` payloads use the pure-Swift
+  `SamplePayloadCodec` shared by import and editing; Dive number is populated
+  from opening record 0 bytes +2..+3; preset cylinders derive tank factor.
+- **Weighting inputs:** Equipment & weights wires gas mix, dry-gear mass and
+  per-component offsets into `WeightingOptions`.
+- **Scope/vocabulary/standards:** saved Gas plans removed from store + archive
+  (domain planning table remains); merged metadata now fills blanks only
+  (reconcile still unions collections); Gas supply/Cylinder, Water type and
+  Label vocabulary corrected; gas-state pressure honours display units; tests
+  use injected clocks; shared SHA-256/DiveQuery/unit symbols/presentation
+  mapping/typed Override keys/generic upsert/MetadataService helpers/split
+  DiveDetailViewModel concerns; dead formatters removed; coverage script runs
+  each suite once; `Packages/GoodDiveUI/README.md` matches real seams/screens.

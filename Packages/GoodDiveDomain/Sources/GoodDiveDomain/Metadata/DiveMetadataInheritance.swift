@@ -142,16 +142,16 @@ public enum DiveMetadataInheritance {
         }
     }
 
-    /// Merged metadata: the earliest dive wins, absorbed dives only fill blank
-    /// scalar fields, and teammate/label collections union deterministically.
+    /// Merged metadata: the earliest dive wins; absorbed dives only fill blank
+    /// fields (including empty teammate/label collections). Unlike the
+    /// reconcile pass, merge inheritance never unions collections
+    /// (SPEC §2.1; ADR-0005).
     public static func mergedMetadata(from dives: [Dive]) -> DiveMetadata {
         let ordered = orderedForMerge(dives)
         guard !ordered.isEmpty else { return DiveMetadata() }
 
-        let teammateIDs = Array(Set(ordered.flatMap(\.teammateIDs)))
-            .sorted { $0.uuidString < $1.uuidString }
-        let labelIDs = Array(Set(ordered.flatMap(\.labelIDs)))
-            .sorted { $0.uuidString < $1.uuidString }
+        let teammateIDs = firstNonEmpty(ordered.map(\.teammateIDs))
+        let labelIDs = firstNonEmpty(ordered.map(\.labelIDs))
 
         return DiveMetadata(
             name: firstNonBlank(ordered.map(\.name)),
@@ -232,6 +232,13 @@ public enum DiveMetadataInheritance {
             }
         }
         return nil
+    }
+
+    private static func firstNonEmpty<T>(_ values: [[T]]) -> [T] {
+        for value in values where !value.isEmpty {
+            return value
+        }
+        return []
     }
 }
 

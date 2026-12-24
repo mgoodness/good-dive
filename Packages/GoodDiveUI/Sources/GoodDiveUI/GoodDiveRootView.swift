@@ -18,6 +18,7 @@ public struct GoodDiveRootView: View {
     private let platform: AppPlatform
     private let importSession: any ImportSessionDriver
     private let importDiagnosticsLog: ImportDiagnosticsLog
+    private let syncStatusUpdates: AsyncStream<SyncStatus>?
 
     @MainActor
     public init(
@@ -25,24 +26,29 @@ public struct GoodDiveRootView: View {
         platform: AppPlatform? = nil,
         syncStatus: SyncStatus = .localOnly,
         exportService: (any ExportArchiveService)? = nil,
+        restoreService: (any ArchiveRestoreService)? = nil,
         initialSection: AppSection = .diveLog,
+        syncStatusUpdates: AsyncStream<SyncStatus>? = nil,
         importTransportProvider: any BleTransportProvider = UnavailableBleTransportProvider()
     ) {
         self.platform = platform ?? AppPlatform.current
         let diagnosticsLog = ImportDiagnosticsLog()
         self.importDiagnosticsLog = diagnosticsLog
+        self.syncStatusUpdates = syncStatusUpdates
         self.importSession = ImportSessionDefaults.makeSessionDriver(
             store: store,
             transportProvider: importTransportProvider,
             diagnosticsLog: diagnosticsLog
         )
         let resolvedExportService = exportService ?? StoreExportArchiveService(store: store)
+        let resolvedRestoreService = restoreService ?? StoreArchiveRestoreService(store: store)
         _model = State(
             initialValue: AppShellViewModel(
                 store: store,
                 initialSection: initialSection,
                 syncStatus: syncStatus,
-                exportService: resolvedExportService
+                exportService: resolvedExportService,
+                restoreService: resolvedRestoreService
             )
         )
         _editingService = State(initialValue: DiveEditingService(store: store))
@@ -58,6 +64,11 @@ public struct GoodDiveRootView: View {
             .environment(\.importDiagnosticsLog, importDiagnosticsLog)
             .task {
                 await model.load()
+                if let syncStatusUpdates {
+                    for await status in syncStatusUpdates {
+                        model.updateSyncStatus(status)
+                    }
+                }
             }
     }
 }

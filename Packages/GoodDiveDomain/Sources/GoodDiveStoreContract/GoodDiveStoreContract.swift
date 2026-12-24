@@ -131,7 +131,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.allGasSupplies().isEmpty)
         #expect(try await store.allTransmitters().isEmpty)
         #expect(try await store.allPressureGaps().isEmpty)
-        #expect(try await store.allGasPlans().isEmpty)
+        #expect(try await store.allDiveDerivations().isEmpty)
         #expect(try await store.allEquipmentConfigurations().isEmpty)
         #expect(try await store.allWeightChecks().isEmpty)
         #expect(try await store.allDiveSites().isEmpty)
@@ -438,29 +438,38 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.pressureGaps(gasSupplyID: supply.id).map(\.id) == [gapEarly.id, gapLate.id])
         #expect(try await store.allPressureGaps().count == 2)
 
-        let plan = GasPlan(
-            id: Self.uuid("A5"),
-            createdAt: Self.date(0),
-            unitSystem: .metric,
-            cylinderSet: supply.cylinderSet,
-            planningSCR: PlanningSCR(
-                scr: SCR(value: Decimal(20), unitSystem: .metric),
-                origin: .gueDefault
-            ),
-            gasRule: .thirds
-        )
-        try await store.saveGasPlan(plan)
-        #expect(try await store.gasPlan(id: plan.id) == plan)
-        #expect(try await store.allGasPlans() == [plan])
-
-        try await store.deleteGasPlan(id: plan.id)
-        #expect(try await store.gasPlan(id: plan.id) == nil)
         try await store.deletePressureGap(id: gapEarly.id)
         #expect(try await store.pressureGap(id: gapEarly.id) == nil)
         try await store.deleteGasSupply(id: supply.id)
         #expect(try await store.gasSupply(id: supply.id) == nil)
         try await store.deleteTransmitter(id: transmitter.id)
         #expect(try await store.transmitter(id: transmitter.id) == nil)
+    }
+
+    /// Split/merge derivation records persist and delete by derived dive ID.
+    public func derivationRecordsCRUD() async throws {
+        let store = try await makeStore()
+        let primary = Dive(id: Self.uuid("A6"), createdAt: Self.date(0), startTime: Self.date(0))
+        let absorbed = Dive(id: Self.uuid("A7"), createdAt: Self.date(0), startTime: Self.date(10))
+        guard let plan = DiveMetadataInheritance.planMerge(of: [primary, absorbed]) else {
+            Issue.record("Expected merge metadata plan")
+            return
+        }
+        let mergeRecord = DiveMergeRecord(
+            mergedDiveID: primary.id,
+            orderedSourceDives: [primary, absorbed],
+            metadataPlan: plan,
+            mergedRevision: 0,
+            aliasSourceIdentities: [absorbed.id],
+            createdAt: Self.date(20)
+        )
+        let record = DiveDerivationRecord(mergeRecord: mergeRecord)
+        try await store.saveDiveDerivation(record)
+        #expect(try await store.diveDerivation(id: record.id) == record)
+        #expect(try await store.allDiveDerivations() == [record])
+        try await store.deleteDiveDerivation(id: record.id)
+        #expect(try await store.diveDerivation(id: record.id) == nil)
+        #expect(try await store.allDiveDerivations().isEmpty)
     }
 
     /// Equipment configurations, weight checks and reusable metadata entities

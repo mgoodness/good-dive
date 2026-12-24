@@ -251,31 +251,6 @@ struct StoreCoverageTests {
         try await store.savePressureGap(gap)
         #expect(try await store.pressureGap(id: gap.id) == gap)
 
-        // Gas plan
-        var plan = GasPlan(
-            id: coverageUUID(405),
-            createdAt: coverageEpoch,
-            unitSystem: .metric,
-            cylinderSet: cylinderSet,
-            planningSCR: PlanningSCR(scr: SCR(value: Decimal(20), unitSystem: .metric), origin: .gueDefault),
-            gasRule: .thirds,
-            teamSize: 2
-        )
-        try await store.saveGasPlan(plan)
-        plan.gasRule = .halfUsable
-        plan.teamSize = 3
-        plan.minimumGas = MinimumGas(
-            pressure: Pressure(millibars: 50_000),
-            volume: Volume(millilitres: 1_200_000),
-            unitSystem: .metric
-        )
-        plan.usableGas = UsableGas(pressure: Pressure(millibars: 150_000), gasRule: .thirds, unitSystem: .metric)
-        plan.turnPressures = [GasRuleTurnPressure(gasRule: .thirds, pressure: Pressure(millibars: 150_000))]
-        plan.segments = [GasPlanSegment(maxDepth: Depth(millimetres: 30_000), duration: DeviceDuration(seconds: 1_800))]
-        try await store.saveGasPlan(plan)
-        #expect(try await store.gasPlan(id: plan.id) == plan)
-        #expect(try await store.allGasPlans() == [plan])
-
         // Equipment configuration
         var configuration = EquipmentConfiguration(
             id: coverageUUID(406),
@@ -427,7 +402,6 @@ struct StoreCoverageTests {
         try await store.deleteWeightCheck(id: check.id)
         try await store.deleteWeightCheck(id: earlierCheck.id)
         try await store.deleteEquipmentConfiguration(id: configuration.id)
-        try await store.deleteGasPlan(id: plan.id)
         try await store.deletePressureGap(id: gap.id)
         try await store.deleteGasSupply(id: supply.id)
         try await store.deleteTransmitter(id: transmitter.id)
@@ -440,7 +414,6 @@ struct StoreCoverageTests {
         try await store.deleteDiveSite(id: coverageUUID(905))
         try await store.deleteWeightCheck(id: coverageUUID(906))
         try await store.deleteEquipmentConfiguration(id: coverageUUID(907))
-        try await store.deleteGasPlan(id: coverageUUID(908))
         try await store.deletePressureGap(id: coverageUUID(909))
         try await store.deleteGasSupply(id: coverageUUID(910))
         try await store.deleteTransmitter(id: coverageUUID(911))
@@ -449,7 +422,7 @@ struct StoreCoverageTests {
         #expect(try await store.allTransmitters().isEmpty)
         #expect(try await store.allGasSupplies().isEmpty)
         #expect(try await store.allPressureGaps().isEmpty)
-        #expect(try await store.allGasPlans().isEmpty)
+        #expect(try await store.allDiveDerivations().isEmpty)
         #expect(try await store.allEquipmentConfigurations().isEmpty)
         #expect(try await store.allWeightChecks().isEmpty)
         #expect(try await store.allDiveSites().isEmpty)
@@ -555,17 +528,6 @@ struct StoreCoverageTests {
         transmitterRow.tankSlotRaw = 99
         context.insert(transmitterRow)
 
-        let planID = coverageUUID(605)
-        let planRow = GasPlanEntity()
-        planRow.id = planID
-        planRow.unitSystemRaw = "bogus"
-        planRow.gasRuleRaw = "bogus"
-        planRow.cylinderSetData = Data([0xFF])
-        planRow.planningSCRData = Data([0xFF])
-        planRow.turnPressuresData = Data([0xFF])
-        planRow.segmentsData = Data([0xFF])
-        context.insert(planRow)
-
         let configID = coverageUUID(606)
         let configRow = EquipmentConfigurationEntity()
         configRow.id = configID
@@ -642,7 +604,6 @@ struct StoreCoverageTests {
         #expect(try await store.gasSupply(id: supplyID)?.gasMix == GasMix(oxygenPercent: 0, heliumPercent: 0))
         #expect(try await store.pressureGap(id: gapID)?.reason == .aiOff)
         #expect(try await store.transmitter(id: transmitterID)?.tankSlot == .t1)
-        #expect(try await store.gasPlan(id: planID)?.gasRule == .allUsable)
         #expect(try await store.equipmentConfiguration(id: configID)?.accessories.isEmpty == true)
         #expect(try await store.weightCheck(id: checkID)?.waterType == .fresh)
         #expect(try await store.weightCheck(id: checkID)?.provenance == .userEntered)

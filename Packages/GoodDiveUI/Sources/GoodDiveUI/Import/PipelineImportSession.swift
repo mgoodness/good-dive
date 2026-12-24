@@ -34,8 +34,23 @@ public struct PipelineImportSession: ImportSessionDriver {
     public func runImport(
         onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
     ) async throws -> ImportResult {
+        if Task.isCancelled {
+            return ImportResult(wasCancelled: true)
+        }
         await onProgress(.connecting)
-        let transport = try await transportProvider.connect()
+        let transport: any BleTransport
+        do {
+            transport = try await transportProvider.connect()
+        } catch {
+            if Task.isCancelled || error is CancellationError {
+                return ImportResult(wasCancelled: true)
+            }
+            throw error
+        }
+        if Task.isCancelled {
+            await transport.close()
+            return ImportResult(wasCancelled: true)
+        }
         return try await pipeline.run(
             transport: transport,
             configuration: configuration,
