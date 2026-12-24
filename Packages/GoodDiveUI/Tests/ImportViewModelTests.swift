@@ -1,0 +1,345 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+import GoodDiveImport
+@testable import GoodDiveUI
+
+actor ScriptedImportSession: ImportSessionDriver {
+    private var state: ImportEnvironmentState
+    private var steps: [Step]
+    private(set) var runCount = 0
+    private(set) var openSettingsCount = 0
+    private(set) var progressEvents: [ImportProgressEvent] = []
+    private var startedContinuation: CheckedContinuation<Void, Never>?
+    private var didStart = false
+    private var pausedContinuation: CheckedContinuation<Void, Never>?
+    private var didPause = false
+    private var gate: Gate?
+
+    struct Gate {
+        var continuation: CheckedContinuation<Void, Never>?
+        var cancelled: Bool = false
+    }
+
+    enum Step {
+        case success(ImportResult)
+        case failure(ImportFailure)
+        case progress(events: [ImportProgressEvent], result: ImportResult)
+        case progressThenWait(events: [ImportProgressEvent], cancelledResult: ImportResult)
+    }
+
+    init(
+        environment: ImportEnvironmentState = .ready,
+        steps: [Step] = [.success(ImportResult())]
+    ) {
+        self.state = environment
+        self.steps = steps
+    }
+
+    func setEnvironment(_ state: ImportEnvironmentState) {
+        self.state = state
+    }
+
+    func environmentState() async -> ImportEnvironmentState {
+        state
+    }
+
+    func openBluetoothSettings() async {
+        openSettingsCount += 1
+    }
+
+    func waitUntilStarted() async {
+        if didStart { return }
+        await withCheckedContinuation { continuation in
+            startedContinuation = continuation
+        }
+    }
+
+    func waitUntilPaused() async {
+        if didPause { return }
+        await withCheckedContinuation { continuation in
+            pausedContinuation = continuation
+        }
+    }
+
+    func releaseGate() async {
+        if let gate {
+            self.gate = nil
+            gate.continuation?.resume()
+        }
+    }
+
+    func runImport(
+        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
+    ) async throws -> ImportResult {
+        runCount += 1
+        didStart = true
+        startedContinuation?.resume()
+        startedContinuation = nil
+        let step: Step = steps.isEmpty ? .success(ImportResult()) : steps.removeFirst()
+        switch step {
+        case .success(let result):
+            return result
+        case .failure(let failure):
+            throw failure
+        case .progress(let events, let result):
+            for event in events {
+                progressEvents.append(event)
+                await onProgress(event)
+            }
+            return result
+        case .progressThenWait(let events, let cancelledResult):
+            for event in events {
+                progressEvents.append(event)
+                await onProgress(event)
+            }
+            didPause = true
+            pausedContinuation?.resume()
+            pausedContinuation = nil
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    if Task.isCancelled {
+                        continuation.resume()
+                    } else {
+                        gate = Gate(continuation: continuation)
+                    }
+                }
+            } onCancel: {
+                Task { await self.releaseGate() }
+            }
+            return cancelledResult
+        }
+    }
+}
+
+actor ScriptedTransportProvider: BleTransportProvider {
+    private var state: ImportEnvironmentState
+    private let transport: any BleTransport
+    private(set) var openSettingsCount = 0
+
+    init(environment: ImportEnvironmentState = .ready, transport: any BleTransport) {
+        self.state = environment
+        self.transport = transport
+    }
+
+    func setEnvironment(_ state: ImportEnvironmentState) {
+        self.state = state
+    }
+
+    func environmentState() async -> ImportEnvironmentState {
+        state
+    }
+
+    func connect() async throws -> any BleTransport {
+        transport
+    }
+
+    func openBluetoothSettings() async {
+        openSettingsCount += 1
+    }
+}
+
+@Suite("Import view model")
+@MainActor
+struct ImportViewModelTests {
+    @Test("Environment precondition is surfaced and blocks import until ready")
+    func environmentPreconditionAndRecovery() async {
+        let session = ScriptedImportSession(environment: .bluetoothOff)
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+
+        await model.load()
+        #expect(model.environmentState == .bluetoothOff)
+        #expect(model.phase == .idle)
+        #expect(model.canStartImport == false)
+
+        model.startImport()
+        await model.waitForImportCompletion()
+        #expect(await session.runCount == 0)
+
+        await model.performRecovery()
+        #expect(await session.openSettingsCount == 1)
+
+        await session.setEnvironment(.ready)
+        await model.refreshEnvironment()
+        #expect(model.environmentState == .ready)
+        #expect(model.canStartImport)
+    }
+
+    @Test("Connect timeout reports bounded guidance and Retry starts a fresh pass")
+    func timeoutFailureAndRetry() async {
+        let summary = ImportSummary(imported: 1)
+        let session = ScriptedImportSession(steps: [
+            .failure(.connectionTimeout),
+            .success(ImportResult(summary: summary)),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await model.waitForImportCompletion()
+
+        #expect(model.phase == .failed(.connectionTimeout))
+        #expect(model.failureMessage == ImportFailure.connectionTimeout.message)
+        #expect(model.timeoutGuidance.contains("Computer not found or out of range"))
+        #expect(model.timeoutGuidance.contains("wake it and start Bluetooth"))
+        #expect(model.timeoutGuidance.contains("20 s"))
+        #expect(await session.runCount == 1)
+        #expect(model.lastSummary == nil)
+
+        model.retry()
+        await model.waitForImportCompletion()
+        #expect(await session.runCount == 2)
+        #expect(model.phase == .completed(summary: summary, wasCancelled: false))
+        #expect(model.lastSummary == summary)
+    }
+
+    @Test("Progress drives per-dive state and skipped failures while session continues")
+    func progressReportsPerDiveAndSkippedFailures() async {
+        let serial = DiveComputerSerial("00000000")
+        let identity1 = SourceRecordIdentity(
+            computerSerial: serial,
+            fingerprint: PNFFingerprint(rawValue: 0x0102_0304)
+        )
+        let identity2 = SourceRecordIdentity(
+            computerSerial: serial,
+            fingerprint: PNFFingerprint(rawValue: 0x0506_0708)
+        )
+        let identity3 = SourceRecordIdentity(
+            computerSerial: serial,
+            fingerprint: PNFFingerprint(rawValue: 0x090A_0B0C)
+        )
+        let skipped = [
+            ImportSkippedDive(identity: identity2, fingerprint: identity2.fingerprint.rawValue, reason: "Corrupt log"),
+            ImportSkippedDive(identity: identity3, fingerprint: identity3.fingerprint.rawValue, reason: "Already imported"),
+        ]
+        let summary = ImportSummary(imported: 1, refreshed: 0, skipped: skipped)
+        let warning = ImportWarning(
+            kind: .newerFirmware,
+            identity: identity1,
+            logversion: 18,
+            firmwareVersion: 110,
+            message: "Newer firmware — some fields may be missing"
+        )
+        let events: [ImportProgressEvent] = [
+            .manifestLoaded(diveCount: 3),
+            .diveStarted(index: 1, total: 3, identity: identity1),
+            .diveFinished(index: 1, total: 3, identity: identity1, outcome: .imported),
+            .diveStarted(index: 2, total: 3, identity: identity2),
+            .diveFinished(index: 2, total: 3, identity: identity2, outcome: .skipped(reason: "Corrupt log")),
+            .diveStarted(index: 3, total: 3, identity: identity3),
+            .diveFinished(index: 3, total: 3, identity: identity3, outcome: .skipped(reason: "Already imported")),
+        ]
+        let session = ScriptedImportSession(steps: [
+            .progress(events: events, result: ImportResult(summary: summary, warnings: [warning])),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await model.waitForImportCompletion()
+
+        #expect(model.phase == .completed(summary: summary, wasCancelled: false))
+        #expect(model.lastSummary == summary)
+        #expect(model.lastWarnings == [warning])
+        #expect(model.liveSkipped == skipped)
+        #expect(await session.progressEvents == events)
+    }
+
+    @Test("Disconnect reports imported count and Retry runs another fresh pass")
+    func disconnectReportsImportedCountAndRetry() async {
+        let session = ScriptedImportSession(steps: [
+            .failure(.disconnected(importedCount: 2)),
+            .success(ImportResult(summary: ImportSummary(imported: 1))),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await model.waitForImportCompletion()
+
+        #expect(model.phase == .failed(.disconnected(importedCount: 2)))
+        #expect(model.failureMessage == ImportFailure.disconnected(importedCount: 2).message)
+        #expect(model.failureMessage?.contains("2 dives") == true)
+        #expect(model.failureMessage?.contains("Retry") == true)
+
+        model.retry()
+        await model.waitForImportCompletion()
+        #expect(await session.runCount == 2)
+        #expect(model.phase == .completed(summary: ImportSummary(imported: 1), wasCancelled: false))
+    }
+
+    @Test("Cancel stops cleanly, keeps completed dives and shows no error dialog")
+    func cancelStopsCleanlyWithNoError() async {
+        let identity = SourceRecordIdentity(
+            computerSerial: DiveComputerSerial("00000000"),
+            fingerprint: PNFFingerprint(rawValue: 0x0102_0304)
+        )
+        let events: [ImportProgressEvent] = [
+            .manifestLoaded(diveCount: 2),
+            .diveStarted(index: 1, total: 2, identity: identity),
+            .diveFinished(index: 1, total: 2, identity: identity, outcome: .imported),
+            .diveStarted(index: 2, total: 2, identity: identity),
+        ]
+        let summary = ImportSummary(imported: 1)
+        let session = ScriptedImportSession(steps: [
+            .progressThenWait(
+                events: events,
+                cancelledResult: ImportResult(summary: summary, wasCancelled: true)
+            ),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await session.waitUntilPaused()
+        #expect(model.phase == .importingDive(index: 2, total: 2, identity: identity))
+        model.cancelImport()
+        await model.waitForImportCompletion()
+
+        #expect(model.phase == .completed(summary: summary, wasCancelled: true))
+        #expect(model.lastSummary == summary)
+        #expect(model.failureMessage == nil)
+        #expect(model.isRunning == false)
+    }
+
+    @Test("Pipeline session bridges provider precondition, timeout failures and diagnostics")
+    func pipelineSessionBridgesTimeoutAndDiagnostics() async throws {
+        let store = InMemoryGoodDiveStore()
+        let log = ImportDiagnosticsLog()
+        let pipeline = ImportPipeline(
+            store: store,
+            diagnosticsLog: log,
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        let provider = ScriptedTransportProvider(
+            environment: .bluetoothAccessDenied,
+            transport: FakeBleTransport(events: [.timeout, .timeout, .timeout])
+        )
+        let session = PipelineImportSession(pipeline: pipeline, transportProvider: provider)
+        let model = ImportViewModel(session: session, diagnosticsLog: log)
+
+        await model.load()
+        #expect(model.environmentState == .bluetoothAccessDenied)
+        #expect(model.recoveryActionTitle == "Open Settings")
+        await model.performRecovery()
+        #expect(await provider.openSettingsCount == 1)
+
+        await provider.setEnvironment(.ready)
+        await model.refreshEnvironment()
+        model.startImport()
+        await model.waitForImportCompletion()
+
+        #expect(model.phase == .failed(.connectionTimeout))
+        #expect(model.failureMessage == ImportFailure.connectionTimeout.message)
+        let sessions = await log.sessions()
+        #expect(sessions.count == 1)
+        #expect(sessions[0].outcome == .failed)
+        #expect(sessions[0].errorCodes.contains("timeout"))
+        #expect(model.diagnosticsSessions == sessions)
+        let exported = await log.exportText()
+        #expect(model.diagnosticsText == exported)
+        #expect(model.diagnosticsText.contains("Good Dive Import Diagnostics"))
+        #expect(model.diagnosticsText.contains("Outcome: failed"))
+        #expect(model.diagnosticsText.contains("error=timeout"))
+    }
+}

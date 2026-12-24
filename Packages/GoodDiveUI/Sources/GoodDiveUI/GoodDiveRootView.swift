@@ -1,5 +1,6 @@
 import SwiftUI
 import GoodDiveDomain
+import GoodDiveImport
 
 /// Root view for the macOS, iOS and iPadOS app targets: the Variant A app
 /// shell (SPEC §6.1–6.4; ADR-0010).
@@ -14,6 +15,8 @@ import GoodDiveDomain
 public struct GoodDiveRootView: View {
     @State private var model: AppShellViewModel
     private let platform: AppPlatform
+    private let importSession: any ImportSessionDriver
+    private let importDiagnosticsLog: ImportDiagnosticsLog
 
     @MainActor
     public init(
@@ -21,9 +24,17 @@ public struct GoodDiveRootView: View {
         platform: AppPlatform? = nil,
         syncStatus: SyncStatus = .localOnly,
         exportService: any ExportArchiveService = UnavailableExportArchiveService(),
-        initialSection: AppSection = .diveLog
+        initialSection: AppSection = .diveLog,
+        importTransportProvider: any BleTransportProvider = UnavailableBleTransportProvider()
     ) {
         self.platform = platform ?? AppPlatform.current
+        let diagnosticsLog = ImportDiagnosticsLog()
+        self.importDiagnosticsLog = diagnosticsLog
+        self.importSession = ImportSessionDefaults.makeSessionDriver(
+            store: store,
+            transportProvider: importTransportProvider,
+            diagnosticsLog: diagnosticsLog
+        )
         _model = State(
             initialValue: AppShellViewModel(
                 store: store,
@@ -39,6 +50,8 @@ public struct GoodDiveRootView: View {
             .environment(model)
             .environment(\.goodDiveStore, model.store)
             .environment(\.exportArchiveService, model.exportService)
+            .environment(\.importSessionDriver, importSession)
+            .environment(\.importDiagnosticsLog, importDiagnosticsLog)
             .task {
                 await model.load()
             }

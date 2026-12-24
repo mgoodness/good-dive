@@ -11,7 +11,11 @@ struct GoodDiveApp: App {
         WindowGroup {
             // Offline-first: the shell never requires iCloud or network access;
             // sync state is informational only (SPEC §3, §6.4).
-            GoodDiveRootView(store: store, syncStatus: .localOnly)
+            GoodDiveRootView(
+                store: store,
+                syncStatus: .localOnly,
+                importTransportProvider: CoreBluetoothTransportProvider()
+            )
         }
     }
 }

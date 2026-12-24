@@ -267,7 +267,8 @@ public struct ImportPipeline: Sendable {
     public func run(
         transport: any BleTransport,
         configuration: BleSessionConfiguration = BleSessionConfiguration(),
-        context: ImportRunContext = ImportRunContext()
+        context: ImportRunContext = ImportRunContext(),
+        onProgress: (@Sendable (ImportProgressEvent) async -> Void)? = nil
     ) async throws -> ImportResult {
         let collector = ImportStepCollector()
         let session = BleSession(
@@ -283,6 +284,7 @@ public struct ImportPipeline: Sendable {
         )
         var result = ImportResult()
         do {
+            await onProgress?(.readingManifest)
             let device = try await session.fetchDeviceInfo()
             diagnostics.deviceSerial = device.serialString
             diagnostics.deviceModel = Int(device.model)
@@ -290,7 +292,10 @@ public struct ImportPipeline: Sendable {
             let manifest = try await session.fetchManifest(
                 stopFingerprint: configuration.stopFingerprint
             )
-            for entry in manifest.dives {
+            let total = manifest.dives.count
+            await onProgress?(.manifestLoaded(diveCount: total))
+            for (offset, entry) in manifest.dives.enumerated() {
+                let index = offset + 1
                 if Task.isCancelled {
                     result.wasCancelled = true
                     break
@@ -299,12 +304,23 @@ public struct ImportPipeline: Sendable {
                     computerSerial: DiveComputerSerial(device.serialString),
                     fingerprint: PNFFingerprint(rawValue: entry.fingerprint)
                 )
+                await onProgress?(
+                    .diveStarted(index: index, total: total, identity: identity)
+                )
                 if try await store.sourceRecord(id: identity.deterministicUUID) != nil {
                     result.summary.skipped.append(
                         ImportSkippedDive(
                             identity: identity,
                             fingerprint: entry.fingerprint,
                             reason: "Already imported"
+                        )
+                    )
+                    await onProgress?(
+                        .diveFinished(
+                            index: index,
+                            total: total,
+                            identity: identity,
+                            outcome: .skipped(reason: "Already imported")
                         )
                     )
                     continue
@@ -333,6 +349,14 @@ public struct ImportPipeline: Sendable {
                             reason: "Corrupt log"
                         )
                     )
+                    await onProgress?(
+                        .diveFinished(
+                            index: index,
+                            total: total,
+                            identity: identity,
+                            outcome: .skipped(reason: "Corrupt log")
+                        )
+                    )
                     continue
                 } catch let error as PNFError {
                     diagnostics.steps.append(
@@ -351,6 +375,14 @@ public struct ImportPipeline: Sendable {
                             reason: "Corrupt log"
                         )
                     )
+                    await onProgress?(
+                        .diveFinished(
+                            index: index,
+                            total: total,
+                            identity: identity,
+                            outcome: .skipped(reason: "Corrupt log")
+                        )
+                    )
                     continue
                 }
 
@@ -367,6 +399,14 @@ public struct ImportPipeline: Sendable {
                 )
                 result = updated.result
                 diagnostics = updated.diagnostics
+                await onProgress?(
+                    .diveFinished(
+                        index: index,
+                        total: total,
+                        identity: identity,
+                        outcome: updated.outcome
+                    )
+                )
             }
             if !result.wasCancelled {
                 try await session.endSession()
@@ -416,7 +456,11 @@ public struct ImportPipeline: Sendable {
         device: BleDeviceInfo,
         result initialResult: ImportResult,
         diagnostics initialDiagnostics: ImportDiagnosticsSession
-    ) async throws -> (result: ImportResult, diagnostics: ImportDiagnosticsSession) {
+    ) async throws -> (
+        result: ImportResult,
+        diagnostics: ImportDiagnosticsSession,
+        outcome: ImportProgressDiveOutcome
+    ) {
         var result = initialResult
         var diagnostics = initialDiagnostics
         let (bundle, warnings) = try ImportBundleMapper.makeBundle(
@@ -429,11 +473,14 @@ public struct ImportPipeline: Sendable {
         diagnostics.logversion = Int(downloaded.parsedDive.logVersion)
         result.warnings.append(contentsOf: warnings)
         let outcome = try await store.upsertImportedBundle(bundle)
+        let progressOutcome: ImportProgressDiveOutcome
         switch outcome {
         case .inserted:
             result.summary.imported += 1
+            progressOutcome = .imported
         case .refreshed:
             result.summary.refreshed += 1
+            progressOutcome = .refreshed
         case .resolvedToAlias:
             result.summary.skipped.append(
                 ImportSkippedDive(
@@ -442,6 +489,7 @@ public struct ImportPipeline: Sendable {
                     reason: "Resolved to derived dive"
                 )
             )
+            progressOutcome = .skipped(reason: "Resolved to derived dive")
         }
         diagnostics.steps.append(
             ImportDiagnosticsStep(
@@ -452,7 +500,7 @@ public struct ImportPipeline: Sendable {
                 errorCode: nil
             )
         )
-        return (result, diagnostics)
+        return (result, diagnostics, progressOutcome)
     }
 
     private func disposition(for outcome: SourceRecordUpsertOutcome) -> ImportDiveDisposition {

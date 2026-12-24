@@ -12,12 +12,14 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../GoodDiveDomain"),
+        .package(path: "../GoodDiveImport"),
     ],
     targets: [
         .target(
             name: "GoodDiveUI",
             dependencies: [
                 .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+                .product(name: "GoodDiveImport", package: "GoodDiveImport"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -28,6 +30,7 @@ let package = Package(
             dependencies: [
                 "GoodDiveUI",
                 .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+                .product(name: "GoodDiveImport", package: "GoodDiveImport"),
             ],
             path: "Tests",
             swiftSettings: [
