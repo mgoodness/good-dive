@@ -8,8 +8,9 @@ public enum WaterType: String, Codable, Sendable, CaseIterable {
     case brackish
 
     /// The committed density class value in kg/m³ for the water types fixed by
-    /// SPEC §2.3. Brackish has no committed numeric density yet; #36 owns
-    /// choosing and citing it rather than inventing one here.
+    /// SPEC §2.3. Brackish has no committed numeric density: cross-water-type
+    /// deltas withhold with `unknownWaterDensity` unless a documented value is
+    /// supplied (documented in ADR-0006 and its weighting fixtures).
     public var densityKilogramsPerCubicMetre: Int? {
         switch self {
         case .fresh: 1_000

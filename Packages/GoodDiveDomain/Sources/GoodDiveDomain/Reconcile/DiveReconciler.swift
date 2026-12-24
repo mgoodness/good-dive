@@ -54,6 +54,12 @@ public struct DiveReconcileResult: Hashable, Sendable {
     }
 }
 
+/// A store that can run the app-level reconcile pass (launch and remote-change
+/// notifications, SPEC §3; ADR-0008).
+public protocol ReconcileRunning: Sendable {
+    func runReconcile(now: Date) async throws
+}
+
 /// Pure reconcile decision for duplicate same-identity dive rows (SPEC §3,
 /// §7.3; ADR-0008).
 ///

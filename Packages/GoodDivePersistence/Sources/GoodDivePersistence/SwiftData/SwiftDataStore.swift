@@ -10,7 +10,7 @@ import GoodDiveDomain
 /// explicitly, so commits are atomic per call and safe from any concurrency
 /// domain. Tests use the in-memory or local configurations; app builds pass a
 /// CloudKit configuration (`SwiftDataGoodDiveStore.cloudKit`).
-public actor SwiftDataGoodDiveStore: GoodDiveStore {
+public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
     private let container: ModelContainer
 
     public init(container: ModelContainer) {
@@ -348,6 +348,9 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore {
         for supply in bundle.gasSupplies {
             try upsertGasSupply(supply, in: context)
         }
+        for transmitter in bundle.transmitters {
+            try upsertTransmitter(transmitter, in: context)
+        }
         for gap in bundle.pressureGaps {
             try upsertPressureGap(gap, in: context)
         }
@@ -434,18 +437,27 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore {
         try context.save()
     }
 
-    public func saveTransmitter(_ transmitter: Transmitter) async throws {
-        let context = makeContext()
+    @discardableResult
+    private func upsertTransmitter(
+        _ transmitter: Transmitter,
+        in context: ModelContext
+    ) throws -> TransmitterEntity {
         let existing = try fetchAll(TransmitterEntity.self, in: context).filter { $0.id == transmitter.id }
-        if existing.isEmpty {
-            let model = TransmitterEntity()
-            model.apply(transmitter)
-            context.insert(model)
-        } else {
+        if let first = existing.first {
             for model in existing {
                 model.apply(transmitter)
             }
+            return first
         }
+        let model = TransmitterEntity()
+        model.apply(transmitter)
+        context.insert(model)
+        return model
+    }
+
+    public func saveTransmitter(_ transmitter: Transmitter) async throws {
+        let context = makeContext()
+        try upsertTransmitter(transmitter, in: context)
         try context.save()
     }
 
@@ -936,6 +948,11 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore {
     }
 
     // MARK: - Reconcile
+
+    /// Protocol entry point for launch and remote-change reconcile passes.
+    public func runReconcile(now: Date = Date()) async throws {
+        _ = try await reconcile(now: now)
+    }
 
     /// Row-aware reconcile pass over visible dives: duplicate rows sharing a
     /// UUID are removed individually, divergent loser identities become

@@ -1,3 +1,4 @@
+import CoreData
 import GoodDiveDomain
 import GoodDivePersistence
 import GoodDiveUI
@@ -5,7 +6,14 @@ import SwiftUI
 
 @main
 struct GoodDiveApp: App {
-    private let store: any GoodDiveStore = GoodDiveAppStore.make()
+    private let store: any GoodDiveStore
+    private let reconcileObserver: ReconcileObserver
+
+    init() {
+        let store = GoodDiveAppStore.make()
+        self.store = store
+        self.reconcileObserver = ReconcileObserver(store: store)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +24,32 @@ struct GoodDiveApp: App {
                 syncStatus: .localOnly,
                 importTransportProvider: CoreBluetoothTransportProvider()
             )
+        }
+    }
+}
+
+/// Runs the app-level reconcile pass when CloudKit delivers a remote-change
+/// notification (SPEC §3; ADR-0008). The launch pass is run by
+/// `AppShellViewModel.load()`.
+private final class ReconcileObserver: @unchecked Sendable {
+    private var token: NSObjectProtocol?
+
+    init(store: any GoodDiveStore) {
+        guard let reconciler = store as? any ReconcileRunning else { return }
+        token = NotificationCenter.default.addObserver(
+            forName: .NSPersistentStoreRemoteChange,
+            object: nil,
+            queue: nil
+        ) { _ in
+            Task {
+                try? await reconciler.runReconcile(now: Date())
+            }
+        }
+    }
+
+    deinit {
+        if let token {
+            NotificationCenter.default.removeObserver(token)
         }
     }
 }

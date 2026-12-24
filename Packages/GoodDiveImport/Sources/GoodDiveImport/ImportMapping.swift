@@ -167,7 +167,7 @@ enum ImportBundleMapper {
         }
 
         let chunks = try ImportSampleCodec.encodeChunks(samples, sourceRecordID: recordID)
-        let (gasSupplies, pressureGaps) = makeGasData(
+        let (gasSupplies, pressureGaps, transmitters) = makeGasData(
             parsed: parsed,
             record: record,
             diveID: dive.id,
@@ -179,6 +179,7 @@ enum ImportBundleMapper {
             dive: dive,
             sampleChunks: chunks,
             gasSupplies: gasSupplies,
+            transmitters: transmitters,
             pressureGaps: pressureGaps
         )
 
@@ -256,7 +257,7 @@ enum ImportBundleMapper {
         record: SourceRecord,
         diveID: UUID,
         createdAt: Date
-    ) -> ([GasSupply], [PressureGap]) {
+    ) -> ([GasSupply], [PressureGap], [Transmitter]) {
         let recordID = record.id
         let defaultMix = parsed.gasMixes.first
         let gasMix = GasMix(
@@ -294,10 +295,25 @@ enum ImportBundleMapper {
 
         var supplies: [GasSupply] = []
         var gaps: [PressureGap] = []
+        var transmitters: [Transmitter] = []
         for index in activeTankIndices {
             let supplyID = DeterministicUUID.gasSupply(sourceRecordID: recordID, tankIndex: index)
             let tank = parsed.tanks.first { $0.index == index }
             let name = tank?.name ?? "T\(index + 1)"
+            var transmitterID: UUID?
+            if let serial = tank?.serial, serial > 0,
+               let slot = TankSlot(rawValue: index + 1)
+            {
+                let serialString = String(format: "%06u", serial)
+                let transmitter = Transmitter(
+                    id: DeterministicUUID.transmitter(serialNumber: serialString),
+                    serialNumber: serialString,
+                    tankSlot: slot,
+                    createdAt: createdAt
+                )
+                transmitters.append(transmitter)
+                transmitterID = transmitter.id
+            }
             let ratedPressure: Pressure
             if let maxPressure = tank?.maxPressure, maxPressure > 0 {
                 ratedPressure = UnitConversion.pressure(Decimal(Int(maxPressure)), in: .psi)
@@ -325,7 +341,7 @@ enum ImportBundleMapper {
                 role: index == 0 ? .primary : .stage,
                 gasMix: gasMix,
                 cylinderSet: cylinderSet,
-                transmitterID: nil,
+                transmitterID: transmitterID,
                 createdAt: createdAt
             )
             supplies.append(supply)
@@ -336,7 +352,7 @@ enum ImportBundleMapper {
                 recordID: recordID
             ))
         }
-        return (supplies, gaps)
+        return (supplies, gaps, transmitters)
     }
 
     private static func pressureGaps(

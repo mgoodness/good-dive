@@ -110,7 +110,7 @@
       "id": "gate13-tanks-e1",
       "file": "gate13-tanks-e1.pnf",
       "source": "synthetic",
-      "purpose": "logversion gate 13: tank 0-3 metadata and 0xE1 tank 2-3 pressures (not HP CCR 4-5)",
+      "purpose": "logversion gate 13: tank 0-3 metadata and 0xE1 tank 2-3 pressures (not HP CCR 4-5), including four distinct transmitter serials (multi-transmitter)",
       "units": 0,
       "logversion": 13,
       "ai": "on",

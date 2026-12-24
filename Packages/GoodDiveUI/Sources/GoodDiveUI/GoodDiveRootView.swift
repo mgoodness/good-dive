@@ -24,7 +24,7 @@ public struct GoodDiveRootView: View {
         store: any GoodDiveStore = InMemoryGoodDiveStore(),
         platform: AppPlatform? = nil,
         syncStatus: SyncStatus = .localOnly,
-        exportService: any ExportArchiveService = UnavailableExportArchiveService(),
+        exportService: (any ExportArchiveService)? = nil,
         initialSection: AppSection = .diveLog,
         importTransportProvider: any BleTransportProvider = UnavailableBleTransportProvider()
     ) {
@@ -36,12 +36,13 @@ public struct GoodDiveRootView: View {
             transportProvider: importTransportProvider,
             diagnosticsLog: diagnosticsLog
         )
+        let resolvedExportService = exportService ?? StoreExportArchiveService(store: store)
         _model = State(
             initialValue: AppShellViewModel(
                 store: store,
                 initialSection: initialSection,
                 syncStatus: syncStatus,
-                exportService: exportService
+                exportService: resolvedExportService
             )
         )
         _editingService = State(initialValue: DiveEditingService(store: store))

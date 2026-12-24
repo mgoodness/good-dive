@@ -280,6 +280,35 @@ struct ImportPipelineTests {
         #expect(samples[0].depth.millimetres > 0)
     }
 
+    @Test func importsMultiTransmitterTankSerialsIntoLinkedTransmitters() async throws {
+        let fixture = try FixtureLoader.syntheticFixture(id: "gate13-tanks-e1")
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+
+        let outcome = try await pipeline.importDive(
+            pnfData: fixture.data,
+            serial: "00000000",
+            firmwareString: "V105 Classic"
+        )
+
+        let supplies = try await store.gasSupplies(diveID: outcome.recordID)
+        #expect(supplies.count == 4)
+        let expected: [(name: String, slot: TankSlot, serial: String)] = [
+            ("T1", .t1, "210634"),
+            ("T2", .t2, "112233"),
+            ("S1", .t3, "987654"),
+            ("B1", .t4, "012345"),
+        ]
+        for entry in expected {
+            let supply = try #require(supplies.first { $0.cylinderSet.cylinder.name == entry.name })
+            let transmitterID = try #require(supply.transmitterID)
+            let transmitter = try #require(try await store.transmitter(id: transmitterID))
+            #expect(transmitter.serialNumber == entry.serial)
+            #expect(transmitter.tankSlot == entry.slot)
+        }
+        #expect(try await store.allTransmitters().count == 4)
+    }
+
     @Test func importsSixtyOneObservedFixturesWithExpectedIdentitiesAndRerunIsIdempotent() async throws {
         let fixtures = try FixtureLoader.loadObserved()
         #expect(fixtures.count == 61)

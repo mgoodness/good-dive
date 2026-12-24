@@ -60,6 +60,10 @@ struct IdentityTests {
         #expect(DeterministicUUID.tombstone(absorbedDiveID: base) == uuid("548ea964-aba6-82a2-97ef-dba1bb6b27a1"))
         #expect(DeterministicUUID.sampleChunk(sourceRecordID: base, chunkIndex: 0) == uuid("c49aa9f0-5637-8a2a-9cf0-518419767d99"))
         #expect(DeterministicUUID.sampleChunk(sourceRecordID: base, chunkIndex: 1) == uuid("8c713f7b-b98d-8190-87a1-a5d886ce80b8"))
+        // Expected values computed independently with Python's hashlib from
+        // the documented v1 namespace and transmitter serial name layout.
+        #expect(DeterministicUUID.transmitter(serialNumber: "210634") == uuid("6d67db38-acc1-8158-b47a-ee9317d0b4eb"))
+        #expect(DeterministicUUID.transmitter(serialNumber: " 012345 ") == uuid("045f47f6-8bea-8573-9500-2659a365f605"))
     }
 
     @Test("derived UUIDs carry the RFC 9562 version 8 and variant bits")

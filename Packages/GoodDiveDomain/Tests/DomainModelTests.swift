@@ -186,7 +186,8 @@ struct DomainModelTests {
         #expect(WaterType.fresh.densityKilogramsPerCubicMetre == 1_000)
         #expect(WaterType.en13319.densityKilogramsPerCubicMetre == 1_020)
         #expect(WaterType.salt.densityKilogramsPerCubicMetre == 1_030)
-        // No numeric Brackish density is committed in the spec yet; #36 owns it.
+        // No numeric Brackish density is committed in the spec; cross-water
+        // deltas withhold unless a documented value is supplied (ADR-0006).
         #expect(WaterType.brackish.densityKilogramsPerCubicMetre == nil)
         #expect(WaterType.allCases.count == 4)
     }

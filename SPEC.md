@@ -283,6 +283,7 @@ Foundation first, then parallel waves; blocking edges in parentheses.
 **Open assumptions / notes for implementation**
 
 - Captured BLE protocol uses 9-byte `0x35` init (`0x24`, 2-byte size) and per-block LRE; libdivecomputer `master` uses `0x34` + 3-byte size — parser/client tests cover both; verify against physical firmware when possible.
-- Fixture gaps: metric, AI-on/dropout, multi-transmitter, and other firmware/logversion captures are synthetic until further hardware captures exist.
+- Fixture gaps: metric, AI-on/dropout, multi-transmitter, and other firmware/logversion captures are synthetic until further hardware captures exist. Synthetic fixtures cover metric units, AI-on sentinels/Pressure gaps, `0xE1` tanks 2–3, multi-transmitter serials, gas mixes, and logversion gates 7/8/9/13/14/17.
 - Weight delta constants sourced from the weighting research fact sheet (primary sources cited there; stored in the spec/ADR reasoning, not committed as a separate file).
+- Brackish water-type density is unpinned in v1: Weighting withholds cross-water-type adjustments involving Brackish (`unknownWaterDensity`) unless a documented density is supplied, while exact Brackish anchors remain numeric (ADR-0006; weighting fixtures cite regional examples).
 - CloudKit production schema must be deployed to production for TestFlight/App Store builds; paid Apple Developer Program required.

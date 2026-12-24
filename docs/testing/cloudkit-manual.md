@@ -96,6 +96,12 @@ each section:
 
 ## 5. Archive restore on a fresh install
 
+> Restore validation and reconciliation are implemented in `ArchiveRestorer`
+> and covered by automated round-trip tests. Use the restore entry point
+> exposed by the build under test; if a build does not yet expose an in-app
+> restore action, exercise the restore steps through the release verification
+> harness and record that limitation with the outcome.
+
 - [ ] On Device A export a full-fidelity archive (manifest + JSON tables + raw
       PNF blobs + optional CSV) from a store containing at least one
       computer-backed dive, one manual dive, labels/teammates/sites, weight

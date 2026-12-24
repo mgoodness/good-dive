@@ -61,14 +61,22 @@ public final class AppShellViewModel {
         screen.highlightedSection
     }
 
-    /// Loads persisted settings. Failures keep the defaults so the offline app
-    /// stays usable.
+    /// Reconciles duplicate same-identity rows on launch, then loads persisted
+    /// settings. Failures keep the defaults so the offline app stays usable.
     public func load() async {
+        var reconcileError: String?
+        if let reconciler = store as? any ReconcileRunning {
+            do {
+                try await reconciler.runReconcile(now: Date())
+            } catch {
+                reconcileError = "Could not reconcile dives: \(error.localizedDescription)"
+            }
+        }
         do {
             if let stored = try await store.settings() {
                 settings = stored
             }
-            errorMessage = nil
+            errorMessage = reconcileError
         } catch {
             errorMessage = "Could not load settings: \(error.localizedDescription)"
         }

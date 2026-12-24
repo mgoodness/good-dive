@@ -50,6 +50,11 @@ through `GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1` with a
 reviewed diff, locally or via the manual **Golden snapshots** GitHub Actions
 workflow, which opens a pull request for the regenerated fixtures.
 
+## QA pass record
+
+See [qa-pass.md](qa-pass.md) for the issue #45 full-spec QA checklist, golden
+and notecard verification evidence, fixture coverage, and decisions/follow-ups.
+
 ## Manual checklists (never in CI)
 
 - [cloudkit-manual.md](cloudkit-manual.md) — CloudKit schema deployment,

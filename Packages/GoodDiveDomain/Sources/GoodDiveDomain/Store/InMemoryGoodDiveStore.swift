@@ -6,7 +6,7 @@ import Foundation
 /// on Linux (SPEC §7.3); the SwiftData + CloudKit implementation (#33) must
 /// satisfy the same contract. It is also suitable for fast in-memory import
 /// and domain tests.
-public actor InMemoryGoodDiveStore: GoodDiveStore {
+public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
     private var diveStorage: [UUID: Dive] = [:]
     private var sourceRecordStorage: [UUID: SourceRecord] = [:]
     private var chunkStorage: [UUID: SampleChunk] = [:]
@@ -203,11 +203,35 @@ public actor InMemoryGoodDiveStore: GoodDiveStore {
         for supply in bundle.gasSupplies {
             gasSupplyStorage[supply.id] = supply
         }
+        for transmitter in bundle.transmitters {
+            transmitterStorage[transmitter.id] = transmitter
+        }
         for gap in bundle.pressureGaps {
             pressureGapStorage[gap.id] = gap
         }
 
         return isRefresh ? .refreshed : .inserted
+    }
+
+    /// Launch/remote-change reconcile entry point (SPEC §3; ADR-0008).
+    public func runReconcile(now: Date = Date()) async throws {
+        let allDives = try await dives()
+        let result = DiveReconciler.reconcile(dives: allDives, now: now)
+        for winner in result.dives {
+            if let existing = try await dive(id: winner.id), existing == winner {
+                continue
+            }
+            try await saveDive(winner)
+        }
+        for alias in result.aliases {
+            try await saveAlias(alias)
+        }
+        for tombstone in result.tombstones {
+            try await saveTombstone(tombstone)
+        }
+        for removedID in result.removedDiveIDs {
+            try await deleteDive(id: removedID)
+        }
     }
 
     // MARK: - Gas data

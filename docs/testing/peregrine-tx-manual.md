@@ -73,8 +73,9 @@ Record on the release ticket (or issue #44):
 
 - [ ] Download one dive: confirm compressed upload-init (`0x35 10 24 ...`),
       block numbering from 1, per-block LRE/XOR decode, and final decompressed
-      PNF stream parse; verify depth/duration/sample count and canonical
-      identity (serial + fingerprint) look correct in the UI.
+      PNF stream parse; verify depth/duration/sample count, final PNF model
+      byte 13, and canonical identity (serial + fingerprint) look correct in
+      the UI.
 - [ ] Confirm block size honours the device-reported max response (`0x92` =
       146 bytes for dives) and completes without protocol errors.
 - [ ] Download the full set of new dives; then run the import again and

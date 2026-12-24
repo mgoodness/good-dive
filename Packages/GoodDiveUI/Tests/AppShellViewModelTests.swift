@@ -157,6 +157,43 @@ struct AppShellViewModelTests {
         #expect(SyncStatus.localOnly.settingsDetail == "Off · on this device only")
     }
 
+    @Test("Launch load reconciles duplicate same-identity dives deterministically")
+    func launchReconcile() async throws {
+        let store = InMemoryGoodDiveStore()
+        let sourceID = UUID(uuidString: "00000000-0000-0000-0000-0000000000aa")!
+        let olderID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        let newerID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        let labelA = UUID(uuidString: "00000000-0000-0000-0000-0000000000b1")!
+        let labelB = UUID(uuidString: "00000000-0000-0000-0000-0000000000b2")!
+        let older = Dive(
+            id: olderID,
+            identityKind: .computerSource,
+            sourceRecordIDs: [sourceID],
+            createdAt: Date(timeIntervalSince1970: 100),
+            labelIDs: [labelA]
+        )
+        let newer = Dive(
+            id: newerID,
+            identityKind: .computerSource,
+            sourceRecordIDs: [sourceID],
+            createdAt: Date(timeIntervalSince1970: 200),
+            labelIDs: [labelB]
+        )
+        try await store.saveDive(older)
+        try await store.saveDive(newer)
+        #expect(try await store.dives().count == 2)
+
+        let model = AppShellViewModel(store: store)
+        await model.load()
+
+        let remaining = try await store.dives()
+        #expect(remaining.count == 1)
+        #expect(remaining.first?.id == olderID)
+        #expect(remaining.first?.labelIDs == [labelA, labelB].sorted { $0.uuidString < $1.uuidString })
+        #expect(try await store.alias(sourceIdentity: newerID)?.resolvedDiveIDs == [olderID])
+        #expect(try await store.tombstone(absorbedDiveID: newerID)?.mergedIntoDiveID == olderID)
+    }
+
     @Test("Export archive action uses the injected service")
     func exportArchiveSucceeds() async {
         let exporter = FakeArchiveExporter(result: .success(URL(fileURLWithPath: "/tmp/archive.zip")))

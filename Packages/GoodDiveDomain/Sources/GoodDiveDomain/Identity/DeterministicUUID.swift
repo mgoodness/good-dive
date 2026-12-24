@@ -108,6 +108,7 @@ public struct DiveSplitPoint: Hashable, Sendable, Codable {
 ///   - tombstone: `good-dive:v1:tombstone:` + absorbed dive UUID
 ///   - sample chunk: `good-dive:v1:sample-chunk:` + source record UUID + `:` + chunkIndex
 ///   - imported gas supply: `good-dive:v1:gas-supply:` + source record UUID + `:` + tankIndex
+///   - transmitter: `good-dive:v1:transmitter:` + six-digit transmitter serial
 ///   - pressure gap: `good-dive:v1:pressure-gap:` + gas supply UUID + `:` + startSampleIndex + `:` + endSampleIndex + `:` + reason
 public enum DeterministicUUID {
     /// The fixed v1 namespace for every deterministic Good Dive UUID.
@@ -157,6 +158,15 @@ public enum DeterministicUUID {
     /// source-record identity and 0-based tank index.
     public static func gasSupply(sourceRecordID: UUID, tankIndex: Int) -> UUID {
         let name = "good-dive:v1:gas-supply:\(sourceRecordID.uuidString.lowercased()):\(tankIndex)"
+        return uuid(fromNameBytes: Array(name.utf8))
+    }
+
+    /// Derives the deterministic UUID of a physical Swift transmitter from its
+    /// six-digit serial number, so the same sender converges across dives and
+    /// devices.
+    public static func transmitter(serialNumber: String) -> UUID {
+        let normalized = serialNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let name = "good-dive:v1:transmitter:\(normalized)"
         return uuid(fromNameBytes: Array(name.utf8))
     }
 

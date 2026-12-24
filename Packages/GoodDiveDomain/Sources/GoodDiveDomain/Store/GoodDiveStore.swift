@@ -19,6 +19,7 @@ public struct SourceRecordBundle: Hashable, Sendable, Codable {
     public var dive: Dive
     public var sampleChunks: [SampleChunk]
     public var gasSupplies: [GasSupply]
+    public var transmitters: [Transmitter]
     public var pressureGaps: [PressureGap]
 
     public init(
@@ -26,12 +27,14 @@ public struct SourceRecordBundle: Hashable, Sendable, Codable {
         dive: Dive,
         sampleChunks: [SampleChunk],
         gasSupplies: [GasSupply],
+        transmitters: [Transmitter] = [],
         pressureGaps: [PressureGap]
     ) {
         self.sourceRecord = sourceRecord
         self.dive = dive
         self.sampleChunks = sampleChunks
         self.gasSupplies = gasSupplies
+        self.transmitters = transmitters
         self.pressureGaps = pressureGaps
     }
 }

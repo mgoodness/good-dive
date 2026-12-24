@@ -87,6 +87,12 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             SampleChunk(sourceRecordID: record.id, chunkIndex: 1, payload: Data([0x02])),
             SampleChunk(sourceRecordID: record.id, chunkIndex: 0, payload: Data([0x01])),
         ]
+        let transmitter = Transmitter(
+            id: uuid("22"),
+            serialNumber: "210634",
+            tankSlot: .t1,
+            createdAt: createdAt
+        )
         let supply = GasSupply(
             id: uuid("20"),
             diveID: record.id,
@@ -94,6 +100,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             role: .primary,
             gasMix: GasMix(oxygenPercent: Decimal(32), heliumPercent: Decimal(0), preset: .nx32),
             cylinderSet: makeCylinderSet(),
+            transmitterID: transmitter.id,
             createdAt: createdAt
         )
         let gap = PressureGap(
@@ -109,6 +116,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             dive: dive,
             sampleChunks: chunks,
             gasSupplies: [supply],
+            transmitters: [transmitter],
             pressureGaps: [gap]
         )
     }
@@ -244,6 +252,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.sourceRecord(id: recordID) == bundle.sourceRecord)
         #expect(try await store.sampleChunks(sourceRecordID: recordID).map(\.chunkIndex) == [0, 1])
         #expect(try await store.gasSupplies(diveID: recordID).map(\.id) == [Self.uuid("20")])
+        #expect(try await store.allTransmitters().map(\.id) == [Self.uuid("22")])
+        #expect(try await store.gasSupplies(diveID: recordID).first?.transmitterID == Self.uuid("22"))
         #expect(try await store.pressureGaps(gasSupplyID: Self.uuid("20")).map(\.startSampleIndex) == [1])
 
         var edited = bundle.dive
