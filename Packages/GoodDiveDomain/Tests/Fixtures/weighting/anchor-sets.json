@@ -1,0 +1,396 @@
+{
+  "set": "anchor-sets",
+  "description": "Anchor selection sets with recency, disagreement, pin/exclude/Override and ineligible checks.",
+  "entries": [
+    {
+      "id": "latest-three-median",
+      "source": "SPEC \u00a72.3; \u00a77.2; ADR-0006 \u2014 median of latest 3 neutral anchors for exact configuration + water type, pin/exclude/Override, non-neutral and unconfirmed legacy never anchors.",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "configurationUUID": "40000000-0000-0000-0000-000000000001",
+        "waterType": "salt",
+        "displayUnitSystem": "metric",
+        "overrides": [],
+        "checks": [
+          {
+            "id": "41000000-0000-0000-0000-000000000001",
+            "dateTimeEpochSeconds": 1800000010,
+            "weightGrams": 12000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000002",
+            "dateTimeEpochSeconds": 1800000020,
+            "weightGrams": 16000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000003",
+            "dateTimeEpochSeconds": 1800000030,
+            "weightGrams": 14000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000004",
+            "dateTimeEpochSeconds": 1800000040,
+            "weightGrams": 14000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000005",
+            "dateTimeEpochSeconds": 1800000050,
+            "weightGrams": 14500,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          }
+        ]
+      },
+      "expected": {
+        "selectedIDs": [
+          "41000000-0000-0000-0000-000000000005",
+          "41000000-0000-0000-0000-000000000004",
+          "41000000-0000-0000-0000-000000000003"
+        ],
+        "medianGrams": 14000,
+        "disagreement": false,
+        "eligibleCount": 5,
+        "excludedCount": 0,
+        "ineligibleOutcomeCount": 0,
+        "unconfirmedCount": 0
+      }
+    },
+    {
+      "id": "disagreement-spread",
+      "source": "SPEC \u00a72.3; \u00a77.2; ADR-0006 \u2014 median of latest 3 neutral anchors for exact configuration + water type, pin/exclude/Override, non-neutral and unconfirmed legacy never anchors.",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "configurationUUID": "40000000-0000-0000-0000-000000000002",
+        "waterType": "salt",
+        "displayUnitSystem": "metric",
+        "overrides": [],
+        "checks": [
+          {
+            "id": "41000000-0000-0000-0000-000000000011",
+            "dateTimeEpochSeconds": 1800000010,
+            "weightGrams": 13000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000012",
+            "dateTimeEpochSeconds": 1800000020,
+            "weightGrams": 14000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000013",
+            "dateTimeEpochSeconds": 1800000030,
+            "weightGrams": 15000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          }
+        ]
+      },
+      "expected": {
+        "selectedIDs": [
+          "41000000-0000-0000-0000-000000000013",
+          "41000000-0000-0000-0000-000000000012",
+          "41000000-0000-0000-0000-000000000011"
+        ],
+        "medianGrams": 14000,
+        "disagreement": true,
+        "disagreementSpreadGrams": 2000,
+        "eligibleCount": 3,
+        "excludedCount": 0,
+        "ineligibleOutcomeCount": 0,
+        "unconfirmedCount": 0
+      }
+    },
+    {
+      "id": "pin-exclude-override",
+      "source": "SPEC \u00a72.3; \u00a77.2; ADR-0006 \u2014 median of latest 3 neutral anchors for exact configuration + water type, pin/exclude/Override, non-neutral and unconfirmed legacy never anchors.",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "configurationUUID": "40000000-0000-0000-0000-000000000003",
+        "waterType": "salt",
+        "displayUnitSystem": "metric",
+        "overrides": [
+          {
+            "targetUUID": "41000000-0000-0000-0000-000000000025",
+            "fieldKey": "totalWeight",
+            "massGrams": 15000,
+            "recordedAtEpochSeconds": 1800000100,
+            "id": "42000000-0000-0000-0000-000000000001"
+          }
+        ],
+        "checks": [
+          {
+            "id": "41000000-0000-0000-0000-000000000021",
+            "dateTimeEpochSeconds": 1800000010,
+            "weightGrams": 14500,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": true,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000022",
+            "dateTimeEpochSeconds": 1800000020,
+            "weightGrams": 14000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000023",
+            "dateTimeEpochSeconds": 1800000030,
+            "weightGrams": 14500,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000024",
+            "dateTimeEpochSeconds": 1800000040,
+            "weightGrams": 15000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": true
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000025",
+            "dateTimeEpochSeconds": 1800000050,
+            "weightGrams": 15400,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          }
+        ]
+      },
+      "expected": {
+        "selectedIDs": [
+          "41000000-0000-0000-0000-000000000025",
+          "41000000-0000-0000-0000-000000000023",
+          "41000000-0000-0000-0000-000000000021"
+        ],
+        "medianGrams": 14500,
+        "disagreement": false,
+        "eligibleCount": 4,
+        "excludedCount": 1,
+        "ineligibleOutcomeCount": 0,
+        "unconfirmedCount": 0
+      }
+    },
+    {
+      "id": "under-over-legacy-never-anchors",
+      "source": "SPEC \u00a72.3; \u00a77.2; ADR-0006 \u2014 median of latest 3 neutral anchors for exact configuration + water type, pin/exclude/Override, non-neutral and unconfirmed legacy never anchors.",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "configurationUUID": "40000000-0000-0000-0000-000000000004",
+        "waterType": "salt",
+        "displayUnitSystem": "metric",
+        "overrides": [],
+        "checks": [
+          {
+            "id": "41000000-0000-0000-0000-000000000031",
+            "dateTimeEpochSeconds": 1800000010,
+            "weightGrams": 14000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000032",
+            "dateTimeEpochSeconds": 1800000020,
+            "weightGrams": 16000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "overweighted",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000033",
+            "dateTimeEpochSeconds": 1800000030,
+            "weightGrams": 12000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "underweighted",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000034",
+            "dateTimeEpochSeconds": 1800000040,
+            "weightGrams": 13500,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "legacyImported",
+            "isConfirmed": false,
+            "isPinned": false,
+            "isExcluded": false
+          }
+        ]
+      },
+      "expected": {
+        "selectedIDs": [
+          "41000000-0000-0000-0000-000000000031"
+        ],
+        "medianGrams": 14000,
+        "disagreement": false,
+        "eligibleCount": 1,
+        "excludedCount": 0,
+        "ineligibleOutcomeCount": 2,
+        "unconfirmedCount": 1
+      }
+    },
+    {
+      "id": "mixed-water-and-gas-anchor-set",
+      "source": "SPEC \u00a72.3; \u00a77.2; issue #19 \u00a73 (anchor sets with disagreement spread across water types and gas states)",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "configurationUUID": "40000000-0000-0000-0000-000000000005",
+        "waterType": "salt",
+        "displayUnitSystem": "metric",
+        "overrides": [],
+        "checks": [
+          {
+            "id": "41000000-0000-0000-0000-000000000041",
+            "dateTimeEpochSeconds": 1800000010,
+            "weightGrams": 14000,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000042",
+            "dateTimeEpochSeconds": 1800000020,
+            "weightGrams": 14300,
+            "waterType": "salt",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000043",
+            "dateTimeEpochSeconds": 1800000030,
+            "weightGrams": 14900,
+            "waterType": "salt",
+            "gasState": "full",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          },
+          {
+            "id": "41000000-0000-0000-0000-000000000044",
+            "dateTimeEpochSeconds": 1800000040,
+            "weightGrams": 12000,
+            "waterType": "fresh",
+            "gasState": "reserve",
+            "outcome": "neutral",
+            "provenance": "userEntered",
+            "isConfirmed": true,
+            "isPinned": false,
+            "isExcluded": false
+          }
+        ]
+      },
+      "expected": {
+        "selectedIDs": [
+          "41000000-0000-0000-0000-000000000043",
+          "41000000-0000-0000-0000-000000000042",
+          "41000000-0000-0000-0000-000000000041"
+        ],
+        "medianGrams": 14300,
+        "disagreement": true,
+        "disagreementSpreadGrams": 900,
+        "eligibleCount": 3,
+        "excludedCount": 0,
+        "ineligibleOutcomeCount": 0,
+        "unconfirmedCount": 0
+      }
+    }
+  ]
+}

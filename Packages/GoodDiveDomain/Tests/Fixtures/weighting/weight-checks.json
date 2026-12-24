@@ -1,0 +1,185 @@
+{
+  "set": "weight-checks",
+  "description": "Neutral/overweighted/underweighted, standalone/dive-linked and legacy imported Weight checks.",
+  "entries": [
+    {
+      "id": "neutral-standalone-salt",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a72 weight-check fields; distribution buckets must sum to total; legacy imported values are not anchors until confirmed (ADR-0006).",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "uuid": "20000000-0000-0000-0000-000000000001",
+        "equipmentConfigurationUUID": "10000000-0000-0000-0000-000000000001",
+        "linkedDiveUUID": null,
+        "notes": "Neutral at 3 m with reserve gas",
+        "dateTimeEpochSeconds": 1800000000,
+        "waterType": "salt",
+        "gasState": {
+          "kind": "reserve"
+        },
+        "totalWeightGrams": 14000,
+        "distribution": {
+          "ditchable": 4000,
+          "backplate": 4000,
+          "trimPockets": 6000,
+          "ankleOther": 0
+        },
+        "outcome": {
+          "kind": "neutral",
+          "stopDepthMillimetres": 3000,
+          "reserveGasMillibars": 34474
+        },
+        "provenance": "userEntered",
+        "isConfirmed": true,
+        "isPinned": false,
+        "isExcluded": false
+      },
+      "expected": {
+        "distributionTotalGrams": 14000,
+        "distributionMatchesTotal": true
+      }
+    },
+    {
+      "id": "overweighted-dive-linked",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a72 weight-check fields; distribution buckets must sum to total; legacy imported values are not anchors until confirmed (ADR-0006).",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "uuid": "20000000-0000-0000-0000-000000000002",
+        "equipmentConfigurationUUID": "10000000-0000-0000-0000-000000000001",
+        "linkedDiveUUID": "30000000-0000-0000-0000-000000000001",
+        "notes": "Overweighted by 2 kg on boat check",
+        "dateTimeEpochSeconds": 1800000100,
+        "waterType": "salt",
+        "gasState": {
+          "kind": "full"
+        },
+        "totalWeightGrams": 16000,
+        "distribution": {
+          "ditchable": 6000,
+          "backplate": 4000,
+          "trimPockets": 6000,
+          "ankleOther": 0
+        },
+        "outcome": {
+          "kind": "overweighted",
+          "amountGrams": 2000
+        },
+        "provenance": "userEntered",
+        "isConfirmed": true,
+        "isPinned": false,
+        "isExcluded": false
+      },
+      "expected": {
+        "distributionTotalGrams": 16000,
+        "distributionMatchesTotal": true
+      }
+    },
+    {
+      "id": "underweighted-standalone-fresh",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a72 weight-check fields; distribution buckets must sum to total; legacy imported values are not anchors until confirmed (ADR-0006).",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "uuid": "20000000-0000-0000-0000-000000000003",
+        "equipmentConfigurationUUID": "10000000-0000-0000-0000-000000000004",
+        "linkedDiveUUID": null,
+        "notes": "Underweighted by 1.5 kg",
+        "dateTimeEpochSeconds": 1800000200,
+        "waterType": "fresh",
+        "gasState": {
+          "kind": "pressure",
+          "millibars": 50000
+        },
+        "totalWeightGrams": 12000,
+        "distribution": {
+          "ditchable": 2000,
+          "backplate": 4000,
+          "trimPockets": 6000,
+          "ankleOther": 0
+        },
+        "outcome": {
+          "kind": "underweighted",
+          "amountGrams": 1500
+        },
+        "provenance": "userEntered",
+        "isConfirmed": true,
+        "isPinned": false,
+        "isExcluded": false
+      },
+      "expected": {
+        "distributionTotalGrams": 12000,
+        "distributionMatchesTotal": true
+      }
+    },
+    {
+      "id": "legacy-imported-unconfirmed",
+      "source": "ADR-0006; issue #8 \u00a75 (legacy imported Shearwater Weight values are not anchors until confirmed; .db import is dropped per ADR-0001)",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "uuid": "20000000-0000-0000-0000-000000000004",
+        "equipmentConfigurationUUID": "10000000-0000-0000-0000-000000000002",
+        "linkedDiveUUID": "30000000-0000-0000-0000-000000000002",
+        "notes": "Legacy imported weight record",
+        "dateTimeEpochSeconds": 1800000300,
+        "waterType": "salt",
+        "gasState": {
+          "kind": "empty"
+        },
+        "totalWeightGrams": 13500,
+        "distribution": {
+          "ditchable": 3500,
+          "backplate": 4000,
+          "trimPockets": 6000,
+          "ankleOther": 0
+        },
+        "outcome": {
+          "kind": "neutral",
+          "stopDepthMillimetres": 3000,
+          "reserveGasMillibars": 34474
+        },
+        "provenance": "legacyImported",
+        "isConfirmed": false,
+        "isPinned": false,
+        "isExcluded": false
+      },
+      "expected": {
+        "distributionTotalGrams": 13500,
+        "distributionMatchesTotal": true
+      }
+    },
+    {
+      "id": "distribution-mismatch-invalid",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a72 weight-check fields; distribution buckets must sum to total; legacy imported values are not anchors until confirmed (ADR-0006).",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "uuid": "20000000-0000-0000-0000-000000000005",
+        "equipmentConfigurationUUID": "10000000-0000-0000-0000-000000000001",
+        "linkedDiveUUID": null,
+        "notes": "Bucket sum does not match total",
+        "dateTimeEpochSeconds": 1800000400,
+        "waterType": "salt",
+        "gasState": {
+          "kind": "reserve"
+        },
+        "totalWeightGrams": 14000,
+        "distribution": {
+          "ditchable": 4000,
+          "backplate": 4000,
+          "trimPockets": 5000,
+          "ankleOther": 0
+        },
+        "outcome": {
+          "kind": "neutral",
+          "stopDepthMillimetres": null,
+          "reserveGasMillibars": null
+        },
+        "provenance": "userEntered",
+        "isConfirmed": true,
+        "isPinned": false,
+        "isExcluded": false
+      },
+      "expected": {
+        "distributionTotalGrams": 13000,
+        "distributionMatchesTotal": false
+      }
+    }
+  ]
+}

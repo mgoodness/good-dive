@@ -1,0 +1,52 @@
+{
+  "set": "water-brackish",
+  "description": "Brackish density gap: no committed default; only an explicitly documented value may be used.",
+  "entries": [
+    {
+      "id": "brackish-unresolved-withholds",
+      "source": "SPEC \u00a72.3 names Brackish as a Water type but pins no numeric density. Documented regional examples in weighting fact sheet \u00a71.1: Scubapro Aladin Square manual (https://scubapro.johnsonoutdoors.com/sites/default/files/2022-10/scp_productmanual_aladinsquare_16_en.pdf) gives Baltic Sea \u22481004 kg/m\u00b3 and Black Sea \u22481012 kg/m\u00b3; EOS-80 (Fofonoff & Millard 1983, https://doi.org/10.25607/obp-1450) gives \u22481005.79 at S=10, 20 \u00b0C and \u22481013.36 at S=20, 20 \u00b0C.",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "sourceWaterType": "fresh",
+        "targetWaterType": "brackish",
+        "anchorWeightGrams": 14000,
+        "displacedVolumeMillilitres": 100000,
+        "brackishDensityKilogramsPerCubicMetre": null
+      },
+      "expected": {
+        "deltaGrams": null,
+        "withheldReason": "unknownWaterDensity"
+      }
+    },
+    {
+      "id": "brackish-baltic-documented-1004",
+      "source": "Scubapro Aladin Square manual regional example: Baltic Sea \u22481.004 kg/L (https://scubapro.johnsonoutdoors.com/sites/default/files/2022-10/scp_productmanual_aladinsquare_16_en.pdf), tabulated in weighting fact sheet \u00a71.1; used only when explicitly supplied",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "fresh",
+        "targetWaterType": "brackish",
+        "anchorWeightGrams": 14000,
+        "displacedVolumeMillilitres": 100000,
+        "brackishDensityKilogramsPerCubicMetre": 1004
+      },
+      "expected": {
+        "deltaGrams": 439
+      }
+    },
+    {
+      "id": "brackish-exact-same-water-no-delta",
+      "source": "SPEC \u00a72.3; no cross-water density difference needed for exact brackish anchor",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "sourceWaterType": "brackish",
+        "targetWaterType": "brackish",
+        "anchorWeightGrams": 14000,
+        "displacedVolumeMillilitres": null,
+        "brackishDensityKilogramsPerCubicMetre": null
+      },
+      "expected": {
+        "deltaGrams": 0
+      }
+    }
+  ]
+}

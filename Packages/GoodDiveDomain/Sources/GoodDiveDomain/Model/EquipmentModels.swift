@@ -267,6 +267,7 @@ public enum WeightRecommendationWithheldReason: String, Codable, Sendable, CaseI
     case noAnchor
     case unknownComponentChange
     case missingBodyMass
+    case unknownWaterDensity
 }
 
 /// Kind of delta contributing to a Weight recommendation.

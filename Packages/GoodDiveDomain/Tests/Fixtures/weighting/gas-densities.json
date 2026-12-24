@@ -1,0 +1,97 @@
+{
+  "set": "gas-densities",
+  "description": "Gas densities at 15 \u00b0C, 1.013 bar used by gas-mass deltas.",
+  "entries": [
+    {
+      "id": "air",
+      "source": "SPEC \u00a72.3; Air Liquide Gas Encyclopedia https://encyclopedia.airliquide.com/air",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 0,
+        "preset": "air"
+      },
+      "expected": {
+        "densityKilogramsPerCubicMetre": "1.225"
+      }
+    },
+    {
+      "id": "nx32",
+      "source": "SPEC \u00a72.3; ideal mixture of Air Liquide O2/N2 from weighting fact sheet \u00a72.1",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 32,
+        "heliumPercent": 0,
+        "preset": "nx32"
+      },
+      "expected": {
+        "densityKilogramsPerCubicMetre": "1.239"
+      }
+    },
+    {
+      "id": "trimix-18-45",
+      "source": "SPEC \u00a72.3; ideal mixture of Air Liquide O2/N2/He from weighting fact sheet \u00a72.1",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 18,
+        "heliumPercent": 45,
+        "preset": "mix18_45"
+      },
+      "expected": {
+        "densityKilogramsPerCubicMetre": "0.758"
+      }
+    },
+    {
+      "id": "trimix-21-35",
+      "source": "Ideal mixing of Air Liquide O2/N2/He at 15 \u00b0C (weighting fact sheet \u00a72.1)",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 35,
+        "preset": "normoxicTriox21_35"
+      },
+      "expected": {
+        "densityKilogramsPerCubicMetre": "0.865"
+      }
+    },
+    {
+      "id": "nx36",
+      "source": "Ideal mixing of Air Liquide O2/N2 at 15 \u00b0C (weighting fact sheet \u00a72.1)",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 36,
+        "heliumPercent": 0,
+        "preset": null
+      },
+      "expected": {
+        "densityKilogramsPerCubicMetre": "1.246"
+      }
+    },
+    {
+      "id": "trimix-15-55",
+      "source": "Ideal mixing of Air Liquide O2/N2/He at 15 \u00b0C (weighting fact sheet \u00a72.1)",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 15,
+        "heliumPercent": 55,
+        "preset": "mix15_55"
+      },
+      "expected": {
+        "densityKilogramsPerCubicMetre": "0.652"
+      }
+    },
+    {
+      "id": "oxygen",
+      "source": "Air Liquide Gas Encyclopedia https://encyclopedia.airliquide.com/oxygen (15 \u00b0C)",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 100,
+        "heliumPercent": 0,
+        "preset": "oxygen"
+      },
+      "expected": {
+        "densityKilogramsPerCubicMetre": "1.354"
+      }
+    }
+  ]
+}
