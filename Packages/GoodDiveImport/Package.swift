@@ -10,9 +10,15 @@ let package = Package(
     products: [
         .library(name: "GoodDiveImport", targets: ["GoodDiveImport"]),
     ],
+    dependencies: [
+        .package(path: "../GoodDiveDomain"),
+    ],
     targets: [
         .target(
             name: "GoodDiveImport",
+            dependencies: [
+                .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
@@ -20,7 +26,10 @@ let package = Package(
         ),
         .testTarget(
             name: "GoodDiveImportTests",
-            dependencies: ["GoodDiveImport"],
+            dependencies: [
+                "GoodDiveImport",
+                .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+            ],
             path: "Tests",
             resources: [
                 .copy("Fixtures"),

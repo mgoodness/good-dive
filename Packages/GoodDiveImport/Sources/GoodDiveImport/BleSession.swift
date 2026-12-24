@@ -146,13 +146,16 @@ public struct BleSession: Sendable {
 
     public let transport: any BleTransport
     public let configuration: BleSessionConfiguration
+    public let observer: (any BleSessionObserver)?
 
     public init(
         transport: any BleTransport,
-        configuration: BleSessionConfiguration = BleSessionConfiguration()
+        configuration: BleSessionConfiguration = BleSessionConfiguration(),
+        observer: (any BleSessionObserver)? = nil
     ) {
         self.transport = transport
         self.configuration = configuration
+        self.observer = observer
     }
 
     /// Reads and validates serial, firmware, model and log-upload descriptor.
@@ -333,33 +336,119 @@ public struct BleSession: Sendable {
         _ payload: Data,
         parse: (Data) throws -> T
     ) async throws -> T {
-        try await withRetries {
-            let packet = try BleV1Packet.encodeRequest(payload: payload)
-            let writes = try BleSegmentation.encodeWrites(frame: SLIP.encode(packet))
-            for chunk in writes {
-                try await transport.write(chunk)
-            }
+        let command = Self.commandDescription(payload)
+        do {
+            let (value, responseBytes) = try await withRetries { () -> (T, Int) in
+                let packet = try BleV1Packet.encodeRequest(payload: payload)
+                let writes = try BleSegmentation.encodeWrites(frame: SLIP.encode(packet))
+                for chunk in writes {
+                    try await transport.write(chunk)
+                }
 
-            var decoder = SlipStreamDecoder()
-            while true {
-                let notification = try await transport.read()
-                let frames = try decoder.feed(BleSegmentation.stripReadPrefix(notification))
-                if let frame = frames.first {
-                    let responsePayload = try BleV1Packet.decodeResponse(frame)
-                    return try parse(responsePayload)
+                var decoder = SlipStreamDecoder()
+                while true {
+                    let notification = try await transport.read()
+                    let frames = try decoder.feed(BleSegmentation.stripReadPrefix(notification))
+                    if let frame = frames.first {
+                        let responsePayload = try BleV1Packet.decodeResponse(frame)
+                        let parsed = try parse(responsePayload)
+                        return (parsed, responsePayload.count)
+                    }
                 }
             }
+            await observer?.recordStep(
+                BleSessionStep(
+                    command: command,
+                    outcome: .ok,
+                    requestBytes: payload.count,
+                    responseBytes: responseBytes,
+                    errorCode: nil
+                )
+            )
+            return value
+        } catch {
+            await observer?.recordStep(
+                BleSessionStep(
+                    command: command,
+                    outcome: .error,
+                    requestBytes: payload.count,
+                    responseBytes: 0,
+                    errorCode: Self.errorCode(for: error)
+                )
+            )
+            throw error
         }
     }
 
     private func send(_ payload: Data) async throws {
-        try await withRetries {
-            let packet = try BleV1Packet.encodeRequest(payload: payload)
-            let writes = try BleSegmentation.encodeWrites(frame: SLIP.encode(packet))
-            for chunk in writes {
-                try await transport.write(chunk)
+        let command = Self.commandDescription(payload)
+        do {
+            try await withRetries {
+                let packet = try BleV1Packet.encodeRequest(payload: payload)
+                let writes = try BleSegmentation.encodeWrites(frame: SLIP.encode(packet))
+                for chunk in writes {
+                    try await transport.write(chunk)
+                }
             }
+            await observer?.recordStep(
+                BleSessionStep(
+                    command: command,
+                    outcome: .ok,
+                    requestBytes: payload.count,
+                    responseBytes: 0,
+                    errorCode: nil
+                )
+            )
+        } catch {
+            await observer?.recordStep(
+                BleSessionStep(
+                    command: command,
+                    outcome: .error,
+                    requestBytes: payload.count,
+                    responseBytes: 0,
+                    errorCode: Self.errorCode(for: error)
+                )
+            )
+            throw error
         }
+    }
+
+    private static func commandDescription(_ payload: Data) -> String {
+        let bytes = [UInt8](payload)
+        guard let first = bytes.first else {
+            return "unknown"
+        }
+        switch first {
+        case 0x22 where bytes.count >= 3:
+            let id = UInt16(bytes[1]) << 8 | UInt16(bytes[2])
+            return String(format: "RDBI 0x%04X", id)
+        case 0x2E where bytes.count >= 3:
+            let id = UInt16(bytes[1]) << 8 | UInt16(bytes[2])
+            return String(format: "WDBI 0x%04X", id)
+        case 0x35:
+            return bytes.count > 1 && bytes[1] == 0x10
+                ? "upload-init compressed"
+                : "upload-init raw"
+        case 0x36:
+            return bytes.count > 1 ? "block-fetch \(bytes[1])" : "block-fetch"
+        case 0x37:
+            return "upload-exit"
+        default:
+            return String(format: "command 0x%02X", first)
+        }
+    }
+
+    private static func errorCode(for error: Error) -> String {
+        if let bleError = error as? BleV1Error {
+            return bleError.diagnosticsCode
+        }
+        if error is CancellationError {
+            return "cancelled"
+        }
+        if error is SlipError {
+            return "slip_error"
+        }
+        return "error"
     }
 
     private func withRetries<T>(_ body: () async throws -> T) async throws -> T {
