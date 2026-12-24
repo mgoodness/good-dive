@@ -92,6 +92,23 @@ struct FixtureIntegrityTests {
         ])
     }
 
+    @Test func transcriptReadmeDocumentsProvenanceAndFixtureIsAnonymised() throws {
+        let readme = FixtureLoader.transcriptsRoot.appendingPathComponent("README.md")
+        let readmeText = try #require(String(data: try Data(contentsOf: readme), encoding: .utf8))
+        #expect(readmeText.contains("Provenance"))
+        #expect(readmeText.contains("00000000"))
+        #expect(readmeText.contains("GOODDIVE_UPDATE_TRANSCRIPT=1"))
+
+        let transcript = try FixtureLoader.loadTranscript()
+        #expect(transcript.provenance.deviceSerial == "00000000")
+        #expect(transcript.provenance.sourceDives == TranscriptGenerator.sourceDivePaths)
+        #expect(transcript.provenance.sourceSha256.count == 2)
+        #expect(transcript.provenance.sourceSha256.allSatisfy { $0.count == 64 })
+        #expect(transcript.provenance.timestampOffsetSeconds == -31_622_400)
+        #expect(transcript.exchanges.contains { $0.name == "rdbi-log-upload" })
+        #expect(transcript.exchanges.filter { $0.name.hasPrefix("dive-") }.count > 2)
+    }
+
     @Test func fixtureLoaderRejectsUnknownSyntheticID() {
         #expect(throws: FixtureLoaderError.missingFixture("does-not-exist")) {
             _ = try FixtureLoader.syntheticFixture(id: "does-not-exist")
