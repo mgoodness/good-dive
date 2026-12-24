@@ -1,0 +1,290 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+
+private let referenceDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+private func makeID(_ suffix: String) -> UUID {
+    UUID(uuidString: "00000000-0000-0000-0000-0000000000\(suffix)")!
+}
+
+private func roundTrip<T: Codable & Equatable>(_ value: T) throws -> T {
+    let data = try JSONEncoder().encode(value)
+    return try JSONDecoder().decode(T.self, from: data)
+}
+
+@Suite("Merge and split metadata inheritance and restoration")
+struct DiveMetadataInheritanceTests {
+    @Test("dives order for merge by earliest start time, then createdAt, then UUID")
+    func mergeOrdering() {
+        let early = Dive(id: makeID("03"), createdAt: referenceDate.addingTimeInterval(20), startTime: referenceDate)
+        let tieLaterCreated = Dive(id: makeID("02"), createdAt: referenceDate.addingTimeInterval(10), startTime: referenceDate.addingTimeInterval(10))
+        let tieEarlierCreated = Dive(id: makeID("04"), createdAt: referenceDate.addingTimeInterval(5), startTime: referenceDate.addingTimeInterval(10))
+        let sameCreatedLowID = Dive(id: makeID("01"), createdAt: referenceDate.addingTimeInterval(5), startTime: referenceDate.addingTimeInterval(10))
+        let undated = Dive(id: makeID("05"), createdAt: referenceDate, startTime: nil)
+
+        let ordered = DiveMetadataInheritance.orderedForMerge([
+            undated, tieLaterCreated, early, sameCreatedLowID, tieEarlierCreated,
+        ])
+        #expect(ordered.map(\.id) == [
+            early.id, sameCreatedLowID.id, tieEarlierCreated.id, tieLaterCreated.id, undated.id,
+        ])
+
+        // Undated ties fall through to createdAt then UUID, and dated dives stay first.
+        let undatedLow = Dive(id: makeID("06"), createdAt: referenceDate, startTime: nil)
+        let undatedHigh = Dive(id: makeID("07"), createdAt: referenceDate, startTime: nil)
+        #expect(DiveMetadataInheritance.orderedForMerge([undatedHigh, undatedLow]).map(\.id) == [undatedLow.id, undatedHigh.id])
+        #expect(DiveMetadataInheritance.orderedForMerge([undated, early]).map(\.id) == [early.id, undated.id])
+        #expect(DiveMetadataInheritance.orderedForMerge([early, undated]).map(\.id) == [early.id, undated.id])
+    }
+
+    @Test("earliest metadata wins and absorbed dives only fill blanks, while sets union")
+    func mergeInheritance() throws {
+        let site = makeID("10")
+        let teammateA = makeID("21")
+        let teammateB = makeID("22")
+        let teammateC = makeID("23")
+        let labelA = makeID("31")
+        let labelB = makeID("32")
+        let config = makeID("40")
+        let weightCheck = makeID("41")
+
+        let primary = Dive(
+            id: makeID("01"),
+            createdAt: referenceDate,
+            startTime: referenceDate,
+            name: "   ",
+            diveNumber: nil,
+            diveSiteID: nil,
+            teammateIDs: [teammateB],
+            labelIDs: [labelB],
+            notes: "Earliest notes",
+            conditions: DiveConditions(
+                weather: "  ",
+                visibility: "Good",
+                airTemperature: nil
+            ),
+            entry: nil,
+            equipmentConfigurationID: nil,
+            weightCheckID: nil
+        )
+        var absorbed = Dive(
+            id: makeID("02"),
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(100),
+            name: "Absorbed name",
+            diveNumber: 9,
+            diveSiteID: site,
+            teammateIDs: [teammateA, teammateC],
+            labelIDs: [labelA],
+            notes: "Absorbed notes",
+            conditions: DiveConditions(
+                weather: "Sunny",
+                visibility: "Poor",
+                airTemperature: EnteredTemperature(value: Decimal(70), unit: .fahrenheit)
+            ),
+            entry: .boat,
+            equipmentConfigurationID: config,
+            weightCheckID: weightCheck
+        )
+        absorbed.logbookRevision = 3
+
+        let metadata = DiveMetadataInheritance.mergedMetadata(from: [absorbed, primary])
+        #expect(metadata.name == "Absorbed name")
+        #expect(metadata.diveNumber == 9)
+        #expect(metadata.diveSiteID == site)
+        #expect(metadata.notes == "Earliest notes")
+        #expect(metadata.conditions.weather == "Sunny")
+        #expect(metadata.conditions.visibility == "Good")
+        #expect(metadata.conditions.airTemperature?.value == Decimal(70))
+        #expect(metadata.entry == .boat)
+        #expect(metadata.equipmentConfigurationID == config)
+        #expect(metadata.weightCheckID == weightCheck)
+        #expect(metadata.teammateIDs == [teammateA, teammateB, teammateC].sorted { $0.uuidString < $1.uuidString })
+        #expect(metadata.labelIDs == [labelA, labelB].sorted { $0.uuidString < $1.uuidString })
+
+        // Absorbed dive records are not mutated.
+        #expect(absorbed.name == "Absorbed name")
+        #expect(absorbed.logbookRevision == 3)
+
+        // Applying merged metadata leaves identity/source/time/provenance fields intact.
+        let mergedDive = metadata.applied(to: primary)
+        #expect(mergedDive.id == primary.id)
+        #expect(mergedDive.sourceRecordIDs == primary.sourceRecordIDs)
+        #expect(mergedDive.startTime == primary.startTime)
+        #expect(mergedDive.name == "Absorbed name")
+        #expect(mergedDive.notes == "Earliest notes")
+        #expect(try roundTrip(metadata) == metadata)
+    }
+
+    @Test("merge falls back to later dives when earlier ones are blank and keeps the earliest non-blank")
+    func mergeBlankChain() {
+        let first = Dive(
+            id: makeID("01"),
+            createdAt: referenceDate,
+            startTime: referenceDate,
+            name: "",
+            notes: nil,
+            entry: nil
+        )
+        let second = Dive(
+            id: makeID("02"),
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(60),
+            name: "Second",
+            notes: "Second notes",
+            entry: .shore
+        )
+        let third = Dive(
+            id: makeID("03"),
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(120),
+            name: "Third",
+            notes: "Third notes",
+            entry: .boat
+        )
+
+        let metadata = DiveMetadataInheritance.mergedMetadata(from: [third, first, second])
+        #expect(metadata.name == "Second")
+        #expect(metadata.notes == "Second notes")
+        #expect(metadata.entry == .shore)
+
+        // Empty metadata defaults for no dives and single-dive plans are handled.
+        let empty = DiveMetadataInheritance.mergedMetadata(from: [])
+        #expect(empty.name == nil)
+        #expect(empty.teammateIDs.isEmpty)
+        #expect(empty.labelIDs.isEmpty)
+        #expect(DiveMetadataInheritance.planMerge(of: []) == nil)
+        #expect(DiveMetadataInheritance.planMerge(of: [first]) == nil)
+    }
+
+    @Test("unmerge restores each source dive's own fields")
+    func unmergeRestoresSourceMetadata() throws {
+        let site = makeID("10")
+        let teammateA = makeID("21")
+        let teammateB = makeID("22")
+        let primary = Dive(
+            id: makeID("01"),
+            createdAt: referenceDate,
+            startTime: referenceDate,
+            name: nil,
+            teammateIDs: [teammateA],
+            notes: "Primary notes",
+            entry: nil,
+            logbookRevision: 1
+        )
+        let absorbed = Dive(
+            id: makeID("02"),
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(100),
+            name: "Absorbed",
+            diveNumber: 5,
+            diveSiteID: site,
+            teammateIDs: [teammateB],
+            notes: "Absorbed notes",
+            entry: .other
+        )
+
+        let plan = DiveMetadataInheritance.planMerge(of: [primary, absorbed])!
+        #expect(plan.primaryDiveID == primary.id)
+        #expect(plan.orderedSourceMetadata.map(\.diveID) == [primary.id, absorbed.id])
+        #expect(plan.orderedSourceMetadata.map(\.id) == [primary.id, absorbed.id])
+        #expect(plan.mergedMetadata.name == "Absorbed")
+        #expect(plan.mergedMetadata.notes == "Primary notes")
+        #expect(plan.mergedMetadata.entry == .other)
+        #expect(try roundTrip(plan) == plan)
+
+        // The merged row inherited absorbed blanks and may have been edited since.
+        var merged = plan.mergedMetadata.applied(to: primary)
+        merged.notes = "Edited merged notes"
+        merged.logbookRevision = 2
+
+        let restored = DiveMetadataInheritance.restoreUnmerged([merged, absorbed], plan: plan)
+        let restoredPrimary = restored.first { $0.id == primary.id }
+        let restoredAbsorbed = restored.first { $0.id == absorbed.id }
+
+        #expect(restoredPrimary?.name == nil)
+        #expect(restoredPrimary?.diveNumber == nil)
+        #expect(restoredPrimary?.diveSiteID == nil)
+        #expect(restoredPrimary?.teammateIDs == [teammateA])
+        #expect(restoredPrimary?.notes == "Primary notes")
+        #expect(restoredPrimary?.entry == nil)
+        #expect(restoredPrimary?.logbookRevision == 2)
+
+        #expect(restoredAbsorbed == absorbed)
+        #expect(restoredPrimary?.id == primary.id)
+        #expect(restoredPrimary?.startTime == primary.startTime)
+
+        // Dives not in the plan pass through unchanged.
+        let unrelated = Dive(id: makeID("99"), createdAt: referenceDate, startTime: referenceDate)
+        let passthrough = DiveMetadataInheritance.restoreUnmerged([unrelated], plan: plan)
+        #expect(passthrough == [unrelated])
+    }
+
+    @Test("split gives both halves the original metadata independently, and unsplit restores the original's own fields")
+    func splitInheritanceAndRestoration() throws {
+        let site = makeID("10")
+        let teammate = makeID("21")
+        let label = makeID("31")
+        let original = Dive(
+            id: makeID("01"),
+            identityKind: .computerSource,
+            sourceRecordIDs: [makeID("90")],
+            createdAt: referenceDate,
+            startTime: referenceDate,
+            diveSiteID: site,
+            teammateIDs: [teammate],
+            labelIDs: [label],
+            notes: "Original notes",
+            conditions: DiveConditions(weather: "Sunny", visibility: "20 m"),
+            entry: .shore
+        )
+
+        let plan = DiveMetadataInheritance.planSplit(of: original)
+        #expect(plan.originalDiveID == original.id)
+        #expect(plan.originalMetadata == DiveMetadata(dive: original))
+        #expect(plan.inheritedMetadata == DiveMetadata(dive: original))
+        #expect(try roundTrip(plan) == plan)
+
+        let secondHalfID = DeterministicUUID.splitDive(
+            originalDiveID: original.id,
+            splitPoint: DiveSplitPoint(sampleIndex: 50)
+        )
+        let secondHalfBase = Dive(
+            id: secondHalfID,
+            identityKind: .splitDerived,
+            sourceRecordIDs: original.sourceRecordIDs,
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(600)
+        )
+        var firstHalf = plan.inheritedMetadata.applied(to: original)
+        var secondHalf = plan.inheritedMetadata.applied(to: secondHalfBase)
+
+        #expect(DiveMetadata(dive: firstHalf) == DiveMetadata(dive: secondHalf))
+        #expect(firstHalf.diveSiteID == site)
+        #expect(secondHalf.teammateIDs == [teammate])
+        #expect(secondHalf.labelIDs == [label])
+
+        // Halves are independently editable.
+        firstHalf.name = "First half"
+        secondHalf.notes = "Second half notes"
+        #expect(firstHalf.name == "First half")
+        #expect(secondHalf.name == nil)
+
+        // Unsplit puts the retained original dive back to its own pre-split fields.
+        let restored = DiveMetadataInheritance.restoreUnsplit(firstHalf, plan: plan)
+        #expect(restored.id == original.id)
+        #expect(restored.name == nil)
+        #expect(restored.notes == "Original notes")
+        #expect(restored.conditions == original.conditions)
+        #expect(restored.entry == .shore)
+        #expect(restored.sourceRecordIDs == original.sourceRecordIDs)
+        #expect(restored.identityKind == .computerSource)
+    }
+
+    @Test("undo warns once logbook revision changed since the derived operation")
+    func undoRevisionRule() {
+        #expect(!MetadataUndo.requiresConfirmation(operationRevision: 2, currentRevision: 2))
+        #expect(MetadataUndo.requiresConfirmation(operationRevision: 2, currentRevision: 3))
+    }
+}
