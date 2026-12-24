@@ -1,0 +1,55 @@
+import Testing
+import GoodDiveDomain
+@testable import GoodDiveUI
+
+@Suite("Gas plan cylinder-set catalog")
+struct GasPlanCylinderCatalogTests {
+    @Test("metric options use the D12 (24 L) · 200 bar label style and default to D12")
+    func metricCatalog() {
+        let options = GasPlanCylinderCatalog.options(for: .metric)
+
+        let d12 = options.first { $0.preset == .twelveLitre && $0.count == .doubles }
+        #expect(d12?.name == "D12 (24 L)")
+        #expect(d12?.pickerLabel == "D12 (24 L) · 200 bar")
+        #expect(d12?.ratedFillText == "200 bar")
+        #expect(GasPlanCylinderCatalog.defaultOptionID(for: .metric) == d12?.id)
+
+        let twelve = options.first { $0.preset == .twelveLitre && $0.count == .single }
+        #expect(twelve?.pickerLabel == "12 L · 200 bar")
+
+        let double15 = options.first { $0.preset == .fifteenLitre && $0.count == .doubles }
+        #expect(double15?.pickerLabel == "D15 (30 L) · 200 bar")
+    }
+
+    @Test("imperial options use psi ratings and default to single AL80")
+    func imperialCatalog() {
+        let options = GasPlanCylinderCatalog.options(for: .imperial)
+
+        let al80 = options.first { $0.preset == .al80 && $0.count == .single }
+        #expect(al80?.pickerLabel == "AL80 · 3000 psi")
+        #expect(al80?.ratedFillText == "3000 psi")
+        #expect(GasPlanCylinderCatalog.defaultOptionID(for: .imperial) == al80?.id)
+
+        let d80 = options.first { $0.preset == .al80 && $0.count == .doubles }
+        #expect(d80?.pickerLabel == "D80 · 3000 psi")
+
+        let hp100 = options.first { $0.preset == .hp100 && $0.count == .doubles }
+        #expect(hp100?.pickerLabel == "DHP100 · 3442 psi")
+    }
+
+    @Test("catalog ids are unique and options expose a cylinder set labelled with the option name")
+    func uniqueOptions() throws {
+        for unitSystem in UnitSystem.allCases {
+            let options = GasPlanCylinderCatalog.options(for: unitSystem)
+            #expect(options.count >= 8)
+            #expect(Set(options.map(\.id)).count == options.count)
+            #expect(options.allSatisfy { $0.unitSystem == unitSystem })
+
+            let option = try #require(options.first)
+            let cylinderSet = option.cylinderSet
+            #expect(cylinderSet.label == option.name)
+            #expect(cylinderSet.count == option.count)
+            #expect(cylinderSet.cylinder.preset == option.preset)
+        }
+    }
+}
