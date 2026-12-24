@@ -107,6 +107,8 @@ public struct DiveSplitPoint: Hashable, Sendable, Codable {
 ///   - alias: `good-dive:v1:alias:` + source dive UUID
 ///   - tombstone: `good-dive:v1:tombstone:` + absorbed dive UUID
 ///   - sample chunk: `good-dive:v1:sample-chunk:` + source record UUID + `:` + chunkIndex
+///   - imported gas supply: `good-dive:v1:gas-supply:` + source record UUID + `:` + tankIndex
+///   - pressure gap: `good-dive:v1:pressure-gap:` + gas supply UUID + `:` + startSampleIndex + `:` + endSampleIndex + `:` + reason
 public enum DeterministicUUID {
     /// The fixed v1 namespace for every deterministic Good Dive UUID.
     public static let namespace = UUID(uuidString: "6E9F1D4C-8B2A-4F7E-A3D5-C1B0E9A2F6D8")!
@@ -148,6 +150,25 @@ public enum DeterministicUUID {
     /// source-record identity and chunk index.
     public static func sampleChunk(sourceRecordID: UUID, chunkIndex: Int) -> UUID {
         let name = "good-dive:v1:sample-chunk:\(sourceRecordID.uuidString.lowercased()):\(chunkIndex)"
+        return uuid(fromNameBytes: Array(name.utf8))
+    }
+
+    /// Derives the deterministic UUID of an imported gas supply keyed by
+    /// source-record identity and 0-based tank index.
+    public static func gasSupply(sourceRecordID: UUID, tankIndex: Int) -> UUID {
+        let name = "good-dive:v1:gas-supply:\(sourceRecordID.uuidString.lowercased()):\(tankIndex)"
+        return uuid(fromNameBytes: Array(name.utf8))
+    }
+
+    /// Derives the deterministic UUID of a pressure-gap run keyed by gas
+    /// supply identity, inclusive sample range and gap reason.
+    public static func pressureGap(
+        gasSupplyID: UUID,
+        startSampleIndex: Int,
+        endSampleIndex: Int,
+        reason: PressureGapReason
+    ) -> UUID {
+        let name = "good-dive:v1:pressure-gap:\(gasSupplyID.uuidString.lowercased()):\(startSampleIndex):\(endSampleIndex):\(reason.rawValue)"
         return uuid(fromNameBytes: Array(name.utf8))
     }
 
