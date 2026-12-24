@@ -10,16 +10,25 @@ let package = Package(
     products: [
         .library(name: "GoodDiveUI", targets: ["GoodDiveUI"]),
     ],
+    dependencies: [
+        .package(path: "../GoodDiveDomain"),
+    ],
     targets: [
         .target(
             name: "GoodDiveUI",
+            dependencies: [
+                .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
         ),
         .testTarget(
             name: "GoodDiveUITests",
-            dependencies: ["GoodDiveUI"],
+            dependencies: [
+                "GoodDiveUI",
+                .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+            ],
             path: "Tests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),

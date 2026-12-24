@@ -1,14 +1,46 @@
 import SwiftUI
+import GoodDiveDomain
 
-/// Root view placeholder for the macOS, iOS and iPadOS app targets.
+/// Root view for the macOS, iOS and iPadOS app targets: the Variant A app
+/// shell (SPEC §6.1–6.4; ADR-0010).
 ///
-/// Replaced by the app shell and navigation ticket with the Variant A
-/// sidebar/tab layout.
+/// Owns the `@MainActor` `AppShellViewModel`, injects the `GoodDiveStore` and
+/// export seams into the SwiftUI environment, and selects the platform chrome:
+/// - macOS: full sidebar + window toolbar.
+/// - iPad: full sidebar at wide widths, 72 pt icon rail below 800 pt
+///   (iPad mini 744 pt portrait) with both orientations supported.
+/// - iPhone: bottom tab bar for the four primary sections + Settings, with
+///   pushed dive detail.
 public struct GoodDiveRootView: View {
-    public init() {}
+    @State private var model: AppShellViewModel
+    private let platform: AppPlatform
+
+    @MainActor
+    public init(
+        store: any GoodDiveStore = InMemoryGoodDiveStore(),
+        platform: AppPlatform? = nil,
+        syncStatus: SyncStatus = .localOnly,
+        exportService: any ExportArchiveService = UnavailableExportArchiveService(),
+        initialSection: AppSection = .diveLog
+    ) {
+        self.platform = platform ?? AppPlatform.current
+        _model = State(
+            initialValue: AppShellViewModel(
+                store: store,
+                initialSection: initialSection,
+                syncStatus: syncStatus,
+                exportService: exportService
+            )
+        )
+    }
 
     public var body: some View {
-        Text("Good Dive")
-            .padding()
+        AppShellView(model: model, platform: platform)
+            .environment(model)
+            .environment(\.goodDiveStore, model.store)
+            .environment(\.exportArchiveService, model.exportService)
+            .task {
+                await model.load()
+            }
     }
 }

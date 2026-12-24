@@ -1,11 +1,51 @@
+import GoodDiveDomain
+import GoodDivePersistence
 import GoodDiveUI
 import SwiftUI
 
 @main
 struct GoodDiveApp: App {
+    private let store: any GoodDiveStore = GoodDiveAppStore.make()
+
     var body: some Scene {
         WindowGroup {
-            GoodDiveRootView()
+            // Offline-first: the shell never requires iCloud or network access;
+            // sync state is informational only (SPEC §3, §6.4).
+            GoodDiveRootView(store: store, syncStatus: .localOnly)
         }
+    }
+}
+
+/// Builds the app's `GoodDiveStore` with offline-safe fallbacks.
+///
+/// CloudKit is the primary store (ADR-0008); if the CloudKit container cannot
+/// be created (for example signed out of iCloud or missing iCloud capability),
+/// fall back to a local on-disk SwiftData store and finally to the in-memory
+/// reference store so the app remains fully usable offline.
+enum GoodDiveAppStore {
+    static func make() -> any GoodDiveStore {
+        do {
+            return try SwiftDataGoodDiveStore.cloudKit(
+                containerIdentifier: "iCloud.com.gooddive.GoodDive"
+            )
+        } catch {
+            if let local = try? SwiftDataGoodDiveStore.local(url: localStoreURL()) {
+                return local
+            }
+            return InMemoryGoodDiveStore()
+        }
+    }
+
+    private static func localStoreURL() -> URL {
+        let base = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first ?? FileManager.default.temporaryDirectory
+        let directory = base.appendingPathComponent("GoodDive", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        return directory.appendingPathComponent("GoodDive.store")
     }
 }
