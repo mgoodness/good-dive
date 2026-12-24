@@ -1,7 +1,7 @@
 import SwiftUI
 import GoodDiveDomain
 
-/// Depth profile and tank-pressure chart with Pressure gaps drawn as breaks
+/// Depth profile and gas-supply pressure chart with Pressure gaps drawn as breaks
 /// and reasoned in a list; readings are never interpolated across a gap.
 struct DiveProfileChartView: View {
     let presentation: DiveProfilePresentation
@@ -32,7 +32,7 @@ struct DiveProfileChartView: View {
 
                 if !presentation.pressure.isEmpty {
                     HStack {
-                        Text("Tank pressure")
+                        Text("Gas supply pressure")
                             .font(.caption.weight(.semibold))
                         Spacer()
                         if presentation.pressure.hasPressureData {
@@ -43,9 +43,9 @@ struct DiveProfileChartView: View {
                     }
                     DivePressureProfileCanvas(presentation: presentation)
                         .frame(height: 100)
-                        .accessibilityLabel("Tank pressure profile; gaps are never interpolated")
+                        .accessibilityLabel("Gas supply pressure profile; gaps are never interpolated")
                 } else if presentation.hasDepthData {
-                    Text("No tank pressure readings")
+                    Text("No gas supply pressure readings")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

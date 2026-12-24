@@ -30,24 +30,15 @@ enum GasPlanFormatting {
     }
 
     static func pressureSymbol(for unitSystem: UnitSystem) -> String {
-        switch unitSystem {
-        case .metric: "bar"
-        case .imperial: "psi"
-        }
+        unitSystem.pressureUnit.symbol
     }
 
     static func depthSymbol(for unitSystem: UnitSystem) -> String {
-        switch unitSystem {
-        case .metric: "m"
-        case .imperial: "ft"
-        }
+        unitSystem.depthUnit.symbol
     }
 
     static func scrSymbol(for unitSystem: UnitSystem) -> String {
-        switch unitSystem {
-        case .metric: "L/min"
-        case .imperial: "ft³/min"
-        }
+        unitSystem.scrUnitSymbol
     }
 
     static func unitSystemName(_ unitSystem: UnitSystem) -> String {

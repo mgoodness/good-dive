@@ -67,46 +67,6 @@ struct ArchiveSourceRecord: Codable, Equatable, Sendable {
     }
 }
 
-/// Archive table row for a Gas plan's inputs and settings. Computed outputs
-/// (`minimumGas`, `usableGas`, `turnPressures`) are derived values and are
-/// intentionally not exported; they are recomputed on restore.
-struct ArchiveGasPlan: Codable, Equatable, Sendable {
-    let id: UUID
-    let createdAt: Date
-    let unitSystem: UnitSystem
-    let cylinderSet: CylinderSet
-    let planningSCR: PlanningSCR
-    let gasRule: GasRule
-    let teamSize: Int
-    let segments: [GasPlanSegment]
-
-    init(_ plan: GasPlan) {
-        id = plan.id
-        createdAt = plan.createdAt
-        unitSystem = plan.unitSystem
-        cylinderSet = plan.cylinderSet
-        planningSCR = plan.planningSCR
-        gasRule = plan.gasRule
-        teamSize = plan.teamSize
-        segments = plan.segments
-    }
-
-    func toGasPlan() -> GasPlan {
-        let inputs = GasPlan(
-            id: id,
-            createdAt: createdAt,
-            unitSystem: unitSystem,
-            cylinderSet: cylinderSet,
-            planningSCR: planningSCR,
-            gasRule: gasRule,
-            teamSize: teamSize,
-            segments: segments
-        )
-        // Derived plan values are never exported; recompute them from inputs.
-        return GasPlanCalculator.apply(to: inputs).plan
-    }
-}
-
 /// Wrapper for the single app-settings row so `null` and a missing value are
 /// representable in a JSON table.
 struct ArchiveSettingsTable: Codable, Equatable, Sendable {

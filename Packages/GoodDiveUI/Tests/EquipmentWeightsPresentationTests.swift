@@ -266,4 +266,12 @@ struct EquipmentWeightsPresentationTests {
             displayUnitSystem: .metric
         )
     }
+
+    @Test("Tank gas state pressure converts to the display unit system")
+    func gasStatePressureHonoursDisplayUnits() {
+        let pressure = Pressure(millibars: 100_000)
+        #expect(WeightPresentationFormatting.gasState(.pressure(pressure), in: .metric) == "100 bar")
+        #expect(WeightPresentationFormatting.gasState(.pressure(pressure), in: .imperial) == "1450 psi")
+        #expect(WeightPresentationFormatting.waterType(.salt) == "Salt")
+    }
 }

@@ -8,11 +8,18 @@ import SwiftUI
 struct GoodDiveApp: App {
     private let store: any GoodDiveStore
     private let reconcileObserver: ReconcileObserver
+    private let syncMonitor: CloudKitSyncMonitor
 
     init() {
-        let store = GoodDiveAppStore.make()
-        self.store = store
-        self.reconcileObserver = ReconcileObserver(store: store)
+        let resolved = GoodDiveAppStore.make()
+        self.store = resolved.store
+        self.reconcileObserver = ReconcileObserver(store: resolved.store)
+        let monitor = CloudKitSyncMonitor(
+            cloudKitEnabled: resolved.usesCloudKit,
+            containerIdentifier: GoodDiveAppStore.cloudKitContainerIdentifier
+        )
+        self.syncMonitor = monitor
+        monitor.start()
     }
 
     var body: some Scene {
@@ -21,7 +28,8 @@ struct GoodDiveApp: App {
             // sync state is informational only (SPEC §3, §6.4).
             GoodDiveRootView(
                 store: store,
-                syncStatus: .localOnly,
+                syncStatus: syncMonitor.currentStatus,
+                syncStatusUpdates: syncMonitor.updates,
                 importTransportProvider: CoreBluetoothTransportProvider()
             )
         }
@@ -61,16 +69,24 @@ private final class ReconcileObserver: @unchecked Sendable {
 /// fall back to a local on-disk SwiftData store and finally to the in-memory
 /// reference store so the app remains fully usable offline.
 enum GoodDiveAppStore {
-    static func make() -> any GoodDiveStore {
+    static let cloudKitContainerIdentifier = "iCloud.com.gooddive.GoodDive"
+
+    struct ResolvedStore {
+        let store: any GoodDiveStore
+        let usesCloudKit: Bool
+    }
+
+    static func make() -> ResolvedStore {
         do {
-            return try SwiftDataGoodDiveStore.cloudKit(
-                containerIdentifier: "iCloud.com.gooddive.GoodDive"
+            let store = try SwiftDataGoodDiveStore.cloudKit(
+                containerIdentifier: cloudKitContainerIdentifier
             )
+            return ResolvedStore(store: store, usesCloudKit: true)
         } catch {
             if let local = try? SwiftDataGoodDiveStore.local(url: localStoreURL()) {
-                return local
+                return ResolvedStore(store: local, usesCloudKit: false)
             }
-            return InMemoryGoodDiveStore()
+            return ResolvedStore(store: InMemoryGoodDiveStore(), usesCloudKit: false)
         }
     }
 

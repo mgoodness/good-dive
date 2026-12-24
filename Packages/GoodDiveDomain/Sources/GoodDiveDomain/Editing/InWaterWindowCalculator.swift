@@ -17,13 +17,16 @@ public struct DerivedDiveSummary: Hashable, Sendable {
     public let maximumTemperature: Temperature?
     public let meanTemperature: Temperature?
     /// First valid pressure reading in the in-water window for the primary slot.
-    public let tankStartPressure: Pressure?
+    public let gasSupplyStartPressure: Pressure?
     /// Last valid pressure reading in the in-water window for the primary slot.
-    public let tankEndPressure: Pressure?
+    public let gasSupplyEndPressure: Pressure?
     /// SCR evaluated over the same in-water window using #35's calculator.
     public let scrResult: SCRResult
     /// Device closing-record duration retained for secondary display.
     public let deviceDuration: DeviceDuration?
+    /// Elapsed time between the first and last valid pressure readings in the
+    /// in-water window, used by log-derived Planning SCR pool filtering.
+    public let pressureWindow: DeviceDuration
 
     /// `true` when the device duration differs from the canonical in-water duration.
     public var deviceDurationDiffers: Bool {
@@ -39,10 +42,11 @@ public struct DerivedDiveSummary: Hashable, Sendable {
         minimumTemperature: Temperature?,
         maximumTemperature: Temperature?,
         meanTemperature: Temperature?,
-        tankStartPressure: Pressure?,
-        tankEndPressure: Pressure?,
+        gasSupplyStartPressure: Pressure?,
+        gasSupplyEndPressure: Pressure?,
         scrResult: SCRResult,
-        deviceDuration: DeviceDuration?
+        deviceDuration: DeviceDuration?,
+        pressureWindow: DeviceDuration = DeviceDuration(seconds: 0)
     ) {
         self.inWaterWindow = inWaterWindow
         self.duration = duration
@@ -51,10 +55,11 @@ public struct DerivedDiveSummary: Hashable, Sendable {
         self.minimumTemperature = minimumTemperature
         self.maximumTemperature = maximumTemperature
         self.meanTemperature = meanTemperature
-        self.tankStartPressure = tankStartPressure
-        self.tankEndPressure = tankEndPressure
+        self.gasSupplyStartPressure = gasSupplyStartPressure
+        self.gasSupplyEndPressure = gasSupplyEndPressure
         self.scrResult = scrResult
         self.deviceDuration = deviceDuration
+        self.pressureWindow = pressureWindow
     }
 }
 
@@ -136,7 +141,7 @@ public enum InWaterWindowCalculator {
         let meanTemperature = meanTemperature(temperatures)
         let maxDepth = indices.map { samples[$0].depth }.max { $0.millimetres < $1.millimetres }
         let pressures = indices.flatMap { index in
-            samples[index].tankPressures.compactMap { tank -> Pressure? in
+            samples[index].gasSupplyPressures.compactMap { tank -> Pressure? in
                 guard tank.tankSlot == primaryTankSlot,
                       case let .pressure(pressure, _) = tank.reading
                 else {
@@ -144,6 +149,23 @@ public enum InWaterWindowCalculator {
                 }
                 return pressure
             }
+        }
+
+        let pressureTimes: [Int64] = indices.compactMap { index in
+            let sample = samples[index]
+            guard sample.gasSupplyPressures.contains(where: { tank in
+                tank.tankSlot == primaryTankSlot && {
+                    if case .pressure = tank.reading { return true }
+                    return false
+                }()
+            }) else { return nil }
+            return sample.timeMilliseconds
+        }
+        let pressureWindow: DeviceDuration
+        if let first = pressureTimes.first, let last = pressureTimes.last, last >= first {
+            pressureWindow = DeviceDuration(seconds: Int((last - first) / 1_000))
+        } else {
+            pressureWindow = DeviceDuration(seconds: 0)
         }
 
         let scrResult = SCRCalculator.calculate(
@@ -169,10 +191,11 @@ public enum InWaterWindowCalculator {
             minimumTemperature: minTemperature,
             maximumTemperature: maxTemperature,
             meanTemperature: meanTemperature,
-            tankStartPressure: pressures.first,
-            tankEndPressure: pressures.last,
+            gasSupplyStartPressure: pressures.first,
+            gasSupplyEndPressure: pressures.last,
             scrResult: scrResult,
-            deviceDuration: deviceDuration
+            deviceDuration: deviceDuration,
+            pressureWindow: pressureWindow
         )
     }
 

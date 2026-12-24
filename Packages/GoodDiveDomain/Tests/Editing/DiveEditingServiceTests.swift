@@ -398,4 +398,73 @@ struct DiveEditingServiceTests {
         )
         #expect(try await splitStore.sourceRecord(id: splitBundle.sourceRecord.id) != nil)
     }
+
+    @Test("split derivation, second-half samples and Unsplit survive a fresh service")
+    func splitSurvivesRelaunch() async throws {
+        let store = InMemoryGoodDiveStore()
+        let bundle = try makeImportBundle(samples: serviceSplitStream())
+        _ = try await store.upsertImportedBundle(bundle)
+        let service = DiveEditingService(store: store, now: { serviceReference.addingTimeInterval(500) })
+        let candidate = try await service.splitCandidates(for: bundle.dive.id)[0]
+        let plan = try await service.split(diveID: bundle.dive.id, at: candidate)
+
+        let relaunched = DiveEditingService(store: store)
+        let undoKind = await relaunched.pendingUndo(for: bundle.dive.id)
+        #expect(undoKind == .split)
+        let secondUndoKind = await relaunched.pendingUndo(for: plan.secondHalfDive.id)
+        #expect(secondUndoKind == .split)
+        // Second half must not recompute as the entire original stream.
+        #expect(try await relaunched.samples(for: plan.secondHalfDive.id).count == 3)
+        #expect(try await relaunched.samples(for: bundle.dive.id).count == 3)
+        #expect(try await store.diveDerivation(id: plan.secondHalfDive.id) != nil)
+
+        let outcome = try await relaunched.unsplit(diveID: bundle.dive.id)
+        guard case .unsplit = outcome else {
+            Issue.record("Expected durable Unsplit to succeed")
+            return
+        }
+        #expect(try await store.dives().count == 1)
+        #expect(try await relaunched.samples(for: bundle.dive.id).count == serviceSplitStream().count)
+        #expect(try await store.diveDerivation(id: plan.secondHalfDive.id) == nil)
+        #expect(await relaunched.pendingUndo(for: bundle.dive.id) == nil)
+    }
+
+    @Test("merge derivation, sample resolution and Unmerge survive a fresh service while aliases still resolve re-import")
+    func mergeSurvivesRelaunchAndReimportResolvesAlias() async throws {
+        let store = InMemoryGoodDiveStore()
+        let bundleA = try makeImportBundle(
+            fingerprint: 0x3333_3333,
+            start: serviceReference,
+            samples: [serviceSample(10, 2), serviceSample(20, 1.2)]
+        )
+        let bundleB = try makeImportBundle(
+            fingerprint: 0x4444_4444,
+            start: serviceReference.addingTimeInterval(120),
+            samples: [serviceSample(10, 3), serviceSample(20, 3)]
+        )
+        _ = try await store.upsertImportedBundle(bundleA)
+        _ = try await store.upsertImportedBundle(bundleB)
+        let service = DiveEditingService(store: store, now: { serviceReference.addingTimeInterval(1_000) })
+        let plan = try await service.merge(diveIDs: [bundleA.dive.id, bundleB.dive.id])
+
+        let relaunched = DiveEditingService(store: store)
+        #expect(await relaunched.pendingUndo(for: plan.mergedDive.id) == .merge)
+        #expect(try await relaunched.samples(for: plan.mergedDive.id).count == 6)
+        #expect(try await store.diveDerivation(id: plan.mergedDive.id) != nil)
+
+        // Re-import of an absorbed computer record still resolves to the merged dive.
+        let reimport = try await store.upsertImportedBundle(bundleB)
+        #expect(reimport == .resolvedToAlias([plan.mergedDive.id]))
+        #expect(try await store.dives().count == 1)
+
+        let outcome = try await relaunched.unmerge(mergedDiveID: plan.mergedDive.id)
+        guard case .unmerged(let restored) = outcome else {
+            Issue.record("Expected durable Unmerge to succeed")
+            return
+        }
+        #expect(restored.count == 2)
+        #expect(try await store.dives().count == 2)
+        #expect(try await store.diveDerivation(id: plan.mergedDive.id) == nil)
+        #expect(await relaunched.pendingUndo(for: plan.mergedDive.id) == nil)
+    }
 }

@@ -70,6 +70,7 @@ final class DiveLogViewModel {
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored let timeZone: TimeZone
     @ObservationIgnored let locale: Locale
+    @ObservationIgnored let now: () -> Date
 
     var displayUnitSystem: UnitSystem
     var filter: DiveLogFilter
@@ -95,7 +96,8 @@ final class DiveLogViewModel {
         filter: DiveLogFilter = DiveLogFilter(),
         calendar: Calendar = .current,
         timeZone: TimeZone = .current,
-        locale: Locale = .current
+        locale: Locale = .current,
+        now: @escaping () -> Date = { Date() }
     ) {
         self.store = store
         self.editingService = editingService
@@ -104,6 +106,7 @@ final class DiveLogViewModel {
         self.calendar = calendar
         self.timeZone = timeZone
         self.locale = locale
+        self.now = now
     }
 
     /// Loads metadata entities and the filtered dive rows.
@@ -224,6 +227,37 @@ final class DiveLogViewModel {
     func clearFilters() async {
         filter = DiveLogFilter()
         await reload()
+    }
+
+    /// Creates a manually entered Dive with a local UUID (SPEC §2.1).
+    @discardableResult
+    func createManualDive(
+        name: String? = nil,
+        startTime: Date? = nil,
+        waterType: WaterType? = nil
+    ) async -> UUID? {
+        let timestamp = now()
+        let id = UUID()
+        let dive = Dive(
+            id: id,
+            identityKind: .manual,
+            sourceRecordIDs: [],
+            createdAt: timestamp,
+            startTime: startTime ?? timestamp,
+            unitSystem: displayUnitSystem,
+            waterType: waterType,
+            name: name
+        )
+        do {
+            try await store.saveDive(dive)
+            errorMessage = nil
+            statusMessage = "Manual dive created"
+            await reload()
+            return id
+        } catch {
+            errorMessage = "Could not create manual dive: \(error.localizedDescription)"
+            return nil
+        }
     }
 
     // MARK: Merge selection (SPEC §2.1)

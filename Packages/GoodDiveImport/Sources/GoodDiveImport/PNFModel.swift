@@ -21,7 +21,7 @@ public enum PNFUnits: UInt8, Equatable, Sendable {
 }
 
 /// Water density class derived from the raw density field.
-public enum PNFSalinity: Equatable, Sendable {
+public enum PNFWaterType: Equatable, Sendable {
     case fresh
     case salt
 }
@@ -165,7 +165,7 @@ public enum PNFBatteryLevel: Equatable, Sendable {
     }
 }
 
-/// Reason a tank pressure reading is a Pressure gap rather than a value.
+/// Reason a gas-supply pressure reading is a Pressure gap rather than a value.
 public enum PNFPressureGapReason: Equatable, Sendable {
     case aiOff
     case noSignal90Seconds
@@ -185,7 +185,7 @@ public enum PNFPressureGapReason: Equatable, Sendable {
     }
 }
 
-/// A decoded tank pressure reading: either a pressure value or a reasoned
+/// A decoded gas-supply pressure reading: either a pressure value or a reasoned
 /// Pressure gap.
 public enum PNFPressureValue: Equatable, Sendable {
     /// Pressure in psi, with the transmitter battery bits stripped.
@@ -193,7 +193,7 @@ public enum PNFPressureValue: Equatable, Sendable {
     case gap(PNFPressureGapReason)
 }
 
-/// One tank pressure word from a sample or extended sample record.
+/// One tank-slot pressure word from a sample or extended sample record.
 public struct PNFTankPressure: Equatable, Sendable {
     public let tankIndex: Int
     public let rawWord: UInt16
@@ -290,6 +290,8 @@ public struct PNFGNSSPosition: Equatable, Sendable {
 public struct PNFParsedDive: Equatable, Sendable {
     /// Opening-record-0 timestamp (Unix seconds).
     public let timestampUnix: UInt32
+    /// Dive number reported in opening record 0 bytes +2..+3.
+    public let diveNumber: Int?
     /// Four-byte PNF fingerprint (big-endian timestamp bytes).
     public let fingerprint: [UInt8]
     public let units: PNFUnits
@@ -317,7 +319,7 @@ public struct PNFParsedDive: Equatable, Sendable {
     public let model: UInt8?
 
     /// Water density class: `1000` kg/m³ is fresh; anything else is salt.
-    public var salinity: PNFSalinity {
+    public var waterType: PNFWaterType {
         waterDensityKgM3 == 1000 ? .fresh : .salt
     }
 

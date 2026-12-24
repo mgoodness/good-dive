@@ -17,6 +17,7 @@ import Observation
 public final class AppShellViewModel {
     @ObservationIgnored public let store: any GoodDiveStore
     @ObservationIgnored public let exportService: any ExportArchiveService
+    @ObservationIgnored public let restoreService: any ArchiveRestoreService
 
     /// Currently selected sidebar/tab section.
     public var selectedSection: AppSection
@@ -36,12 +37,21 @@ public final class AppShellViewModel {
     public var lastExportedArchiveURL: URL?
     /// True while an archive export is in progress.
     public var isExporting: Bool = false
+    /// Result message from the last restore attempt, if any.
+    public var restoreMessage: String?
+    /// True while an archive restore is in progress.
+    public var isRestoring: Bool = false
+    /// Pending replace-mode deletion confirmation, if required.
+    public var pendingRestoreConfirmation: ArchiveRestoreConfirmation?
+    @ObservationIgnored private var pendingRestoreData: Data?
+    @ObservationIgnored private var pendingRestoreMode: ArchiveRestoreMode = .merge
 
     public init(
         store: any GoodDiveStore = InMemoryGoodDiveStore(),
         initialSection: AppSection = .diveLog,
         syncStatus: SyncStatus = .localOnly,
-        exportService: any ExportArchiveService = UnavailableExportArchiveService()
+        exportService: any ExportArchiveService = UnavailableExportArchiveService(),
+        restoreService: any ArchiveRestoreService = UnavailableArchiveRestoreService()
     ) {
         self.store = store
         self.selectedSection = initialSection
@@ -49,6 +59,7 @@ public final class AppShellViewModel {
         self.settings = AppSettings()
         self.syncStatus = syncStatus
         self.exportService = exportService
+        self.restoreService = restoreService
     }
 
     /// The screen currently visible in the content column.
@@ -192,12 +203,12 @@ public final class AppShellViewModel {
 
     /// Unit symbol shown beside the Planning SCR field.
     public var planningSCRUnitSymbol: String {
-        planningSCRUnitSystem == .metric ? "L/min" : "ft³/min"
+        planningSCRUnitSystem.scrUnitSymbol
     }
 
     /// Unit symbol shown beside the body-mass field.
     public var bodyMassUnitSymbol: String {
-        settings.displayUnitSystem == .metric ? "kg" : "lb"
+        settings.displayUnitSystem.massUnit.symbol
     }
 
     private static func format(_ value: Decimal) -> String {
@@ -208,6 +219,79 @@ public final class AppShellViewModel {
 
     public func updateSyncStatus(_ status: SyncStatus) {
         syncStatus = status
+    }
+
+    /// Restores an archive file into the store; replace mode returns a
+    /// confirmation request without deleting anything until confirmed.
+    public func restoreArchive(from url: URL, mode: ArchiveRestoreMode = .merge) async {
+        do {
+            let data = try Data(contentsOf: url)
+            await restoreArchiveData(data, mode: mode)
+        } catch {
+            restoreMessage = "Restore failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Restores archive bytes; exposed for file-picker and tests.
+    public func restoreArchiveData(_ data: Data, mode: ArchiveRestoreMode = .merge) async {
+        guard !isRestoring else { return }
+        isRestoring = true
+        defer { isRestoring = false }
+        pendingRestoreData = data
+        pendingRestoreMode = mode
+        do {
+            let outcome = try await restoreService.restore(
+                archiveData: data,
+                mode: mode,
+                confirmDeletions: false
+            )
+            await handleRestoreOutcome(outcome)
+        } catch {
+            pendingRestoreConfirmation = nil
+            restoreMessage = "Restore failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Performs the pending replace-mode restore after explicit confirmation.
+    public func confirmPendingRestore() async {
+        guard let data = pendingRestoreData,
+              pendingRestoreConfirmation != nil,
+              !isRestoring
+        else { return }
+        isRestoring = true
+        defer { isRestoring = false }
+        do {
+            let outcome = try await restoreService.restore(
+                archiveData: data,
+                mode: pendingRestoreMode,
+                confirmDeletions: true
+            )
+            await handleRestoreOutcome(outcome)
+        } catch {
+            pendingRestoreConfirmation = nil
+            restoreMessage = "Restore failed: \(error.localizedDescription)"
+        }
+    }
+
+    public func cancelPendingRestore() {
+        pendingRestoreConfirmation = nil
+        restoreMessage = "Restore cancelled — no data was changed."
+    }
+
+    private func handleRestoreOutcome(_ outcome: ArchiveRestoreOutcome) async {
+        switch outcome {
+        case .restored(let report):
+            pendingRestoreConfirmation = nil
+            restoreMessage =
+                "Restored archive from \(report.appVersion) (schema \(report.schemaVersion))"
+            if let stored = try? await store.settings() {
+                settings = stored
+            }
+        case .requiresConfirmation(let confirmation):
+            pendingRestoreConfirmation = confirmation
+            restoreMessage =
+                "Restore needs confirmation to delete \(confirmation.deletionPlan.totalCount) existing records."
+        }
     }
 
     /// Runs the injected export archive action and records its outcome.

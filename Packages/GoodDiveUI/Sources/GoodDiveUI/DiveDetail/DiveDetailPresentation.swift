@@ -1,0 +1,189 @@
+import Foundation
+import GoodDiveDomain
+import Observation
+
+/// Provenance row for an Override applied to a dive, source record or supply.
+struct OverrideProvenancePresentation: Identifiable, Hashable, Sendable {
+    let id: UUID
+    let fieldLabel: String
+    let valueText: String
+    let sourceText: String
+    let recordedAtText: String
+}
+
+/// SCR eligibility and display state (SPEC §5.2).
+struct SCRPresentation: Hashable, Sendable {
+    let isAvailable: Bool
+    let valueText: String?
+    let unavailableReasons: [String]
+    let isOverridden: Bool
+
+    static let unavailable = SCRPresentation(
+        isAvailable: false,
+        valueText: nil,
+        unavailableReasons: ["Derived values unavailable"],
+        isOverridden: false
+    )
+}
+
+/// Derived values over the in-water window (SPEC §2.1, §5.2).
+struct DerivedValuesPresentation: Hashable, Sendable {
+    let inWaterDurationText: String?
+    /// Shown only when the device duration differs from in-water duration.
+    let deviceDurationText: String?
+    let deviceDurationDiffers: Bool
+    let averageDepthText: String?
+    let meanTemperatureText: String?
+    let temperatureRangeText: String?
+    let surfaceIntervalText: String?
+    let gasSupplyStartPressureText: String?
+    let gasSupplyEndPressureText: String?
+    let scr: SCRPresentation
+    let overrideProvenance: [OverrideProvenancePresentation]
+
+    static let empty = DerivedValuesPresentation(
+        inWaterDurationText: nil,
+        deviceDurationText: nil,
+        deviceDurationDiffers: false,
+        averageDepthText: nil,
+        meanTemperatureText: nil,
+        temperatureRangeText: nil,
+        surfaceIntervalText: nil,
+        gasSupplyStartPressureText: nil,
+        gasSupplyEndPressureText: nil,
+        scr: .unavailable,
+        overrideProvenance: []
+    )
+}
+
+/// Good Dive-owned metadata/logbook fields shown on the detail screen.
+struct LogbookPresentation: Hashable, Sendable {
+    let name: String?
+    let diveNumberText: String?
+    let diveNumberIsOverridden: Bool
+    /// Original imported dive number, preserved on the Source record.
+    let importedDiveNumberText: String?
+    let siteName: String?
+    let teammates: [String]
+    let labels: [String]
+    let notes: String?
+    let weather: String?
+    let visibility: String?
+    let airTemperatureText: String?
+    let entryText: String?
+    let equipmentName: String?
+
+    static let empty = LogbookPresentation(
+        name: nil,
+        diveNumberText: nil,
+        diveNumberIsOverridden: false,
+        importedDiveNumberText: nil,
+        siteName: nil,
+        teammates: [],
+        labels: [],
+        notes: nil,
+        weather: nil,
+        visibility: nil,
+        airTemperatureText: nil,
+        entryText: nil,
+        equipmentName: nil
+    )
+}
+
+struct EquipmentSummaryPresentation: Hashable, Sendable {
+    let id: UUID
+    let name: String
+    let components: [String]
+}
+
+/// Linked Weight check summary shown on dive detail (SPEC §2.3).
+struct WeightCheckSummaryPresentation: Hashable, Sendable {
+    let id: UUID
+    let configurationName: String
+    let dateTimeText: String
+    let waterTypeText: String
+    let totalWeightText: String
+    let distributionText: String
+    let tankGasStateText: String
+    let outcomeText: String
+    let provenanceText: String?
+    let notes: String?
+}
+
+/// One imported Source record rendered read-only with its provenance.
+struct ImportedRecordPresentation: Identifiable, Hashable, Sendable {
+    let id: UUID
+    let modelText: String
+    let serialText: String
+    let firmwareText: String?
+    let logversionText: String?
+    let deviceDurationText: String?
+    let deviceMaxDepthText: String?
+    let readOnlyNote: String
+}
+
+/// Imported data section: immutable source records plus applied Overrides.
+struct ImportedDataPresentation: Hashable, Sendable {
+    let isReadOnly: Bool
+    let records: [ImportedRecordPresentation]
+    let overrides: [OverrideProvenancePresentation]
+}
+
+/// One valid detected split point offered on dive detail.
+struct SplitCandidatePresentation: Identifiable, Hashable, Sendable {
+    let candidate: DiveSplitCandidate
+    let title: String
+    let detailText: String
+
+    var id: DiveSplitPoint { candidate.splitPoint }
+}
+
+/// A dive that can be selected into a merge operation.
+struct MergeDiveChoice: Identifiable, Hashable, Sendable {
+    let id: UUID
+    let displayName: String
+    let dateTimeText: String
+    let isCurrentDive: Bool
+}
+
+/// Undo confirmation request shown when logbook edits would be discarded.
+struct UndoConfirmationPresentation: Identifiable, Hashable, Sendable {
+    let id = UUID()
+    let kind: DiveUndoKind
+    let message: String
+}
+
+/// Editable Good Dive-owned logbook fields plus dive pressure/SCR Override
+/// inputs (SPEC §2.4, §5.2; ADR-0003, ADR-0007).
+struct DiveLogbookDraft: Hashable, Sendable {
+    var name: String = ""
+    var diveNumber: String = ""
+    var diveSiteID: UUID?
+    var teammateIDs: Set<UUID> = []
+    var labelIDs: Set<UUID> = []
+    var notes: String = ""
+    var weather: String = ""
+    var visibility: String = ""
+    var airTemperature: String = ""
+    var airTemperatureUnit: TemperatureUnit = .celsius
+    var entry: Entry?
+    var equipmentConfigurationID: UUID?
+    var weightCheckID: UUID?
+    var startPressureText: String = ""
+    var endPressureText: String = ""
+    var durationText: String = ""
+    var averageDepthText: String = ""
+    var scrOverrideText: String = ""
+
+    init() {}
+}
+
+/// Editable cylinder capacity fields for a Gas supply (SPEC §2.2, §5.2).
+struct DiveGasSupplyDraft: Hashable, Sendable, Identifiable {
+    let id: UUID
+    var name: String
+    var preset: CylinderPreset
+    var waterCapacityText: String
+    var ratedPressureText: String
+    var count: CylinderCount
+}

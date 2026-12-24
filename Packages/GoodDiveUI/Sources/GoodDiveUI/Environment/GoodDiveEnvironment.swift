@@ -20,8 +20,9 @@ public extension EnvironmentValues {
         set { self[GoodDiveStoreEnvironmentKey.self] = newValue }
     }
 
-    /// Seam for the Settings export archive action (#34 provides the real
-    /// implementation; defaults to unavailable/offline-safe).
+    /// Seam for the Settings export archive action (defaults to unavailable
+    /// for previews/tests; `GoodDiveRootView` injects the real store-backed
+    /// `StoreExportArchiveService`).
     var exportArchiveService: any ExportArchiveService {
         get { self[ExportArchiveServiceEnvironmentKey.self] }
         set { self[ExportArchiveServiceEnvironmentKey.self] = newValue }

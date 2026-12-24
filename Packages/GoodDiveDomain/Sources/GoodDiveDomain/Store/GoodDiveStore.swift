@@ -163,13 +163,14 @@ public protocol GoodDiveStore: Sendable {
     func allPressureGaps() async throws -> [PressureGap]
     func deletePressureGap(id: UUID) async throws
 
-    /// Gas-plan inputs and computed plan snapshots. No plans are saved by the
-    /// v1 UI (SPEC §1), but the seam persists them for archive/tests and any
-    /// future saved-plan feature.
-    func saveGasPlan(_ plan: GasPlan) async throws
-    func gasPlan(id: UUID) async throws -> GasPlan?
-    func allGasPlans() async throws -> [GasPlan]
-    func deleteGasPlan(id: UUID) async throws
+    // MARK: Derived dive operations (split/merge)
+
+    /// Durable split/merge recipes so samples and Undo resolve after relaunch
+    /// and on other devices (SPEC §2.1; ADR-0005).
+    func saveDiveDerivation(_ record: DiveDerivationRecord) async throws
+    func diveDerivation(id: UUID) async throws -> DiveDerivationRecord?
+    func allDiveDerivations() async throws -> [DiveDerivationRecord]
+    func deleteDiveDerivation(id: UUID) async throws
 
     // MARK: Equipment and checks
 

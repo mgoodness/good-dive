@@ -107,7 +107,7 @@ public struct WeightRecommendationPresentation: Equatable, Sendable {
                     in: unitSystem,
                     increment: 0.1
                 ),
-                detailText: "\(WeightPresentationFormatting.waterType(anchor.waterType)) · \(WeightPresentationFormatting.gasState(anchor.tankGasState)) · \(WeightPresentationFormatting.date(anchor.checkedAt))",
+                detailText: "\(WeightPresentationFormatting.waterType(anchor.waterType)) · \(WeightPresentationFormatting.gasState(anchor.tankGasState, in: unitSystem)) · \(WeightPresentationFormatting.date(anchor.checkedAt))",
                 statusText: statusParts.isEmpty ? nil : statusParts.joined(separator: " · "),
                 isPinned: anchor.isPinned
             )
@@ -258,23 +258,11 @@ public enum WeightPresentationFormatting {
     }
 
     public static func waterType(_ waterType: WaterType) -> String {
-        switch waterType {
-        case .fresh: return "Fresh"
-        case .en13319: return "EN13319"
-        case .salt: return "Salt"
-        case .brackish: return "Brackish"
-        }
+        waterType.displayName
     }
 
-    public static func gasState(_ gasState: TankGasState) -> String {
-        switch gasState {
-        case .full: return "Full"
-        case .reserve: return "Reserve"
-        case .empty: return "Empty"
-        case let .pressure(pressure):
-            let bars = UnitConversion.value(of: pressure, in: .bar)
-            return "\(valueText(bars, unitSystem: .metric, fractionDigits: 0)) bar"
-        }
+    public static func gasState(_ gasState: TankGasState, in unitSystem: UnitSystem) -> String {
+        gasState.displayName(in: unitSystem)
     }
 
     public static func date(_ date: Date) -> String {
@@ -356,7 +344,7 @@ public enum WeightPresentationFormatting {
     }
 
     public static func massUnit(_ unitSystem: UnitSystem) -> String {
-        unitSystem == .metric ? "kg" : "lb"
+        unitSystem.massUnit.symbol
     }
 
     static func valueText(_ value: Decimal, unitSystem: UnitSystem, fractionDigits: Int) -> String {

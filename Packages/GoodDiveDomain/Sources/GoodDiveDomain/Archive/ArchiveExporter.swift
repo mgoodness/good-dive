@@ -26,7 +26,7 @@ public struct ArchiveExporter: Sendable {
         let gasSupplies = try await store.allGasSupplies()
         let transmitters = try await store.allTransmitters()
         let pressureGaps = try await store.allPressureGaps()
-        let gasPlans = try await store.allGasPlans()
+        let derivations = try await store.allDiveDerivations()
         let equipmentConfigurations = try await store.allEquipmentConfigurations()
         let weightChecks = try await store.allWeightChecks()
         let diveSites = try await store.allDiveSites()
@@ -49,8 +49,8 @@ public struct ArchiveExporter: Sendable {
             ZipEntry(path: ArchiveLayout.transmitters, data: try ArchiveJSON.encode(transmitters)),
             ZipEntry(path: ArchiveLayout.pressureGaps, data: try ArchiveJSON.encode(pressureGaps)),
             ZipEntry(
-                path: ArchiveLayout.gasPlans,
-                data: try ArchiveJSON.encode(gasPlans.map(ArchiveGasPlan.init))
+                path: ArchiveLayout.diveDerivations,
+                data: try ArchiveJSON.encode(derivations)
             ),
             ZipEntry(
                 path: ArchiveLayout.equipmentConfigurations,

@@ -57,6 +57,8 @@ public enum PNFDecoder {
         let close0 = closingOffsets[0x20]!
 
         let timestamp = readUInt32(bytes, at: open0 + 12)
+        let rawDiveNumber = readUInt16(bytes, at: open0 + 2)
+        let diveNumber: Int? = rawDiveNumber == 0 ? nil : Int(rawDiveNumber)
         let fingerprint = Array(bytes[(open0 + 12)..<(open0 + 16)])
         let unitsRaw = bytes[open0 + 8]
         guard let units = PNFUnits(rawValue: unitsRaw) else {
@@ -304,6 +306,7 @@ public enum PNFDecoder {
 
         return PNFParsedDive(
             timestampUnix: timestamp,
+            diveNumber: diveNumber,
             fingerprint: fingerprint,
             units: units,
             gfLow: bytes[open0 + 4],

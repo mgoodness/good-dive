@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import GoodDiveDomain
 @testable import GoodDiveImport
 
 @Suite("PNF decoder")
@@ -38,12 +39,13 @@ struct PNFDecoderTests {
         let dive = try PNFDecoder.decode(stream)
         // timestamp default in opening0 helper is 1_766_486_121
         #expect(dive.timestampUnix == timestamp)
+        #expect(dive.diveNumber == nil)
         #expect(dive.fingerprint == [0x69, 0x4A, 0x70, 0x69])
         #expect(dive.units == .imperial)
         #expect(dive.gfLow == 50)
         #expect(dive.gfHigh == 85)
         #expect(dive.waterDensityKgM3 == 1020)
-        #expect(dive.salinity == .salt)
+        #expect(dive.waterType == .salt)
         #expect(dive.atmosphericPressureMbar == 1013)
         #expect(dive.logVersion == 17)
         #expect(dive.diveMode == .ocRec)
@@ -85,13 +87,13 @@ struct PNFDecoderTests {
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.units == .metric)
         #expect(dive.waterDensityKgM3 == 1020)
-        #expect(dive.salinity == .salt)
+        #expect(dive.waterType == .salt)
 
         let fresh = PNFTest.stream(
             [PNFTest.opening0(units: 0), PNFTest.opening1(), PNFTest.opening2(), PNFTest.opening3(densityKgM3: 1000), PNFTest.opening4(logVersion: 17), PNFTest.opening5(), PNFTest.opening6(), PNFTest.opening7(), PNFTest.sample()]
             + PNFTest.baseClosing()
         )
-        #expect(try PNFDecoder.decode(fresh).salinity == .fresh)
+        #expect(try PNFDecoder.decode(fresh).waterType == .fresh)
     }
 
     @Test func rbtReportedOnlyBelowSpecialThreshold() throws {
@@ -205,7 +207,7 @@ struct PNFDecoderTests {
             #expect(dive.sampleIntervalMilliseconds == 10_000)
             #expect(dive.serial == 0)
             #expect(dive.decompressionModel == .buhlmann)
-            #expect(dive.salinity == (summary.densityKgM3 == 1000 ? .fresh : .salt))
+            #expect(dive.waterType == (summary.densityKgM3 == 1000 ? .fresh : .salt))
             #expect(!dive.isSidemount)
             #expect(dive.tanks.count == 4)
             #expect(dive.tanks.map(\.name) == ["T1", "T2", "T3", "T4"])
@@ -226,5 +228,30 @@ struct PNFDecoderTests {
                 )
             }
         }
+    }
+
+    @Test func decodesDiveNumberFromOpeningRecordAndPreservesItThroughImport() async throws {
+        let stream = PNFTest.stream(
+            PNFTest.baseOpening(logVersion: 17, units: 0, diveNumber: 88)
+                + [PNFTest.sample(depthRaw: 100, tank0Word: 0x0000)]
+                + PNFTest.baseClosing()
+        )
+        let parsed = try PNFDecoder.decode(stream)
+        #expect(parsed.diveNumber == 88)
+
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        let outcome = try await pipeline.importDive(pnfData: stream, serial: "00000000")
+        let record = try #require(try await store.sourceRecord(id: outcome.recordID))
+        #expect(record.diveNumber == 88)
+        let dive = try #require(try await store.dive(id: outcome.recordID))
+        #expect(dive.diveNumber == 88)
+    }
+
+    @Test func observedFixturesCarryComputerDiveNumbers() throws {
+        let fixtures = try FixtureLoader.loadObserved()
+        let first = try #require(fixtures.first)
+        let parsed = try PNFDecoder.decode(first.data)
+        #expect(parsed.diveNumber == 88)
     }
 }

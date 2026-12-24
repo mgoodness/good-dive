@@ -1,70 +1,6 @@
 import Foundation
 import GoodDiveDomain
 
-/// Errors thrown by the sample-series chunk codec.
-public enum ImportSampleCodecError: Error, Equatable, Sendable {
-    /// Chunk indices were not contiguous starting at zero.
-    case nonContiguousChunks(expected: Int, actual: Int)
-    /// The concatenated chunk payload was not a valid encoded sample series.
-    case invalidPayload
-}
-
-/// Encodes and decodes a source record's immutable sample series into
-/// deterministic `SampleChunk` payloads.
-public enum ImportSampleCodec {
-    /// Size of each chunk's payload in bytes.
-    public static let chunkSize = 4096
-
-    public static func encodeChunks(
-        _ samples: [DiveSample],
-        sourceRecordID: UUID
-    ) throws -> [SampleChunk] {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(samples)
-        var chunks: [SampleChunk] = []
-        var offset = 0
-        var index = 0
-        while offset < data.count {
-            let end = min(offset + chunkSize, data.count)
-            chunks.append(
-                SampleChunk(
-                    sourceRecordID: sourceRecordID,
-                    chunkIndex: index,
-                    payload: data.subdata(in: offset..<end)
-                )
-            )
-            offset = end
-            index += 1
-        }
-        return chunks
-    }
-
-    public static func decode(_ chunks: [SampleChunk]) throws -> [DiveSample] {
-        let sorted = chunks.sorted { lhs, rhs in
-            if lhs.chunkIndex != rhs.chunkIndex {
-                return lhs.chunkIndex < rhs.chunkIndex
-            }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
-        var payload = Data()
-        for (expected, chunk) in sorted.enumerated() {
-            guard chunk.chunkIndex == expected else {
-                throw ImportSampleCodecError.nonContiguousChunks(
-                    expected: expected,
-                    actual: chunk.chunkIndex
-                )
-            }
-            payload.append(chunk.payload)
-        }
-        do {
-            return try JSONDecoder().decode([DiveSample].self, from: payload)
-        } catch {
-            throw ImportSampleCodecError.invalidPayload
-        }
-    }
-}
-
 /// Newer-firmware warning emitted when a known computer reports a newer
 /// logversion than this build understands (ADR-0012).
 public struct ImportWarning: Equatable, Sendable {
@@ -143,7 +79,7 @@ enum ImportBundleMapper {
             deviceDuration: DeviceDuration(seconds: Int(parsed.deviceDurationSeconds)),
             deviceMaxDepth: depth(raw: parsed.maxDepthRaw, units: parsed.units),
             deviceAverageDepth: nil,
-            diveNumber: nil,
+            diveNumber: parsed.diveNumber,
             sampleCount: parsed.samples.count
         )
 
@@ -154,7 +90,8 @@ enum ImportBundleMapper {
             createdAt: createdAt,
             startTime: startTime,
             unitSystem: unitSystem,
-            waterType: waterType(densityKilogramsPerCubicMetre: Int(parsed.waterDensityKgM3))
+            waterType: waterType(densityKilogramsPerCubicMetre: Int(parsed.waterDensityKgM3)),
+            diveNumber: parsed.diveNumber
         )
 
         let samples = parsed.samples.map { sample -> DiveSample in
@@ -162,11 +99,11 @@ enum ImportBundleMapper {
                 timeMilliseconds: Int64(sample.timeMilliseconds),
                 depth: depth(raw: sample.depthRaw, units: parsed.units),
                 temperature: temperature(raw: sample.temperatureRaw, units: parsed.units),
-                tankPressures: sample.pressures.compactMap(mapPressure)
+                gasSupplyPressures: sample.pressures.compactMap(mapPressure)
             )
         }
 
-        let chunks = try ImportSampleCodec.encodeChunks(samples, sourceRecordID: recordID)
+        let chunks = try SampleSeriesCodec.encode(samples, sourceRecordID: recordID)
         let (gasSupplies, pressureGaps, transmitters) = makeGasData(
             parsed: parsed,
             record: record,
@@ -217,7 +154,7 @@ enum ImportBundleMapper {
         return UnitConversion.temperature(Decimal(raw), in: unit)
     }
 
-    private static func mapPressure(_ pressure: PNFTankPressure) -> TankPressureSample? {
+    private static func mapPressure(_ pressure: PNFTankPressure) -> GasSupplyPressureSample? {
         guard let slot = TankSlot(rawValue: pressure.tankIndex + 1) else {
             return nil
         }
@@ -231,7 +168,7 @@ enum ImportBundleMapper {
         case .gap(let reason):
             reading = .gap(gapReason(reason))
         }
-        return TankPressureSample(tankSlot: slot, reading: reading)
+        return GasSupplyPressureSample(tankSlot: slot, reading: reading)
     }
 
     private static func batteryLevel(_ level: PNFBatteryLevel?) -> TransmitterBatteryLevel {
@@ -314,18 +251,22 @@ enum ImportBundleMapper {
                 transmitters.append(transmitter)
                 transmitterID = transmitter.id
             }
+            let matchedPreset = CylinderPresetCatalog.preset(matchingName: tank?.name)
+            let presetCylinder = matchedPreset.map { CylinderPresetCatalog.cylinder(for: $0) }
             let ratedPressure: Pressure
             if let maxPressure = tank?.maxPressure, maxPressure > 0 {
                 ratedPressure = UnitConversion.pressure(Decimal(Int(maxPressure)), in: .psi)
             } else {
-                ratedPressure = Pressure(millibars: 0)
+                ratedPressure = presetCylinder?.ratedPressure ?? Pressure(millibars: 0)
             }
             let cylinder = Cylinder(
                 id: supplyID,
                 name: name,
-                waterCapacity: Volume(millilitres: 0),
+                waterCapacity: presetCylinder?.waterCapacity ?? Volume(millilitres: 0),
                 ratedPressure: ratedPressure,
-                preset: .custom
+                nominalGasVolume: presetCylinder?.nominalGasVolume,
+                preset: matchedPreset ?? .custom,
+                gueTankFactor: presetCylinder?.gueTankFactor
             )
             let cylinderSet = CylinderSet(
                 id: supplyID,

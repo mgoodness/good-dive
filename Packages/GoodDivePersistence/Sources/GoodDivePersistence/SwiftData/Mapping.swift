@@ -241,36 +241,17 @@ extension PressureGapEntity {
     }
 }
 
-extension GasPlanEntity {
-    func apply(_ plan: GasPlan) {
-        id = plan.id
-        createdAt = plan.createdAt
-        unitSystemRaw = plan.unitSystem.rawValue
-        cylinderSetData = encodeJSON(plan.cylinderSet)
-        planningSCRData = encodeJSON(plan.planningSCR)
-        gasRuleRaw = plan.gasRule.rawValue
-        teamSize = plan.teamSize
-        minimumGasData = plan.minimumGas.map { encodeJSON($0) }
-        usableGasData = plan.usableGas.map { encodeJSON($0) }
-        turnPressuresData = encodeJSON(plan.turnPressures)
-        segmentsData = encodeJSON(plan.segments)
+extension DiveDerivationEntity {
+    func apply(_ record: DiveDerivationRecord) {
+        id = record.id
+        kindRaw = record.kind.rawValue
+        payload = encodeJSON(record)
+        createdAt = record.createdAt
         schemaVersion = goodDiveCurrentSchemaVersion
     }
 
-    func toDomain() -> GasPlan {
-        GasPlan(
-            id: id,
-            createdAt: createdAt,
-            unitSystem: UnitSystem(rawValue: unitSystemRaw) ?? .metric,
-            cylinderSet: decodeJSON(CylinderSet.self, from: cylinderSetData, default: fallbackCylinderSet()),
-            planningSCR: decodeJSON(PlanningSCR.self, from: planningSCRData, default: fallbackPlanningSCR()),
-            gasRule: GasRule(rawValue: gasRuleRaw) ?? .allUsable,
-            teamSize: teamSize,
-            minimumGas: decodeJSON(MinimumGas.self, from: minimumGasData),
-            usableGas: decodeJSON(UsableGas.self, from: usableGasData),
-            turnPressures: decodeJSON([GasRuleTurnPressure].self, from: turnPressuresData, default: []),
-            segments: decodeJSON([GasPlanSegment].self, from: segmentsData, default: [])
-        )
+    func toDomain() -> DiveDerivationRecord? {
+        decodeJSON(DiveDerivationRecord.self, from: payload)
     }
 }
 

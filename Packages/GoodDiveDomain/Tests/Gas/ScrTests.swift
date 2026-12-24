@@ -44,7 +44,7 @@ struct ScrTests {
         return DiveSample(
             timeMilliseconds: timeMilliseconds,
             depth: UnitConversion.depth(Decimal(depthMetres), in: .metres),
-            tankPressures: [TankPressureSample(tankSlot: slot, reading: reading)]
+            gasSupplyPressures: [GasSupplyPressureSample(tankSlot: slot, reading: reading)]
         )
     }
 
@@ -84,12 +84,12 @@ struct ScrTests {
             DiveSample(
                 timeMilliseconds: 0,
                 depth: depth,
-                tankPressures: [TankPressureSample(tankSlot: .t1, reading: .pressure(start, battery: .normal))]
+                gasSupplyPressures: [GasSupplyPressureSample(tankSlot: .t1, reading: .pressure(start, battery: .normal))]
             ),
             DiveSample(
                 timeMilliseconds: 1_800_000,
                 depth: depth,
-                tankPressures: [TankPressureSample(tankSlot: .t1, reading: .pressure(end, battery: .normal))]
+                gasSupplyPressures: [GasSupplyPressureSample(tankSlot: .t1, reading: .pressure(end, battery: .normal))]
             ),
         ]
         let result = SCRCalculator.calculate(

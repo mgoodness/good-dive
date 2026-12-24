@@ -7,14 +7,14 @@ struct ProfileDepthPoint: Hashable, Sendable {
     let depth: Depth
 }
 
-/// One valid tank-pressure reading plotted on the pressure profile.
+/// One valid gas-supply pressure reading plotted on the pressure profile.
 struct ProfilePressurePoint: Hashable, Sendable {
     let timeMilliseconds: Int64
     let pressure: Pressure
     let battery: TransmitterBatteryLevel
 }
 
-/// A break in a tank's pressure series with its preserved reason. The chart
+/// A break in a gas supply's pressure series with its preserved reason. The chart
 /// never connects or interpolates across a gap (ADR-0003).
 struct PressureGapSpan: Identifiable, Hashable, Sendable {
     let startSampleIndex: Int
@@ -91,7 +91,7 @@ struct DiveProfilePresentation: Hashable, Sendable {
         }
 
         let resolvedSlot = tankSlot
-            ?? samples.first(where: { !$0.tankPressures.isEmpty })?.tankPressures.first?.tankSlot
+            ?? samples.first(where: { !$0.gasSupplyPressures.isEmpty })?.gasSupplyPressures.first?.tankSlot
             ?? .t1
 
         let pressure = buildPressureSeries(
@@ -136,7 +136,7 @@ struct DiveProfilePresentation: Hashable, Sendable {
             )
         }
 
-        let hasPressureConcept = samples.contains { !$0.tankPressures.isEmpty }
+        let hasPressureConcept = samples.contains { !$0.gasSupplyPressures.isEmpty }
             || !storedGaps.isEmpty
         var segments: [[ProfilePressurePoint]] = []
         var currentSegment: [ProfilePressurePoint] = []
@@ -182,7 +182,7 @@ struct DiveProfilePresentation: Hashable, Sendable {
             let storedGap = storedGaps.first {
                 $0.startSampleIndex <= index && index <= $0.endSampleIndex
             }
-            let reading = sample.tankPressures.first { $0.tankSlot == tankSlot }?.reading
+            let reading = sample.gasSupplyPressures.first { $0.tankSlot == tankSlot }?.reading
 
             var gapReason: PressureGapReason?
             var pressurePoint: ProfilePressurePoint?

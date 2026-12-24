@@ -9,6 +9,8 @@ import GoodDiveDomain
 /// preview). Gas plans are never saved.
 public struct GasPlanScreen: View {
     @Environment(AppShellViewModel.self) private var shell
+    @Environment(\.diveEditingService) private var editingService
+    @Environment(\.goodDiveStore) private var store
     @State private var model = GasPlanViewModel()
 
     public init() {}
@@ -60,6 +62,8 @@ public struct GasPlanScreen: View {
                     .foregroundStyle(.secondary)
                 }
 
+                planningSCRCard
+
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Gas plan · \(model.presentation.title)")
                         .font(.headline)
@@ -82,9 +86,14 @@ public struct GasPlanScreen: View {
             if !shell.isLoaded {
                 await shell.load()
             }
+            let recentEntries = await GasPlanRecentDiveLoader.load(
+                store: store,
+                editingService: editingService ?? DiveEditingService(store: store)
+            )
             model.pin(
                 unitSystem: shell.settings.displayUnitSystem,
-                planningSCR: pinnedPlanningSCR
+                planningSCR: pinnedPlanningSCR,
+                recentDiveEntries: recentEntries
             )
         }
         .sheet(
@@ -99,6 +108,100 @@ public struct GasPlanScreen: View {
         ) {
             GasPlanPrintDialog(model: model)
         }
+    }
+
+    private var planningSCRCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Planning SCR")
+                    .font(.headline)
+                Spacer()
+                Text("\(model.planningSCRValueText) · \(model.planningSCROriginText)")
+                    .font(.callout.weight(.semibold))
+                    .accessibilityIdentifier("gas-plan-planning-scr-value")
+            }
+            HStack {
+                Text("Override (\(model.unitSystem.scrUnitSymbol))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField(
+                    "GUE default",
+                    text: Binding(
+                        get: { model.planningSCROverrideText },
+                        set: { model.updateOverrideText($0) }
+                    )
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 120)
+                .accessibilityIdentifier("gas-plan-planning-scr-override")
+            }
+            Toggle(
+                "Derive from recent dives",
+                isOn: Binding(
+                    get: { model.useLogDerivedSCR },
+                    set: { model.setUseLogDerivedSCR($0) }
+                )
+            )
+            if model.useLogDerivedSCR {
+                Picker(
+                    "Aggregate",
+                    selection: Binding(
+                        get: { model.aggregationMethod },
+                        set: { model.setAggregationMethod($0) }
+                    )
+                ) {
+                    Text("75th percentile").tag(PlanningSCRAggregationMethod.percentile75)
+                    Text("Mean").tag(PlanningSCRAggregationMethod.mean)
+                    Text("Median").tag(PlanningSCRAggregationMethod.median)
+                }
+                .pickerStyle(.segmented)
+                Text(model.planningSCRAggregateCountText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if model.recentDiveRows.isEmpty {
+                    Text("No dives with a valid SCR in this unit system yet.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Underlying dives")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        ForEach(model.recentDiveRows) { row in
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("\(row.scrText) · \(row.windowText)")
+                                        .font(.caption)
+                                    Text(
+                                        row.isShortWindow
+                                            ? "Short pressure window — include manually"
+                                            : WeightPresentationFormatting.date(row.occurredAt)
+                                    )
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if row.isContributing {
+                                    Text("Contributing")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                                Button(row.isExcluded ? "Include" : "Exclude") {
+                                    model.setDiveIncluded(row.diveID, isIncluded: row.isExcluded)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color.secondary.opacity(0.06))
+        )
     }
 
     /// Settings overrides only apply when they were entered in the same unit

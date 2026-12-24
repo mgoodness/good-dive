@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import GoodDiveDomain
 
 /// Settings screen for Variant A (SPEC §3, §6.2, §6.4).
@@ -10,6 +11,8 @@ public struct SettingsScreen: View {
     @Environment(AppShellViewModel.self) private var shell
     @State private var bodyMassText: String = ""
     @State private var planningSCRText: String = ""
+    @State private var isRestoreImporterPresented = false
+    @State private var restoreMode: ArchiveRestoreMode = .merge
 
     public init() {}
 
@@ -109,7 +112,36 @@ public struct SettingsScreen: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+
+                    Divider()
+
+                    Picker("Restore mode", selection: $restoreMode) {
+                        Text("Merge (keep existing)").tag(ArchiveRestoreMode.merge)
+                        Text("Replace (delete extras)").tag(ArchiveRestoreMode.replace)
+                    }
+                    .pickerStyle(.segmented)
+
+                    HStack(spacing: 10) {
+                        Button("Restore archive…") {
+                            isRestoreImporterPresented = true
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(shell.isRestoring)
+
+                        if shell.isRestoring {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+
+                    if let message = shell.restoreMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+
+                MetadataManagementSection(store: shell.store)
 
                 if let errorMessage = shell.errorMessage {
                     Text(errorMessage)
@@ -129,6 +161,39 @@ public struct SettingsScreen: View {
         .onChange(of: shell.settings.displayUnitSystem) { _, _ in
             bodyMassText = shell.bodyMassDisplayText
             planningSCRText = shell.planningSCRDisplayText
+        }
+        .fileImporter(
+            isPresented: $isRestoreImporterPresented,
+            allowedContentTypes: [.zip]
+        ) { result in
+            switch result {
+            case .success(let url):
+                let mode = restoreMode
+                Task { await shell.restoreArchive(from: url, mode: mode) }
+            case .failure(let error):
+                shell.restoreMessage = "Could not open archive: \(error.localizedDescription)"
+            }
+        }
+        .alert(
+            "Delete existing data?",
+            isPresented: Binding(
+                get: { shell.pendingRestoreConfirmation != nil },
+                set: { shown in
+                    if !shown { shell.cancelPendingRestore() }
+                }
+            ),
+            presenting: shell.pendingRestoreConfirmation
+        ) { _ in
+            Button("Cancel", role: .cancel) {
+                shell.cancelPendingRestore()
+            }
+            Button("Delete and restore", role: .destructive) {
+                Task { await shell.confirmPendingRestore() }
+            }
+        } message: { confirmation in
+            Text(
+                "Replace restore will delete \(confirmation.deletionPlan.totalCount) existing records not present in the archive. This cannot be undone."
+            )
         }
     }
 
@@ -160,7 +225,7 @@ public struct SettingsScreen: View {
     }
 }
 
-private struct SettingsCard<Content: View>: View {
+struct SettingsCard<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
 
@@ -181,7 +246,7 @@ private struct SettingsCard<Content: View>: View {
     }
 }
 
-private struct SettingsRow: View {
+struct SettingsRow: View {
     let label: String
     let value: String
 

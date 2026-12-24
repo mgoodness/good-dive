@@ -274,7 +274,7 @@ struct ImportPipelineTests {
 
         let chunks = try await store.sampleChunks(sourceRecordID: identity.deterministicUUID)
         #expect(!chunks.isEmpty)
-        let samples = try ImportSampleCodec.decode(chunks)
+        let samples = try SampleSeriesCodec.decode(chunks)
         #expect(samples.count == 384)
         #expect(samples[0].timeMilliseconds == 10_000)
         #expect(samples[0].depth.millimetres > 0)
@@ -408,30 +408,30 @@ struct ImportPipelineTests {
         #expect(outcome.disposition == .imported)
 
         let chunks = try await store.sampleChunks(sourceRecordID: outcome.recordID)
-        let samples = try ImportSampleCodec.decode(chunks)
+        let samples = try SampleSeriesCodec.decode(chunks)
         #expect(samples.count == 4)
 
-        #expect(samples[0].tankPressures == [
-            TankPressureSample(
+        #expect(samples[0].gasSupplyPressures == [
+            GasSupplyPressureSample(
                 tankSlot: .t1,
                 reading: .pressure(Pressure(millibars: 192_226), battery: .warning)
             ),
-            TankPressureSample(tankSlot: .t2, reading: .gap(.aiOff)),
+            GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.aiOff)),
         ])
-        #expect(samples[1].tankPressures == [
-            TankPressureSample(tankSlot: .t1, reading: .gap(.noSignal90SecondsPlus)),
-            TankPressureSample(tankSlot: .t2, reading: .gap(.noSignal30Seconds)),
+        #expect(samples[1].gasSupplyPressures == [
+            GasSupplyPressureSample(tankSlot: .t1, reading: .gap(.noSignal90SecondsPlus)),
+            GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.noSignal30Seconds)),
         ])
-        #expect(samples[2].tankPressures == [
-            TankPressureSample(tankSlot: .t1, reading: .gap(.transmitterNotPaired)),
-            TankPressureSample(tankSlot: .t2, reading: .gap(.unknownSentinel)),
+        #expect(samples[2].gasSupplyPressures == [
+            GasSupplyPressureSample(tankSlot: .t1, reading: .gap(.transmitterNotPaired)),
+            GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.unknownSentinel)),
         ])
-        #expect(samples[3].tankPressures == [
-            TankPressureSample(
+        #expect(samples[3].gasSupplyPressures == [
+            GasSupplyPressureSample(
                 tankSlot: .t1,
                 reading: .pressure(Pressure(millibars: 192_226), battery: .normal)
             ),
-            TankPressureSample(
+            GasSupplyPressureSample(
                 tankSlot: .t2,
                 reading: .pressure(Pressure(millibars: 138), battery: .critical)
             ),
@@ -489,7 +489,7 @@ struct ImportPipelineTests {
         let dive = try #require(try await store.dive(id: outcome.recordID))
         #expect(dive.unitSystem == .metric)
         #expect(dive.waterType == .fresh)
-        let samples = try ImportSampleCodec.decode(
+        let samples = try SampleSeriesCodec.decode(
             try await store.sampleChunks(sourceRecordID: outcome.recordID)
         )
         #expect(samples.count == 1)
@@ -537,7 +537,7 @@ struct ImportPipelineTests {
 
         let record = try #require(try await store.sourceRecord(id: outcome.recordID))
         #expect(record.logversion == 18)
-        let samples = try ImportSampleCodec.decode(
+        let samples = try SampleSeriesCodec.decode(
             try await store.sampleChunks(sourceRecordID: outcome.recordID)
         )
         #expect(samples.count == 1)
@@ -975,13 +975,13 @@ struct ImportPipelineTests {
         #expect(ImportEnvironmentState.bluetoothAccessDenied.message.contains("allow Bluetooth"))
     }
 
-    @Test func connectTimeoutProvidesBoundedGuidanceAndDiagnostics() async throws {
+    @Test func midSessionTimeoutIsDistinctFromConnectTimeoutAndPreservesImportedCount() async throws {
         let store = InMemoryGoodDiveStore()
         let log = ImportDiagnosticsLog()
         let pipeline = ImportPipeline(store: store, diagnosticsLog: log, now: { Self.fixedDate })
         let transport = FakeBleTransport(events: [.timeout, .timeout, .timeout])
 
-        await expectImportFailure(.connectionTimeout) {
+        await expectImportFailure(.sessionTimeout(importedCount: 0)) {
             _ = try await pipeline.run(transport: transport)
         }
         #expect(ImportFailure.connectTimeoutSeconds == 20)
@@ -989,16 +989,38 @@ struct ImportPipelineTests {
         #expect(ImportFailure.connectionTimeout.message.contains("Computer not found or out of range"))
         #expect(ImportFailure.connectionTimeout.message.contains("wake it and start Bluetooth"))
         #expect(ImportFailure.connectionTimeout.errorCode == "timeout")
+        #expect(ImportFailure.sessionTimeout(importedCount: 1).message == "Import timed out after 1 dive — Retry")
+        #expect(ImportFailure.sessionTimeout(importedCount: 2).message == "Import timed out after 2 dives — Retry")
+        #expect(ImportFailure.sessionTimeout(importedCount: 2).errorCode == "session_timeout")
         let closed = await transport.isClosed
         #expect(closed)
 
         let session = try #require(await log.latestSession())
         #expect(session.outcome == .failed)
-        #expect(session.errorCodes == ["timeout"])
+        #expect(session.errorCodes.contains("timeout"))
         #expect(session.steps.count == 1)
         #expect(session.steps[0].command == "RDBI 0x8010")
         #expect(session.steps[0].outcome == "error")
         #expect(session.steps[0].errorCode == "timeout")
+    }
+
+    @Test func midSessionReadTimeoutAfterImportedDiveReportsImportedCount() async throws {
+        let fixture = try FixtureLoader.loadTranscript()
+        let firstDiveExchanges = fixture.exchanges.filter {
+            $0.name != "end-session" && !$0.name.hasPrefix("dive-2-")
+        }
+        var events = transcriptEvents(for: firstDiveExchanges)
+        events.append(.timeout)
+        events.append(.timeout)
+        events.append(.timeout)
+        let transport = FakeBleTransport(events: events)
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+
+        await expectImportFailure(.sessionTimeout(importedCount: 1)) {
+            _ = try await pipeline.run(transport: transport)
+        }
+        #expect(try await store.dives().count == 1)
     }
 
     @Test func disconnectMidSessionReportsImportedCountAndRetryMessage() async throws {
@@ -1094,18 +1116,18 @@ struct ImportPipelineTests {
             SampleChunk(sourceRecordID: sourceID, chunkIndex: 0, payload: Data([0x5B])),
             SampleChunk(sourceRecordID: sourceID, chunkIndex: 0, payload: Data([0x5D])),
         ]
-        #expect(throws: ImportSampleCodecError.nonContiguousChunks(expected: 1, actual: 0)) {
-            _ = try ImportSampleCodec.decode(duplicateZero)
+        #expect(throws: SampleSeriesCodecError.nonContiguousChunks(expected: 1, actual: 0)) {
+            _ = try SampleSeriesCodec.decode(duplicateZero)
         }
         let invalid = [
             SampleChunk(sourceRecordID: sourceID, chunkIndex: 0, payload: Data([0xFF])),
         ]
-        #expect(throws: ImportSampleCodecError.invalidPayload) {
-            _ = try ImportSampleCodec.decode(invalid)
+        #expect(throws: SampleSeriesCodecError.invalidPayload) {
+            _ = try SampleSeriesCodec.decode(invalid)
         }
-        let emptyChunks = try ImportSampleCodec.encodeChunks([], sourceRecordID: sourceID)
+        let emptyChunks = try SampleSeriesCodec.encode([], sourceRecordID: sourceID)
         #expect(emptyChunks.count == 1)
-        #expect(try ImportSampleCodec.decode(emptyChunks).isEmpty)
+        #expect(try SampleSeriesCodec.decode(emptyChunks).isEmpty)
     }
 
     @Test func mappingHandlesUnknownDensityAndGapOnlyTanksWithNoMetadata() async throws {
@@ -1152,13 +1174,11 @@ struct ImportPipelineTests {
             computerSerial: DiveComputerSerial("00000000"),
             fingerprint: PNFFingerprint(bytes: parsed.fingerprint)
         )
-        let before = Date()
-        let defaultClockStore = InMemoryGoodDiveStore()
-        let defaultClockPipeline = ImportPipeline(store: defaultClockStore)
-        let outcome = try await defaultClockPipeline.importDive(pnfData: fixture.data, serial: "00000000")
-        let record = try #require(try await defaultClockStore.sourceRecord(id: outcome.recordID))
-        #expect(record.createdAt >= before)
-        #expect(record.createdAt <= Date())
+        let fixedClockStore = InMemoryGoodDiveStore()
+        let fixedClockPipeline = ImportPipeline(store: fixedClockStore, now: { Self.fixedDate })
+        let outcome = try await fixedClockPipeline.importDive(pnfData: fixture.data, serial: "00000000")
+        let record = try #require(try await fixedClockStore.sourceRecord(id: outcome.recordID))
+        #expect(record.createdAt == Self.fixedDate)
 
         let batchStore = InMemoryGoodDiveStore()
         try await batchStore.saveDive(
@@ -1237,7 +1257,11 @@ struct ImportPipelineTests {
             if case .refused(let refusal) = mapped {
                 #expect(!refusal.message.isEmpty)
             } else if error == .timeout {
-                #expect(mapped == .connectionTimeout)
+                #expect(mapped == .sessionTimeout(importedCount: 0))
+                #expect(
+                    ImportFailureMapper.map(error, importedCount: 2)
+                        == .sessionTimeout(importedCount: 2)
+                )
             } else if case .unsupportedModel = error {
                 #expect(mapped == .refused(.unsupportedModel(14)))
             } else if case .unsupportedLogFormat = error {
@@ -1357,5 +1381,51 @@ struct ImportPipelineTests {
         #expect(closed)
         let session = try #require(await log.latestSession())
         #expect(session.outcome == .cancelled)
+    }
+
+    @Test func identifiablyNamedTankFillsPresetCylinderCapacityOtherwiseRemainsEditable() async throws {
+        let presetStream = PNFTest.stream(
+            PNFTest.baseOpening(
+                logVersion: 17,
+                units: 0,
+                diveMode: 6,
+                aiMode: 5,
+                opening6Record: PNFTest.opening6(
+                    tank0Enabled: 1,
+                    tank0Name: [0x31, 0x32], // "12" -> 12 L preset
+                    tank1Enabled: 0
+                )
+            )
+                + [PNFTest.sample(tank0Word: 0x0F00)]
+                + PNFTest.baseClosing()
+        )
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+        let identified = try await pipeline.importDive(
+            pnfData: presetStream,
+            serial: "00000000"
+        )
+        let supplies = try await store.gasSupplies(diveID: identified.recordID)
+        let supply = try #require(supplies.first)
+        #expect(supply.cylinderSet.cylinder.preset == .twelveLitre)
+        #expect(supply.cylinderSet.cylinder.waterCapacity.millilitres == 12_000)
+        #expect(CylinderPresetCatalog.tankFactor(for: supply.cylinderSet).hundredths > 0)
+
+        // Generic computer label ("T1") is not identifiable; capacity starts at
+        // zero and the app provides the cylinder editor path.
+        let genericStream = PNFTest.stream(
+            PNFTest.baseOpening(logVersion: 17, units: 0, diveMode: 6, aiMode: 5)
+                + [PNFTest.sample(tank0Word: 0x0F00)]
+                + PNFTest.baseClosing()
+        )
+        let genericStore = InMemoryGoodDiveStore()
+        let genericPipeline = ImportPipeline(store: genericStore, now: { Self.fixedDate })
+        let generic = try await genericPipeline.importDive(
+            pnfData: genericStream,
+            serial: "00000000"
+        )
+        let genericSupply = try #require(try await genericStore.gasSupplies(diveID: generic.recordID).first)
+        #expect(genericSupply.cylinderSet.cylinder.preset == .custom)
+        #expect(genericSupply.cylinderSet.cylinder.waterCapacity.millilitres == 0)
     }
 }

@@ -55,6 +55,11 @@ struct SwiftDataContractTests {
         try await contract.overridesPersistAcrossReimport()
     }
 
+    @Test("split/merge derivation records round-trip")
+    func derivationRecordsCRUD() async throws {
+        try await contract.derivationRecordsCRUD()
+    }
+
     @Test("settings round-trip")
     func settingsRoundTrip() async throws {
         try await contract.settingsRoundTrip()

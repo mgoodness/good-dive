@@ -54,19 +54,6 @@ enum DiveDisplayFormat {
         return dateTime(date, calendar: calendar, locale: locale)
     }
 
-    /// Short time-of-day rendering `HH:mm`.
-    static func timeOfDay(
-        _ date: Date,
-        timeZone: TimeZone,
-        locale: Locale
-    ) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        calendar.locale = locale
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-    }
-
     // MARK: Measurements
 
     static func depth(_ depth: Depth, in unitSystem: UnitSystem) -> String {
@@ -76,7 +63,7 @@ enum DiveDisplayFormat {
             in: unitSystem.depthUnit,
             roundingIncrement: increment
         )
-        let unit = unitSystem == .metric ? "m" : "ft"
+        let unit = unitSystem.depthUnit.symbol
         return "\(formatted(value, maxFractionDigits: 1)) \(unit)"
     }
 
@@ -87,7 +74,7 @@ enum DiveDisplayFormat {
             in: unitSystem.pressureUnit,
             roundingIncrement: increment
         )
-        let unit = unitSystem == .metric ? "bar" : "psi"
+        let unit = unitSystem.pressureUnit.symbol
         return "\(formatted(value, maxFractionDigits: 1)) \(unit)"
     }
 
@@ -97,18 +84,18 @@ enum DiveDisplayFormat {
             in: unitSystem.temperatureUnit,
             roundingIncrement: Decimal(string: "0.1")!
         )
-        let unit = unitSystem == .metric ? "°C" : "°F"
+        let unit = unitSystem.temperatureUnit.symbol
         return "\(formatted(value, maxFractionDigits: 1)) \(unit)"
     }
 
     static func weight(_ mass: Mass, in unitSystem: UnitSystem) -> String {
         let value = WeightRounding.displayWeight(mass, in: unitSystem)
-        let unit = unitSystem == .metric ? "kg" : "lb"
+        let unit = unitSystem.massUnit.symbol
         return "\(formatted(value, maxFractionDigits: 1)) \(unit)"
     }
 
     static func scr(_ scr: SCR) -> String {
-        let unit = scr.unitSystem == .metric ? "L/min" : "ft³/min"
+        let unit = scr.unitSystem.scrUnitSymbol
         return "\(scr.displayString) \(unit)"
     }
 
@@ -123,38 +110,15 @@ enum DiveDisplayFormat {
     // MARK: Domain labels
 
     static func entry(_ entry: Entry) -> String {
-        switch entry {
-        case .shore: "Shore"
-        case .boat: "Boat"
-        case .other: "Other"
-        }
+        entry.displayName
     }
 
     static func waterType(_ waterType: WaterType) -> String {
-        switch waterType {
-        case .fresh: "Fresh"
-        case .en13319: "EN13319"
-        case .salt: "Salt"
-        case .brackish: "Brackish"
-        }
+        waterType.displayName
     }
 
     static func tankGasState(_ state: TankGasState, in unitSystem: UnitSystem) -> String {
-        switch state {
-        case .full: "Full"
-        case .reserve: "Reserve"
-        case .empty: "Empty"
-        case let .pressure(pressure): self.pressure(pressure, in: unitSystem)
-        }
-    }
-
-    static func gasState(_ state: TankGasState) -> String {
-        switch state {
-        case .full: "Full"
-        case .reserve: "Reserve"
-        case .empty: "Empty"
-        case .pressure: "At pressure"
-        }
+        state.displayName(in: unitSystem)
     }
 
     static func weightOutcome(_ outcome: WeightCheckOutcome, in unitSystem: UnitSystem) -> String {
@@ -207,15 +171,7 @@ enum DiveDisplayFormat {
     }
 
     static func overrideField(_ key: String) -> String {
-        switch key {
-        case SCRFieldKey.scr, "scr": "SCR"
-        case SCRFieldKey.startPressure, "startPressure": "Start pressure"
-        case SCRFieldKey.endPressure, "endPressure": "End pressure"
-        case SCRFieldKey.duration, "duration": "Duration"
-        case SCRFieldKey.averageDepth, "averageDepth": "Average depth"
-        case "diveNumber": "Dive number"
-        default: key
-        }
+        OverrideFieldKey(rawOrAlias: key)?.displayName ?? key
     }
 
     static func overrideValue(_ value: OverrideValue, in unitSystem: UnitSystem) -> String {
@@ -232,7 +188,7 @@ enum DiveDisplayFormat {
                 in: unitSystem.volumeUnit,
                 roundingIncrement: Decimal(string: "0.1")!
             )
-            return "\(formatted(converted, maxFractionDigits: 1)) \(unitSystem == .metric ? "L" : "ft³")"
+            return "\(formatted(converted, maxFractionDigits: 1)) \(unitSystem.volumeUnit.symbol)"
         case let .mass(mass):
             return weight(mass, in: unitSystem)
         case let .duration(duration):

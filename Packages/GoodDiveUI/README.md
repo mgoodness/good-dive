@@ -27,16 +27,25 @@ against.
 
 ### Shell view model and store seam
 
-`GoodDiveRootView(store:platform:syncStatus:exportService:initialSection:)`
+`GoodDiveRootView(store:platform:syncStatus:exportService:restoreService:initialSection:syncStatusUpdates:importTransportProvider:)`
 creates the `@MainActor` `AppShellViewModel` and injects:
 
 - the model with `.environment(model)` (`@Environment(AppShellViewModel.self)`);
 - the `GoodDiveStore` seam through `\.goodDiveStore`
   (`@Environment(\.goodDiveStore)`), defaulting to the offline
   `InMemoryGoodDiveStore`;
-- the export archive seam through `\.exportArchiveService`, defaulting to
-  `UnavailableExportArchiveService` (ticket #34 supplies the real archive
-  implementation).
+- the archive export seam through `\.exportArchiveService`, defaulting to the
+  real `StoreExportArchiveService`, and the matching restore seam on the shell
+  (`StoreArchiveRestoreService`, validating schema and requiring confirmation
+  for replace-mode deletions);
+- a shared `DiveEditingService` through `\.diveEditingService` so split/merge
+  derivations stay durable across dive log and dive detail;
+- the foreground import seams `\.importSessionDriver` (default
+  `PipelineImportSession`), `\.importDiagnosticsLog`, and an injectable
+  `importTransportProvider` (CoreBluetooth in the app, unavailable offline);
+- optional `syncStatusUpdates` from the app layer's CloudKit monitor so the
+  sync-status chip reflects real account/sync state while remaining graceful
+  offline or signed out.
 
 Feature screens read `GoodDiveStore` value types only — never SwiftData model
 classes (ADR-0008). Navigation methods on `AppShellViewModel`:
@@ -50,20 +59,20 @@ Settings methods (`setDisplayUnitSystem`, `setBodyMass`, `setPlanningSCR`,
 `setTeamSize`) persist through `store.saveSettings`; changing display units
 converts presentation only and never rewrites stored body mass (ADR-0009).
 
-## Feature screen seams (#40–#43)
+## Feature screens (#39–#43)
 
-These public views are routed by the shell today and render placeholders.
-Replace each body in place; keep the public view name/init so navigation and
-app wiring do not change:
+These public views are routed by the shell and render the implemented features,
+not placeholders. Keep the public view name/init so navigation and app wiring
+do not change:
 
-| Screen | Owner | Entry point |
+| Screen | Implementation | Entry point |
 | --- | --- | --- |
-| Dive log | #40 | `DiveLogScreen()` |
-| Dive detail | #40 | `DiveDetailScreen(diveID:)` (route `.diveDetail(id:)`) |
-| Equipment & weights | #41 | `EquipmentAndWeightsScreen()` |
-| Gas plan | #42 | `GasPlanScreen()` |
-| Import | #43 | `ImportScreen()` |
-| Settings | #39 | `SettingsScreen()` |
+| Dive log | Filters, manual dive creation, merge selection, display-name fallback | `DiveLogScreen()` |
+| Dive detail | Profile, logbook + SCR Override entry, gas supply cylinder capacity, weight-check entry + pre-dive lookup, split/merge/undo | `DiveDetailScreen(diveID:)` (route `.diveDetail(id:)`) |
+| Equipment & weights | Configurations, weight recommendation with gas mix/dry-gear/component-offset inputs, weight-check entry (date/time + neutral reserve gas), pre-dive lookup | `EquipmentAndWeightsScreen()` |
+| Gas plan | Single-select cylinder-set picker (notecard layout), log-derived Planning SCR with include/exclude and method selection, print dialog | `GasPlanScreen()` |
+| Import | BLE foreground flow, per-dive progress, cancel through connect/read, summary, diagnostics | `ImportScreen()` |
+| Settings | Units/profile, sync + archive export/restore (with replace confirmation), sites/teammates/labels management | `SettingsScreen()` |
 
 Each screen can read `@Environment(AppShellViewModel.self)` and
 `@Environment(\.goodDiveStore)`; the shell owns all routes, tabs, sidebar,

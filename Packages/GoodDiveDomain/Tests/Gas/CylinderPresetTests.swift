@@ -107,4 +107,16 @@ struct CylinderPresetTests {
         )
         #expect(volume == Volume(millilitres: 4_800_000))
     }
+
+    @Test("tank labels resolve to published presets only when identifiable")
+    func presetMatchingNames() {
+        #expect(CylinderPresetCatalog.preset(matchingName: "AL80") == .al80)
+        #expect(CylinderPresetCatalog.preset(matchingName: "80") == .al80)
+        #expect(CylinderPresetCatalog.preset(matchingName: "12") == .twelveLitre)
+        #expect(CylinderPresetCatalog.preset(matchingName: "12 L") == .twelveLitre)
+        #expect(CylinderPresetCatalog.preset(matchingName: "15L") == .fifteenLitre)
+        #expect(CylinderPresetCatalog.preset(matchingName: "T1") == nil)
+        #expect(CylinderPresetCatalog.preset(matchingName: nil) == nil)
+        #expect(CylinderPresetCatalog.preset(matchingName: "  ") == nil)
+    }
 }

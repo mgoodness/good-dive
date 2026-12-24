@@ -254,6 +254,7 @@ public struct BleSession: Sendable {
         var ended = false
         do {
             while !ended {
+                try Task.checkCancellation()
                 let block = try await request(BleV1Commands.blockFetchRequest(sequence: sequence)) { payload in
                     try BleV1Commands.parseBlock(
                         payload: payload,
@@ -339,6 +340,7 @@ public struct BleSession: Sendable {
         let command = Self.commandDescription(payload)
         do {
             let (value, responseBytes) = try await withRetries { () -> (T, Int) in
+                try Task.checkCancellation()
                 let packet = try BleV1Packet.encodeRequest(payload: payload)
                 let writes = try BleSegmentation.encodeWrites(frame: SLIP.encode(packet))
                 for chunk in writes {
@@ -347,6 +349,7 @@ public struct BleSession: Sendable {
 
                 var decoder = SlipStreamDecoder()
                 while true {
+                    try Task.checkCancellation()
                     let notification = try await transport.read()
                     let frames = try decoder.feed(BleSegmentation.stripReadPrefix(notification))
                     if let frame = frames.first {
@@ -384,6 +387,7 @@ public struct BleSession: Sendable {
         let command = Self.commandDescription(payload)
         do {
             try await withRetries {
+                try Task.checkCancellation()
                 let packet = try BleV1Packet.encodeRequest(payload: payload)
                 let writes = try BleSegmentation.encodeWrites(frame: SLIP.encode(packet))
                 for chunk in writes {
@@ -454,6 +458,7 @@ public struct BleSession: Sendable {
     private func withRetries<T>(_ body: () async throws -> T) async throws -> T {
         var retriesUsed = 0
         while true {
+            try Task.checkCancellation()
             do {
                 return try await body()
             } catch BleV1Error.timeout {

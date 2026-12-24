@@ -641,17 +641,6 @@ struct ArchiveRestoreTests {
             endSampleIndex: 2,
             reason: .aiOff
         )
-        let extraPlan = GasPlan(
-            id: restoreUUID(207),
-            createdAt: restoreCreatedAt,
-            unitSystem: .metric,
-            cylinderSet: cylinderSet,
-            planningSCR: PlanningSCR(
-                scr: SCR(value: Decimal(20), unitSystem: .metric),
-                origin: .gueDefault
-            ),
-            gasRule: .allUsable
-        )
         let extraEquipment = EquipmentConfiguration(
             id: restoreUUID(208),
             createdAt: restoreCreatedAt,
@@ -714,7 +703,6 @@ struct ArchiveRestoreTests {
         try await target.saveTransmitter(extraTransmitter)
         try await target.saveGasSupply(extraGasSupply)
         try await target.savePressureGap(extraGap)
-        try await target.saveGasPlan(extraPlan)
         try await target.saveEquipmentConfiguration(extraEquipment)
         try await target.saveWeightCheck(extraWeightCheck)
         try await target.saveDiveSite(extraSite)
@@ -743,7 +731,6 @@ struct ArchiveRestoreTests {
         #expect(report.deleted.gasSupplyIDs == [extraGasSupply.id])
         #expect(report.deleted.transmitterIDs == [extraTransmitter.id])
         #expect(report.deleted.pressureGapIDs == [extraGap.id])
-        #expect(report.deleted.gasPlanIDs == [extraPlan.id])
         #expect(report.deleted.equipmentConfigurationIDs == [extraEquipment.id])
         #expect(report.deleted.weightCheckIDs == [extraWeightCheck.id])
         #expect(report.deleted.diveSiteIDs == [extraSite.id])
@@ -752,14 +739,14 @@ struct ArchiveRestoreTests {
         #expect(report.deleted.overrideIDs == [extraOverride.id])
         #expect(report.deleted.aliasSourceIdentities == [extraAlias.sourceIdentity])
         #expect(report.deleted.tombstoneAbsorbedDiveIDs == [extraTombstone.absorbedDiveID])
-        #expect(report.deleted.totalCount == 15)
+        #expect(report.deleted.totalCount == 14)
 
         #expect(try await target.allDives() == [archiveDive])
         #expect(try await target.allSourceRecords().isEmpty)
         #expect(try await target.allGasSupplies().isEmpty)
         #expect(try await target.allTransmitters().isEmpty)
         #expect(try await target.allPressureGaps().isEmpty)
-        #expect(try await target.allGasPlans().isEmpty)
+        #expect(try await target.allDiveDerivations().isEmpty)
         #expect(try await target.allEquipmentConfigurations().isEmpty)
         #expect(try await target.allWeightChecks().isEmpty)
         #expect(try await target.allDiveSites().isEmpty)

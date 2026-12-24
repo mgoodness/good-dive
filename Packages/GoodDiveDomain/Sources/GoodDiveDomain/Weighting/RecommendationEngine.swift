@@ -3,7 +3,7 @@ import Foundation
 /// Evaluates a Weight recommendation from the diver's own neutral anchor
 /// checks plus sourced deltas (SPEC §2.3, §7.2; ADR-0006).
 public enum WeightRecommendationEngine {
-    public static let recommendationOverrideFieldKey = "weightRecommendation"
+    public static let recommendationOverrideFieldKey = OverrideFieldKey.weightRecommendation.rawValue
 
     private struct NormalizedAnchor {
         let anchor: WeightAnchor

@@ -24,6 +24,18 @@ public final class EquipmentWeightsViewModel {
     public var selectedConfigurationID: UUID?
     public var selectedWaterType: WaterType = .fresh
     public var targetGasState: TankGasState = .reserve
+    public var gasMixPreset: GasMixPreset = .air
+    public var dryGearMass: Mass?
+    public var componentOffsets: [WeightingComponentKey: Mass] = [:]
+
+    public static let editableComponentKeys: [WeightingComponentKey] = [
+        .exposureSuit,
+        .undergarment,
+        .cylinder,
+        .backplate,
+        .canisterLight,
+        .camera,
+    ]
 
     public private(set) var recommendationResult: WeightRecommendationResult?
     public private(set) var recommendation: WeightRecommendationPresentation?
@@ -85,6 +97,30 @@ public final class EquipmentWeightsViewModel {
         recomputeRecommendation()
     }
 
+    public func setGasMixPreset(_ preset: GasMixPreset) {
+        gasMixPreset = preset
+        recomputeRecommendation()
+    }
+
+    public func setDryGearMass(_ mass: Mass?) {
+        dryGearMass = mass
+        recomputeRecommendation()
+    }
+
+    public func setComponentOffset(_ mass: Mass?, for key: WeightingComponentKey) {
+        if let mass {
+            componentOffsets[key] = mass
+        } else {
+            componentOffsets.removeValue(forKey: key)
+        }
+        recomputeRecommendation()
+    }
+
+    public var gasMix: GasMix {
+        GasMixCatalog.mix(for: gasMixPreset)
+            ?? GasMix(oxygenPercent: 21, heliumPercent: 0, preset: .air)
+    }
+
     /// Re-evaluates the recommendation from the currently loaded store values.
     public func recomputeRecommendation() {
         guard let configuration = selectedConfiguration else {
@@ -94,9 +130,11 @@ public final class EquipmentWeightsViewModel {
         }
         let options = WeightingOptions(
             displayUnitSystem: settings.displayUnitSystem,
-            gasMix: GasMix(oxygenPercent: Decimal(21), heliumPercent: Decimal(0), preset: .air),
+            gasMix: gasMix,
             bodyMass: settings.bodyMass?.canonical,
+            dryGearMass: dryGearMass,
             reservePressure: WeightingConstants.defaultReservePressure,
+            componentOffsets: componentOffsets,
             overrides: overrides,
             configurations: configurations
         )

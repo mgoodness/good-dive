@@ -87,7 +87,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
     public let gasSupplyIDs: [UUID]
     public let transmitterIDs: [UUID]
     public let pressureGapIDs: [UUID]
-    public let gasPlanIDs: [UUID]
+    public let derivationIDs: [UUID]
     public let equipmentConfigurationIDs: [UUID]
     public let weightCheckIDs: [UUID]
     public let diveSiteIDs: [UUID]
@@ -106,7 +106,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         gasSupplyIDs: [UUID] = [],
         transmitterIDs: [UUID] = [],
         pressureGapIDs: [UUID] = [],
-        gasPlanIDs: [UUID] = [],
+        derivationIDs: [UUID] = [],
         equipmentConfigurationIDs: [UUID] = [],
         weightCheckIDs: [UUID] = [],
         diveSiteIDs: [UUID] = [],
@@ -122,7 +122,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         self.gasSupplyIDs = gasSupplyIDs
         self.transmitterIDs = transmitterIDs
         self.pressureGapIDs = pressureGapIDs
-        self.gasPlanIDs = gasPlanIDs
+        self.derivationIDs = derivationIDs
         self.equipmentConfigurationIDs = equipmentConfigurationIDs
         self.weightCheckIDs = weightCheckIDs
         self.diveSiteIDs = diveSiteIDs
@@ -144,7 +144,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
             + gasSupplyIDs.count
             + transmitterIDs.count
             + pressureGapIDs.count
-            + gasPlanIDs.count
+            + derivationIDs.count
             + equipmentConfigurationIDs.count
             + weightCheckIDs.count
             + diveSiteIDs.count
@@ -209,7 +209,7 @@ enum ArchiveLayout {
     static let gasSupplies = "tables/gas-supplies.json"
     static let transmitters = "tables/transmitters.json"
     static let pressureGaps = "tables/pressure-gaps.json"
-    static let gasPlans = "tables/gas-plans.json"
+    static let diveDerivations = "tables/dive-derivations.json"
     static let equipmentConfigurations = "tables/equipment-configurations.json"
     static let weightChecks = "tables/weight-checks.json"
     static let diveSites = "tables/dive-sites.json"

@@ -151,17 +151,17 @@ struct MetadataFilterTests {
         try await store.saveDive(dive2)
         try await store.saveDive(dive3)
 
-        let labelMatches = try await service.dives(matching: DiveQuery(labelIDs: [deep.id, training.id]))
+        let labelMatches = try await store.dives(matching: DiveQuery(labelIDs: [deep.id, training.id]))
         #expect(labelMatches.map(\.id) == [dive3.id, dive2.id, dive1.id])
 
-        let combined = try await service.dives(matching: DiveQuery(
+        let combined = try await store.dives(matching: DiveQuery(
             labelIDs: [training.id],
             diveSiteID: site.id,
             teammateID: mate.id
         ))
         #expect(combined.map(\.id) == [dive1.id])
 
-        let dateRange = try await service.dives(matching: DiveQuery(
+        let dateRange = try await store.dives(matching: DiveQuery(
             labelIDs: [deep.id],
             diveSiteID: site.id,
             startDate: referenceDate.addingTimeInterval(500),
@@ -171,7 +171,7 @@ struct MetadataFilterTests {
 
         // Deleting a label removes it from dives, so filtering by it yields nothing.
         try await service.deleteLabel(id: deep.id)
-        #expect(try await service.dives(matching: DiveQuery(labelIDs: [deep.id])).isEmpty)
-        #expect(try await service.dives(matching: DiveQuery(labelIDs: [training.id])).map(\.id) == [dive2.id, dive1.id])
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [deep.id])).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [training.id])).map(\.id) == [dive2.id, dive1.id])
     }
 }

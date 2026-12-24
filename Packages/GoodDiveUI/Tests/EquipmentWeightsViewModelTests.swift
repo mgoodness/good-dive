@@ -204,4 +204,93 @@ struct EquipmentWeightsViewModelTests {
         }
         return (store, configuration)
     }
+
+    @Test("gas mix, dry-gear mass and per-component offsets feed the recommendation engine")
+    func weightingInputsFeedRecommendation() async throws {
+        let store = InMemoryGoodDiveStore()
+        try await store.saveSettings(
+            AppSettings(
+                displayUnitSystem: .metric,
+                bodyMass: EnteredMass(value: Decimal(80), unit: .kilograms)
+            )
+        )
+        let cylinderSet = CylinderSet(
+            cylinder: Cylinder(
+                name: "12 L",
+                waterCapacity: Volume(millilitres: 12_000),
+                ratedPressure: Pressure(millibars: 200_000),
+                preset: .twelveLitre
+            ),
+            count: .doubles,
+            valveConfiguration: ValveConfiguration(connection: .din, hasIsolationManifold: true)
+        )
+        let anchored = EquipmentConfiguration(
+            id: UUID(),
+            createdAt: Date(timeIntervalSince1970: 0),
+            name: "Wetsuit D12",
+            cylinderSet: cylinderSet,
+            exposureSuit: ExposureSuit(kind: .wetsuit, thicknessMillimetres: 5),
+            rig: Rig(backplateMaterial: .stainlessSteel)
+        )
+        let target = EquipmentConfiguration(
+            id: UUID(),
+            createdAt: Date(timeIntervalSince1970: 1),
+            name: "Drysuit D12",
+            cylinderSet: cylinderSet,
+            exposureSuit: ExposureSuit(kind: .drysuit),
+            rig: Rig(backplateMaterial: .stainlessSteel)
+        )
+        try await store.saveEquipmentConfiguration(anchored)
+        try await store.saveEquipmentConfiguration(target)
+        let check = WeightCheck(
+            createdAt: Date(timeIntervalSince1970: 10),
+            dateTime: Date(timeIntervalSince1970: 10),
+            equipmentConfigurationID: anchored.id,
+            waterType: .fresh,
+            totalWeight: Mass(grams: 14_000),
+            distribution: WeightDistribution(
+                ditchable: Mass(grams: 14_000),
+                backplate: Mass(grams: 0),
+                trimPockets: Mass(grams: 0),
+                ankleOther: Mass(grams: 0)
+            ),
+            tankGasState: .full,
+            outcome: .neutral(stopDepth: nil, reserveGas: nil)
+        )
+        try await store.saveWeightCheck(check)
+
+        let model = EquipmentWeightsViewModel(store: store)
+        await model.load()
+        model.selectConfiguration(target.id)
+        model.selectWaterType(.salt)
+        model.setTargetGasState(.reserve)
+
+        // Unknown suit change withholds until a per-component offset is given.
+        #expect(model.recommendation?.lookupState == .withheld)
+        #expect(model.recommendation?.unknownComponentsText == "Exposure suit")
+
+        model.setComponentOffset(Mass(grams: 1_000), for: .exposureSuit)
+        #expect(model.recommendation?.lookupState == .lowConfidence)
+        #expect(model.recommendation?.isNumeric == true)
+        let withAir = model.recommendationResult?.recommendation.recommendedWeight
+        #expect(withAir != nil)
+
+        // Changing gas mix adjusts the gas-state delta.
+        model.setGasMixPreset(.mix18_45)
+        let withTrimix = model.recommendationResult?.recommendation.recommendedWeight
+        #expect(withTrimix != withAir)
+        #expect(model.gasMix.preset == .mix18_45)
+
+        // Dry-gear mass adjusts the water-type delta.
+        let beforeDryGear = model.recommendationResult
+        model.setDryGearMass(Mass(grams: 5_000))
+        let afterDryGear = model.recommendationResult
+        #expect(afterDryGear != beforeDryGear)
+        #expect(afterDryGear?.recommendation.deltas.contains { $0.kind == .waterType } == true)
+
+        model.setComponentOffset(nil, for: .exposureSuit)
+        model.setGasMixPreset(.air)
+        model.setDryGearMass(nil)
+        #expect(model.recommendation?.lookupState == .withheld)
+    }
 }

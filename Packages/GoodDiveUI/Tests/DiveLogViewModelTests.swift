@@ -213,4 +213,31 @@ struct DiveLogViewModelTests {
         #expect(model.rows.count == 1)
         #expect(model.statusMessage?.contains("Merged 2") == true)
     }
+
+    @Test("Manual dive creation saves a local-UUID manual dive and appears in the log")
+    func createManualDive() async throws {
+        let store = InMemoryGoodDiveStore()
+        let fixedNow = diveUITestDate(2026, 2, 1, 9, 30)
+        let model = DiveLogViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { fixedNow }
+        )
+        await model.reload()
+        let id = try #require(await model.createManualDive(
+            name: "Pool session",
+            waterType: .fresh
+        ))
+        let stored = try #require(try await store.dive(id: id))
+        #expect(stored.identityKind == .manual)
+        #expect(stored.sourceRecordIDs.isEmpty)
+        #expect(stored.name == "Pool session")
+        #expect(stored.startTime == fixedNow)
+        #expect(stored.waterType == .fresh)
+        #expect(model.rows.map(\.diveID) == [id])
+        #expect(model.errorMessage == nil)
+    }
 }

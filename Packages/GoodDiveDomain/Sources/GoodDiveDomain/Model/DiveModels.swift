@@ -262,7 +262,7 @@ public enum PressureReading: Hashable, Sendable, Codable {
 }
 
 /// One tank slot's reading for a single sample.
-public struct TankPressureSample: Hashable, Sendable, Codable {
+public struct GasSupplyPressureSample: Hashable, Sendable, Codable {
     public let tankSlot: TankSlot
     public let reading: PressureReading
 
@@ -280,18 +280,18 @@ public struct DiveSample: Hashable, Sendable, Codable {
     public let timeMilliseconds: Int64
     public let depth: Depth
     public let temperature: Temperature?
-    public let tankPressures: [TankPressureSample]
+    public let gasSupplyPressures: [GasSupplyPressureSample]
 
     public init(
         timeMilliseconds: Int64,
         depth: Depth,
         temperature: Temperature? = nil,
-        tankPressures: [TankPressureSample] = []
+        gasSupplyPressures: [GasSupplyPressureSample] = []
     ) {
         self.timeMilliseconds = timeMilliseconds
         self.depth = depth
         self.temperature = temperature
-        self.tankPressures = tankPressures
+        self.gasSupplyPressures = gasSupplyPressures
     }
 }
 
@@ -302,13 +302,63 @@ public enum OverrideSource: String, Codable, Sendable, CaseIterable {
     case derived
 }
 
+/// Typed, canonical field keys for Overrides, including legacy aliases and
+/// user-facing labels in one table (SPEC §2.1; ADR-0003).
+public enum OverrideFieldKey: String, Codable, Sendable, CaseIterable {
+    case scr = "scr"
+    case startPressure = "scr.startPressure"
+    case endPressure = "scr.endPressure"
+    case duration = "scr.duration"
+    case averageDepth = "scr.averageDepth"
+    case diveNumber = "diveNumber"
+    case weightRecommendation = "weightRecommendation"
+
+    /// Resolves a persisted key, accepting the legacy unprefixed aliases.
+    public init?(rawOrAlias raw: String) {
+        switch raw {
+        case "scr": self = .scr
+        case "scr.startPressure", "startPressure": self = .startPressure
+        case "scr.endPressure", "endPressure": self = .endPressure
+        case "scr.duration", "duration": self = .duration
+        case "scr.averageDepth", "averageDepth": self = .averageDepth
+        case "diveNumber": self = .diveNumber
+        case "weightRecommendation": self = .weightRecommendation
+        default: return nil
+        }
+    }
+
+    /// Every persisted spelling that resolves to this key.
+    public var aliases: [String] {
+        switch self {
+        case .startPressure: [Self.startPressure.rawValue, "startPressure"]
+        case .endPressure: [Self.endPressure.rawValue, "endPressure"]
+        case .duration: [Self.duration.rawValue, "duration"]
+        case .averageDepth: [Self.averageDepth.rawValue, "averageDepth"]
+        default: [rawValue]
+        }
+    }
+
+    /// User-facing Override field label.
+    public var displayName: String {
+        switch self {
+        case .scr: "SCR"
+        case .startPressure: "Start pressure"
+        case .endPressure: "End pressure"
+        case .duration: "Duration"
+        case .averageDepth: "Average depth"
+        case .diveNumber: "Dive number"
+        case .weightRecommendation: "Weight recommendation"
+        }
+    }
+}
+
 /// A user-entered correction that takes precedence over an imported or derived
 /// value while the original is preserved (GLOSSARY: Override; ADR-0003).
 public struct Override: Identifiable, Hashable, Sendable, Codable {
     public let id: UUID
-    /// The dive, source record, gas supply or plan record this override applies to.
+    /// The dive, source record or gas supply this override applies to.
     public let targetID: UUID
-    /// Stable field key, e.g. `"scr"`, `"startPressure"`, `"averageDepth"`.
+    /// Persisted field key (see `OverrideFieldKey`).
     public let fieldKey: String
     public let value: OverrideValue
     public let source: OverrideSource
@@ -328,6 +378,11 @@ public struct Override: Identifiable, Hashable, Sendable, Codable {
         self.value = value
         self.source = source
         self.recordedAt = recordedAt
+    }
+
+    /// Typed field key when the persisted key is recognised.
+    public var field: OverrideFieldKey? {
+        OverrideFieldKey(rawOrAlias: fieldKey)
     }
 }
 

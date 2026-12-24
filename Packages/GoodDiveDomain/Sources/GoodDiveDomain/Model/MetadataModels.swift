@@ -56,7 +56,7 @@ public struct Teammate: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
-/// A flat, user-defined classification tag applied to dives for filtering and
+/// A flat, user-defined classification label applied to dives for filtering and
 /// querying (GLOSSARY: Label; ADR-0007). Case-insensitive uniqueness and
 /// rename/delete semantics are owned by the metadata model (#37).
 public struct Label: Identifiable, Hashable, Sendable, Codable {

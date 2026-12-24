@@ -14,7 +14,7 @@ public enum GoodDiveSchemaV1: VersionedSchema {
             GasSupplyEntity.self,
             TransmitterEntity.self,
             PressureGapEntity.self,
-            GasPlanEntity.self,
+            DiveDerivationEntity.self,
             EquipmentConfigurationEntity.self,
             WeightCheckEntity.self,
             DiveSiteEntity.self,

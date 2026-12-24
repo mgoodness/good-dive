@@ -81,7 +81,7 @@ public enum DiveMerger {
                     timeMilliseconds: sample.timeMilliseconds + offsetMilliseconds,
                     depth: sample.depth,
                     temperature: sample.temperature,
-                    tankPressures: sample.tankPressures
+                    gasSupplyPressures: sample.gasSupplyPressures
                 )
             }
             guard !shifted.isEmpty else { continue }

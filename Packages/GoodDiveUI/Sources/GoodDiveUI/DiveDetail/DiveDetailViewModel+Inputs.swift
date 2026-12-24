@@ -1,0 +1,297 @@
+import Foundation
+import GoodDiveDomain
+import Observation
+
+extension DiveDetailViewModel {
+    // MARK: SCR / pressure Overrides (SPEC §4.3, §5.2)
+
+    func latestOverrideValue(
+        _ key: OverrideFieldKey,
+        targetID: UUID
+    ) -> OverrideValue? {
+        activeOverrides
+            .filter { $0.targetID == targetID && key.aliases.contains($0.fieldKey) }
+            .sorted { lhs, rhs in
+                if lhs.recordedAt != rhs.recordedAt { return lhs.recordedAt < rhs.recordedAt }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+            .last?
+            .value
+    }
+
+    func desiredSCROverrides(
+        from draft: DiveLogbookDraft,
+        targetID: UUID
+    ) -> [OverrideFieldKey: OverrideValue?]? {
+        let unitSystem = dive?.unitSystem ?? displayUnitSystem
+
+        func trimmed(_ text: String) -> String {
+            text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        func positiveDecimal(_ text: String) -> Decimal? {
+            let value = trimmed(text).replacingOccurrences(of: ",", with: ".")
+            guard let decimal = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")),
+                  decimal > 0
+            else { return nil }
+            return decimal
+        }
+
+        let startText = trimmed(draft.startPressureText)
+        let startValue: OverrideValue?
+        if startText.isEmpty {
+            startValue = nil
+        } else {
+            guard let decimal = positiveDecimal(startText) else {
+                errorMessage = "Start pressure must be a positive number"
+                return nil
+            }
+            startValue = .pressure(
+                UnitConversion.pressure(decimal, in: displayUnitSystem.pressureUnit)
+            )
+        }
+
+        let endText = trimmed(draft.endPressureText)
+        let endValue: OverrideValue?
+        if endText.isEmpty {
+            endValue = nil
+        } else {
+            guard let decimal = positiveDecimal(endText) else {
+                errorMessage = "End pressure must be a positive number"
+                return nil
+            }
+            endValue = .pressure(
+                UnitConversion.pressure(decimal, in: displayUnitSystem.pressureUnit)
+            )
+        }
+
+        let durationText = trimmed(draft.durationText)
+        let durationValue: OverrideValue?
+        if durationText.isEmpty {
+            durationValue = nil
+        } else {
+            guard let seconds = Self.parseDurationSeconds(durationText), seconds > 0 else {
+                errorMessage = "Duration must be mm:ss or seconds"
+                return nil
+            }
+            durationValue = .duration(DeviceDuration(seconds: seconds))
+        }
+
+        let depthText = trimmed(draft.averageDepthText)
+        let depthValue: OverrideValue?
+        if depthText.isEmpty {
+            depthValue = nil
+        } else {
+            guard let decimal = positiveDecimal(depthText) else {
+                errorMessage = "Average depth must be a positive number"
+                return nil
+            }
+            depthValue = .depth(
+                UnitConversion.depth(decimal, in: displayUnitSystem.depthUnit)
+            )
+        }
+
+        let scrText = trimmed(draft.scrOverrideText)
+        let scrValue: OverrideValue?
+        if scrText.isEmpty {
+            scrValue = nil
+        } else {
+            guard let decimal = positiveDecimal(scrText) else {
+                errorMessage = "SCR must be a positive number"
+                return nil
+            }
+            _ = unitSystem
+            scrValue = .number(decimal)
+        }
+
+        return [
+            .startPressure: startValue,
+            .endPressure: endValue,
+            .duration: durationValue,
+            .averageDepth: depthValue,
+            .scr: scrValue,
+        ]
+    }
+
+    func applySCROverrides(
+        _ desired: [OverrideFieldKey: OverrideValue?],
+        targetID: UUID
+    ) async throws {
+        let existing = try await store.overrides(targetID: targetID)
+        for key in OverrideFieldKey.allCases {
+            guard let desiredValue = desired[key] else { continue }
+            let matching = existing.filter { key.aliases.contains($0.fieldKey) }
+            let currentValue = matching.last?.value
+            if let desiredValue {
+                if currentValue == desiredValue { continue }
+                for override in matching {
+                    try await store.deleteOverride(id: override.id)
+                }
+                try await store.saveOverride(
+                    Override(
+                        targetID: targetID,
+                        fieldKey: key.rawValue,
+                        value: desiredValue,
+                        source: .userEntered,
+                        recordedAt: now()
+                    )
+                )
+            } else if !matching.isEmpty {
+                for override in matching {
+                    try await store.deleteOverride(id: override.id)
+                }
+            }
+        }
+    }
+
+    // MARK: Gas supply cylinder capacity (SPEC §2.2, §5.2)
+
+    var primaryGasSupply: GasSupply? {
+        gasSupplies.first { $0.role == .primary } ?? gasSupplies.first
+    }
+
+    func gasSupplyDraft(for supply: GasSupply) -> DiveGasSupplyDraft {
+        let cylinder = supply.cylinderSet.cylinder
+        return DiveGasSupplyDraft(
+            id: supply.id,
+            name: cylinder.name,
+            preset: cylinder.preset,
+            waterCapacityText: Self.format(
+                UnitConversion.value(of: cylinder.waterCapacity, in: displayUnitSystem.volumeUnit)
+            ),
+            ratedPressureText: Self.format(
+                UnitConversion.value(of: cylinder.ratedPressure, in: displayUnitSystem.pressureUnit)
+            ),
+            count: supply.cylinderSet.count
+        )
+    }
+
+    /// Updates an imported/manual Gas supply's Cylinder water capacity and
+    /// rated pressure (and derived tank factor/preset) so Dive SCR is usable.
+    @discardableResult
+    func saveGasSupply(_ draft: DiveGasSupplyDraft) async -> Bool {
+        let capacityText = draft.waterCapacityText
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        let pressureText = draft.ratedPressureText
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        guard let capacityValue = Decimal(
+            string: capacityText,
+            locale: Locale(identifier: "en_US_POSIX")
+        ), capacityValue > 0 else {
+            errorMessage = "Cylinder water capacity must be a positive number"
+            return false
+        }
+        guard let pressureValue = Decimal(
+            string: pressureText,
+            locale: Locale(identifier: "en_US_POSIX")
+        ), pressureValue > 0 else {
+            errorMessage = "Cylinder rated pressure must be a positive number"
+            return false
+        }
+        do {
+            guard var supply = try await store.gasSupply(id: draft.id) else {
+                errorMessage = "Gas supply not found"
+                return false
+            }
+            let waterCapacity = UnitConversion.volume(capacityValue, in: displayUnitSystem.volumeUnit)
+            let ratedPressure = UnitConversion.pressure(pressureValue, in: displayUnitSystem.pressureUnit)
+            let descriptor = CylinderPresetCatalog.cylinder(for: draft.preset)
+            let matchesPreset = draft.preset != .custom
+                && abs(waterCapacity.millilitres - descriptor.waterCapacity.millilitres)
+                    <= WeightingConstants.capacityToleranceMillilitres
+                && abs(ratedPressure.millibars - descriptor.ratedPressure.millibars)
+                    <= WeightingConstants.pressureToleranceMillibars
+            let base = matchesPreset ? descriptor : nil
+            let trimmedName = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cylinder = Cylinder(
+                id: supply.cylinderSet.cylinder.id,
+                name: trimmedName.isEmpty ? supply.cylinderSet.cylinder.name : trimmedName,
+                waterCapacity: waterCapacity,
+                ratedPressure: ratedPressure,
+                nominalGasVolume: base?.nominalGasVolume,
+                preset: matchesPreset ? draft.preset : .custom,
+                gueTankFactor: base?.gueTankFactor
+            )
+            supply.cylinderSet.cylinder = cylinder
+            supply.cylinderSet.count = draft.count
+            try await store.saveGasSupply(supply)
+            errorMessage = nil
+            statusMessage = "Gas supply updated"
+            await reload()
+            return true
+        } catch {
+            errorMessage = "Could not save gas supply: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    /// Adds a manual primary Gas supply (for manually created dives without a
+    /// computer record) using a published cylinder preset.
+    @discardableResult
+    func addGasSupply(preset: CylinderPreset = .twelveLitre) async -> UUID? {
+        guard let dive else {
+            errorMessage = "Dive not found"
+            return nil
+        }
+        do {
+            let timestamp = now()
+            let supplyID = UUID()
+            let cylinderSet = CylinderPresetCatalog.cylinderSet(preset: preset, label: nil)
+            let supply = GasSupply(
+                id: supplyID,
+                diveID: dive.id,
+                sourceRecordID: nil,
+                role: .primary,
+                gasMix: GasMix(oxygenPercent: 21, heliumPercent: 0, preset: .air),
+                cylinderSet: cylinderSet,
+                createdAt: timestamp
+            )
+            try await store.saveGasSupply(supply)
+            errorMessage = nil
+            statusMessage = "Gas supply added"
+            await reload()
+            return supplyID
+        } catch {
+            errorMessage = "Could not add gas supply: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    // MARK: Weight check entry & pre-dive lookup (SPEC §6.2, §6.4)
+
+    var preDiveLookupPrefill: PreDiveLookupPrefill {
+        guard let dive else { return PreDiveLookupPrefill() }
+        return PreDiveLookupPrefill.from(dive: dive, check: linkedWeightCheck)
+    }
+
+    func makeWeightCheckForm() -> WeightCheckFormModel {
+        let configurationID = linkedWeightCheck?.equipmentConfigurationID
+            ?? dive?.equipmentConfigurationID
+            ?? allEquipmentConfigurations.first?.id
+        let waterType = linkedWeightCheck?.waterType ?? dive?.waterType ?? .fresh
+        return WeightCheckFormModel(
+            configurationID: configurationID,
+            waterType: waterType,
+            unitSystem: displayUnitSystem,
+            existingChecks: allWeightChecks,
+            linkedDiveID: dive?.id,
+            now: now()
+        )
+    }
+
+    @discardableResult
+    func saveWeightCheck(_ form: WeightCheckFormModel) async -> Bool {
+        do {
+            _ = try await form.save(using: store)
+            errorMessage = nil
+            statusMessage = "Weight check saved"
+            await reload()
+            return true
+        } catch {
+            errorMessage = "Could not save weight check: \(error.localizedDescription)"
+            return false
+        }
+    }
+}

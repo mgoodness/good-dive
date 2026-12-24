@@ -38,7 +38,7 @@ struct DiveMetadataInheritanceTests {
         #expect(DiveMetadataInheritance.orderedForMerge([early, undated]).map(\.id) == [early.id, undated.id])
     }
 
-    @Test("earliest metadata wins and absorbed dives only fill blanks, while sets union")
+    @Test("earliest metadata wins and absorbed dives only fill blank fields, including collections")
     func mergeInheritance() throws {
         let site = makeID("10")
         let teammateA = makeID("21")
@@ -100,8 +100,9 @@ struct DiveMetadataInheritanceTests {
         #expect(metadata.entry == .boat)
         #expect(metadata.equipmentConfigurationID == config)
         #expect(metadata.weightCheckID == weightCheck)
-        #expect(metadata.teammateIDs == [teammateA, teammateB, teammateC].sorted { $0.uuidString < $1.uuidString })
-        #expect(metadata.labelIDs == [labelA, labelB].sorted { $0.uuidString < $1.uuidString })
+        // Primary collections win; absorbed dives only fill blank fields.
+        #expect(metadata.teammateIDs == [teammateB])
+        #expect(metadata.labelIDs == [labelB])
 
         // Absorbed dive records are not mutated.
         #expect(absorbed.name == "Absorbed name")
@@ -148,6 +149,25 @@ struct DiveMetadataInheritanceTests {
         #expect(metadata.name == "Second")
         #expect(metadata.notes == "Second notes")
         #expect(metadata.entry == .shore)
+
+        // Absorbed collections fill a blank primary collection only.
+        let collectionPrimary = Dive(
+            id: makeID("11"),
+            createdAt: referenceDate,
+            startTime: referenceDate,
+            teammateIDs: [],
+            labelIDs: []
+        )
+        let collectionAbsorbed = Dive(
+            id: makeID("12"),
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(60),
+            teammateIDs: [makeID("21")],
+            labelIDs: [makeID("31")]
+        )
+        let filled = DiveMetadataInheritance.mergedMetadata(from: [collectionPrimary, collectionAbsorbed])
+        #expect(filled.teammateIDs == [collectionAbsorbed.teammateIDs[0]])
+        #expect(filled.labelIDs == [collectionAbsorbed.labelIDs[0]])
 
         // Empty metadata defaults for no dives and single-dive plans are handled.
         let empty = DiveMetadataInheritance.mergedMetadata(from: [])

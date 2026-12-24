@@ -100,13 +100,11 @@ enum EquipmentWeightsDisplay {
             var text = "Neutral"
             if let stopDepth {
                 let depth = UnitConversion.value(of: stopDepth, in: unitSystem.depthUnit)
-                let unit = unitSystem == .metric ? "m" : "ft"
-                text += " at \(WeightPresentationFormatting.valueText(depth, unitSystem: unitSystem, fractionDigits: 1)) \(unit)"
+                text += " at \(WeightPresentationFormatting.valueText(depth, unitSystem: unitSystem, fractionDigits: 1)) \(unitSystem.depthUnit.symbol)"
             }
             if let reserveGas {
                 let pressure = UnitConversion.value(of: reserveGas, in: unitSystem.pressureUnit)
-                let unit = unitSystem == .metric ? "bar" : "psi"
-                text += " with \(WeightPresentationFormatting.valueText(pressure, unitSystem: unitSystem, fractionDigits: 0)) \(unit)"
+                text += " with \(WeightPresentationFormatting.valueText(pressure, unitSystem: unitSystem, fractionDigits: 0)) \(unitSystem.pressureUnit.symbol)"
             }
             return text
         case let .overweighted(amount):
