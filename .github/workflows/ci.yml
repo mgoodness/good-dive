@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   swift-test-linux:
-    name: swift test (Linux, pure packages)
+    name: swift test (Linux, pure packages + coverage gates)
     runs-on: ubuntu-latest
     container:
       image: swift:6.4.4
@@ -19,16 +19,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test GoodDiveDomain
-        working-directory: Packages/GoodDiveDomain
-        run: swift test
+      - name: Test GoodDiveDomain with coverage gates
+        run: bash scripts/check-coverage.sh GoodDiveDomain
 
-      - name: Test GoodDiveImport
-        working-directory: Packages/GoodDiveImport
-        run: swift test
+      - name: Test GoodDiveImport with coverage gate
+        run: bash scripts/check-coverage.sh GoodDiveImport
+
+      - name: Test GoodDivePersistence (in-memory contract + reconcile)
+        run: bash scripts/check-coverage.sh GoodDivePersistence
 
   swift-test-macos:
-    name: swift test (macOS, all packages + app build)
+    name: swift test (macOS, all packages + coverage gates)
     runs-on: macos-latest
     steps:
       - name: Check out repository
@@ -36,14 +37,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test all packages
-        run: |
-          set -euo pipefail
-          for package in GoodDiveDomain GoodDiveImport GoodDivePersistence GoodDiveUI; do
-            echo "::group::swift test ${package}"
-            swift test --package-path "Packages/${package}"
-            echo "::endgroup::"
-          done
+      - name: Test GoodDiveDomain with coverage gates
+        run: bash scripts/check-coverage.sh GoodDiveDomain
+
+      - name: Test GoodDiveImport with coverage gate
+        run: bash scripts/check-coverage.sh GoodDiveImport
+
+      - name: Test GoodDivePersistence with coverage gate (SwiftData)
+        run: bash scripts/check-coverage.sh GoodDivePersistence
+
+      - name: Test GoodDiveUI
+        run: swift test --package-path Packages/GoodDiveUI
 
       - name: Build app for macOS
         run: |

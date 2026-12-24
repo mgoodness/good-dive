@@ -31,6 +31,13 @@ struct GoldenFixtureTests {
         #expect(manifest.fixtures.contains { $0.id.contains("al80") })
         #expect(manifest.fixtures.contains { $0.basis == .gueStated })
         #expect(manifest.fixtures.contains { $0.basis == .goodDiveConvention })
+        #expect(manifest.fixtures.contains { $0.kind == .scr })
+        #expect(manifest.fixtures.contains { $0.kind == .minimumGas })
+        #expect(manifest.fixtures.contains { $0.kind == .planningTableRow })
+        #expect(manifest.fixtures.contains { $0.kind == .minimumFill })
+        #expect(manifest.fixtures.contains { $0.kind == .gasMatching })
+        #expect(manifest.fixtures.contains { $0.unitSystem == .metric })
+        #expect(manifest.fixtures.contains { $0.unitSystem == .imperial })
     }
 
     @Test("golden fixtures match the GUE calculations")
