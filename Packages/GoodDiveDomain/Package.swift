@@ -9,6 +9,7 @@ let package = Package(
     ],
     products: [
         .library(name: "GoodDiveDomain", targets: ["GoodDiveDomain"]),
+        .library(name: "GoodDiveStoreContract", targets: ["GoodDiveStoreContract"]),
     ],
     targets: [
         .target(
@@ -18,9 +19,18 @@ let package = Package(
                 .treatAllWarnings(as: .error),
             ]
         ),
+        .target(
+            name: "GoodDiveStoreContract",
+            dependencies: ["GoodDiveDomain"],
+            path: "Sources/GoodDiveStoreContract",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+                .treatAllWarnings(as: .error),
+            ]
+        ),
         .testTarget(
             name: "GoodDiveDomainTests",
-            dependencies: ["GoodDiveDomain"],
+            dependencies: ["GoodDiveDomain", "GoodDiveStoreContract"],
             path: "Tests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
