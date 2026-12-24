@@ -144,6 +144,9 @@ struct BleSessionTests {
             var data = try encoder.encode(generated)
             data.append(0x0A)
             try data.write(to: url)
+            let sidecarURL = FixtureLoader.sourceTranscriptsRoot.appendingPathComponent("manifest-two-dives.sha256")
+            try (TestSHA256.digestHex(data) + "  manifest-two-dives.json\n")
+                .write(to: sidecarURL, atomically: true, encoding: .utf8)
         }
         let committed = try FixtureLoader.loadTranscript()
         #expect(committed == generated)

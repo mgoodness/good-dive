@@ -130,4 +130,17 @@ struct MinimumGasTests {
         let convertedFloor = UnitConversion.pressure(Decimal(500), in: .psi)
         #expect(UnitConversion.value(of: convertedFloor, in: .bar) != metric.minimumGasFloor)
     }
+
+    @Test("only the current GUE CAT Minimum Gas method is implemented")
+    func catOnlyNoLegacyHalfMethod() {
+        for unitSystem in UnitSystem.allCases {
+            let constants = GUEConstants.forUnitSystem(unitSystem)
+            #expect(constants.unitSystem == unitSystem)
+            #expect(constants.diverCount == 2)
+            #expect(constants.problemSolvingMinutes == 1)
+        }
+        #expect(GasRule.allCases == [.allUsable, .halfUsable, .thirds])
+        #expect(GasRule(rawValue: "halfPlus200") == nil)
+        #expect(GasRule(rawValue: "halfPlus15Bar") == nil)
+    }
 }

@@ -8,8 +8,9 @@ An anonymised, wire-level BLE V1 replay transcript: every host→device GATT wri
 
 - **Source dives:** `Packages/GoodDiveImport/Tests/Fixtures/import/observed/peregrine-tx/dives/dive-21.pnf` and `dive-22.pnf` — already anonymised observed fixtures (device serial `00000000`, opening timestamps/fingerprints shifted by `-31622400 s` = -366 days; see `observed/peregrine-tx/README.md` and `PROVENANCE.json`). Their sha256 values are recorded in `provenance.sourceSha256`.
 - **Generator:** `Tests/Support/TranscriptGenerator.swift` builds the file deterministically from those two anonymised PNF files using the package's public protocol encoders: raw manifest blocks of 128 bytes from a 48-slot manifest page and LRE-compressed dive blocks of at most 144 bytes (`PNFCompression.compress(..., maxTokensPerBlock: 128)`). No raw capture data is read.
+- **Integrity:** `manifest-two-dives.sha256` is a standard `sha256sum -c`-compatible line pinning the committed transcript's SHA-256; `FixtureIntegrityTests` verifies it and the source-dive hashes against the files. Updating the transcript rewrites both files together.
 - **Regenerate / verify:**
-  - `GOODDIVE_UPDATE_TRANSCRIPT=1 swift test --package-path Packages/GoodDiveImport --filter transcriptFixtureMatchesGenerator` rewrites this file.
+  - `GOODDIVE_UPDATE_TRANSCRIPT=1 swift test --package-path Packages/GoodDiveImport --filter transcriptFixtureMatchesGenerator` rewrites this file and `manifest-two-dives.sha256`.
   - Without the environment variable the same test regenerates the transcript in memory and asserts it equals the committed fixture, so the fixture cannot drift from the anonymised PNF sources.
 - **Wire shape:**
   - Device serial RDBI `0x8010` response `00000000`; firmware `0x8011` response `V105 Classic`; model `0x8060` response `13`; log-upload `0x8021` response base address `0x80000000`.

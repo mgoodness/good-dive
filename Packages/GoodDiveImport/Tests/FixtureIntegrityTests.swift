@@ -84,6 +84,15 @@ struct FixtureIntegrityTests {
                 TestSHA256.digestHex(loaded.data) == fixture.sha256,
                 "\(fixture.id) sha256"
             )
+            if fixture.expected.error == nil {
+                #expect(fixture.units == 0 || fixture.units == 1, "\(fixture.id) units")
+                #expect(fixture.logversion != nil, "\(fixture.id) logversion")
+                #expect(fixture.ai != nil, "\(fixture.id) ai")
+                #expect(fixture.tanks != nil, "\(fixture.id) tanks")
+                #expect(fixture.expected.timestampUnix != nil, "\(fixture.id) timestamp")
+                #expect(fixture.expected.maxDepthRaw != nil, "\(fixture.id) maxDepth")
+                #expect(fixture.expected.samples != nil, "\(fixture.id) samples")
+            }
         }
 
         let errorFixtures = fixtures.filter { $0.fixture.expected.error != nil }
@@ -98,6 +107,7 @@ struct FixtureIntegrityTests {
         #expect(readmeText.contains("Provenance"))
         #expect(readmeText.contains("00000000"))
         #expect(readmeText.contains("GOODDIVE_UPDATE_TRANSCRIPT=1"))
+        #expect(readmeText.contains("manifest-two-dives.sha256"))
 
         let transcript = try FixtureLoader.loadTranscript()
         #expect(transcript.provenance.deviceSerial == "00000000")
@@ -107,6 +117,26 @@ struct FixtureIntegrityTests {
         #expect(transcript.provenance.timestampOffsetSeconds == -31_622_400)
         #expect(transcript.exchanges.contains { $0.name == "rdbi-log-upload" })
         #expect(transcript.exchanges.filter { $0.name.hasPrefix("dive-") }.count > 2)
+
+        let summary = try FixtureLoader.loadObservedSummary()
+        for (path, expectedHash) in zip(transcript.provenance.sourceDives, transcript.provenance.sourceSha256) {
+            let sourceData = try Data(contentsOf: FixtureLoader.importRoot.appendingPathComponent(path))
+            #expect(TestSHA256.digestHex(sourceData) == expectedHash, "\(path) source sha256")
+            let summaryFile = path.replacingOccurrences(of: "observed/peregrine-tx/", with: "")
+            #expect(summary.dives.first { $0.file == summaryFile }?.sha256 == expectedHash)
+        }
+    }
+
+    @Test func transcriptFixtureMatchesItsCommittedSha256Manifest() throws {
+        let transcriptURL = FixtureLoader.transcriptsRoot.appendingPathComponent("manifest-two-dives.json")
+        let sidecarURL = FixtureLoader.transcriptsRoot.appendingPathComponent("manifest-two-dives.sha256")
+        let data = try Data(contentsOf: transcriptURL)
+        let sidecar = try String(contentsOf: sidecarURL, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = sidecar.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        #expect(parts.count == 2)
+        #expect(parts.first == TestSHA256.digestHex(data))
+        #expect(parts.last == "manifest-two-dives.json")
     }
 
     @Test func fixtureLoaderRejectsUnknownSyntheticID() {
