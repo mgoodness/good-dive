@@ -1,0 +1,78 @@
+{
+  "set": "backplate-buoyancy-specs",
+  "description": "Cited Halcyon backplate weights used as in-water negative buoyancy in salt water.",
+  "entries": [
+    {
+      "id": "halcyon-steel-standard",
+      "source": "Halcyon official product page (https://www.halcyon.net/products/halcyon-stainless-steel-backplate)",
+      "basis": "manufacturer",
+      "inputs": {
+        "material": "stainlessSteel",
+        "size": "standard"
+      },
+      "expected": {
+        "buoyancyGrams": -2220
+      }
+    },
+    {
+      "id": "halcyon-steel-small",
+      "source": "Halcyon official product page (https://www.halcyon.net/products/halcyon-stainless-steel-backplate)",
+      "basis": "manufacturer",
+      "inputs": {
+        "material": "stainlessSteel",
+        "size": "small"
+      },
+      "expected": {
+        "buoyancyGrams": -1830
+      }
+    },
+    {
+      "id": "halcyon-steel-long",
+      "source": "Halcyon official product page (https://www.halcyon.net/products/halcyon-stainless-steel-backplate)",
+      "basis": "manufacturer",
+      "inputs": {
+        "material": "stainlessSteel",
+        "size": "long"
+      },
+      "expected": {
+        "buoyancyGrams": -2520
+      }
+    },
+    {
+      "id": "halcyon-aluminium-standard",
+      "source": "Halcyon official product page (https://www.halcyon.net/products/halcyon-aluminum-backplate)",
+      "basis": "manufacturer",
+      "inputs": {
+        "material": "aluminium",
+        "size": "standard"
+      },
+      "expected": {
+        "buoyancyGrams": -770
+      }
+    },
+    {
+      "id": "halcyon-aluminium-small",
+      "source": "Halcyon official product page (https://www.halcyon.net/products/halcyon-aluminum-backplate)",
+      "basis": "manufacturer",
+      "inputs": {
+        "material": "aluminium",
+        "size": "small"
+      },
+      "expected": {
+        "buoyancyGrams": -610
+      }
+    },
+    {
+      "id": "halcyon-aluminium-long",
+      "source": "Halcyon official product page (https://www.halcyon.net/products/halcyon-aluminum-backplate)",
+      "basis": "manufacturer",
+      "inputs": {
+        "material": "aluminium",
+        "size": "long"
+      },
+      "expected": {
+        "buoyancyGrams": -870
+      }
+    }
+  ]
+}

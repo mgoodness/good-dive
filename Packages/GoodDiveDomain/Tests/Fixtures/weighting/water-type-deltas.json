@@ -1,0 +1,139 @@
+{
+  "set": "water-type-deltas",
+  "description": "Water-density deltas with lead self-displacement correction and withheld states.",
+  "entries": [
+    {
+      "id": "100l-fresh-to-salt",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "fresh",
+        "targetWaterType": "salt",
+        "anchorWeightGrams": 14000,
+        "displacedVolumeMillilitres": 100000
+      },
+      "expected": {
+        "deltaGrams": 3299
+      }
+    },
+    {
+      "id": "100l-fresh-to-en13319",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "fresh",
+        "targetWaterType": "en13319",
+        "anchorWeightGrams": 14000,
+        "displacedVolumeMillilitres": 100000
+      },
+      "expected": {
+        "deltaGrams": 2197
+      }
+    },
+    {
+      "id": "80l-salt-to-fresh",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "salt",
+        "targetWaterType": "fresh",
+        "anchorWeightGrams": 14000,
+        "displacedVolumeMillilitres": 80000
+      },
+      "expected": {
+        "deltaGrams": -2632
+      }
+    },
+    {
+      "id": "109kg-fresh-to-salt",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "fresh",
+        "targetWaterType": "salt",
+        "bodyMassGrams": 75000,
+        "dryGearMassGrams": 20000,
+        "anchorWeightGrams": 14000
+      },
+      "expected": {
+        "deltaGrams": 3596
+      }
+    },
+    {
+      "id": "109kg-fresh-to-en13319",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "fresh",
+        "targetWaterType": "en13319",
+        "bodyMassGrams": 75000,
+        "dryGearMassGrams": 20000,
+        "anchorWeightGrams": 14000
+      },
+      "expected": {
+        "deltaGrams": 2395
+      }
+    },
+    {
+      "id": "109kg-en13319-to-salt",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "en13319",
+        "targetWaterType": "salt",
+        "bodyMassGrams": 75000,
+        "dryGearMassGrams": 20000,
+        "anchorWeightGrams": 14000
+      },
+      "expected": {
+        "deltaGrams": 1175
+      }
+    },
+    {
+      "id": "89kg-fresh-to-salt-no-dry-gear",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "fresh",
+        "targetWaterType": "salt",
+        "bodyMassGrams": 75000,
+        "dryGearMassGrams": null,
+        "anchorWeightGrams": 14000
+      },
+      "expected": {
+        "deltaGrams": 2936
+      }
+    },
+    {
+      "id": "same-water-zero",
+      "source": "Formula: displaced volume \u00d7 density difference with ~10% lead self-displacement correction, SPEC \u00a72.3; weighting fact sheet \u00a71.2\u20131.3 (lead density 11.35 kg/L NIST https://physics.nist.gov/cgi-bin/Star/compos.pl?matno=082).",
+      "basis": "physics",
+      "inputs": {
+        "sourceWaterType": "salt",
+        "targetWaterType": "salt",
+        "bodyMassGrams": null,
+        "dryGearMassGrams": null,
+        "anchorWeightGrams": 14000
+      },
+      "expected": {
+        "deltaGrams": 0
+      }
+    },
+    {
+      "id": "missing-body-mass-withholds",
+      "source": "SPEC \u00a72.3; issue #19 \u00a74 (never assume a default body mass or silently use gear-only displaced volume)",
+      "basis": "good-dive-convention",
+      "inputs": {
+        "sourceWaterType": "salt",
+        "targetWaterType": "fresh",
+        "bodyMassGrams": null,
+        "dryGearMassGrams": 20000,
+        "anchorWeightGrams": 14000
+      },
+      "expected": {
+        "deltaGrams": null,
+        "withheldReason": "missingBodyMass"
+      }
+    }
+  ]
+}

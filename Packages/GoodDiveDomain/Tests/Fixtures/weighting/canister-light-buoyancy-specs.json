@@ -1,0 +1,71 @@
+{
+  "set": "canister-light-buoyancy-specs",
+  "description": "Cited Halcyon canister light buoyancy in salt water.",
+  "entries": [
+    {
+      "id": "halcyon-explorer-4-5",
+      "source": "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and Halcyon NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister), tabulated in weighting fact sheet \u00a75.4.",
+      "basis": "manufacturer",
+      "inputs": {
+        "name": "Halcyon Explorer 4.5",
+        "category": "canisterLight"
+      },
+      "expected": {
+        "weightGrams": 1800,
+        "buoyancyGrams": -800
+      }
+    },
+    {
+      "id": "halcyon-explorer-9",
+      "source": "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and Halcyon NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister), tabulated in weighting fact sheet \u00a75.4.",
+      "basis": "manufacturer",
+      "inputs": {
+        "name": "Halcyon Explorer 9",
+        "category": "canisterLight"
+      },
+      "expected": {
+        "weightGrams": 2600,
+        "buoyancyGrams": -1300
+      }
+    },
+    {
+      "id": "halcyon-explorer-13-5",
+      "source": "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and Halcyon NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister), tabulated in weighting fact sheet \u00a75.4.",
+      "basis": "manufacturer",
+      "inputs": {
+        "name": "Halcyon Explorer 13.5",
+        "category": "canisterLight"
+      },
+      "expected": {
+        "weightGrams": 3500,
+        "buoyancyGrams": -1500
+      }
+    },
+    {
+      "id": "halcyon-apollo-13-5",
+      "source": "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and Halcyon NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister), tabulated in weighting fact sheet \u00a75.4.",
+      "basis": "manufacturer",
+      "inputs": {
+        "name": "Halcyon Apollo 13.5",
+        "category": "canisterLight"
+      },
+      "expected": {
+        "weightGrams": 3500,
+        "buoyancyGrams": -1500
+      }
+    },
+    {
+      "id": "halcyon-proteus-6",
+      "source": "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and Halcyon NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister), tabulated in weighting fact sheet \u00a75.4.",
+      "basis": "manufacturer",
+      "inputs": {
+        "name": "Halcyon Proteus 6",
+        "category": "canisterLight"
+      },
+      "expected": {
+        "weightGrams": 4500,
+        "buoyancyGrams": -1400
+      }
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "set": "cylinder-buoyancy-specs",
+  "description": "Cited manufacturer cylinder empty/full buoyancy in salt water; signs positive float / negative sink.",
+  "entries": [
+    {
+      "id": "luxfer-s080",
+      "source": "Luxfer NA spec sheet rev 19A (XS Scuba reprint, https://scubaboard.com/community/attachments/luxfer-cylinder-spec-sheet-pdf.665275/)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Luxfer S080",
+        "waterCapacityMillilitres": 11100,
+        "servicePressureMillibars": 207000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": 2000,
+        "fullBuoyancyGrams": -640,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "luxfer-lal80",
+      "source": "XS Scuba/Luxfer spec sheet (https://scubaboard.com/community/attachments/luxfer-cylinder-spec-sheet-pdf.665275/)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Luxfer LAL80",
+        "waterCapacityMillilitres": 11100,
+        "servicePressureMillibars": 207000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": null,
+        "fullBuoyancyGrams": -770,
+        "reserve500PsiBuoyancyGrams": 1540
+      }
+    },
+    {
+      "id": "catalina-s80",
+      "source": "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Catalina S80",
+        "waterCapacityMillilitres": 11100,
+        "servicePressureMillibars": 207000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": 1860,
+        "fullBuoyancyGrams": -730,
+        "reserve500PsiBuoyancyGrams": 1270
+      }
+    },
+    {
+      "id": "catalina-c80",
+      "source": "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Catalina C80",
+        "waterCapacityMillilitres": 10300,
+        "servicePressureMillibars": 228000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": 0,
+        "fullBuoyancyGrams": -2630,
+        "reserve500PsiBuoyancyGrams": -590
+      }
+    },
+    {
+      "id": "catalina-s63",
+      "source": "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Catalina S63",
+        "waterCapacityMillilitres": 9000,
+        "servicePressureMillibars": 207000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": 820,
+        "fullBuoyancyGrams": -1270,
+        "reserve500PsiBuoyancyGrams": 320
+      }
+    },
+    {
+      "id": "catalina-s53",
+      "source": "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Catalina S53",
+        "waterCapacityMillilitres": 7600,
+        "servicePressureMillibars": 207000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": 50,
+        "fullBuoyancyGrams": -1720,
+        "reserve500PsiBuoyancyGrams": -360
+      }
+    },
+    {
+      "id": "worthington-lp85",
+      "source": "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Worthington LP85",
+        "waterCapacityMillilitres": 12800,
+        "servicePressureMillibars": 182000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -320,
+        "fullBuoyancyGrams": -3220,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "worthington-lp95",
+      "source": "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Worthington LP95",
+        "waterCapacityMillilitres": 14800,
+        "servicePressureMillibars": 182000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -1360,
+        "fullBuoyancyGrams": -4580,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "worthington-lp108",
+      "source": "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Worthington LP108",
+        "waterCapacityMillilitres": 16800,
+        "servicePressureMillibars": 182000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -1180,
+        "fullBuoyancyGrams": -4850,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "worthington-x7-100",
+      "source": "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Worthington X7-100",
+        "waterCapacityMillilitres": 12200,
+        "servicePressureMillibars": 237000,
+        "includedConfiguration": "with valve"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -1130,
+        "fullBuoyancyGrams": -4540,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "blue-steel-l85",
+      "source": "Blue Steel 2025 specification (https://bluesteelscuba.com/wp-content/uploads/2025/09/Blue-Steel-Faber-Steel-Cylinder-Specifications-2025.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Blue Steel/Faber L85",
+        "waterCapacityMillilitres": 13000,
+        "servicePressureMillibars": 182000,
+        "includedConfiguration": "tank only (no valve or boot)"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": 1050,
+        "fullBuoyancyGrams": -1720,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "blue-steel-fx100",
+      "source": "Blue Steel 2025 specification (https://bluesteelscuba.com/wp-content/uploads/2025/09/Blue-Steel-Faber-Steel-Cylinder-Specifications-2025.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "Blue Steel/Faber FX100",
+        "waterCapacityMillilitres": 12900,
+        "servicePressureMillibars": 237000,
+        "includedConfiguration": "tank only (no valve or boot)"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -270,
+        "fullBuoyancyGrams": -3810,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "pst-e7-100",
+      "source": "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "PST E7-100 (HP100)",
+        "waterCapacityMillilitres": 12730,
+        "servicePressureMillibars": 237000,
+        "includedConfiguration": "cylinder + valve + boot"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -590,
+        "fullBuoyancyGrams": -3990,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "pst-e8-130",
+      "source": "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "PST E8-130 (LP104)",
+        "waterCapacityMillilitres": 16600,
+        "servicePressureMillibars": 237000,
+        "includedConfiguration": "cylinder + valve + boot"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -2180,
+        "fullBuoyancyGrams": -6620,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    },
+    {
+      "id": "pst-lp80",
+      "source": "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
+      "basis": "manufacturer",
+      "inputs": {
+        "modelName": "PST LP-80",
+        "waterCapacityMillilitres": 12860,
+        "servicePressureMillibars": 182000,
+        "includedConfiguration": "cylinder + valve + boot"
+      },
+      "expected": {
+        "emptyBuoyancyGrams": -450,
+        "fullBuoyancyGrams": -3180,
+        "reserve500PsiBuoyancyGrams": null
+      }
+    }
+  ]
+}

@@ -32,6 +32,9 @@ let package = Package(
             name: "GoodDiveDomainTests",
             dependencies: ["GoodDiveDomain", "GoodDiveStoreContract"],
             path: "Tests",
+            resources: [
+                .copy("Fixtures"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
