@@ -1,0 +1,11 @@
+{
+  "sourceBranch": "research/peregrine-tx-fixtures",
+  "sourceCommit": "bdde824a1e8514601df9471b992f1ba39eda4634",
+  "sourcePath": "fixtures/peregrine-tx",
+  "copiedTo": "Packages/GoodDiveImport/Tests/Fixtures/import/observed/peregrine-tx",
+  "fixtureCount": 61,
+  "anonymisation": {
+    "timestamp_offset_s": -31622400,
+    "device_serial": "zeroed"
+  }
+}

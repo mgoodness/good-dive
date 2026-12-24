@@ -1,0 +1,567 @@
+{
+  "source": "synthetic",
+  "description": "Hand-built PNF record streams covering fields absent from the 61 observed dives and defensive rejection cases.",
+  "fixtures": [
+    {
+      "id": "gate7-ai-pressures",
+      "file": "gate7-ai-pressures.pnf",
+      "source": "synthetic",
+      "purpose": "logversion gate 7: AI mode and pressure words including sentinels and battery bits",
+      "units": 1,
+      "logversion": 7,
+      "ai": "on",
+      "tanks": [],
+      "sha256": "ad392d5285bbc9eafafd2ef04ff95b05f52de21be5e7484c165004e71cb17dbf",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "imperial",
+        "logversion": 7,
+        "aiMode": "on",
+        "diveMode": "ocTec",
+        "intervalMs": 10000,
+        "samples": 2,
+        "tankNames": [],
+        "pressureTankIndices": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "gate8-dive-mode",
+      "file": "gate8-dive-mode.pnf",
+      "source": "synthetic",
+      "purpose": "logversion gate 8: header dive mode read instead of status-derived mode",
+      "units": 1,
+      "logversion": 8,
+      "ai": "on",
+      "tanks": [],
+      "sha256": "940362e94af1c560fc7104fad92d1c277d8081254b6ec3c660ee88e475f3f425",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "imperial",
+        "logversion": 8,
+        "aiMode": "on",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 1,
+        "tankNames": []
+      }
+    },
+    {
+      "id": "gate9-interval-tanks",
+      "file": "gate9-interval-tanks.pnf",
+      "source": "synthetic",
+      "purpose": "logversion gate 9: sample interval from opening 0x15 and tank 0/1 serials, metadata only",
+      "units": 0,
+      "logversion": 9,
+      "ai": "on",
+      "tanks": [],
+      "sha256": "973bb400ab4107be31c0cfcbc243d9d7697f1e07d65e25286aa3b628d7997715",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "metric",
+        "logversion": 9,
+        "aiMode": "on",
+        "diveMode": "ocRec",
+        "intervalMs": 2000,
+        "samples": 2,
+        "tankNames": [],
+        "tankSerials": [
+          210634,
+          112233,
+          null,
+          null
+        ],
+        "pressureTankIndices": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "gate13-tanks-e1",
+      "file": "gate13-tanks-e1.pnf",
+      "source": "synthetic",
+      "purpose": "logversion gate 13: tank 0-3 metadata and 0xE1 tank 2-3 pressures (not HP CCR 4-5)",
+      "units": 0,
+      "logversion": 13,
+      "ai": "on",
+      "tanks": [
+        "T1",
+        "T2",
+        "S1",
+        "B1"
+      ],
+      "sha256": "f1e8e4cf1116fac998a30fed6d89473c22d5cd6d8a2556546509b26a656166fd",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "metric",
+        "logversion": 13,
+        "aiMode": "on",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 1,
+        "tankNames": [
+          "T1",
+          "T2",
+          "S1",
+          "B1"
+        ],
+        "tankSerials": [
+          210634,
+          112233,
+          987654,
+          12345
+        ],
+        "pressureTankIndices": [
+          [
+            0,
+            1,
+            2,
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "id": "gate14-hpccr-e1",
+      "file": "gate14-hpccr-e1.pnf",
+      "source": "synthetic",
+      "purpose": "logversion gate 14: 0xE1 HP CCR tanks 4-5 pressure words",
+      "units": 0,
+      "logversion": 14,
+      "ai": "on",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "555fe66825a17fe3dc0ff4f2fdd4f5e3f8def27e48d9e8dc50374ed0b01389b4",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "metric",
+        "logversion": 14,
+        "aiMode": "on",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 1,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "pressureTankIndices": [
+          [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "gate17-gnss",
+      "file": "gate17-gnss.pnf",
+      "source": "synthetic",
+      "purpose": "logversion gate 17: GNSS fix fields in opening/closing record 9",
+      "units": 0,
+      "logversion": 17,
+      "ai": "on",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "225280633072a5d91fdeffe3972e5cc619216cea8e05d48b8aa3db7e4e1d64b1",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "metric",
+        "logversion": 17,
+        "aiMode": "on",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 1,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "openingGNSS": {
+          "status": 3,
+          "latitudeRaw": -3386880,
+          "longitudeRaw": 15120000
+        },
+        "closingGNSS": {
+          "status": 1,
+          "latitudeRaw": 1234,
+          "longitudeRaw": 5678
+        }
+      }
+    },
+    {
+      "id": "unknown-record-types",
+      "file": "unknown-record-types.pnf",
+      "source": "synthetic",
+      "purpose": "unknown record types and all-zero records are skipped without affecting samples",
+      "units": 1,
+      "logversion": 17,
+      "ai": "off",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "91b473223cfffefabd4ec9d8df527a4c87378ac92c2abf5a304d7e601ee27307",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "imperial",
+        "logversion": 17,
+        "aiMode": "off",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 1,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "pressureTankIndices": [
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ai-sentinels",
+      "file": "ai-sentinels.pnf",
+      "source": "synthetic",
+      "purpose": "AI pressure sentinels become reasoned Pressure gaps; regular words strip battery bits",
+      "units": 1,
+      "logversion": 17,
+      "ai": "on",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "7d12b99ee36546e5cba37c403e75352f0b7e65fe8d6f32f005338255949dd1cb",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "imperial",
+        "logversion": 17,
+        "aiMode": "on",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 4,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "pressureTankIndices": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "metric-units",
+      "file": "metric-units.pnf",
+      "source": "synthetic",
+      "purpose": "metric unit flag (0, kept) and fresh water density 1000",
+      "units": 0,
+      "logversion": 17,
+      "ai": "off",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "ae3189d8a0e57783183161262fd9fd58664ad41c4a0f0969fc4ebec35d1a270e",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 206,
+        "deviceDurationSeconds": 3111,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "metric",
+        "logversion": 17,
+        "aiMode": "off",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 1,
+        "densityKgM3": 1000,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ]
+      }
+    },
+    {
+      "id": "gas-mixes",
+      "file": "gas-mixes.pnf",
+      "source": "synthetic",
+      "purpose": "gas mixes from opening 0x10/0x11 filter empty, disabled, and non-CCR diluent mixes",
+      "units": 0,
+      "logversion": 17,
+      "ai": "off",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "965f8771ddf2d0b0042869f9c486c8fba2f1f8b38c3ea22e16665757fb835a83",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "metric",
+        "logversion": 17,
+        "aiMode": "off",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 2,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "gasMixIndices": [
+          0,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "id": "interval-default",
+      "file": "interval-default.pnf",
+      "source": "synthetic",
+      "purpose": "sample interval defaults to 10000 ms when opening 0x15 is absent",
+      "units": 1,
+      "logversion": 17,
+      "ai": "off",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "96dddeef040e003019257ddae3831e0d0e5f7b6489bd3af0ef7b592242e4422e",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "imperial",
+        "logversion": 17,
+        "aiMode": "off",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 2,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "pressureTankIndices": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "e1-tanks-2-3",
+      "file": "e1-tanks-2-3.pnf",
+      "source": "synthetic",
+      "purpose": "0xE1 extended sample pressures for tanks 2-3 including sentinel gaps",
+      "units": 0,
+      "logversion": 17,
+      "ai": "on",
+      "tanks": [
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "sha256": "4ea16e668d3deb0916be168d9a0f3cc19dfe38ae46d60a5bcfbf93d71d55aaba",
+      "kind": "pnf",
+      "expected": {
+        "timestampUnix": 1735689600,
+        "maxDepthRaw": 510,
+        "deviceDurationSeconds": 3528,
+        "model": 13,
+        "firmwareBCD": 165,
+        "units": "metric",
+        "logversion": 17,
+        "aiMode": "on",
+        "diveMode": "ocRec",
+        "intervalMs": 10000,
+        "samples": 2,
+        "tankNames": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "pressureTankIndices": [
+          [
+            0,
+            1,
+            2,
+            3
+          ],
+          [
+            0,
+            1,
+            2,
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "id": "truncated-33-bytes",
+      "file": "truncated-33-bytes.pnf",
+      "source": "synthetic",
+      "purpose": "truncated stream length is rejected",
+      "units": null,
+      "logversion": null,
+      "ai": null,
+      "tanks": null,
+      "sha256": "bd05cda18cebb7721e699ded9e4e8f6ead6295399775037a85d6fa1128bd962e",
+      "kind": "pnf",
+      "expected": {
+        "error": "invalidLength(33)"
+      }
+    },
+    {
+      "id": "missing-required-record",
+      "file": "missing-required-record.pnf",
+      "source": "synthetic",
+      "purpose": "missing required opening record fails the dive",
+      "units": null,
+      "logversion": null,
+      "ai": null,
+      "tanks": null,
+      "sha256": "af1c329ab6dd3e6946dcb248fa78ee3e5e40ea603ef74d938aa611bc165f6df1",
+      "kind": "pnf",
+      "expected": {
+        "error": "missingRequiredRecord(0x10)"
+      }
+    },
+    {
+      "id": "corrupt-lre-block",
+      "file": "corrupt-lre-block.bin",
+      "source": "synthetic",
+      "purpose": "LRE block bit count not a multiple of 9 is rejected",
+      "units": null,
+      "logversion": null,
+      "ai": null,
+      "tanks": null,
+      "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+      "kind": "compressed-block",
+      "expected": {
+        "error": "bitCountNotMultipleOfNine(blockIndex: 0, byteCount: 1)"
+      }
+    }
+  ]
+}
