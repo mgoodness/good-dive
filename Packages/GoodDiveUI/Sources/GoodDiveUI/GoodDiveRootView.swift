@@ -13,6 +13,7 @@ import GoodDiveDomain
 ///   pushed dive detail.
 public struct GoodDiveRootView: View {
     @State private var model: AppShellViewModel
+    @State private var editingService: DiveEditingService
     private let platform: AppPlatform
 
     @MainActor
@@ -32,6 +33,7 @@ public struct GoodDiveRootView: View {
                 exportService: exportService
             )
         )
+        _editingService = State(initialValue: DiveEditingService(store: store))
     }
 
     public var body: some View {
@@ -39,6 +41,7 @@ public struct GoodDiveRootView: View {
             .environment(model)
             .environment(\.goodDiveStore, model.store)
             .environment(\.exportArchiveService, model.exportService)
+            .environment(\.diveEditingService, editingService)
             .task {
                 await model.load()
             }

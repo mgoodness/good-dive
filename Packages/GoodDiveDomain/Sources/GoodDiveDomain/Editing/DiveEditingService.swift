@@ -79,6 +79,12 @@ public struct DiveMergeRecord: Hashable, Sendable, Codable {
     }
 }
 
+/// Which derived operation can be undone for a dive (SPEC §2.1).
+public enum DiveUndoKind: String, Hashable, Sendable, Codable {
+    case split
+    case merge
+}
+
 /// Outcome of an Unmerge request.
 public enum DiveUnmergeOutcome: Hashable, Sendable {
     case unmerged(restoredDives: [Dive])
@@ -115,6 +121,20 @@ public actor DiveEditingService {
     }
 
     // MARK: - Queries
+
+    /// Returns which undo operation (Unsplit or Unmerge) is recorded for
+    /// `diveID`, or nil when no derived operation can be undone on it.
+    public func pendingUndo(for diveID: UUID) -> DiveUndoKind? {
+        if mergeRecords.contains(where: { $0.mergedDiveID == diveID }) {
+            return .merge
+        }
+        if splitRecords.contains(where: {
+            $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID
+        }) {
+            return .split
+        }
+        return nil
+    }
 
     /// Current sample stream for a dive, including split slices and merged
     /// re-timed/seam-inserted samples. Times are relative to `dive.startTime`.

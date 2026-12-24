@@ -1,0 +1,204 @@
+import Foundation
+import GoodDiveDomain
+
+let diveUITestReference = Date(timeIntervalSince1970: 1_800_000_000)
+
+func diveUITestUTC() -> TimeZone {
+    TimeZone(secondsFromGMT: 0)!
+}
+
+func diveUITestCalendar() -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = diveUITestUTC()
+    calendar.locale = Locale(identifier: "en_US_POSIX")
+    return calendar
+}
+
+func diveUITestLocale() -> Locale {
+    Locale(identifier: "en_US_POSIX")
+}
+
+func diveUITestDate(
+    _ year: Int,
+    _ month: Int,
+    _ day: Int,
+    _ hour: Int = 0,
+    _ minute: Int = 0,
+    _ second: Int = 0
+) -> Date {
+    let components = DateComponents(
+        timeZone: diveUITestUTC(),
+        year: year,
+        month: month,
+        day: day,
+        hour: hour,
+        minute: minute,
+        second: second
+    )
+    return diveUITestCalendar().date(from: components)!
+}
+
+func diveUITestSample(
+    _ seconds: Int64,
+    depthMetres: Decimal,
+    pressure: Decimal? = nil,
+    gap: PressureGapReason? = nil,
+    temperatureCelsius: Decimal? = nil,
+    tankSlot: TankSlot = .t1
+) -> DiveSample {
+    var tanks: [TankPressureSample] = []
+    if let gap {
+        tanks.append(TankPressureSample(tankSlot: tankSlot, reading: .gap(gap)))
+    } else if let pressure {
+        tanks.append(
+            TankPressureSample(
+                tankSlot: tankSlot,
+                reading: .pressure(
+                    UnitConversion.pressure(pressure, in: .bar),
+                    battery: .normal
+                )
+            )
+        )
+    }
+    return DiveSample(
+        timeMilliseconds: seconds * 1_000,
+        depth: UnitConversion.depth(depthMetres, in: .metres),
+        temperature: temperatureCelsius.map {
+            UnitConversion.temperature($0, in: .celsius)
+        },
+        tankPressures: tanks
+    )
+}
+
+func diveUITestDive(
+    id: UUID = UUID(),
+    name: String? = nil,
+    diveNumber: Int? = nil,
+    siteName: String? = nil,
+    teammateNames: [String] = [],
+    labelNames: [String] = [],
+    startTime: Date? = nil,
+    notes: String? = nil,
+    entry: Entry? = nil,
+    conditions: DiveConditions = DiveConditions(),
+    identityKind: DiveIdentityKind = .manual,
+    sourceRecordIDs: [UUID] = [],
+    equipmentConfigurationID: UUID? = nil,
+    weightCheckID: UUID? = nil,
+    waterType: WaterType? = nil,
+    createdAt: Date = diveUITestReference
+) -> Dive {
+    _ = siteName
+    _ = teammateNames
+    _ = labelNames
+    return Dive(
+        id: id,
+        identityKind: identityKind,
+        sourceRecordIDs: sourceRecordIDs,
+        createdAt: createdAt,
+        startTime: startTime,
+        unitSystem: .metric,
+        waterType: waterType,
+        name: name,
+        diveNumber: diveNumber,
+        notes: notes,
+        conditions: conditions,
+        entry: entry,
+        equipmentConfigurationID: equipmentConfigurationID,
+        weightCheckID: weightCheckID
+    )
+}
+
+struct DiveUITestImported {
+    let bundle: SourceRecordBundle
+    let diveID: UUID
+    let sourceID: UUID
+    let supplyID: UUID
+
+    var dive: Dive { bundle.dive }
+    var record: SourceRecord { bundle.sourceRecord }
+    var supply: GasSupply { bundle.gasSupplies[0] }
+}
+
+func diveUITestBundle(
+    fingerprint: UInt32,
+    start: Date,
+    samples: [DiveSample],
+    dive: Dive? = nil,
+    deviceDuration: Int? = 600,
+    deviceMaxDepthMetres: Decimal? = 20,
+    sourceDiveNumber: Int? = nil,
+    pressureGaps: [PressureGap] = []
+) throws -> DiveUITestImported {
+    let serial = DiveComputerSerial("00000000")
+    let fp = PNFFingerprint(rawValue: fingerprint)
+    let identity = SourceRecordIdentity(computerSerial: serial, fingerprint: fp)
+    let recordID = identity.deterministicUUID
+    let record = SourceRecord(
+        computerSerial: serial,
+        fingerprint: fp,
+        rawPNF: Data([0x10, 0x01, 0x02, 0x03]),
+        createdAt: start,
+        startTime: start,
+        modelCode: 13,
+        firmwareVersion: "V105",
+        firmwareNumber: 105,
+        logversion: 17,
+        sampleIntervalMilliseconds: 10_000,
+        sourceUnitSystem: .metric,
+        densityKilogramsPerCubicMetre: 1_020,
+        deviceDuration: deviceDuration.map { DeviceDuration(seconds: $0) },
+        deviceMaxDepth: deviceMaxDepthMetres.map {
+            UnitConversion.depth($0, in: .metres)
+        },
+        deviceAverageDepth: nil,
+        diveNumber: sourceDiveNumber,
+        sampleCount: samples.count
+    )
+    var resolvedDive = dive ?? Dive(
+        id: recordID,
+        identityKind: .computerSource,
+        sourceRecordIDs: [recordID],
+        createdAt: start,
+        startTime: start,
+        unitSystem: .metric,
+        waterType: .en13319
+    )
+    if resolvedDive.sourceRecordIDs.isEmpty {
+        resolvedDive.sourceRecordIDs = [recordID]
+    }
+    let chunks = try SampleSeriesCodec.encode(samples, sourceRecordID: recordID)
+    let supplyID = DeterministicUUID.gasSupply(sourceRecordID: recordID, tankIndex: 0)
+    let supply = GasSupply(
+        id: supplyID,
+        diveID: resolvedDive.id,
+        sourceRecordID: recordID,
+        role: .primary,
+        gasMix: GasMix(oxygenPercent: 32, heliumPercent: 0, preset: .nx32),
+        cylinderSet: CylinderSet(
+            cylinder: CylinderPresetCatalog.cylinder(for: .twelveLitre),
+            count: .single,
+            valveConfiguration: ValveConfiguration(connection: .din)
+        ),
+        createdAt: start
+    )
+    let gaps = pressureGaps.map { gap in
+        var resolved = gap
+        resolved.gasSupplyID = supplyID
+        resolved.sourceRecordID = recordID
+        return resolved
+    }
+    let bundle = SourceRecordBundle(
+        sourceRecord: record,
+        dive: resolvedDive,
+        sampleChunks: chunks,
+        gasSupplies: [supply],
+        pressureGaps: gaps
+    )
+    return DiveUITestImported(
+        bundle: bundle,
+        diveID: resolvedDive.id,
+        sourceID: recordID,
+        supplyID: supplyID
+    )
+}
