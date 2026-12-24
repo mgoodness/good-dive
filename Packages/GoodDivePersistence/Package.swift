@@ -10,19 +10,31 @@ let package = Package(
     products: [
         .library(name: "GoodDivePersistence", targets: ["GoodDivePersistence"]),
     ],
+    dependencies: [
+        .package(path: "../GoodDiveDomain"),
+    ],
     targets: [
         .target(
             name: "GoodDivePersistence",
+            dependencies: [
+                .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
+                .treatAllWarnings(as: .error),
             ]
         ),
         .testTarget(
             name: "GoodDivePersistenceTests",
-            dependencies: ["GoodDivePersistence"],
+            dependencies: [
+                "GoodDivePersistence",
+                .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+                .product(name: "GoodDiveStoreContract", package: "GoodDiveDomain"),
+            ],
             path: "Tests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
+                .treatAllWarnings(as: .error),
             ]
         ),
     ]
