@@ -1,0 +1,244 @@
+{
+  "source": "Good Dive GUE gas-planning fixtures; each entry cites the GUE research artefact source ledger ([S] ids) and SPEC §5 / §7.1.",
+  "fixtures": [
+    {
+      "id": "scr-metric-12l-100bar-20min-20m",
+      "source": "GUE Fundamentals Supplemental Reading [S7] p. 47; GUE research §2.1",
+      "unitSystem": "metric",
+      "basis": "gue-stated",
+      "kind": "scr",
+      "inputs": {
+        "cylinder": { "preset": "twelveLitre", "count": 1 },
+        "startPressure": 200,
+        "endPressure": 100,
+        "durationSeconds": 1200,
+        "averageDepth": 20
+      },
+      "expected": {
+        "scr": 20,
+        "scrDisplay": "20.0"
+      }
+    },
+    {
+      "id": "scr-imperial-al80-2500psi-30min-60ft",
+      "source": "GUE Fundamentals flashcard [S8] card 21; exact depth ATA formula depth/33 + 1 per SPEC §5.1 (the card rounds 60 ft to 3 ATA and prints 0.69)",
+      "unitSystem": "imperial",
+      "basis": "good-dive-convention",
+      "kind": "scr",
+      "inputs": {
+        "cylinder": { "preset": "al80", "count": 1 },
+        "startPressure": 3000,
+        "endPressure": 500,
+        "durationSeconds": 1800,
+        "averageDepth": 60
+      },
+      "expected": {
+        "scr": 0.7392476,
+        "scrDisplay": "0.74"
+      }
+    },
+    {
+      "id": "mg-d12-30m-table-row",
+      "source": "SPEC §5.3 worked example; GUE SOP v3.0 [S2] p. 9; GUE Fundamentals [S7] p. 51",
+      "unitSystem": "metric",
+      "basis": "good-dive-convention",
+      "kind": "planningTableRow",
+      "inputs": {
+        "cylinder": { "preset": "twelveLitre", "count": 2 },
+        "maxDepth": 30,
+        "planningSCR": 20
+      },
+      "expected": {
+        "minimumGas": 50,
+        "minimumGasVolume": 1100,
+        "usableGas": 150,
+        "consumptionPer5Minutes": 17,
+        "maxGasTimeMinutes": 45,
+        "turnPressureAll": 50,
+        "turnPressureHalf": 130,
+        "turnPressureThirds": 150,
+        "insufficientGas": false,
+        "floorApplied": false
+      }
+    },
+    {
+      "id": "mg-al80-100ft-table-row",
+      "source": "SPEC §5.3 worked example; GUE Fundamentals [S8] card 34; GUE SOP v3.0 [S2] p. 9",
+      "unitSystem": "imperial",
+      "basis": "good-dive-convention",
+      "kind": "planningTableRow",
+      "inputs": {
+        "cylinder": { "preset": "al80", "count": 1 },
+        "maxDepth": 100,
+        "planningSCR": 0.75
+      },
+      "expected": {
+        "minimumGas": 1700,
+        "minimumGasVolume": 42,
+        "usableGas": 1300,
+        "consumptionPer5Minutes": 600,
+        "maxGasTimeMinutes": 10,
+        "turnPressureAll": 1700,
+        "turnPressureHalf": 2400,
+        "turnPressureThirds": 2600,
+        "insufficientGas": false,
+        "floorApplied": false
+      }
+    },
+    {
+      "id": "mg-single-12l-30m",
+      "source": "GUE Fundamentals [S7] p. 50 / [S18] student notes; CAT derivation [S2] p. 9, [S8] cards 25-34",
+      "unitSystem": "metric",
+      "basis": "gue-stated",
+      "kind": "minimumGas",
+      "inputs": {
+        "cylinder": { "preset": "twelveLitre", "count": 1 },
+        "maxDepth": 30,
+        "planningSCR": 20
+      },
+      "expected": {
+        "minimumGas": 100,
+        "minimumGasVolume": 1100,
+        "floorApplied": false
+      }
+    },
+    {
+      "id": "floor-d12-6m-applied-last",
+      "source": "SPEC §5.3 floor applied last after doubles halving; GUE Fundamentals [S7] p. 51 note 5 (40 bar floor)",
+      "unitSystem": "metric",
+      "basis": "good-dive-convention",
+      "kind": "planningTableRow",
+      "inputs": {
+        "cylinder": { "preset": "twelveLitre", "count": 2 },
+        "maxDepth": 6,
+        "planningSCR": 20
+      },
+      "expected": {
+        "minimumGas": 40,
+        "usableGas": 160,
+        "consumptionPer5Minutes": 7,
+        "maxGasTimeMinutes": 120,
+        "turnPressureAll": 40,
+        "turnPressureHalf": 120,
+        "turnPressureThirds": 150,
+        "insufficientGas": false,
+        "floorApplied": true
+      }
+    },
+    {
+      "id": "insufficient-custom-12l-50bar-30m",
+      "source": "SPEC §5.3 insufficient gas when fill <= MG; GUE Fundamentals [S7] p. 51",
+      "unitSystem": "metric",
+      "basis": "good-dive-convention",
+      "kind": "planningTableRow",
+      "inputs": {
+        "cylinder": {
+          "name": "Low 12",
+          "count": 1,
+          "waterCapacityLitres": 12,
+          "ratedPressure": 50
+        },
+        "maxDepth": 30,
+        "planningSCR": 20
+      },
+      "expected": {
+        "minimumGas": 100,
+        "usableGas": 0,
+        "consumptionPer5Minutes": 34,
+        "maxGasTimeMinutes": 0,
+        "insufficientGas": true
+      }
+    },
+    {
+      "id": "matching-imperial-twin95-twin121",
+      "source": "Getting Clear on the Basics [S5] pp. 126-127; GUE research §4.3",
+      "unitSystem": "imperial",
+      "basis": "gue-stated",
+      "kind": "gasMatching",
+      "inputs": {
+        "rule": "thirds",
+        "members": [
+          {
+            "name": "twin95",
+            "cylinder": {
+              "name": "Twin 95",
+              "count": 2,
+              "waterCapacityLitres": 11.1,
+              "ratedPressure": 3600,
+              "tankFactor": 3.5
+            }
+          },
+          {
+            "name": "twin121",
+            "cylinder": {
+              "name": "Twin 121",
+              "count": 2,
+              "waterCapacityLitres": 14.2,
+              "ratedPressure": 3000,
+              "tankFactor": 4.5
+            }
+          }
+        ]
+      },
+      "expected": {
+        "limitingVolume": 84,
+        "memberTurnPressures": {
+          "twin95": 2400,
+          "twin121": 2100
+        }
+      }
+    },
+    {
+      "id": "matching-metric-12l-15l",
+      "source": "Getting Clear on the Basics [S5] p. 127; GUE research §4.3",
+      "unitSystem": "metric",
+      "basis": "gue-stated",
+      "kind": "gasMatching",
+      "inputs": {
+        "rule": "thirds",
+        "members": [
+          {
+            "name": "12L",
+            "cylinder": {
+              "name": "12 L",
+              "count": 1,
+              "waterCapacityLitres": 12,
+              "ratedPressure": 180
+            }
+          },
+          {
+            "name": "15L",
+            "cylinder": {
+              "name": "15 L",
+              "count": 1,
+              "waterCapacityLitres": 15,
+              "ratedPressure": 150
+            }
+          }
+        ]
+      },
+      "expected": {
+        "limitingVolume": 720,
+        "memberSharePressures": {
+          "12L": 60,
+          "15L": 48
+        }
+      }
+    },
+    {
+      "id": "minimum-fill-120bar-plus-50barg",
+      "source": "GUE Fundamentals [S7] p. 53; GUE research §4.1 (25 min at 18 m, SCR 20, single 12 L)",
+      "unitSystem": "metric",
+      "basis": "gue-stated",
+      "kind": "minimumFill",
+      "inputs": {
+        "gasNeeded": 120,
+        "minimumGas": 50,
+        "rule": "allUsable"
+      },
+      "expected": {
+        "minimumFillPressure": 170
+      }
+    }
+  ]
+}
