@@ -22,6 +22,9 @@ let package = Package(
             name: "GoodDiveImportTests",
             dependencies: ["GoodDiveImport"],
             path: "Tests",
+            resources: [
+                .copy("Fixtures"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error),
