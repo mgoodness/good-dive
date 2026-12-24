@@ -92,7 +92,7 @@ struct ArchiveGasPlan: Codable, Equatable, Sendable {
     }
 
     func toGasPlan() -> GasPlan {
-        GasPlan(
+        let inputs = GasPlan(
             id: id,
             createdAt: createdAt,
             unitSystem: unitSystem,
@@ -102,6 +102,8 @@ struct ArchiveGasPlan: Codable, Equatable, Sendable {
             teamSize: teamSize,
             segments: segments
         )
+        // Derived plan values are never exported; recompute them from inputs.
+        return GasPlanCalculator.apply(to: inputs).plan
     }
 }
 

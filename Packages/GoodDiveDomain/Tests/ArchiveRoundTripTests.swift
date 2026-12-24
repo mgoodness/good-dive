@@ -320,16 +320,10 @@ private func makeFullFixture() throws -> FullArchiveFixture {
             )
         ]
     )
-    let expectedRestoredGasPlan = GasPlan(
-        id: gasPlan.id,
-        createdAt: gasPlan.createdAt,
-        unitSystem: gasPlan.unitSystem,
-        cylinderSet: gasPlan.cylinderSet,
-        planningSCR: gasPlan.planningSCR,
-        gasRule: gasPlan.gasRule,
-        teamSize: gasPlan.teamSize,
-        segments: gasPlan.segments
-    )
+    let expectedRestoredGasPlan = GasPlanCalculator.apply(to: gasPlan).plan
+    #expect(expectedRestoredGasPlan.minimumGas != nil)
+    #expect(expectedRestoredGasPlan.usableGas != nil)
+    #expect(!expectedRestoredGasPlan.turnPressures.isEmpty)
 
     let distribution = WeightDistribution(
         ditchable: Mass(grams: 4_000),
