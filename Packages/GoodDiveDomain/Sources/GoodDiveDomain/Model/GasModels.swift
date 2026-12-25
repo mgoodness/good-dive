@@ -130,6 +130,17 @@ public struct DefaultCylinder: Hashable, Sendable, Codable {
     /// Current behaviour: a 12 L single cylinder.
     public static let fallback = DefaultCylinder(preset: .twelveLitre, count: .single)
 
+    /// Every published Cylinder preset as Single and Doubles (excluding
+    /// `.custom`), in the catalog's display order. Shared by Settings and the
+    /// Dive detail Gas-supply chooser (SPEC §2.2).
+    public static var publishedOptions: [DefaultCylinder] {
+        CylinderPresetCatalog.presetOrder.flatMap { preset in
+            CylinderCount.allCases.map { count in
+                DefaultCylinder(preset: preset, count: count)
+            }
+        }
+    }
+
     public init(preset: CylinderPreset = .twelveLitre, count: CylinderCount = .single) {
         self.preset = preset
         self.count = count

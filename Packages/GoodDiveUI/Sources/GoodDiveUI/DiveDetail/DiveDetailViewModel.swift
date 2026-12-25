@@ -76,7 +76,7 @@ final class DiveDetailViewModel {
         diveID: UUID,
         displayUnitSystem: UnitSystem = .metric,
         defaultCylinder: DefaultCylinder = .fallback,
-        hasExplicitDefaultCylinder: Bool = true,
+        hasExplicitDefaultCylinder: Bool = false,
         calendar: Calendar = .current,
         timeZone: TimeZone = .current,
         locale: Locale = .current,
@@ -88,13 +88,23 @@ final class DiveDetailViewModel {
         self.displayUnitSystem = displayUnitSystem
         self.defaultCylinder = defaultCylinder
         self.hasExplicitDefaultCylinder = hasExplicitDefaultCylinder
-        self.gasSupplyChooserSelection = hasExplicitDefaultCylinder
-            ? defaultCylinder
-            : .fallback
+        self.gasSupplyChooserSelection = Self.resolveDefaultCylinder(
+            defaultCylinder: defaultCylinder,
+            hasExplicitDefaultCylinder: hasExplicitDefaultCylinder
+        )
         self.calendar = calendar
         self.timeZone = timeZone
         self.locale = locale
         self.now = now
+    }
+
+    /// Explicit-vs-fallback rule for the default Cylinder: an explicit
+    /// Settings choice wins, otherwise the legacy 12 L single applies.
+    static func resolveDefaultCylinder(
+        defaultCylinder: DefaultCylinder,
+        hasExplicitDefaultCylinder: Bool
+    ) -> DefaultCylinder {
+        hasExplicitDefaultCylinder ? defaultCylinder : .fallback
     }
 
     var canSplit: Bool {

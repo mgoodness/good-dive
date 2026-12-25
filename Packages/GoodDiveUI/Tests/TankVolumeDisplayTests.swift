@@ -70,7 +70,13 @@ struct TankVolumeDisplayTests {
         let d12 = CylinderPresetCatalog.cylinderSet(preset: .twelveLitre, count: .doubles)
         #expect(
             DiveDisplayFormat.gasSupplySubtitle(d12, in: .metric)
-                == "12 L · 200 bar · Doubles"
+                == "24 L · 200 bar · Doubles"
+        )
+
+        let d80 = CylinderPresetCatalog.cylinderSet(preset: .al80, count: .doubles)
+        #expect(
+            DiveDisplayFormat.gasSupplySubtitle(d80, in: .imperial)
+                == "160 ft³ · 3000 psi · Doubles"
         )
     }
 }

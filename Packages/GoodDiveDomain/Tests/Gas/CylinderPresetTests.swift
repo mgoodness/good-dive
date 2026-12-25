@@ -130,6 +130,37 @@ struct CylinderPresetTests {
         #expect(CylinderPresetCatalog.resolvedNominalGasVolume(for: emptyPressure) == nil)
     }
 
+    @Test("imperial tank gas volume text shares rounding and missing-value handling across labels and displays")
+    func imperialTankGasVolumeText() {
+        let al80 = CylinderPresetCatalog.cylinder(for: .al80)
+        #expect(CylinderPresetCatalog.tankGasVolumeText(for: al80) == "80 ft³")
+        #expect(CylinderPresetCatalog.tankGasVolumeText(for: al80, count: .doubles) == "160 ft³")
+
+        let custom = Cylinder(
+            name: "Custom AL80",
+            waterCapacity: Volume(millilitres: 11_100),
+            ratedPressure: UnitConversion.pressure(Decimal(3_000), in: .psi),
+            nominalGasVolume: nil,
+            preset: .custom
+        )
+        #expect(CylinderPresetCatalog.tankGasVolumeText(for: custom) == "81 ft³")
+
+        let empty = Cylinder(
+            name: "Empty",
+            waterCapacity: Volume(millilitres: 0),
+            ratedPressure: Pressure(millibars: 0)
+        )
+        #expect(CylinderPresetCatalog.tankGasVolumeText(for: empty) == "—")
+
+        let tinyNegative = Cylinder(
+            name: "Tiny negative",
+            waterCapacity: Volume(millilitres: 12_000),
+            ratedPressure: Pressure(millibars: 200_000),
+            nominalGasVolume: Volume(millilitres: -1)
+        )
+        #expect(CylinderPresetCatalog.tankGasVolumeText(for: tinyNegative) == "0 ft³")
+    }
+
     @Test("GUE published tank factors are stored rounded; others derive from rated ft³ ÷ rated psi × 100")
     func tankFactors() {
         let al80 = CylinderPresetCatalog.cylinder(for: .al80)

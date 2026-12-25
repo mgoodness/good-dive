@@ -5,13 +5,20 @@ struct SimulatedStoreFailure: Error, LocalizedError {
     var errorDescription: String? { "Storage unavailable" }
 }
 
-/// Test double forwarding every store call except `deleteGasSupply`, which
-/// always fails, to verify view-model deletion error handling.
-struct FailingDeleteGasSupplyStore: GoodDiveStore {
-    let inner: InMemoryGoodDiveStore
+/// Test double forwarding every store call to `inner` except one Gas-supply
+/// operation, which always fails, to verify view-model error handling.
+struct FailingGasSupplyStore: GoodDiveStore {
+    enum FailingOperation {
+        case save
+        case delete
+    }
 
-    init(inner: InMemoryGoodDiveStore) {
+    let inner: InMemoryGoodDiveStore
+    let failingOperation: FailingOperation
+
+    init(inner: InMemoryGoodDiveStore, failing operation: FailingOperation) {
         self.inner = inner
+        self.failingOperation = operation
     }
 
     func saveDive(_ dive: Dive) async throws { try await inner.saveDive(dive) }
@@ -35,13 +42,19 @@ struct FailingDeleteGasSupplyStore: GoodDiveStore {
         try await inner.upsertImportedBundle(bundle)
     }
 
-    func saveGasSupply(_ supply: GasSupply) async throws { try await inner.saveGasSupply(supply) }
+    func saveGasSupply(_ supply: GasSupply) async throws {
+        if failingOperation == .save { throw SimulatedStoreFailure() }
+        try await inner.saveGasSupply(supply)
+    }
     func gasSupply(id: UUID) async throws -> GasSupply? { try await inner.gasSupply(id: id) }
     func gasSupplies(diveID: UUID) async throws -> [GasSupply] {
         try await inner.gasSupplies(diveID: diveID)
     }
     func allGasSupplies() async throws -> [GasSupply] { try await inner.allGasSupplies() }
-    func deleteGasSupply(id: UUID) async throws { throw SimulatedStoreFailure() }
+    func deleteGasSupply(id: UUID) async throws {
+        if failingOperation == .delete { throw SimulatedStoreFailure() }
+        try await inner.deleteGasSupply(id: id)
+    }
 
     func saveTransmitter(_ transmitter: Transmitter) async throws {
         try await inner.saveTransmitter(transmitter)

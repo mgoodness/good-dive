@@ -302,7 +302,7 @@ struct GasPlanViewModelTests {
             defaultCylinder: DefaultCylinder(preset: .fifteenLitre, count: .single)
         )
         #expect(model.selectedOptionID == "fifteenLitre-1")
-        #expect(model.selectedPickerLabel == "15 L · 15 L@200 bar")
+        #expect(model.selectedPickerLabel == "15 L@200 bar")
         #expect(model.printSelection == ["fifteenLitre-1"])
 
         let d12 = try #require(
