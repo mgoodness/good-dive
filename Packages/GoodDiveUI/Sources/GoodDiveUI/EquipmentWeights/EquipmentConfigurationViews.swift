@@ -93,15 +93,36 @@ private struct ConfigurationEditorTarget: Identifiable {
     let configuration: EquipmentConfiguration?
 }
 
-private struct EquipmentConfigurationEditorSheet: View {
+struct EquipmentConfigurationEditorSheet: View {
+    /// Sensible macOS dialog width for the multi-section configuration editor.
+    static let dialogMinimumWidth: CGFloat = 500
+    /// Content-sized height cap so long expanded forms scroll on smaller windows.
+    static let dialogMaximumHeight: CGFloat = 620
+
     let model: EquipmentWeightsViewModel
     let editing: EquipmentConfiguration?
 
     @State private var form: EquipmentConfigurationFormModel
     @State private var newAccessoryName: String = ""
     @State private var newAccessoryCategory: AccessoryCategory = .other
-    @State private var isSaving = false
+    @State private var saveState = EditorDialogSaveState()
+    @State private var didInteractWithName = false
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case name
+        case cylinderName
+        case waterCapacity
+        case ratedPressure
+        case wetsuitThickness
+        case undergarmentName
+        case undergarmentThickness
+        case rigName
+        case wingName
+        case harnessName
+        case accessoryName
+    }
 
     init(model: EquipmentWeightsViewModel, editing: EquipmentConfiguration?) {
         self.model = model
@@ -111,15 +132,35 @@ private struct EquipmentConfigurationEditorSheet: View {
 
     var body: some View {
         @Bindable var form = form
-        NavigationStack {
-            Form {
-                Section("Configuration") {
-                    TextField("Name", text: $form.name)
+        EditorDialogSheet(
+            title: editing == nil ? "New configuration" : "Edit configuration",
+            saveTitle: "Save",
+            isSaveDisabled: !form.isValid,
+            isSaving: saveState.isSaving,
+            errorMessage: saveState.errorMessage,
+            minimumWidth: Self.dialogMinimumWidth,
+            maximumHeight: Self.dialogMaximumHeight,
+            onCancel: { dismiss() },
+            onSave: { Task { await save() } }
+        ) {
+            Section("Configuration") {
+                EditorDialogField(
+                    "Name",
+                    hint: "Required",
+                    validationMessage: didInteractWithName ? form.nameValidationMessage : nil
+                ) {
+                    TextField("Name", text: $form.name, prompt: Text("Required"))
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .name)
                 }
+            }
 
-                Section("Cylinder set") {
-                    Toggle("Include cylinder set", isOn: $form.includesCylinderSet)
-                    if form.includesCylinderSet {
+            Section("Cylinder set") {
+                Toggle("Include cylinder set", isOn: $form.includesCylinderSet)
+                    .accessibilityLabel("Include cylinder set")
+                if form.includesCylinderSet {
+                    EditorDialogField("Preset") {
                         Picker(
                             "Preset",
                             selection: Binding(
@@ -135,148 +176,253 @@ private struct EquipmentConfigurationEditorSheet: View {
                                     .tag(preset)
                             }
                         }
-                        TextField("Cylinder name", text: $form.cylinderName)
+                        .pickerStyle(.menu)
+                    }
+                    EditorDialogField(
+                        "Cylinder name",
+                        validationMessage: form.cylinderNameValidationMessage
+                    ) {
+                        TextField(
+                            "Cylinder name",
+                            text: $form.cylinderName,
+                            prompt: Text("Required")
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .cylinderName)
+                    }
+                    EditorDialogField("Count") {
                         Picker("Count", selection: $form.cylinderCount) {
                             Text("Single").tag(CylinderCount.single)
                             Text("Doubles").tag(CylinderCount.doubles)
                         }
-                        HStack {
-                            TextField("Water capacity", text: $form.waterCapacityText)
+                        .pickerStyle(.menu)
+                    }
+                    EditorDialogField(
+                        "Water capacity",
+                        validationMessage: form.waterCapacityValidationMessage
+                    ) {
+                        HStack(spacing: 6) {
+                            TextField(
+                                "Water capacity",
+                                text: $form.waterCapacityText,
+                                prompt: Text("12")
+                            )
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.leading)
+                            .focused($focusedField, equals: .waterCapacity)
+                            .accessibilityLabel("Water capacity")
                             Text(form.volumeUnitSymbol)
                                 .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
                         }
-                        HStack {
-                            TextField("Rated pressure", text: $form.ratedPressureText)
+                    }
+                    EditorDialogField(
+                        "Rated pressure",
+                        validationMessage: form.ratedPressureValidationMessage
+                    ) {
+                        HStack(spacing: 6) {
+                            TextField(
+                                "Rated pressure",
+                                text: $form.ratedPressureText,
+                                prompt: Text("200")
+                            )
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.leading)
+                            .focused($focusedField, equals: .ratedPressure)
+                            .accessibilityLabel("Rated pressure")
                             Text(form.pressureUnitSymbol)
                                 .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
                         }
+                    }
+                    EditorDialogField("Valve connection") {
                         Picker("Valve connection", selection: $form.valveConnection) {
                             Text("DIN").tag(ValveConnection.din)
                             Text("Yoke").tag(ValveConnection.yoke)
                         }
-                        Toggle("Isolation manifold", isOn: $form.hasIsolationManifold)
+                        .pickerStyle(.menu)
                     }
+                    Toggle("Isolation manifold", isOn: $form.hasIsolationManifold)
+                        .accessibilityLabel("Isolation manifold")
                 }
+            }
 
-                Section("Exposure suit") {
-                    Toggle("Include exposure suit", isOn: $form.includesExposureSuit)
-                    if form.includesExposureSuit {
+            Section("Exposure suit") {
+                Toggle("Include exposure suit", isOn: $form.includesExposureSuit)
+                    .accessibilityLabel("Include exposure suit")
+                if form.includesExposureSuit {
+                    EditorDialogField("Kind") {
                         Picker("Kind", selection: $form.suitKind) {
                             Text("Wetsuit").tag(ExposureSuitKind.wetsuit)
                             Text("Drysuit").tag(ExposureSuitKind.drysuit)
                         }
-                        if form.suitKind == .wetsuit {
-                            HStack {
-                                TextField("Thickness", text: $form.wetsuitThicknessText)
+                        .pickerStyle(.menu)
+                    }
+                    if form.suitKind == .wetsuit {
+                        EditorDialogField(
+                            "Thickness",
+                            validationMessage: form.wetsuitThicknessValidationMessage
+                        ) {
+                            HStack(spacing: 6) {
+                                TextField(
+                                    "Thickness",
+                                    text: $form.wetsuitThicknessText,
+                                    prompt: Text("7")
+                                )
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.leading)
+                                .focused($focusedField, equals: .wetsuitThickness)
+                                .accessibilityLabel("Thickness")
                                 Text("mm")
                                     .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
                             }
-                        } else {
+                        }
+                    } else {
+                        EditorDialogField("Undergarment name", hint: "Optional") {
                             TextField("Undergarment name", text: $form.undergarmentName)
-                            HStack {
-                                TextField("Undergarment thickness", text: $form.undergarmentThicknessText)
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.leading)
+                                .focused($focusedField, equals: .undergarmentName)
+                        }
+                        EditorDialogField(
+                            "Undergarment thickness",
+                            hint: "Optional",
+                            validationMessage: form.undergarmentThicknessValidationMessage
+                        ) {
+                            HStack(spacing: 6) {
+                                TextField(
+                                    "Undergarment thickness",
+                                    text: $form.undergarmentThicknessText
+                                )
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.leading)
+                                .focused($focusedField, equals: .undergarmentThickness)
+                                .accessibilityLabel("Undergarment thickness")
                                 Text("mm")
                                     .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }
                 }
+            }
 
-                Section("Rig") {
-                    Toggle("Include rig", isOn: $form.includesRig)
-                    if form.includesRig {
+            Section("Rig") {
+                Toggle("Include rig", isOn: $form.includesRig)
+                    .accessibilityLabel("Include rig")
+                if form.includesRig {
+                    EditorDialogField("Rig name", hint: "Optional") {
                         TextField("Rig name", text: $form.rigName)
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.leading)
+                            .focused($focusedField, equals: .rigName)
+                    }
+                    EditorDialogField("Backplate") {
                         Picker("Backplate", selection: $form.backplateMaterial) {
                             Text("None").tag(BackplateMaterial?.none)
                             ForEach(BackplateMaterial.allCases, id: \.self) { material in
                                 Text(backplateTitle(material)).tag(Optional(material))
                             }
                         }
+                        .pickerStyle(.menu)
+                    }
+                    EditorDialogField("Wing", hint: "Optional") {
                         TextField("Wing", text: $form.wingName)
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.leading)
+                            .focused($focusedField, equals: .wingName)
+                    }
+                    EditorDialogField("Harness", hint: "Optional") {
                         TextField("Harness", text: $form.harnessName)
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.leading)
+                            .focused($focusedField, equals: .harnessName)
                     }
                 }
+            }
 
-                Section("Accessories") {
-                    ForEach(form.accessories) { accessory in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(accessory.name)
-                                Text(accessoryCategoryTitle(accessory.category))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(role: .destructive) {
-                                form.removeAccessory(id: accessory.id)
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Remove \(accessory.name)")
+            Section("Accessories") {
+                ForEach(form.accessories) { accessory in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(accessory.name)
+                            Text(accessoryCategoryTitle(accessory.category))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
+                        Spacer(minLength: 8)
+                        Button(role: .destructive) {
+                            form.removeAccessory(id: accessory.id)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Remove \(accessory.name)")
                     }
+                }
+                EditorDialogField("Category") {
                     Picker("Category", selection: $newAccessoryCategory) {
                         ForEach(AccessoryCategory.allCases, id: \.self) { category in
                             Text(accessoryCategoryTitle(category)).tag(category)
                         }
                     }
-                    HStack {
-                        TextField("Accessory name", text: $newAccessoryName)
-                        Button("Add") {
+                    .pickerStyle(.menu)
+                }
+                EditorDialogField("Accessory name") {
+                    HStack(spacing: 8) {
+                        TextField(
+                            "Accessory name",
+                            text: $newAccessoryName,
+                            prompt: Text("Name")
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .accessoryName)
+                        .accessibilityLabel("Accessory name")
+                        Button {
                             form.addAccessory(
                                 name: newAccessoryName,
                                 category: newAccessoryCategory
                             )
                             newAccessoryName = ""
+                        } label: {
+                            Label("Add", systemImage: "plus")
                         }
+                        .buttonStyle(.bordered)
                         .disabled(
                             newAccessoryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         )
+                        .accessibilityLabel("Add accessory")
                     }
-                }
-
-                if !form.validationIssues.isEmpty {
-                    Section("Validation") {
-                        ForEach(form.validationIssues, id: \.self) { issue in
-                            Text(issue.message)
-                                .font(.callout)
-                                .foregroundStyle(.red)
-                        }
-                    }
-                }
-
-                if let errorMessage = model.errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.callout)
-                            .foregroundStyle(.red)
-                    }
-                }
-            }
-            .navigationTitle(editing == nil ? "New configuration" : "Edit configuration")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task { await save() }
-                    }
-                    .disabled(!form.isValid || isSaving)
                 }
             }
         }
+        .defaultFocus($focusedField, .name)
+        .onChange(of: form.name) { _, _ in
+            didInteractWithName = true
+        }
+        .onChange(of: formSnapshot) { _, _ in
+            saveState.clearError()
+        }
+    }
+
+    private var formSnapshot: FormSnapshot {
+        FormSnapshot(form: form)
     }
 
     private func save() async {
-        isSaving = true
-        defer { isSaving = false }
-        do {
-            _ = try await model.saveConfiguration(form)
+        let saved = await saveState.save {
+            do {
+                _ = try await model.saveConfiguration(form)
+                return nil
+            } catch {
+                return model.errorMessage ?? "Could not save configuration."
+            }
+        }
+        if saved {
             dismiss()
-        } catch {
-            // model.errorMessage surfaces the failure inside the sheet.
         }
     }
 
@@ -293,5 +439,54 @@ private struct EquipmentConfigurationEditorSheet: View {
         case .camera: return "Camera"
         case .other: return "Other"
         }
+    }
+}
+
+/// Snapshot of the editable configuration form so the editor can clear a
+/// previous save failure whenever any field changes.
+private struct FormSnapshot: Equatable {
+    let name: String
+    let includesCylinderSet: Bool
+    let cylinderPreset: CylinderPreset
+    let cylinderName: String
+    let cylinderCount: CylinderCount
+    let waterCapacityText: String
+    let ratedPressureText: String
+    let valveConnection: ValveConnection
+    let hasIsolationManifold: Bool
+    let includesExposureSuit: Bool
+    let suitKind: ExposureSuitKind
+    let wetsuitThicknessText: String
+    let undergarmentName: String
+    let undergarmentThicknessText: String
+    let includesRig: Bool
+    let rigName: String
+    let backplateMaterial: BackplateMaterial?
+    let wingName: String
+    let harnessName: String
+    let accessories: [Accessory]
+
+    @MainActor
+    init(form: EquipmentConfigurationFormModel) {
+        name = form.name
+        includesCylinderSet = form.includesCylinderSet
+        cylinderPreset = form.cylinderPreset
+        cylinderName = form.cylinderName
+        cylinderCount = form.cylinderCount
+        waterCapacityText = form.waterCapacityText
+        ratedPressureText = form.ratedPressureText
+        valveConnection = form.valveConnection
+        hasIsolationManifold = form.hasIsolationManifold
+        includesExposureSuit = form.includesExposureSuit
+        suitKind = form.suitKind
+        wetsuitThicknessText = form.wetsuitThicknessText
+        undergarmentName = form.undergarmentName
+        undergarmentThicknessText = form.undergarmentThicknessText
+        includesRig = form.includesRig
+        rigName = form.rigName
+        backplateMaterial = form.backplateMaterial
+        wingName = form.wingName
+        harnessName = form.harnessName
+        accessories = form.accessories
     }
 }

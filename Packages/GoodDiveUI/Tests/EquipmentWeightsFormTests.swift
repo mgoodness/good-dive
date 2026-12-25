@@ -79,6 +79,53 @@ struct EquipmentConfigurationFormTests {
         #expect(form.validationIssues.contains(.missingWetsuitThickness))
     }
 
+    @Test("Validation issues map to inline field messages")
+    func validationMessagesMapToFields() {
+        let form = EquipmentConfigurationFormModel()
+        form.name = "   "
+        form.includesCylinderSet = true
+        form.cylinderName = ""
+        form.waterCapacityText = "abc"
+        form.ratedPressureText = "0"
+
+        #expect(form.nameValidationMessage == "Configuration name is required.")
+        #expect(form.cylinderNameValidationMessage == "Cylinder name is required.")
+        #expect(form.waterCapacityValidationMessage == "Enter a positive water capacity.")
+        #expect(form.ratedPressureValidationMessage == "Enter a positive rated pressure.")
+        #expect(form.wetsuitThicknessValidationMessage == nil)
+        #expect(form.undergarmentThicknessValidationMessage == nil)
+
+        form.includesExposureSuit = true
+        form.suitKind = .wetsuit
+        form.wetsuitThicknessText = ""
+        #expect(form.wetsuitThicknessValidationMessage == "Enter a wetsuit thickness in millimetres.")
+        #expect(form.undergarmentThicknessValidationMessage == nil)
+
+        form.suitKind = .drysuit
+        form.undergarmentThicknessText = "abc"
+        #expect(form.wetsuitThicknessValidationMessage == nil)
+        #expect(
+            form.undergarmentThicknessValidationMessage
+                == "Enter a positive undergarment thickness or leave it blank."
+        )
+
+        form.undergarmentThicknessText = "  "
+        #expect(form.undergarmentThicknessValidationMessage == nil)
+
+        form.includesExposureSuit = false
+        #expect(form.wetsuitThicknessValidationMessage == nil)
+        #expect(form.undergarmentThicknessValidationMessage == nil)
+
+        form.includesCylinderSet = false
+        #expect(form.cylinderNameValidationMessage == nil)
+        #expect(form.waterCapacityValidationMessage == nil)
+        #expect(form.ratedPressureValidationMessage == nil)
+
+        form.name = "D12"
+        #expect(form.nameValidationMessage == nil)
+        #expect(form.isValid)
+    }
+
     @Test("Editing an existing configuration keeps its identity")
     func editingPreservesIdentity() async throws {
         let store = InMemoryGoodDiveStore()
