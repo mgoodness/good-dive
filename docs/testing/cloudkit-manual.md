@@ -24,6 +24,18 @@ each section:
 
 - [ ] Paid Apple Developer Program membership and a build signed with the
       iCloud/CloudKit entitlement for the production container.
+
+> **Unsigned / ad-hoc builds:** an unsigned, ad-hoc, or "Sign to Run Locally"
+> build has no iCloud entitlement embedded. The app probes
+> `com.apple.developer.icloud-services` at launch and automatically uses the
+> local on-disk SwiftData store with the local-only sync chip, without
+> constructing a `CKContainer`. CloudKit sync (and this checklist) requires a
+> real build signed with a development team whose provisioning profile
+> includes the CloudKit entitlement, plus a deployed CloudKit container.
+>
+> The local-only and CloudKit configurations share the same on-disk store URL
+> (`Application Support/GoodDive/GoodDive.store`), so dives logged in an
+> unsigned build are carried into a later signed build rather than orphaned.
 - [ ] Both devices are signed into iCloud and have network access unless a
       step explicitly turns it off.
 - [ ] The build under test is a distribution/TestFlight or App Store build (or

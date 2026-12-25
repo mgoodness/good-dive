@@ -64,33 +64,27 @@ private final class ReconcileObserver: @unchecked Sendable {
 
 /// Builds the app's `GoodDiveStore` with offline-safe fallbacks.
 ///
-/// CloudKit is the primary store (ADR-0008); if the CloudKit container cannot
-/// be created (for example signed out of iCloud or missing iCloud capability),
-/// fall back to a local on-disk SwiftData store and finally to the in-memory
-/// reference store so the app remains fully usable offline.
+/// CloudKit is the primary store only when this process carries the CloudKit
+/// entitlement (ADR-0008); unsigned, "Sign to Run Locally" and Linux/test
+/// builds go straight to the local on-disk SwiftData store without
+/// constructing a CloudKit configuration or `CKContainer`. If the on-disk
+/// store cannot open, the in-memory reference store keeps the app usable
+/// offline. CloudKit and local share one store URL so local-only data is
+/// picked up if the app later runs entitled.
 enum GoodDiveAppStore {
     static let cloudKitContainerIdentifier = "iCloud.com.gooddive.GoodDive"
 
-    struct ResolvedStore {
-        let store: any GoodDiveStore
-        let usesCloudKit: Bool
-    }
-
-    static func make() -> ResolvedStore {
-        do {
-            let store = try SwiftDataGoodDiveStore.cloudKit(
+    static func make() -> GoodDiveStoreSetup {
+        GoodDiveStoreFactory.make(
+            cloudKitCapable: CloudKitCapability.isAvailable(
                 containerIdentifier: cloudKitContainerIdentifier
-            )
-            return ResolvedStore(store: store, usesCloudKit: true)
-        } catch {
-            if let local = try? SwiftDataGoodDiveStore.local(url: localStoreURL()) {
-                return ResolvedStore(store: local, usesCloudKit: false)
-            }
-            return ResolvedStore(store: InMemoryGoodDiveStore(), usesCloudKit: false)
-        }
+            ),
+            containerIdentifier: cloudKitContainerIdentifier,
+            storeURL: storeURL()
+        )
     }
 
-    private static func localStoreURL() -> URL {
+    private static func storeURL() -> URL {
         let base = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask

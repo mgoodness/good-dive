@@ -26,7 +26,7 @@ The **v1 specification is implemented** on `main` (all build tickets resolved; s
 - For the coverage gates: **Python 3** (CI's Linux Swift container installs it)
 - A **Shearwater Peregrine TX** for real imports; everything else works offline with no hardware
 
-CloudKit sync needs a paid Apple Developer Program team and a deployed production schema; the app remains fully functional offline or signed out of iCloud, with a subtle sync-status chip.
+CloudKit sync needs a paid Apple Developer Program team and a deployed production schema; the app remains fully functional offline or signed out of iCloud, with a subtle sync-status chip. Unsigned, ad-hoc and "Sign to Run Locally" builds (no iCloud entitlement in the process) automatically use the local on-disk SwiftData store and show the local-only chip without touching CloudKit; local and CloudKit configurations share the same store URL, so data logged local-only is picked up by a later signed build.
 
 ## Repository layout
 
@@ -65,7 +65,7 @@ xcodebuild -project App/GoodDive.xcodeproj -scheme GoodDive \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-Bluetooth requires `NSBluetoothAlwaysUsageDescription` (iOS/iPadOS and macOS); macOS sandboxed builds also carry `com.apple.security.device.bluetooth` (see `App/GoodDive/GoodDive.entitlements`).
+Bluetooth requires `NSBluetoothAlwaysUsageDescription` (iOS/iPadOS and macOS); macOS sandboxed builds also carry `com.apple.security.device.bluetooth` (see `App/GoodDive/GoodDive.entitlements`). The entitlements file also declares `com.apple.developer.icloud-services` (`CloudKit`) and the private container `iCloud.com.gooddive.GoodDive`; a signed build needs a development team whose provisioning profile grants those entitlements. The app checks for them at runtime and falls back to the local store when they are absent (see [`docs/testing/cloudkit-manual.md`](docs/testing/cloudkit-manual.md)).
 
 ## Testing
 

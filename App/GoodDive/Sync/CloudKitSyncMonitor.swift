@@ -7,6 +7,7 @@ import GoodDiveUI
 /// sync events and publishes `SyncStatus` updates for the app-shell chip
 /// (SPEC §3, §6.4). Signed-out/offline states remain informational.
 final class CloudKitSyncMonitor: @unchecked Sendable {
+    private let cloudKitEnabled: Bool
     private let containerIdentifier: String
     private let lock = NSLock()
     private var reducer: SyncStatusReducer
@@ -15,6 +16,7 @@ final class CloudKitSyncMonitor: @unchecked Sendable {
     let updates: AsyncStream<SyncStatus>
 
     init(cloudKitEnabled: Bool, containerIdentifier: String) {
+        self.cloudKitEnabled = cloudKitEnabled
         self.containerIdentifier = containerIdentifier
         self.reducer = SyncStatusReducer(cloudKitEnabled: cloudKitEnabled)
         let (stream, continuation) = AsyncStream.makeStream(
@@ -33,8 +35,9 @@ final class CloudKitSyncMonitor: @unchecked Sendable {
     }
 
     func start() {
-        let enabled = currentStatus != .localOnly
-        guard enabled else { return }
+        // Local-only/entitled-false stores never construct a CKContainer or
+        // observe CloudKit events; the chip stays quietly local-only.
+        guard cloudKitEnabled else { return }
         observeEvents()
         refreshAccountStatus()
     }
