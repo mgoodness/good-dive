@@ -227,10 +227,29 @@ extension DiveDetailViewModel {
         }
     }
 
-    /// Adds a manual primary Gas supply (for manually created dives without a
-    /// computer record) using a published cylinder preset.
+    /// Label for the empty Gas supply action, naming the configured default.
+    var addGasSupplyTitle: String {
+        let name = CylinderSetNaming.label(
+            preset: defaultCylinder.preset,
+            count: defaultCylinder.count,
+            unitSystem: displayUnitSystem
+        )
+        return "Add \(name) gas supply"
+    }
+
+    /// Adds a manual primary Gas supply configured from the default Cylinder.
     @discardableResult
-    func addGasSupply(preset: CylinderPreset = .twelveLitre) async -> UUID? {
+    func addGasSupply() async -> UUID? {
+        await addGasSupply(preset: defaultCylinder.preset, count: defaultCylinder.count)
+    }
+
+    /// Adds a manual primary Gas supply (for manually created dives without a
+    /// computer record) using a published cylinder preset and count.
+    @discardableResult
+    func addGasSupply(
+        preset: CylinderPreset,
+        count: CylinderCount = .single
+    ) async -> UUID? {
         guard let dive else {
             errorMessage = "Dive not found"
             return nil
@@ -238,7 +257,11 @@ extension DiveDetailViewModel {
         do {
             let timestamp = now()
             let supplyID = UUID()
-            let cylinderSet = CylinderPresetCatalog.cylinderSet(preset: preset, label: nil)
+            let cylinderSet = CylinderPresetCatalog.cylinderSet(
+                preset: preset,
+                count: count,
+                label: nil
+            )
             let supply = GasSupply(
                 id: supplyID,
                 diveID: dive.id,

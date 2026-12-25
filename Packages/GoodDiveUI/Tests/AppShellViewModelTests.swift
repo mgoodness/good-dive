@@ -109,6 +109,20 @@ struct AppShellViewModelTests {
         #expect(model.settings.defaultPlanningSCR == nil)
     }
 
+    @Test("Default cylinder edits persist through the settings path")
+    func defaultCylinderEditsPersist() async throws {
+        let store = InMemoryGoodDiveStore()
+        let model = AppShellViewModel(store: store)
+        await model.load()
+        #expect(model.settings.defaultCylinder == .fallback)
+
+        let cylinder = DefaultCylinder(preset: .hp100, count: .doubles)
+        await model.setDefaultCylinder(cylinder)
+
+        #expect(model.settings.defaultCylinder == cylinder)
+        #expect(try await store.settings()?.defaultCylinder == cylinder)
+    }
+
     @Test("Changing display units never rewrites stored body mass (ADR-0009)")
     func unitChangeDoesNotRewriteBodyMass() async throws {
         let store = InMemoryGoodDiveStore()

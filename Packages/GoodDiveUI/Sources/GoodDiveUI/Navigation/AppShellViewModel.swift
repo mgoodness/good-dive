@@ -164,6 +164,14 @@ public final class AppShellViewModel {
         }
     }
 
+    public func setDefaultCylinder(_ defaultCylinder: DefaultCylinder) async {
+        await mutateSettings { current in
+            var updated = current
+            updated.defaultCylinder = defaultCylinder
+            return updated
+        }
+    }
+
     private func mutateSettings(_ transform: (AppSettings) -> AppSettings) async {
         let updated = transform(settings)
         do {

@@ -81,6 +81,29 @@ public struct SettingsScreen: View {
                         ),
                         in: 1...12
                     )
+
+                    Picker(
+                        "Default cylinder",
+                        selection: Binding(
+                            get: { shell.settings.defaultCylinder },
+                            set: { cylinder in
+                                Task { await shell.setDefaultCylinder(cylinder) }
+                            }
+                        )
+                    ) {
+                        ForEach(defaultCylinderOptions, id: \.self) { cylinder in
+                            Text(
+                                CylinderSetNaming.label(
+                                    preset: cylinder.preset,
+                                    count: cylinder.count,
+                                    unitSystem: shell.settings.displayUnitSystem
+                                )
+                            )
+                            .tag(cylinder)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("settings-default-cylinder")
                 }
 
                 SettingsCard(title: "Sync & backup") {
@@ -194,6 +217,14 @@ public struct SettingsScreen: View {
             Text(
                 "Replace restore will delete \(confirmation.deletionPlan.totalCount) existing records not present in the archive. This cannot be undone."
             )
+        }
+    }
+
+    private var defaultCylinderOptions: [DefaultCylinder] {
+        CylinderPresetCatalog.presetOrder.flatMap { preset in
+            CylinderCount.allCases.map { count in
+                DefaultCylinder(preset: preset, count: count)
+            }
         }
     }
 

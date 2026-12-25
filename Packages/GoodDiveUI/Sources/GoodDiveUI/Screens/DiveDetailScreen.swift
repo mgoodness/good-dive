@@ -21,6 +21,7 @@ public struct DiveDetailScreen: View {
             editingService: editingService,
             diveID: diveID,
             displayUnitSystem: shell.settings.displayUnitSystem,
+            defaultCylinder: shell.settings.defaultCylinder,
             onBack: { shell.returnToDiveLog() },
             onOpenDive: { id in shell.openDive(id: id) }
         )

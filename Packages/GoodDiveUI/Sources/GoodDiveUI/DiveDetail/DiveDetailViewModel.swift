@@ -18,6 +18,7 @@ final class DiveDetailViewModel {
     @ObservationIgnored let now: () -> Date
 
     var displayUnitSystem: UnitSystem
+    var defaultCylinder: DefaultCylinder
 
     var dive: Dive?
     var isNotFound = false
@@ -62,6 +63,7 @@ final class DiveDetailViewModel {
         editingService: DiveEditingService,
         diveID: UUID,
         displayUnitSystem: UnitSystem = .metric,
+        defaultCylinder: DefaultCylinder = .fallback,
         calendar: Calendar = .current,
         timeZone: TimeZone = .current,
         locale: Locale = .current,
@@ -71,6 +73,7 @@ final class DiveDetailViewModel {
         self.editingService = editingService
         self.diveID = diveID
         self.displayUnitSystem = displayUnitSystem
+        self.defaultCylinder = defaultCylinder
         self.calendar = calendar
         self.timeZone = timeZone
         self.locale = locale

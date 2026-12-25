@@ -70,6 +70,7 @@ public final class EquipmentConfigurationFormModel {
     public init(
         configuration: EquipmentConfiguration? = nil,
         unitSystem: UnitSystem = .metric,
+        defaultCylinder: DefaultCylinder = .fallback,
         now: Date = Date()
     ) {
         self.unitSystem = unitSystem
@@ -115,6 +116,16 @@ public final class EquipmentConfigurationFormModel {
         } else {
             editingID = nil
             editingCreatedAt = now
+            cylinderPreset = defaultCylinder.preset
+            cylinderCount = defaultCylinder.count
+            let cylinder = CylinderPresetCatalog.cylinder(for: defaultCylinder.preset)
+            cylinderName = cylinder.name
+            waterCapacityText = Self.format(
+                UnitConversion.value(of: cylinder.waterCapacity, in: unitSystem.volumeUnit)
+            )
+            ratedPressureText = Self.format(
+                UnitConversion.value(of: cylinder.ratedPressure, in: unitSystem.pressureUnit)
+            )
         }
     }
 
