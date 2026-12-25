@@ -1,0 +1,120 @@
+# Good Dive
+
+A personal native app for macOS, iOS and iPadOS (including iPad mini) for GUE-style recreational and Fundamentals diving with the **Shearwater Peregrine TX**: direct Bluetooth LE dive import, a full dive logbook, GUE SCR and gas planning, empirical weight recommendations, and printable wetnotes gas-plan cards.
+
+The complete v1 behaviour is specified in [`SPEC.md`](SPEC.md); vocabulary is defined in [`GLOSSARY.md`](GLOSSARY.md), and architectural decisions live in [`docs/adr/`](docs/adr/).
+
+## Status
+
+The **v1 specification is implemented** on `main` (all build tickets resolved; see [`docs/testing/qa-pass.md`](docs/testing/qa-pass.md) for the QA record). It is a personal, sideloaded app — not an App Store product — and on-device release gates (CloudKit production schema and a physical Peregrine TX smoke test) remain manual.
+
+## What it does
+
+- **Direct BLE import** from the Peregrine TX, foreground and user-initiated: pure-Swift SLIP/V1 protocol client, LRE + XOR decompression, and a 32-byte PNF record decoder. Manifest-driven incremental download, per-dive atomic commits, idempotent retry, imported/refreshed/skipped summary, local diagnostics (no personal data), and explicit Bluetooth permission states.
+- **Dive log & detail** — reusable dive sites, teammates and labels; notes, conditions, entry, equipment configuration and weight-check links; profile with reasoned pressure gaps; derived in-water window values (duration, average depth, temperature, tank start/end pressure, SCR), device duration shown when it differs, and surface intervals. Manual dive split at surface intervals and manual merge of 2+ dives, with unmerge/unsplit while logbook edits permit.
+- **GUE gas planning** — SCR and planning SCR (default, recent-dive 75th-percentile aggregate, or override); CAT Minimum Gas with GUE's per-unit-system constants (never converted between systems); All/Half/Thirds gas rules, minimum fill, team gas matching, cylinder/gas-mix presets (including Triox 30/30 and 21/35), the 2021 standard-gas reference, and per-cylinder-set planning tables.
+- **Weighting** — equipment configurations, water types and weight checks; recommendations from the median of the latest 3 neutral anchor checks plus sourced deltas (water type, gas mass, manufacturer buoyancy specs); unknown changes withhold a number and prompt for a new check rather than using generic charts; offline pre-dive lookup.
+- **Wetnotes print** — Avery 5388 3×5" notecard printing (3 cards per US Letter portrait sheet at 100% scale), one cylinder-set table per card, no footer, grouped turn-pressure headers.
+- **Storage & sync** — canonical SI fixed-point units, SwiftData + CloudKit behind a `GoodDiveStore` seam (optional relationships, no unique constraints, additive schema), deterministic identities from computer serial + PNF fingerprint, a deterministic reconcile pass, and a versioned full-fidelity zip export/restore archive with byte-exact PNF files.
+
+**Out of scope for v1**: other dive computers, decompression/CNS/OTU planning, dive-site maps/GPS/photos/social features, non-GUE gas rules, saved gas plans, firmware flashing, and a public App Store release.
+
+## Requirements
+
+- **macOS 15+** / **iOS & iPadOS 18+** (Swift 6 with strict concurrency; deployment targets are declared in `App/GoodDive.xcodeproj` and the package manifests)
+- **Xcode** (verified on Xcode 27.x) and a Swift 6.2+ toolchain
+- For the coverage gates: **Python 3** (CI's Linux Swift container installs it)
+- A **Shearwater Peregrine TX** for real imports; everything else works offline with no hardware
+
+CloudKit sync needs a paid Apple Developer Program team and a deployed production schema; the app remains fully functional offline or signed out of iCloud, with a subtle sync-status chip.
+
+## Repository layout
+
+```
+App/                     Xcode app project (macOS, iOS, iPadOS) + CoreBluetooth transport + sync wiring
+Packages/
+  GoodDiveDomain/        pure Swift: units, entities, identities, GUE gas planning, weighting,
+                         metadata, dive editing (split/merge, in-water window), archive, store protocol
+  GoodDiveImport/        pure Swift: PNF decoder, LRE/XOR, manifest parser, BLE V1 client + session,
+                         import pipeline, diagnostics, fixtures (observed + synthetic + transcripts)
+  GoodDivePersistence/   SwiftData models, CloudKit-compatible schema, migrations, reconcile,
+                         SwiftDataGoodDiveStore
+  GoodDiveUI/            shared SwiftUI app shell (Variant A navigation), screens and view models
+docs/
+  adr/                   architecture decision records 0001–0012
+  testing/               CI gates, golden-snapshot workflow, manual CloudKit / Peregrine TX checklists
+  agents/                issue-tracker, triage-label and domain conventions
+scripts/                 check-coverage.sh + coverage_gate.py (coverage thresholds)
+SPEC.md, GLOSSARY.md     product/architecture specification and ubiquitous language
+```
+
+The packages are pure-Swift libraries with no SwiftUI/SwiftData/CoreBluetooth dependency where the spec requires them to run under `swift test` on Linux; `GoodDivePersistence` owns SwiftData; `GoodDiveUI` holds the shared SwiftUI views; the thin `App` target wires platform permissions, CoreBluetooth and CloudKit.
+
+## Building and running
+
+Open `App/GoodDive.xcodeproj`, select the `GoodDive` scheme, and pick the `My Mac`, an iOS Simulator, or an iPad simulator destination.
+
+Command-line equivalents:
+
+```sh
+# App builds (no signing)
+xcodebuild -project App/GoodDive.xcodeproj -scheme GoodDive \
+  -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+
+xcodebuild -project App/GoodDive.xcodeproj -scheme GoodDive \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+Bluetooth requires `NSBluetoothAlwaysUsageDescription` (iOS/iPadOS and macOS); macOS sandboxed builds also carry `com.apple.security.device.bluetooth` (see `App/GoodDive/GoodDive.entitlements`).
+
+## Testing
+
+All automated suites are deterministic Swift Testing suites with no network, hardware or real clocks:
+
+```sh
+swift test --package-path Packages/GoodDiveDomain
+swift test --package-path Packages/GoodDiveImport
+swift test --package-path Packages/GoodDivePersistence
+swift test --package-path Packages/GoodDiveUI
+```
+
+Coverage gates (SPEC §7) run the suite once with coverage and check the thresholds:
+
+```sh
+bash scripts/check-coverage.sh GoodDiveDomain    # ≥95% overall, gas ≥95%, weighting ≥95%, archive/reconcile ≥95%
+bash scripts/check-coverage.sh GoodDiveImport    # ≥95%
+bash scripts/check-coverage.sh GoodDivePersistence  # ≥90% (incl. SwiftData on macOS)
+```
+
+`scripts/check-coverage.sh` also passes `-Xswiftc -warnings-as-errors` for domain, import and persistence, so warnings fail the gates. (The manifests intentionally do not use `.treatAllWarnings(as: .error)`, which conflicts with Xcode's `-suppress-warnings` on local package dependencies and breaks the app build.)
+
+### CI
+
+`.github/workflows/ci.yml` defines the required **`swift test`** check:
+
+- **Linux Swift container** (`swift:6.4.4`) — `GoodDiveDomain`, `GoodDiveImport`, and the pure `GoodDivePersistence` contract/reconcile path.
+- **macOS runner** — all packages (including SwiftData and `GoodDiveUI`) plus the macOS and iOS Simulator app builds.
+
+All actions are pinned to full commit SHAs. The required check passes only when both runners succeed. Golden snapshots are updated only via the reviewed-diff **Golden snapshots** workflow (`GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1`), documented in [`docs/testing/golden-snapshots.md`](docs/testing/golden-snapshots.md).
+
+### Manual checklists (before releases)
+
+- [`docs/testing/cloudkit-manual.md`](docs/testing/cloudkit-manual.md) — CloudKit production schema deployment, two-device convergence, concurrent-edit LWW/union, offline/signed-out behaviour, archive restore on a fresh install.
+- [`docs/testing/peregrine-tx-manual.md`](docs/testing/peregrine-tx-manual.md) — local-only smoke test against a physical Peregrine TX (scan, connect, manifest, download, diagnostics). Never commit raw traces or device serials.
+
+## Documentation map
+
+| Read this | For |
+| --- | --- |
+| [`SPEC.md`](SPEC.md) | Product and architecture specification (domain invariants, import protocol, GUE calculations, UI, testing) |
+| [`GLOSSARY.md`](GLOSSARY.md) | Canonical terms and the synonyms to avoid |
+| [`docs/adr/`](docs/adr/) | Why the architecture and calculations are the way they are (12 ADRs) |
+| [`docs/testing/`](docs/testing/) | Test gates, QA record, golden snapshots and manual checklists |
+| [`docs/agents/`](docs/agents/) | Issue-tracker, triage-label and domain-doc conventions for contributors/agents |
+| [`Packages/GoodDiveUI/README.md`](Packages/GoodDiveUI/README.md) | Navigation model, routes and environment seams of the shared UI package |
+
+## Data, privacy and licensing notes
+
+- Everything is local-first. Dives, equipment, checks, gas plans and notecard printing work with no network; sync is opportunistic through the user's private CloudKit database.
+- Diagnostics are local-only, hold no dive content/sites/teammates/notes/pressure profiles, keep roughly the last ten sessions, and are excluded from CloudKit and the export archive.
+- The PNF import decoder is pure Swift with no libdivecomputer/LGPL dependency. The import test fixtures include anonymised captures from a personal Peregrine TX (see the fixture READMEs for provenance and sha256 hashes).
