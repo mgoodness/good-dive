@@ -38,12 +38,15 @@ struct SchemaCompatibilityTests {
                     !attribute.options.contains(.unique),
                     "\(entity.name).\(attribute.name) must not opt into .unique"
                 )
-                if #available(macOS 27.0, iOS 27.0, *) {
-                    #expect(
-                        !attribute.options.contains(.codable),
-                        "\(entity.name).\(attribute.name) must store raw primitives, not Codable enums"
-                    )
-                }
+                // `.codable` is a macOS 27 / iOS 27 SDK symbol, so inspect the
+                // reflected option description instead of referencing it
+                // directly: the test then compiles against older runner SDKs
+                // while still catching a Codable attribute where it exists.
+                let optionsDescription = String(describing: attribute.options).lowercased()
+                #expect(
+                    !optionsDescription.contains("codable"),
+                    "\(entity.name).\(attribute.name) must store raw primitives, not Codable enums"
+                )
             }
         }
     }

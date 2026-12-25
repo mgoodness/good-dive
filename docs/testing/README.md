@@ -19,9 +19,10 @@ warnings-as-errors (domain/import/persistence).
 
 ### Coverage gates
 
-`scripts/check-coverage.sh <Package>` runs `swift test --enable-code-coverage`,
-reads the coverage JSON printed by `swift test --show-codecov-path`, and
-enforces the SPEC §7 thresholds through `scripts/coverage_gate.py`:
+`scripts/check-coverage.sh <Package>` runs `swift test --enable-code-coverage`
+once, locates the newest `.build/**/codecov/<Package>.json` (Python 3 is
+required; the Linux CI job installs `python3`), and enforces the SPEC §7
+thresholds through `scripts/coverage_gate.py`:
 
 - `GoodDiveDomain`: **≥ 95 % lines** overall, gas/planning **≥ 95 %**,
   weighting **≥ 95 %**, archive + reconcile **≥ 95 %**.
