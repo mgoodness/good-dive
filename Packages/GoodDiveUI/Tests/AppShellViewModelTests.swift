@@ -63,6 +63,69 @@ struct AppShellViewModelTests {
         #expect(model.settings == persisted)
     }
 
+    @Test("Bootstrap seeds the shared dive log with persisted imperial display units")
+    func bootstrapSeedsImperialDiveLog() async throws {
+        let store = InMemoryGoodDiveStore()
+        try await store.saveSettings(AppSettings(displayUnitSystem: .imperial))
+        let start = diveUITestDate(2026, 1, 15, 9, 0)
+        let imported = try diveUITestBundle(
+            fingerprint: 0x6601,
+            start: start,
+            samples: [
+                diveUITestSample(0, depthMetres: 5, pressure: 200),
+                diveUITestSample(600, depthMetres: 20, pressure: 160),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+
+        let model = AppShellViewModel(store: store)
+        await model.bootstrap()
+
+        #expect(model.diveLogModel.displayUnitSystem == .imperial)
+        let row = try #require(
+            model.diveLogModel.state.content?.rows.first { $0.diveID == imported.diveID }
+        )
+        #expect(row.maxDepthText == "66 ft")
+    }
+
+    @Test("Changing display units reformats shared dive-log rows")
+    func changingDisplayUnitsReformatsDiveLog() async throws {
+        let store = InMemoryGoodDiveStore()
+        let start = diveUITestDate(2026, 1, 15, 9, 0)
+        let imported = try diveUITestBundle(
+            fingerprint: 0x6602,
+            start: start,
+            samples: [
+                diveUITestSample(0, depthMetres: 5, pressure: 200),
+                diveUITestSample(600, depthMetres: 20, pressure: 160),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+
+        let model = AppShellViewModel(store: store)
+        await model.bootstrap()
+        let metricRow = try #require(
+            model.diveLogModel.state.content?.rows.first { $0.diveID == imported.diveID }
+        )
+        #expect(metricRow.maxDepthText == "20 m")
+
+        await model.setDisplayUnitSystem(.imperial)
+        #expect(model.diveLogModel.displayUnitSystem == .imperial)
+        await model.diveLogModel.reload()
+        let imperialRow = try #require(
+            model.diveLogModel.state.content?.rows.first { $0.diveID == imported.diveID }
+        )
+        #expect(imperialRow.maxDepthText == "66 ft")
+
+        await model.setDisplayUnitSystem(.metric)
+        #expect(model.diveLogModel.displayUnitSystem == .metric)
+        await model.diveLogModel.reload()
+        let metricAgainRow = try #require(
+            model.diveLogModel.state.content?.rows.first { $0.diveID == imported.diveID }
+        )
+        #expect(metricAgainRow.maxDepthText == "20 m")
+    }
+
     @Test("Selecting a section switches content and clears the pushed path")
     func selectSection() {
         let model = AppShellViewModel(store: InMemoryGoodDiveStore())

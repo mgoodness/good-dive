@@ -112,11 +112,19 @@ public final class AppShellViewModel {
         }
         do {
             let stored = try await store.settings() ?? AppSettings()
-            loadState.succeed(stored)
+            applySettings(stored)
             errorMessage = reconcileError
         } catch {
             loadState.fail("Could not load settings: \(error.localizedDescription)")
         }
+    }
+
+    /// Publishes loaded settings and keeps the shared dive-log model's display
+    /// units in sync, so its first appearance formats with the current
+    /// preference without waiting for a change event (ADR-0009).
+    private func applySettings(_ settings: AppSettings) {
+        loadState.succeed(settings)
+        diveLogModel.displayUnitSystem = settings.displayUnitSystem
     }
 
     // MARK: Navigation
@@ -214,7 +222,7 @@ public final class AppShellViewModel {
         let updated = transform(settings)
         do {
             try await store.saveSettings(updated)
-            loadState.succeed(updated)
+            applySettings(updated)
             errorMessage = nil
         } catch {
             errorMessage = "Could not save settings: \(error.localizedDescription)"
@@ -331,7 +339,7 @@ public final class AppShellViewModel {
             restoreMessage =
                 "Restored archive from \(report.appVersion) (schema \(report.schemaVersion))"
             if let stored = try? await store.settings() {
-                loadState.succeed(stored)
+                applySettings(stored)
             }
         case .requiresConfirmation(let confirmation):
             pendingRestoreConfirmation = confirmation
