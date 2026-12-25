@@ -14,15 +14,23 @@ The required `swift test` check runs two jobs (`.github/workflows/ci.yml`):
   SwiftData and `GoodDiveUI`, plus the app builds for macOS and the iOS
   Simulator.
 
-All actions are pinned to full commit SHAs and all Swift targets keep
-warnings-as-errors (domain/import/persistence).
+All actions are pinned to full commit SHAs and the test gates keep
+warnings-as-errors on domain/import/persistence via
+`scripts/check-coverage.sh`, which passes `-Xswiftc -warnings-as-errors` to
+`swift test`. The package manifests intentionally do not use
+`.treatAllWarnings(as: .error)`: Xcode's app-target build adds
+`-suppress-warnings` to local package dependency targets, and Swift rejects
+the conflicting options. Keeping the enforcement on the test command keeps
+the Xcode app builds working while CI and local coverage runs still fail on
+any package warning.
 
 ### Coverage gates
 
-`scripts/check-coverage.sh <Package>` runs `swift test --enable-code-coverage`
-once, locates the newest `.build/**/codecov/<Package>.json` (Python 3 is
-required; the Linux CI job installs `python3`), and enforces the SPEC §7
-thresholds through `scripts/coverage_gate.py`:
+`scripts/check-coverage.sh <Package>` runs
+`swift test --enable-code-coverage -Xswiftc -warnings-as-errors` once, locates
+the newest `.build/**/codecov/<Package>.json` (Python 3 is required; the Linux
+CI job installs `python3`), and enforces the SPEC §7 thresholds through
+`scripts/coverage_gate.py`:
 
 - `GoodDiveDomain`: **≥ 95 % lines** overall, gas/planning **≥ 95 %**,
   weighting **≥ 95 %**, archive + reconcile **≥ 95 %**.

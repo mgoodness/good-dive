@@ -21,7 +21,6 @@ let package = Package(
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error),
             ]
         ),
         .testTarget(
@@ -34,7 +33,6 @@ let package = Package(
             path: "Tests",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error),
             ]
         ),
     ]

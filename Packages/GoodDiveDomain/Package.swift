@@ -16,7 +16,6 @@ let package = Package(
             name: "GoodDiveDomain",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error),
             ]
         ),
         .target(
@@ -25,7 +24,6 @@ let package = Package(
             path: "Sources/GoodDiveStoreContract",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error),
             ]
         ),
         .testTarget(
@@ -37,7 +35,6 @@ let package = Package(
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error),
             ]
         ),
     ]
