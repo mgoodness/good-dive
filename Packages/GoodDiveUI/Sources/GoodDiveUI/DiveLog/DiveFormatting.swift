@@ -126,16 +126,7 @@ enum DiveDisplayFormat {
             let total = Volume(millilitres: cylinder.waterCapacity.millilitres * multiplier)
             return volume(total, in: .metric)
         case .imperial:
-            guard let nominal = CylinderPresetCatalog.resolvedNominalGasVolume(for: cylinder) else {
-                return "—"
-            }
-            let total = Volume(millilitres: nominal.millilitres * multiplier)
-            let value = UnitConversion.displayVolume(
-                total,
-                in: .cubicFeet,
-                roundingIncrement: Decimal(1)
-            )
-            return "\(formatted(value, maxFractionDigits: 0)) \(VolumeUnit.cubicFeet.symbol)"
+            return CylinderPresetCatalog.tankGasVolumeText(for: cylinder, count: count)
         }
     }
 
@@ -143,7 +134,7 @@ enum DiveDisplayFormat {
     static func gasSupplySubtitle(_ cylinderSet: CylinderSet, in unitSystem: UnitSystem) -> String {
         let cylinder = cylinderSet.cylinder
         let count = cylinderSet.count == .doubles ? "Doubles" : "Single"
-        return "\(tankVolume(cylinder, in: unitSystem)) · \(pressure(cylinder.ratedPressure, in: unitSystem)) · \(count)"
+        return "\(tankVolume(cylinder, count: cylinderSet.count, in: unitSystem)) · \(pressure(cylinder.ratedPressure, in: unitSystem)) · \(count)"
     }
 
     static func temperature(_ temperature: Temperature, in unitSystem: UnitSystem) -> String {

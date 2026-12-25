@@ -230,12 +230,7 @@ extension DiveDetailViewModel {
             id: supply.id,
             name: cylinder.name,
             preset: cylinder.preset,
-            // Water capacity is edited in litres in every unit system; only
-            // tank-volume displays switch to nominal ft³ in imperial (ADR-0009).
-            waterCapacityText: DiveDisplayFormat.volumeValue(
-                cylinder.waterCapacity,
-                in: .metric
-            ),
+            waterCapacityText: EditableWaterCapacity.displayText(for: cylinder.waterCapacity),
             ratedPressureText: DiveDisplayFormat.pressureValue(
                 cylinder.ratedPressure,
                 in: displayUnitSystem
@@ -255,7 +250,8 @@ extension DiveDetailViewModel {
     /// converts to canonical. This mirrors the logbook Override baseline rules.
     @discardableResult
     func saveGasSupply(_ draft: DiveGasSupplyDraft) async -> Bool {
-        guard let capacityValue = StrictDecimal.parsePositiveInput(draft.waterCapacityText) else {
+        guard let parsedWaterCapacity = EditableWaterCapacity.parsePositiveVolume(draft.waterCapacityText)
+        else {
             errorMessage = "Cylinder water capacity must be a positive number"
             return false
         }
@@ -276,7 +272,7 @@ extension DiveDetailViewModel {
             let existingCylinder = supply.cylinderSet.cylinder
             let waterCapacity = capacityUnchanged
                 ? existingCylinder.waterCapacity
-                : UnitConversion.volume(capacityValue, in: .litres)
+                : parsedWaterCapacity
             let ratedPressure = pressureUnchanged
                 ? existingCylinder.ratedPressure
                 : UnitConversion.pressure(pressureValue, in: displayUnitSystem.pressureUnit)
@@ -347,12 +343,26 @@ extension DiveDetailViewModel {
     /// The default Cylinder that applies to new Gas supplies: the explicit
     /// Settings choice when one exists, otherwise the legacy 12 L single.
     var resolvedDefaultCylinder: DefaultCylinder {
-        hasExplicitDefaultCylinder ? defaultCylinder : .fallback
+        Self.resolveDefaultCylinder(
+            defaultCylinder: defaultCylinder,
+            hasExplicitDefaultCylinder: hasExplicitDefaultCylinder
+        )
     }
 
-    /// Opens the Gas-supply chooser with the configured default preselected.
+    /// Clamps a candidate to an option the chooser actually offers, falling
+    /// back to the 12 L single when it is not in the list (for example Custom).
+    private func offeredGasSupplyChooserSelection(
+        _ candidate: DefaultCylinder
+    ) -> DefaultCylinder {
+        gasSupplyChooserOptions.contains(candidate) ? candidate : .fallback
+    }
+
+    /// Opens the Gas-supply chooser with the configured default preselected
+    /// when it appears in the offered options.
     func presentGasSupplyChooser() {
-        gasSupplyChooserSelection = resolvedDefaultCylinder
+        gasSupplyChooserSelection = offeredGasSupplyChooserSelection(
+            resolvedDefaultCylinder
+        )
         errorMessage = nil
         isGasSupplyChooserPresented = true
     }
@@ -368,7 +378,8 @@ extension DiveDetailViewModel {
     @discardableResult
     func confirmGasSupplyChooser() async -> UUID? {
         guard isGasSupplyChooserPresented else { return nil }
-        let selection = gasSupplyChooserSelection
+        let selection = offeredGasSupplyChooserSelection(gasSupplyChooserSelection)
+        gasSupplyChooserSelection = selection
         guard let supplyID = await addGasSupply(
             preset: selection.preset,
             count: selection.count

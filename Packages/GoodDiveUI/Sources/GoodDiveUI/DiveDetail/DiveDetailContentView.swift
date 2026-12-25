@@ -25,7 +25,7 @@ struct DiveDetailContentView: View {
         diveID: UUID,
         displayUnitSystem: UnitSystem,
         defaultCylinder: DefaultCylinder = .fallback,
-        hasExplicitDefaultCylinder: Bool = true,
+        hasExplicitDefaultCylinder: Bool = false,
         onBack: @escaping () -> Void,
         onOpenDive: @escaping (UUID) -> Void
     ) {

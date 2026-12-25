@@ -61,7 +61,7 @@ struct DiveGasSupplyEditorSheet: View {
             Section("Capacity & pressure") {
                 EditorDialogField(
                     "Water capacity",
-                    hint: "Positive number in \(VolumeUnit.litres.symbol)",
+                    hint: "Positive number in \(EditableWaterCapacity.unitSymbol)",
                     validationMessage: form.waterCapacityValidationMessage
                 ) {
                     HStack(spacing: 6) {
@@ -70,7 +70,7 @@ struct DiveGasSupplyEditorSheet: View {
                             .multilineTextAlignment(.trailing)
                             .focused($focusedField, equals: .waterCapacity)
                             .onChange(of: form.waterCapacityText) { _, _ in saveState.clearError() }
-                        Text(VolumeUnit.litres.symbol)
+                        Text(EditableWaterCapacity.unitSymbol)
                             .foregroundStyle(.secondary)
                             .frame(width: 32, alignment: .leading)
                             .accessibilityHidden(true)

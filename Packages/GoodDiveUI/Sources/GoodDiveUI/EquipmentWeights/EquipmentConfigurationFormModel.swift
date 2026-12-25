@@ -88,9 +88,8 @@ public final class EquipmentConfigurationFormModel {
                 cylinderPreset = cylinderSet.cylinder.preset
                 cylinderName = cylinderSet.cylinder.name
                 cylinderCount = cylinderSet.count
-                waterCapacityText = DiveDisplayFormat.volumeValue(
-                    cylinderSet.cylinder.waterCapacity,
-                    in: .metric
+                waterCapacityText = EditableWaterCapacity.displayText(
+                    for: cylinderSet.cylinder.waterCapacity
                 )
                 ratedPressureText = DiveDisplayFormat.pressureValue(
                     cylinderSet.cylinder.ratedPressure,
@@ -133,10 +132,7 @@ public final class EquipmentConfigurationFormModel {
             cylinderCount = defaultCylinder.count
             let cylinder = CylinderPresetCatalog.cylinder(for: defaultCylinder.preset)
             cylinderName = cylinder.name
-            waterCapacityText = DiveDisplayFormat.volumeValue(
-                cylinder.waterCapacity,
-                in: .metric
-            )
+            waterCapacityText = EditableWaterCapacity.displayText(for: cylinder.waterCapacity)
             ratedPressureText = DiveDisplayFormat.pressureValue(
                 cylinder.ratedPressure,
                 in: unitSystem
@@ -150,10 +146,9 @@ public final class EquipmentConfigurationFormModel {
         }
     }
 
-    /// Editable water capacity is always shown in litres; imperial displays use
-    /// nominal gas volume in ft³ only for tank-volume presentation (ADR-0009).
+    /// Unit symbol for the editable water capacity field.
     public var waterCapacityUnitSymbol: String {
-        VolumeUnit.litres.symbol
+        EditableWaterCapacity.unitSymbol
     }
 
     public var pressureUnitSymbol: String {
@@ -165,10 +160,7 @@ public final class EquipmentConfigurationFormModel {
         cylinderPreset = preset
         let cylinder = CylinderPresetCatalog.cylinder(for: preset)
         cylinderName = cylinder.name
-        waterCapacityText = DiveDisplayFormat.volumeValue(
-            cylinder.waterCapacity,
-            in: .metric
-        )
+        waterCapacityText = EditableWaterCapacity.displayText(for: cylinder.waterCapacity)
         ratedPressureText = DiveDisplayFormat.pressureValue(
             cylinder.ratedPressure,
             in: unitSystem
@@ -200,7 +192,7 @@ public final class EquipmentConfigurationFormModel {
             if trimmedCylinderName.isEmpty {
                 issues.append(.missingCylinderName)
             }
-            if parsedPositiveDecimal(waterCapacityText) == nil {
+            if EditableWaterCapacity.parsePositiveVolume(waterCapacityText) == nil {
                 issues.append(.invalidCylinderCapacity)
             }
             if parsedPositiveDecimal(ratedPressureText) == nil {
@@ -237,7 +229,8 @@ public final class EquipmentConfigurationFormModel {
     }
 
     public var waterCapacityValidationMessage: String? {
-        guard includesCylinderSet, parsedPositiveDecimal(waterCapacityText) == nil else { return nil }
+        guard includesCylinderSet, EditableWaterCapacity.parsePositiveVolume(waterCapacityText) == nil
+        else { return nil }
         return EquipmentConfigurationFormIssue.invalidCylinderCapacity.message
     }
 
@@ -269,7 +262,7 @@ public final class EquipmentConfigurationFormModel {
 
         var cylinderSet: CylinderSet?
         if includesCylinderSet,
-            let capacity = parsedPositiveDecimal(waterCapacityText),
+            let parsedCapacityVolume = EditableWaterCapacity.parsePositiveVolume(waterCapacityText),
             let pressure = parsedPositiveDecimal(ratedPressureText)
         {
             let capacityText = waterCapacityText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -283,7 +276,7 @@ public final class EquipmentConfigurationFormModel {
                 capacityVolume = baseline.waterCapacity
                 ratedPressure = baseline.ratedPressure
             } else {
-                capacityVolume = UnitConversion.volume(capacity, in: .litres)
+                capacityVolume = parsedCapacityVolume
                 ratedPressure = UnitConversion.pressure(pressure, in: unitSystem.pressureUnit)
             }
             let descriptor = CylinderPresetCatalog.cylinder(for: cylinderPreset)

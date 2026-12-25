@@ -33,6 +33,11 @@ enum GasPlanFormatting {
         unitSystem.pressureUnit.symbol
     }
 
+    /// Whole-number pressure text such as `200 bar` or `3000 psi`.
+    static func pressureText(_ nativePressure: Decimal, unitSystem: UnitSystem) -> String {
+        "\(wholeNumberText(nativePressure)) \(pressureSymbol(for: unitSystem))"
+    }
+
     static func depthSymbol(for unitSystem: UnitSystem) -> String {
         unitSystem.depthUnit.symbol
     }
@@ -64,7 +69,10 @@ enum GasPlanFormatting {
             count: count,
             in: unitSystem
         )
-        let pressure = "\(wholeNumberText(pressureNative)) \(pressureSymbol(for: unitSystem))"
+        let pressure = pressureText(pressureNative, unitSystem: unitSystem)
+        if name == volume {
+            return "\(name)@\(pressure)"
+        }
         return "\(name) · \(volume)@\(pressure)"
     }
 }
@@ -104,7 +112,7 @@ struct GasPlanCylinderOption: Identifiable, Hashable, Sendable {
 
     /// Rated fill shown in the print checklist, e.g. `200 bar`.
     var ratedFillText: String {
-        "\(GasPlanFormatting.wholeNumberText(ratedFillNative)) \(pressureSymbol)"
+        GasPlanFormatting.pressureText(ratedFillNative, unitSystem: unitSystem)
     }
 
     /// Single-select picker label, e.g. `D12 · 24 L@200 bar`.
@@ -118,9 +126,12 @@ struct GasPlanCylinderOption: Identifiable, Hashable, Sendable {
     }
 
     /// Readable VoiceOver form of the picker label including name, volume and
-    /// rated pressure.
+    /// rated pressure, without repeating a volume that is already the name.
     var accessibilityLabel: String {
-        "\(selectorName), \(selectorVolumeText), \(ratedFillText)"
+        let parts = selectorName == selectorVolumeText
+            ? [selectorName, ratedFillText]
+            : [selectorName, selectorVolumeText, ratedFillText]
+        return parts.joined(separator: ", ")
     }
 }
 

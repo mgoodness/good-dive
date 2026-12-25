@@ -11,7 +11,7 @@ struct DefaultCylinderDiveDetailTests {
         diveID: UUID,
         displayUnitSystem: UnitSystem = .metric,
         defaultCylinder: DefaultCylinder = .fallback,
-        hasExplicitDefaultCylinder: Bool = true
+        hasExplicitDefaultCylinder: Bool = false
     ) -> DiveDetailViewModel {
         DiveDetailViewModel(
             store: store,
@@ -45,7 +45,8 @@ struct DefaultCylinderDiveDetailTests {
             store: store,
             diveID: diveID,
             displayUnitSystem: .metric,
-            defaultCylinder: DefaultCylinder(preset: .twelveLitre, count: .doubles)
+            defaultCylinder: DefaultCylinder(preset: .twelveLitre, count: .doubles),
+            hasExplicitDefaultCylinder: true
         )
         await model.reload()
         #expect(model.gasSupplies.isEmpty)
@@ -81,7 +82,8 @@ struct DefaultCylinderDiveDetailTests {
             store: store,
             diveID: diveID,
             displayUnitSystem: .metric,
-            defaultCylinder: shell.settings.defaultCylinder
+            defaultCylinder: shell.settings.defaultCylinder,
+            hasExplicitDefaultCylinder: shell.settings.hasExplicitDefaultCylinder
         )
         await model.reload()
         #expect(model.addGasSupplyTitle == "Add gas supply")
@@ -118,7 +120,8 @@ struct DefaultCylinderDiveDetailTests {
             store: store,
             diveID: diveID,
             displayUnitSystem: .imperial,
-            defaultCylinder: DefaultCylinder(preset: .al80, count: .doubles)
+            defaultCylinder: DefaultCylinder(preset: .al80, count: .doubles),
+            hasExplicitDefaultCylinder: true
         )
         await imperial.reload()
         imperial.presentGasSupplyChooser()
@@ -146,7 +149,8 @@ struct DefaultCylinderDiveDetailTests {
             store: store,
             diveID: diveID,
             displayUnitSystem: .metric,
-            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+            hasExplicitDefaultCylinder: true
         )
         await model.reload()
         let expectedOptions = CylinderPresetCatalog.presetOrder.flatMap { preset in
@@ -196,6 +200,50 @@ struct DefaultCylinderDiveDetailTests {
         await legacy.reload()
         legacy.presentGasSupplyChooser()
         #expect(legacy.gasSupplyChooserSelection == DefaultCylinder(preset: .twelveLitre, count: .single))
+
+        // The view model's own initializer default matches AppSettings'
+        // non-explicit default, so an unreferenced defaultCylinder is ignored.
+        let defaulted = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: diveID,
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await defaulted.reload()
+        defaulted.presentGasSupplyChooser()
+        #expect(defaulted.gasSupplyChooserSelection == .fallback)
+    }
+
+    @Test("chooser ignores an unavailable custom default and never confirms a custom cylinder set")
+    func chooserCustomDefaultFallsBack() async throws {
+        let store = InMemoryGoodDiveStore()
+        let diveID = UUID()
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                identityKind: .manual,
+                createdAt: diveUITestReference,
+                name: "Manual dive"
+            )
+        )
+        let model = makeModel(
+            store: store,
+            diveID: diveID,
+            defaultCylinder: DefaultCylinder(preset: .custom, count: .doubles),
+            hasExplicitDefaultCylinder: true
+        )
+        await model.reload()
+        model.presentGasSupplyChooser()
+        #expect(model.gasSupplyChooserSelection == .fallback)
+
+        model.gasSupplyChooserSelection = DefaultCylinder(preset: .custom, count: .single)
+        let supplyID = try #require(await model.confirmGasSupplyChooser())
+        let supply = try #require(try await store.gasSupply(id: supplyID))
+        #expect(supply.cylinderSet.cylinder.preset == .twelveLitre)
+        #expect(supply.cylinderSet.count == .single)
     }
 
     @Test("confirming the chooser adds the selected preset and count")
@@ -214,7 +262,8 @@ struct DefaultCylinderDiveDetailTests {
             store: store,
             diveID: diveID,
             displayUnitSystem: .metric,
-            defaultCylinder: DefaultCylinder(preset: .hp100, count: .single)
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .single),
+            hasExplicitDefaultCylinder: true
         )
         await model.reload()
         model.presentGasSupplyChooser()
@@ -274,7 +323,7 @@ struct DefaultCylinderDiveDetailTests {
             )
         )
         let model = makeModel(
-            store: FailingSaveGasSupplyStore(inner: inner),
+            store: FailingGasSupplyStore(inner: inner, failing: .save),
             diveID: diveID
         )
         await model.reload()

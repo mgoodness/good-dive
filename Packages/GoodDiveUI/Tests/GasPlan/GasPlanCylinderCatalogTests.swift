@@ -54,6 +54,22 @@ struct GasPlanCylinderCatalogTests {
                 pressureNative: 3442
             ) == "DHP100 · 200 ft³@3442 psi"
         )
+        #expect(
+            GasPlanFormatting.cylinderSetSelectorLabel(
+                preset: .twelveLitre,
+                count: .single,
+                unitSystem: .metric,
+                pressureNative: 200
+            ) == "12 L@200 bar"
+        )
+        #expect(
+            GasPlanFormatting.cylinderSetSelectorLabel(
+                preset: .fifteenLitre,
+                count: .single,
+                unitSystem: .metric,
+                pressureNative: 200
+            ) == "15 L@200 bar"
+        )
     }
 
     @Test("metric options use the Name · volume@pressure label style and default to D12")
@@ -68,7 +84,11 @@ struct GasPlanCylinderCatalogTests {
         #expect(GasPlanCylinderCatalog.defaultOptionID(for: .metric) == d12?.id)
 
         let twelve = options.first { $0.preset == .twelveLitre && $0.count == .single }
-        #expect(twelve?.pickerLabel == "12 L · 12 L@200 bar")
+        #expect(twelve?.pickerLabel == "12 L@200 bar")
+        #expect(twelve?.accessibilityLabel == "12 L, 200 bar")
+
+        let eleven = options.first { $0.preset == .elevenLitre && $0.count == .single }
+        #expect(eleven?.pickerLabel == "11 L@200 bar")
 
         let double15 = options.first { $0.preset == .fifteenLitre && $0.count == .doubles }
         #expect(double15?.pickerLabel == "D15 · 30 L@200 bar")
@@ -98,15 +118,19 @@ struct GasPlanCylinderCatalogTests {
         #expect(hp100?.pickerLabel == "DHP100 · 200 ft³@3442 psi")
     }
 
-    @Test("every option renders Name · volume@pressure with no volume parenthetical in the picker label")
+    @Test("every option renders Name · volume@pressure with no duplicated volume in the picker label")
     func allPickerLabels() {
         for unitSystem in UnitSystem.allCases {
             for option in GasPlanCylinderCatalog.options(for: unitSystem) {
-                #expect(option.pickerLabel.contains(" · "))
                 #expect(option.pickerLabel.contains("@"))
                 #expect(!option.pickerLabel.contains("("))
-                #expect(option.pickerLabel.hasPrefix("\(option.selectorName) · "))
                 #expect(option.pickerLabel.hasSuffix(option.ratedFillText))
+                if option.selectorName == option.selectorVolumeText {
+                    #expect(option.pickerLabel == "\(option.selectorName)@\(option.ratedFillText)")
+                } else {
+                    #expect(option.pickerLabel.contains(" · "))
+                    #expect(option.pickerLabel.hasPrefix("\(option.selectorName) · "))
+                }
                 #expect(option.accessibilityLabel.contains(option.selectorName))
                 #expect(option.accessibilityLabel.contains(option.selectorVolumeText))
                 #expect(option.accessibilityLabel.contains(option.ratedFillText))
