@@ -76,11 +76,12 @@ struct ImportView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!model.canStartImport)
+                if let guidance = model.scanGuidance {
+                    Text(guidance)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
-
-            Text(model.timeoutGuidance)
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 
