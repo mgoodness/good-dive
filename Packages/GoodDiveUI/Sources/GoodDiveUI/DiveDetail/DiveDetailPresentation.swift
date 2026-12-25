@@ -2,6 +2,38 @@ import Foundation
 import GoodDiveDomain
 import Observation
 
+/// Fully loaded dive detail presentation. Views consume this non-optionally
+/// through `LoadStateView`; no field content or field actions are available
+/// while the initial load is in flight.
+struct DiveDetailPresentation {
+    let dive: Dive
+    let displayName: String
+    let displayNameSource: DiveDisplayNameSource
+    let siteSubtitle: String?
+    let dateTimeText: String?
+    let durationText: String
+    let maxDepthText: String
+    let derivedDuration: DeviceDuration?
+    let derivedAverageDepth: Depth?
+    let logbook: LogbookPresentation
+    let equipment: EquipmentSummaryPresentation?
+    let weightCheckSummary: WeightCheckSummaryPresentation?
+    let derived: DerivedValuesPresentation
+    let importedData: ImportedDataPresentation?
+    let profile: DiveProfilePresentation
+    let splitCandidates: [SplitCandidatePresentation]
+    let undoKind: DiveUndoKind?
+    let mergeChoices: [MergeDiveChoice]
+    let allSites: [DiveSite]
+    let allTeammates: [Teammate]
+    let allLabels: [Label]
+    let allEquipmentConfigurations: [EquipmentConfiguration]
+    let allWeightChecks: [WeightCheck]
+    let activeOverrides: [Override]
+    let gasSupplies: [GasSupply]
+    let linkedWeightCheck: WeightCheck?
+}
+
 /// Provenance row for an Override applied to a dive, source record or supply.
 struct OverrideProvenancePresentation: Identifiable, Hashable, Sendable {
     let id: UUID

@@ -3,6 +3,14 @@ import Observation
 import GoodDiveDomain
 import GoodDiveImport
 
+/// Fully loaded import screen presentation consumed non-optionally by the
+/// screen wrapper; the import view renders only after its initial load.
+struct ImportLoadPresentation {
+    let environmentState: ImportEnvironmentState
+    let diagnosticsSessions: [ImportDiagnosticsSession]
+    let diagnosticsText: String
+}
+
 /// `@MainActor` state machine and presentation model for the BLE-only Import
 /// screen (SPEC §4.3, §6.2; ADR-0012).
 @MainActor
@@ -25,6 +33,8 @@ public final class ImportViewModel {
     public private(set) var manifestDiveCount: Int = 0
     public private(set) var diagnosticsSessions: [ImportDiagnosticsSession] = []
     public private(set) var diagnosticsText: String = ""
+    /// Initial-load state; `.initialLoading` until `load()` finishes.
+    private(set) var state: LoadState<ImportLoadPresentation> = .initialLoading
     @ObservationIgnored public let session: any ImportSessionDriver
     @ObservationIgnored public let diagnosticsLog: ImportDiagnosticsLog
     @ObservationIgnored private var importTask: Task<Void, Never>?
@@ -74,18 +84,38 @@ public final class ImportViewModel {
     }
 
     public func load() async {
+        if state.content == nil {
+            state = .initialLoading
+        }
         await refreshEnvironment()
         await refreshDiagnostics()
+        state = .loaded(makePresentation())
     }
 
     /// Refreshes the local diagnostics view and share-sheet export text.
     public func refreshDiagnostics() async {
         diagnosticsSessions = await diagnosticsLog.sessions()
         diagnosticsText = await diagnosticsLog.exportText()
+        publishIfLoaded()
     }
 
     public func refreshEnvironment() async {
         environmentState = await session.environmentState()
+        publishIfLoaded()
+    }
+
+    private func makePresentation() -> ImportLoadPresentation {
+        ImportLoadPresentation(
+            environmentState: environmentState,
+            diagnosticsSessions: diagnosticsSessions,
+            diagnosticsText: diagnosticsText
+        )
+    }
+
+    private func publishIfLoaded() {
+        if case .loaded = state {
+            state = .loaded(makePresentation())
+        }
     }
 
     public func performRecovery() async {

@@ -5,25 +5,60 @@ struct SimulatedStoreFailure: Error, LocalizedError {
     var errorDescription: String? { "Storage unavailable" }
 }
 
+/// Shared toggle for simulating read failures in view-model load-state tests.
+actor StoreReadFailureSwitch {
+    private var failing = false
+
+    func setFailing(_ value: Bool) {
+        failing = value
+    }
+
+    func isFailing() -> Bool {
+        failing
+    }
+}
+
 /// Test double forwarding every store call to `inner` except one Gas-supply
 /// operation, which always fails, to verify view-model error handling.
 struct FailingGasSupplyStore: GoodDiveStore {
     enum FailingOperation {
         case save
         case delete
+        case readAll
     }
 
     let inner: InMemoryGoodDiveStore
     let failingOperation: FailingOperation
+    let readFailureSwitch: StoreReadFailureSwitch?
 
-    init(inner: InMemoryGoodDiveStore, failing operation: FailingOperation) {
+    init(
+        inner: InMemoryGoodDiveStore,
+        failing operation: FailingOperation,
+        readFailureSwitch: StoreReadFailureSwitch? = nil
+    ) {
         self.inner = inner
         self.failingOperation = operation
+        self.readFailureSwitch = readFailureSwitch
+    }
+
+    private func failReadIfNeeded() async throws {
+        if failingOperation == .readAll {
+            throw SimulatedStoreFailure()
+        }
+        if let readFailureSwitch, await readFailureSwitch.isFailing() {
+            throw SimulatedStoreFailure()
+        }
     }
 
     func saveDive(_ dive: Dive) async throws { try await inner.saveDive(dive) }
-    func dive(id: UUID) async throws -> Dive? { try await inner.dive(id: id) }
-    func dives(matching query: DiveQuery) async throws -> [Dive] { try await inner.dives(matching: query) }
+    func dive(id: UUID) async throws -> Dive? {
+        try await failReadIfNeeded()
+        return try await inner.dive(id: id)
+    }
+    func dives(matching query: DiveQuery) async throws -> [Dive] {
+        try await failReadIfNeeded()
+        return try await inner.dives(matching: query)
+    }
     func deleteDive(id: UUID) async throws { try await inner.deleteDive(id: id) }
 
     func saveSourceRecord(_ record: SourceRecord) async throws { try await inner.saveSourceRecord(record) }
@@ -88,7 +123,8 @@ struct FailingGasSupplyStore: GoodDiveStore {
         try await inner.equipmentConfiguration(id: id)
     }
     func allEquipmentConfigurations() async throws -> [EquipmentConfiguration] {
-        try await inner.allEquipmentConfigurations()
+        try await failReadIfNeeded()
+        return try await inner.allEquipmentConfigurations()
     }
     func deleteEquipmentConfiguration(id: UUID) async throws {
         try await inner.deleteEquipmentConfiguration(id: id)
@@ -104,7 +140,10 @@ struct FailingGasSupplyStore: GoodDiveStore {
 
     func saveDiveSite(_ site: DiveSite) async throws { try await inner.saveDiveSite(site) }
     func diveSite(id: UUID) async throws -> DiveSite? { try await inner.diveSite(id: id) }
-    func allDiveSites() async throws -> [DiveSite] { try await inner.allDiveSites() }
+    func allDiveSites() async throws -> [DiveSite] {
+        try await failReadIfNeeded()
+        return try await inner.allDiveSites()
+    }
     func deleteDiveSite(id: UUID) async throws { try await inner.deleteDiveSite(id: id) }
     func saveTeammate(_ teammate: Teammate) async throws { try await inner.saveTeammate(teammate) }
     func teammate(id: UUID) async throws -> Teammate? { try await inner.teammate(id: id) }
@@ -112,7 +151,10 @@ struct FailingGasSupplyStore: GoodDiveStore {
     func deleteTeammate(id: UUID) async throws { try await inner.deleteTeammate(id: id) }
     func saveLabel(_ label: Label) async throws { try await inner.saveLabel(label) }
     func label(id: UUID) async throws -> Label? { try await inner.label(id: id) }
-    func allLabels() async throws -> [Label] { try await inner.allLabels() }
+    func allLabels() async throws -> [Label] {
+        try await failReadIfNeeded()
+        return try await inner.allLabels()
+    }
     func deleteLabel(id: UUID) async throws { try await inner.deleteLabel(id: id) }
 
     func saveOverride(_ override: Override) async throws { try await inner.saveOverride(override) }
@@ -143,5 +185,8 @@ struct FailingGasSupplyStore: GoodDiveStore {
     }
 
     func saveSettings(_ settings: AppSettings) async throws { try await inner.saveSettings(settings) }
-    func settings() async throws -> AppSettings? { try await inner.settings() }
+    func settings() async throws -> AppSettings? {
+        try await failReadIfNeeded()
+        return try await inner.settings()
+    }
 }

@@ -10,28 +10,25 @@ struct EquipmentAndWeightsContent: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if !model.isLoaded {
-                    ProgressView()
-                        .padding(.top, 12)
-                } else {
+        LoadStateView(state: model.state) { presentation in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
                     if let errorMessage = model.errorMessage {
                         Text(errorMessage)
                             .font(.callout)
                             .foregroundStyle(.red)
                     }
 
-                    EquipmentConfigurationSection(model: model)
-                    WeightRecommendationSection(model: model)
-                    WeightChecksSection(model: model)
-                    WeightCheckFormSection(model: model)
-                        .id(model.settings.displayUnitSystem)
+                    EquipmentConfigurationSection(model: model, presentation: presentation)
+                    WeightRecommendationSection(model: model, presentation: presentation)
+                    WeightChecksSection(model: model, presentation: presentation)
+                    WeightCheckFormSection(model: model, presentation: presentation)
+                        .id(presentation.settings.displayUnitSystem)
                     PreDiveWeightLookupPanel(title: "Pre-dive lookup")
                 }
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .task(id: shell.settings) {
             await model.load()
@@ -41,24 +38,25 @@ struct EquipmentAndWeightsContent: View {
 
 struct WeightRecommendationSection: View {
     let model: EquipmentWeightsViewModel
+    let presentation: EquipmentWeightsPresentation
     @State private var dryGearMassText: String = ""
     @State private var offsetTexts: [String: String] = [:]
 
     var body: some View {
         EquipmentCard(title: "Weight recommendation") {
-            if model.configurations.isEmpty {
+            if presentation.configurations.isEmpty {
                 Text("Create an equipment configuration to see a weight recommendation.")
                     .foregroundStyle(.secondary)
             } else {
                 Picker(
                     "Configuration",
                     selection: Binding(
-                        get: { model.selectedConfigurationID },
+                        get: { presentation.selectedConfigurationID },
                         set: { model.selectConfiguration($0) }
                     )
                 ) {
                     Text("Select configuration").tag(UUID?.none)
-                    ForEach(model.configurations) { configuration in
+                    ForEach(presentation.configurations) { configuration in
                         Text(configuration.name).tag(Optional(configuration.id))
                     }
                 }
@@ -66,7 +64,7 @@ struct WeightRecommendationSection: View {
                 Picker(
                     "Water type",
                     selection: Binding(
-                        get: { model.selectedWaterType },
+                        get: { presentation.selectedWaterType },
                         set: { model.selectWaterType($0) }
                     )
                 ) {
@@ -78,7 +76,7 @@ struct WeightRecommendationSection: View {
                 Picker(
                     "Target gas state",
                     selection: Binding(
-                        get: { model.targetGasState },
+                        get: { presentation.targetGasState },
                         set: { model.setTargetGasState($0) }
                     )
                 ) {
@@ -90,7 +88,7 @@ struct WeightRecommendationSection: View {
                 Picker(
                     "Gas mix",
                     selection: Binding(
-                        get: { model.gasMixPreset },
+                        get: { presentation.gasMixPreset },
                         set: { model.setGasMixPreset($0) }
                     )
                 ) {
@@ -109,7 +107,7 @@ struct WeightRecommendationSection: View {
                         .onChange(of: dryGearMassText) { _, newText in
                             updateDryGearMass(newText)
                         }
-                    Text(model.settings.displayUnitSystem.massUnit.symbol)
+                    Text(presentation.settings.displayUnitSystem.massUnit.symbol)
                         .foregroundStyle(.secondary)
                 }
 
@@ -125,16 +123,16 @@ struct WeightRecommendationSection: View {
                             TextField("0", text: bindingForOffset(key))
                                 .textFieldStyle(.roundedBorder)
                                 .frame(maxWidth: 90)
-                            Text(model.settings.displayUnitSystem.massUnit.symbol)
+                            Text(presentation.settings.displayUnitSystem.massUnit.symbol)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
 
-                if let presentation = model.recommendation {
+                if let recommendation = presentation.recommendation {
                     WeightRecommendationBodyView(
-                        presentation: presentation,
+                        presentation: recommendation,
                         onChooseDisagreement: { mass in
                             Task { await model.chooseDisagreementChoice(mass) }
                         },
@@ -163,7 +161,9 @@ struct WeightRecommendationSection: View {
         guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX")),
               value >= 0
         else { return }
-        model.setDryGearMass(UnitConversion.mass(value, in: model.settings.displayUnitSystem.massUnit))
+        model.setDryGearMass(
+            UnitConversion.mass(value, in: presentation.settings.displayUnitSystem.massUnit)
+        )
     }
 
     private func bindingForOffset(_ key: WeightingComponentKey) -> Binding<String> {
@@ -180,7 +180,10 @@ struct WeightRecommendationSection: View {
                 guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX"))
                 else { return }
                 model.setComponentOffset(
-                    UnitConversion.mass(value, in: model.settings.displayUnitSystem.massUnit),
+                    UnitConversion.mass(
+                        value,
+                        in: presentation.settings.displayUnitSystem.massUnit
+                    ),
                     for: key
                 )
             }
@@ -190,23 +193,24 @@ struct WeightRecommendationSection: View {
 
 struct WeightChecksSection: View {
     let model: EquipmentWeightsViewModel
+    let presentation: EquipmentWeightsPresentation
 
     var body: some View {
         EquipmentCard(title: "Weight checks") {
-            if model.selectedConfiguration == nil {
+            if presentation.selectedConfiguration == nil {
                 Text("Select a configuration to see its weight checks.")
                     .foregroundStyle(.secondary)
-            } else if model.configurationChecks.isEmpty {
+            } else if presentation.configurationChecks.isEmpty {
                 Text("No weight checks for this configuration and water type yet.")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(model.configurationChecks) { check in
+                ForEach(presentation.configurationChecks) { check in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
                             Text(
                                 WeightPresentationFormatting.mass(
                                     check.totalWeight,
-                                    in: model.settings.displayUnitSystem,
+                                    in: presentation.settings.displayUnitSystem,
                                     increment: 0.1
                                 )
                             )
@@ -233,14 +237,14 @@ struct WeightChecksSection: View {
                             .buttonStyle(.bordered)
                         }
                         Text(
-                            "\(WeightPresentationFormatting.date(check.dateTime)) · \(WeightPresentationFormatting.waterType(check.waterType)) · \(WeightPresentationFormatting.gasState(check.tankGasState, in: model.settings.displayUnitSystem)) · \(EquipmentWeightsDisplay.outcomeText(check.outcome, unitSystem: model.settings.displayUnitSystem))"
+                            "\(WeightPresentationFormatting.date(check.dateTime)) · \(WeightPresentationFormatting.waterType(check.waterType)) · \(WeightPresentationFormatting.gasState(check.tankGasState, in: presentation.settings.displayUnitSystem)) · \(EquipmentWeightsDisplay.outcomeText(check.outcome, unitSystem: presentation.settings.displayUnitSystem))"
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         Text(
                             WeightPresentationFormatting.distributionSummary(
                                 check.distribution,
-                                in: model.settings.displayUnitSystem
+                                in: presentation.settings.displayUnitSystem
                             )
                         )
                         .font(.caption2)

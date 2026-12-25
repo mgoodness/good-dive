@@ -30,13 +30,13 @@ struct AppShellViewModelTests {
         try await store.saveDive(dive)
 
         let model = AppShellViewModel(store: store)
-        #expect(!model.diveLogModel.hasLoaded)
+        #expect(model.diveLogModel.state.isInitialLoading)
         #expect(model.diveLogModel.rows.isEmpty)
 
         await model.bootstrap()
 
-        #expect(model.isLoaded)
-        #expect(model.diveLogModel.hasLoaded)
+        #expect(model.state.content != nil)
+        #expect(model.diveLogModel.state.content != nil)
         #expect(model.diveLogModel.rows.map(\.diveID) == [dive.id])
 
         let shared = model.diveLogModel

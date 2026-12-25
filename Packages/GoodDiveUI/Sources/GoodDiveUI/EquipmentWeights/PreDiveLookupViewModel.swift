@@ -2,6 +2,19 @@ import Foundation
 import GoodDiveDomain
 import Observation
 
+/// Fully loaded pre-dive lookup presentation consumed non-optionally by the
+/// panel; pickers, empty states and recommendations render only from `.loaded`.
+struct PreDiveLookupPresentation {
+    let configurations: [EquipmentConfiguration]
+    let checks: [WeightCheck]
+    let overrides: [Override]
+    let settings: AppSettings
+    let selectedConfigurationID: UUID?
+    let selectedWaterType: WaterType
+    let recommendationResult: WeightRecommendationResult?
+    let recommendation: WeightRecommendationPresentation?
+}
+
 /// `@MainActor` state for the offline pre-dive weight lookup panel: choose an
 /// Equipment configuration and Water type (or start from a dive's prefilled
 /// configuration + water type) and show the numeric, low-confidence, withheld
@@ -26,7 +39,8 @@ public final class PreDiveLookupViewModel {
     public private(set) var recommendationResult: WeightRecommendationResult?
     public private(set) var presentation: WeightRecommendationPresentation?
     public private(set) var errorMessage: String?
-    public private(set) var isLoaded: Bool = false
+    /// Loaded panel presentation; `.initialLoading` until `load()` succeeds.
+    private(set) var state: LoadState<PreDiveLookupPresentation> = .initialLoading
 
     public init(
         store: any GoodDiveStore,
@@ -44,6 +58,9 @@ public final class PreDiveLookupViewModel {
     }
 
     public func load() async {
+        if state.content == nil {
+            state = .initialLoading
+        }
         do {
             configurations = try await store.allEquipmentConfigurations()
                 .sorted { lhs, rhs in
@@ -62,10 +79,14 @@ public final class PreDiveLookupViewModel {
             }
             recompute()
             errorMessage = nil
+            state = .loaded(makePresentation())
         } catch {
-            errorMessage = "Could not load pre-dive lookup: \(error.localizedDescription)"
+            let message = "Could not load pre-dive lookup: \(error.localizedDescription)"
+            errorMessage = message
+            if state.content == nil {
+                state = .failed(message)
+            }
         }
-        isLoaded = true
     }
 
     public func selectConfiguration(_ id: UUID?) {
@@ -98,27 +119,43 @@ public final class PreDiveLookupViewModel {
     }
 
     public func recompute() {
-        guard let configuration = selectedConfiguration else {
+        if let configuration = selectedConfiguration {
+            let options = WeightingOptions(
+                displayUnitSystem: settings.displayUnitSystem,
+                gasMix: GasMix(oxygenPercent: Decimal(21), heliumPercent: Decimal(0), preset: .air),
+                bodyMass: settings.bodyMass?.canonical,
+                reservePressure: WeightingConstants.defaultReservePressure,
+                overrides: overrides,
+                configurations: configurations
+            )
+            let result = WeightRecommendationEngine.recommend(
+                for: configuration,
+                waterType: selectedWaterType,
+                targetGasState: targetGasState,
+                checks: checks,
+                options: options
+            )
+            recommendationResult = result
+            presentation = WeightRecommendationPresentation.make(result: result, checks: checks)
+        } else {
             recommendationResult = nil
             presentation = nil
-            return
         }
-        let options = WeightingOptions(
-            displayUnitSystem: settings.displayUnitSystem,
-            gasMix: GasMix(oxygenPercent: Decimal(21), heliumPercent: Decimal(0), preset: .air),
-            bodyMass: settings.bodyMass?.canonical,
-            reservePressure: WeightingConstants.defaultReservePressure,
-            overrides: overrides,
-            configurations: configurations
-        )
-        let result = WeightRecommendationEngine.recommend(
-            for: configuration,
-            waterType: selectedWaterType,
-            targetGasState: targetGasState,
+        if case .loaded = state {
+            state = .loaded(makePresentation())
+        }
+    }
+
+    private func makePresentation() -> PreDiveLookupPresentation {
+        PreDiveLookupPresentation(
+            configurations: configurations,
             checks: checks,
-            options: options
+            overrides: overrides,
+            settings: settings,
+            selectedConfigurationID: selectedConfigurationID,
+            selectedWaterType: selectedWaterType,
+            recommendationResult: recommendationResult,
+            recommendation: presentation
         )
-        recommendationResult = result
-        presentation = WeightRecommendationPresentation.make(result: result, checks: checks)
     }
 }
