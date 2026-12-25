@@ -4,6 +4,9 @@ import GoodDiveDomain
 struct EquipmentAndWeightsContent: View {
     @State private var model: EquipmentWeightsViewModel
     @Environment(AppShellViewModel.self) private var shell
+    #if DEBUG
+    @State private var prototype = PrototypeWeightCheckState()
+    #endif
 
     init(store: any GoodDiveStore) {
         _model = State(initialValue: EquipmentWeightsViewModel(store: store))
@@ -25,8 +28,21 @@ struct EquipmentAndWeightsContent: View {
                     EquipmentConfigurationSection(model: model, presentation: presentation)
                     WeightRecommendationSection(model: model, presentation: presentation)
                     WeightChecksSection(model: model, presentation: presentation)
+                    #if DEBUG
+                    if PrototypeWeightCheckState.isEnabled {
+                        PrototypeWeightCheckEntry(
+                            model: model,
+                            presentation: presentation,
+                            variant: prototype.variant
+                        )
+                    } else {
+                        WeightCheckFormSection(model: model, presentation: presentation)
+                            .id(presentation.settings.displayUnitSystem)
+                    }
+                    #else
                     WeightCheckFormSection(model: model, presentation: presentation)
                         .id(presentation.settings.displayUnitSystem)
+                    #endif
                     PreDiveWeightLookupPanel(title: "Pre-dive lookup")
                 }
                 .padding()
@@ -36,6 +52,18 @@ struct EquipmentAndWeightsContent: View {
         .task(id: shell.settings) {
             await model.load()
         }
+        #if DEBUG
+        .overlay(alignment: .bottom) {
+            if PrototypeWeightCheckState.isEnabled {
+                PrototypeSwitcherBar(
+                    variant: prototype.variant,
+                    onPrevious: { prototype.previous() },
+                    onNext: { prototype.next() }
+                )
+                .padding(.bottom, 16)
+            }
+        }
+        #endif
     }
 }
 
