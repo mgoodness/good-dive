@@ -1,0 +1,177 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+
+private let referenceDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+private func makeID(_ suffix: String) -> UUID {
+    UUID(uuidString: "00000000-0000-0000-0000-0000000000\(suffix)")!
+}
+
+@Suite("Log list query and filter combinations")
+struct MetadataFilterTests {
+    private func makeDives() -> (dives: [Dive], ids: (siteA: UUID, siteB: UUID, mateA: UUID, mateB: UUID, labelA: UUID, labelB: UUID, labelC: UUID)) {
+        let siteA = makeID("01")
+        let siteB = makeID("02")
+        let mateA = makeID("11")
+        let mateB = makeID("12")
+        let labelA = makeID("21")
+        let labelB = makeID("22")
+        let labelC = makeID("23")
+        let dives = [
+            Dive(
+                id: makeID("31"),
+                createdAt: referenceDate,
+                startTime: referenceDate,
+                diveSiteID: siteA,
+                teammateIDs: [mateA],
+                labelIDs: [labelA, labelB]
+            ),
+            Dive(
+                id: makeID("32"),
+                createdAt: referenceDate,
+                startTime: referenceDate.addingTimeInterval(3_600),
+                diveSiteID: siteB,
+                teammateIDs: [mateB],
+                labelIDs: [labelB]
+            ),
+            Dive(
+                id: makeID("33"),
+                createdAt: referenceDate,
+                startTime: referenceDate.addingTimeInterval(7_200),
+                diveSiteID: siteA,
+                teammateIDs: [mateA, mateB],
+                labelIDs: [labelC]
+            ),
+        ]
+        return (dives, (siteA, siteB, mateA, mateB, labelA, labelB, labelC))
+    }
+
+    @Test("label filter matches any selected label")
+    func labelsAnyMatch() {
+        let fixture = makeDives()
+        let labelA = fixture.ids.labelA
+        let labelB = fixture.ids.labelB
+        let labelC = fixture.ids.labelC
+
+        #expect(fixture.dives.filter { DiveQuery(labelIDs: [labelA]).matches($0) }.map(\.id) == [makeID("31")])
+        #expect(fixture.dives.filter { DiveQuery(labelIDs: [labelA, labelC]).matches($0) }.map(\.id) == [makeID("31"), makeID("33")])
+        #expect(fixture.dives.filter { DiveQuery(labelIDs: [labelB]).matches($0) }.map(\.id) == [makeID("31"), makeID("32")])
+        #expect(fixture.dives.filter { DiveQuery(labelIDs: [makeID("FF")]).matches($0) }.isEmpty)
+        // Empty label filter does not filter.
+        #expect(DiveQuery().matches(fixture.dives[0]))
+    }
+
+    @Test("site, teammate and inclusive date filters combine with labels in any-match")
+    func combinedFilters() {
+        let fixture = makeDives()
+        let siteA = fixture.ids.siteA
+        let siteB = fixture.ids.siteB
+        let mateA = fixture.ids.mateA
+        let mateB = fixture.ids.mateB
+        let labelA = fixture.ids.labelA
+        let labelB = fixture.ids.labelB
+        let labelC = fixture.ids.labelC
+
+        func ids(_ query: DiveQuery) -> [UUID] {
+            fixture.dives.filter { query.matches($0) }.map(\.id)
+        }
+
+        #expect(ids(DiveQuery(diveSiteID: siteA)) == [makeID("31"), makeID("33")])
+        #expect(ids(DiveQuery(diveSiteID: siteB)) == [makeID("32")])
+        #expect(ids(DiveQuery(teammateID: mateB)) == [makeID("32"), makeID("33")])
+        #expect(ids(DiveQuery(startDate: referenceDate.addingTimeInterval(3_600))) == [makeID("32"), makeID("33")])
+        #expect(ids(DiveQuery(endDate: referenceDate.addingTimeInterval(3_600))) == [makeID("31"), makeID("32")])
+        #expect(ids(DiveQuery(
+            startDate: referenceDate.addingTimeInterval(3_600),
+            endDate: referenceDate.addingTimeInterval(7_200)
+        )) == [makeID("32"), makeID("33")])
+
+        #expect(ids(DiveQuery(labelIDs: [labelA, labelB], diveSiteID: siteA)) == [makeID("31")])
+        #expect(ids(DiveQuery(labelIDs: [labelB], teammateID: mateB)) == [makeID("32")])
+        #expect(ids(DiveQuery(
+            labelIDs: [labelB, labelC],
+            diveSiteID: siteA,
+            teammateID: mateA,
+            startDate: referenceDate,
+            endDate: referenceDate.addingTimeInterval(7_200)
+        )) == [makeID("31"), makeID("33")])
+    }
+
+    @Test("date bounds exclude dives with no start time")
+    func dateBoundsRequireStartTime() {
+        let undated = Dive(id: makeID("40"), createdAt: referenceDate)
+        #expect(DiveQuery().matches(undated))
+        #expect(!DiveQuery(startDate: referenceDate).matches(undated))
+        #expect(!DiveQuery(endDate: referenceDate).matches(undated))
+    }
+
+    @Test("tombstoned dives are hidden unless explicitly included")
+    func tombstoneFilter() {
+        let dive = Dive(id: makeID("50"), createdAt: referenceDate, startTime: referenceDate)
+        #expect(!DiveQuery().matches(dive, isTombstoned: true))
+        #expect(DiveQuery().matches(dive, isTombstoned: false))
+        #expect(DiveQuery(includeTombstoned: true).matches(dive, isTombstoned: true))
+    }
+
+    @Test("service queries combine label any-match with site, teammate and date over the store")
+    func storeBackedFilterCombinations() async throws {
+        let store = InMemoryGoodDiveStore()
+        let service = MetadataService(store: store)
+        let site = try await service.createDiveSite(name: "Breakwater", id: makeID("60"), createdAt: referenceDate)
+        let otherSite = try await service.createDiveSite(name: "Kelp bed", id: makeID("61"), createdAt: referenceDate)
+        let mate = try await service.createTeammate(name: "Sam", id: makeID("62"), createdAt: referenceDate)
+        let deep = try await service.createLabel(name: "Deep", id: makeID("63"), createdAt: referenceDate)
+        let training = try await service.createLabel(name: "Training", id: makeID("64"), createdAt: referenceDate)
+
+        let dive1 = Dive(
+            id: makeID("70"),
+            createdAt: referenceDate,
+            startTime: referenceDate,
+            diveSiteID: site.id,
+            teammateIDs: [mate.id],
+            labelIDs: [deep.id, training.id]
+        )
+        let dive2 = Dive(
+            id: makeID("71"),
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(1_000),
+            diveSiteID: otherSite.id,
+            teammateIDs: [mate.id],
+            labelIDs: [training.id]
+        )
+        let dive3 = Dive(
+            id: makeID("72"),
+            createdAt: referenceDate,
+            startTime: referenceDate.addingTimeInterval(2_000),
+            diveSiteID: site.id,
+            labelIDs: [deep.id]
+        )
+        try await store.saveDive(dive1)
+        try await store.saveDive(dive2)
+        try await store.saveDive(dive3)
+
+        let labelMatches = try await store.dives(matching: DiveQuery(labelIDs: [deep.id, training.id]))
+        #expect(labelMatches.map(\.id) == [dive3.id, dive2.id, dive1.id])
+
+        let combined = try await store.dives(matching: DiveQuery(
+            labelIDs: [training.id],
+            diveSiteID: site.id,
+            teammateID: mate.id
+        ))
+        #expect(combined.map(\.id) == [dive1.id])
+
+        let dateRange = try await store.dives(matching: DiveQuery(
+            labelIDs: [deep.id],
+            diveSiteID: site.id,
+            startDate: referenceDate.addingTimeInterval(500),
+            endDate: referenceDate.addingTimeInterval(2_500)
+        ))
+        #expect(dateRange.map(\.id) == [dive3.id])
+
+        // Deleting a label removes it from dives, so filtering by it yields nothing.
+        try await service.deleteLabel(id: deep.id)
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [deep.id])).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [training.id])).map(\.id) == [dive2.id, dive1.id])
+    }
+}

@@ -1,0 +1,58 @@
+import Testing
+import GoodDiveDomain
+import GoodDiveStoreContract
+
+@Suite("GoodDiveStore contract (in-memory reference store)")
+struct InMemoryStoreContractTests {
+    private let contract = GoodDiveStoreContract { InMemoryGoodDiveStore() }
+
+    @Test("an empty store starts empty")
+    func emptyStoreStartsEmpty() async throws {
+        try await contract.emptyStoreStartsEmpty()
+    }
+
+    @Test("dive CRUD and ordering")
+    func diveCRUDAndOrdering() async throws {
+        try await contract.diveCRUDAndOrdering()
+    }
+
+    @Test("dive queries filter by metadata and dates")
+    func diveQueriesFilterByMetadataAndDates() async throws {
+        try await contract.diveQueriesFilterByMetadataAndDates()
+    }
+
+    @Test("source record bundle upsert is idempotent and preserves logbook")
+    func sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook() async throws {
+        try await contract.sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook()
+    }
+
+    @Test("source record bundle commits atomically and rejects invalid chunks")
+    func sourceRecordBundleCommitsAtomicallyAndRejectsInvalidChunks() async throws {
+        try await contract.sourceRecordBundleCommitsAtomicallyAndRejectsInvalidChunks()
+    }
+
+    @Test("alias resolution and tombstone visibility")
+    func aliasResolutionAndTombstoneVisibility() async throws {
+        try await contract.aliasResolutionAndTombstoneVisibility()
+    }
+
+    @Test("gas data CRUD and child queries")
+    func gasDataCRUDAndChildQueries() async throws {
+        try await contract.gasDataCRUDAndChildQueries()
+    }
+
+    @Test("equipment, weight checks and metadata CRUD")
+    func equipmentWeightChecksAndMetadataCRUD() async throws {
+        try await contract.equipmentWeightChecksAndMetadataCRUD()
+    }
+
+    @Test("overrides persist across reimport")
+    func overridesPersistAcrossReimport() async throws {
+        try await contract.overridesPersistAcrossReimport()
+    }
+
+    @Test("settings round-trip")
+    func settingsRoundTrip() async throws {
+        try await contract.settingsRoundTrip()
+    }
+}

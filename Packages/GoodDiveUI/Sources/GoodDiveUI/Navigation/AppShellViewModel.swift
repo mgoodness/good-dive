@@ -1,0 +1,311 @@
+import Foundation
+import GoodDiveDomain
+import Observation
+
+/// `@MainActor` view model for the Variant A app shell.
+///
+/// The shell owns:
+/// - section selection and the pushed route stack (`AppSection` / `AppRoute`),
+/// - the `GoodDiveStore` seam (never SwiftData model classes, ADR-0008),
+/// - persisted `AppSettings` edits,
+/// - the non-blocking sync-status chip state and the Settings export action.
+///
+/// Feature screens (#40–#43) read the store and this model from the SwiftUI
+/// environment and call `openDive(id:)` / `returnToDiveLog()` for navigation.
+@MainActor
+@Observable
+public final class AppShellViewModel {
+    @ObservationIgnored public let store: any GoodDiveStore
+    @ObservationIgnored public let exportService: any ExportArchiveService
+    @ObservationIgnored public let restoreService: any ArchiveRestoreService
+
+    /// Currently selected sidebar/tab section.
+    public var selectedSection: AppSection
+    /// Pushed routes inside the content navigation stack.
+    public var path: [AppRoute]
+    /// Persisted preferences, loaded on launch and saved on every edit.
+    public var settings: AppSettings
+    /// Informational sync state; never blocks local-first behaviour.
+    public var syncStatus: SyncStatus
+    /// True once the initial settings load has completed.
+    public var isLoaded: Bool = false
+    /// Last settings persistence/load error, if any.
+    public var errorMessage: String?
+    /// Result message from the last export attempt, if any.
+    public var exportMessage: String?
+    /// URL of the most recently exported archive.
+    public var lastExportedArchiveURL: URL?
+    /// True while an archive export is in progress.
+    public var isExporting: Bool = false
+    /// Result message from the last restore attempt, if any.
+    public var restoreMessage: String?
+    /// True while an archive restore is in progress.
+    public var isRestoring: Bool = false
+    /// Pending replace-mode deletion confirmation, if required.
+    public var pendingRestoreConfirmation: ArchiveRestoreConfirmation?
+    @ObservationIgnored private var pendingRestoreData: Data?
+    @ObservationIgnored private var pendingRestoreMode: ArchiveRestoreMode = .merge
+
+    public init(
+        store: any GoodDiveStore = InMemoryGoodDiveStore(),
+        initialSection: AppSection = .diveLog,
+        syncStatus: SyncStatus = .localOnly,
+        exportService: any ExportArchiveService = UnavailableExportArchiveService(),
+        restoreService: any ArchiveRestoreService = UnavailableArchiveRestoreService()
+    ) {
+        self.store = store
+        self.selectedSection = initialSection
+        self.path = []
+        self.settings = AppSettings()
+        self.syncStatus = syncStatus
+        self.exportService = exportService
+        self.restoreService = restoreService
+    }
+
+    /// The screen currently visible in the content column.
+    public var screen: AppScreen {
+        path.last?.screen ?? .section(selectedSection)
+    }
+
+    /// Section highlighted in the sidebar/tab bar (dive detail highlights Dive log).
+    public var highlightedSection: AppSection {
+        screen.highlightedSection
+    }
+
+    /// Reconciles duplicate same-identity rows on launch, then loads persisted
+    /// settings. Failures keep the defaults so the offline app stays usable.
+    public func load() async {
+        var reconcileError: String?
+        if let reconciler = store as? any ReconcileRunning {
+            do {
+                try await reconciler.runReconcile(now: Date())
+            } catch {
+                reconcileError = "Could not reconcile dives: \(error.localizedDescription)"
+            }
+        }
+        do {
+            if let stored = try await store.settings() {
+                settings = stored
+            }
+            errorMessage = reconcileError
+        } catch {
+            errorMessage = "Could not load settings: \(error.localizedDescription)"
+        }
+        isLoaded = true
+    }
+
+    // MARK: Navigation
+
+    /// Switches to a top-level section and clears any pushed route.
+    public func select(_ section: AppSection) {
+        selectedSection = section
+        path = []
+    }
+
+    /// Pushes dive detail from the dive log (SPEC §6.2).
+    public func openDive(id: UUID) {
+        if selectedSection != .diveLog {
+            selectedSection = .diveLog
+            path = []
+        }
+        let route = AppRoute.diveDetail(id: id)
+        if path.last != route {
+            path.append(route)
+        }
+    }
+
+    /// Pops the top route, if any.
+    public func navigateBack() {
+        if !path.isEmpty {
+            path.removeLast()
+        }
+    }
+
+    /// Returns to the Dive log root (the "‹ Dive log" back control).
+    public func returnToDiveLog() {
+        selectedSection = .diveLog
+        path = []
+    }
+
+    // MARK: Settings
+
+    public func setDisplayUnitSystem(_ unitSystem: UnitSystem) async {
+        await mutateSettings { current in
+            var updated = current
+            updated.displayUnitSystem = unitSystem
+            return updated
+        }
+    }
+
+    /// Saves an entered body mass exactly as entered; changing display units
+    /// never rewrites it (ADR-0009).
+    public func setBodyMass(_ mass: EnteredMass?) async {
+        await mutateSettings { current in
+            var updated = current
+            updated.bodyMass = mass
+            return updated
+        }
+    }
+
+    public func setPlanningSCR(_ scr: SCR?) async {
+        await mutateSettings { current in
+            var updated = current
+            updated.defaultPlanningSCR = scr
+            return updated
+        }
+    }
+
+    public func setTeamSize(_ teamSize: Int) async {
+        let clamped = max(1, teamSize)
+        await mutateSettings { current in
+            var updated = current
+            updated.teamSize = clamped
+            return updated
+        }
+    }
+
+    private func mutateSettings(_ transform: (AppSettings) -> AppSettings) async {
+        let updated = transform(settings)
+        do {
+            try await store.saveSettings(updated)
+            settings = updated
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not save settings: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Presentation helpers
+
+    /// Body mass formatted for the current display unit preference. Changing
+    /// units converts only this displayed copy; stored value/unit stay intact.
+    public var bodyMassDisplayText: String {
+        guard let mass = settings.bodyMass else { return "" }
+        let unit = settings.displayUnitSystem.massUnit
+        let displayed = UnitConversion.displayMass(
+            mass.canonical,
+            in: unit,
+            roundingIncrement: Decimal(sign: .plus, exponent: -1, significand: 1)
+        )
+        return Self.format(displayed)
+    }
+
+    /// Planning SCR formatted as stored (blank means the GUE default applies).
+    public var planningSCRDisplayText: String {
+        guard let scr = settings.defaultPlanningSCR else { return "" }
+        return Self.format(scr.value)
+    }
+
+    /// Unit system the Planning SCR field is currently expressed in.
+    public var planningSCRUnitSystem: UnitSystem {
+        settings.defaultPlanningSCR?.unitSystem ?? settings.displayUnitSystem
+    }
+
+    /// Unit symbol shown beside the Planning SCR field.
+    public var planningSCRUnitSymbol: String {
+        planningSCRUnitSystem.scrUnitSymbol
+    }
+
+    /// Unit symbol shown beside the body-mass field.
+    public var bodyMassUnitSymbol: String {
+        settings.displayUnitSystem.massUnit.symbol
+    }
+
+    private static func format(_ value: Decimal) -> String {
+        NSDecimalNumber(decimal: value).stringValue
+    }
+
+    // MARK: Sync and archive
+
+    public func updateSyncStatus(_ status: SyncStatus) {
+        syncStatus = status
+    }
+
+    /// Restores an archive file into the store; replace mode returns a
+    /// confirmation request without deleting anything until confirmed.
+    public func restoreArchive(from url: URL, mode: ArchiveRestoreMode = .merge) async {
+        do {
+            let data = try Data(contentsOf: url)
+            await restoreArchiveData(data, mode: mode)
+        } catch {
+            restoreMessage = "Restore failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Restores archive bytes; exposed for file-picker and tests.
+    public func restoreArchiveData(_ data: Data, mode: ArchiveRestoreMode = .merge) async {
+        guard !isRestoring else { return }
+        isRestoring = true
+        defer { isRestoring = false }
+        pendingRestoreData = data
+        pendingRestoreMode = mode
+        do {
+            let outcome = try await restoreService.restore(
+                archiveData: data,
+                mode: mode,
+                confirmDeletions: false
+            )
+            await handleRestoreOutcome(outcome)
+        } catch {
+            pendingRestoreConfirmation = nil
+            restoreMessage = "Restore failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Performs the pending replace-mode restore after explicit confirmation.
+    public func confirmPendingRestore() async {
+        guard let data = pendingRestoreData,
+              pendingRestoreConfirmation != nil,
+              !isRestoring
+        else { return }
+        isRestoring = true
+        defer { isRestoring = false }
+        do {
+            let outcome = try await restoreService.restore(
+                archiveData: data,
+                mode: pendingRestoreMode,
+                confirmDeletions: true
+            )
+            await handleRestoreOutcome(outcome)
+        } catch {
+            pendingRestoreConfirmation = nil
+            restoreMessage = "Restore failed: \(error.localizedDescription)"
+        }
+    }
+
+    public func cancelPendingRestore() {
+        pendingRestoreConfirmation = nil
+        restoreMessage = "Restore cancelled — no data was changed."
+    }
+
+    private func handleRestoreOutcome(_ outcome: ArchiveRestoreOutcome) async {
+        switch outcome {
+        case .restored(let report):
+            pendingRestoreConfirmation = nil
+            restoreMessage =
+                "Restored archive from \(report.appVersion) (schema \(report.schemaVersion))"
+            if let stored = try? await store.settings() {
+                settings = stored
+            }
+        case .requiresConfirmation(let confirmation):
+            pendingRestoreConfirmation = confirmation
+            restoreMessage =
+                "Restore needs confirmation to delete \(confirmation.deletionPlan.totalCount) existing records."
+        }
+    }
+
+    /// Runs the injected export archive action and records its outcome.
+    public func exportArchive() async {
+        guard !isExporting else { return }
+        isExporting = true
+        defer { isExporting = false }
+        do {
+            let url = try await exportService.exportArchive()
+            lastExportedArchiveURL = url
+            exportMessage = "Exported archive to \(url.lastPathComponent)"
+        } catch {
+            lastExportedArchiveURL = nil
+            exportMessage = "Export failed: \(error.localizedDescription)"
+        }
+    }
+}

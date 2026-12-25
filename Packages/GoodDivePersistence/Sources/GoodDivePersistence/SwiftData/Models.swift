@@ -1,0 +1,255 @@
+#if canImport(SwiftData)
+import Foundation
+import SwiftData
+import GoodDiveDomain
+
+// CloudKit-compatible SwiftData models (SPEC §3; ADR-0008).
+//
+// Rules enforced by `SchemaCompatibilityTests`:
+// - every stored attribute is optional or has a default value;
+// - every relationship is optional with an explicit inverse and no `.deny` rule;
+// - no unique constraints or `.unique` attributes;
+// - enums are stored as raw values (or small JSON blobs for associated values),
+//   never as Codable enum attributes;
+// - every root record carries `schemaVersion` for additive evolution.
+
+@Model
+final class DiveRecord {
+    var id: UUID = UUID()
+    var identityKindRaw: String = DiveIdentityKind.manual.rawValue
+    var sourceRecordIDsData: Data = Data()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var startTime: Date?
+    var unitSystemRaw: String = UnitSystem.metric.rawValue
+    var waterTypeRaw: String?
+    var name: String?
+    var diveNumber: Int?
+    var diveSiteID: UUID?
+    var teammateIDsData: Data = Data()
+    var labelIDsData: Data = Data()
+    var notes: String?
+    var conditionsWeather: String?
+    var conditionsVisibility: String?
+    var conditionsAirTemperatureData: Data?
+    var entryRaw: String?
+    var equipmentConfigurationID: UUID?
+    var weightCheckID: UUID?
+    var logbookRevision: Int = 0
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class SourceRecordEntity {
+    var id: UUID = UUID()
+    var computerSerialRaw: String = ""
+    var fingerprintRaw: Int64 = 0
+    var rawPNF: Data = Data()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var startTime: Date?
+    var modelCode: Int?
+    var firmwareVersion: String?
+    var firmwareNumber: Int?
+    var logversion: Int?
+    var sampleIntervalMilliseconds: Int?
+    var sourceUnitSystemRaw: String?
+    var densityKilogramsPerCubicMetre: Int?
+    var deviceDurationSeconds: Int?
+    var deviceMaxDepthMillimetres: Int64?
+    var deviceAverageDepthMillimetres: Int64?
+    var diveNumber: Int?
+    var sampleCount: Int = 0
+    var schemaVersion: Int = 1
+
+    @Relationship(deleteRule: .cascade, inverse: \SampleChunkEntity.sourceRecord)
+    var chunks: [SampleChunkEntity]? = []
+
+    init() {}
+}
+
+@Model
+final class SampleChunkEntity {
+    var id: UUID = UUID()
+    var sourceRecordID: UUID = UUID()
+    var chunkIndex: Int = 0
+    var payload: Data = Data()
+    var schemaVersion: Int = 1
+
+    var sourceRecord: SourceRecordEntity?
+
+    init() {}
+}
+
+@Model
+final class GasSupplyEntity {
+    var id: UUID = UUID()
+    var diveID: UUID?
+    var sourceRecordID: UUID?
+    var roleRaw: String = GasSupplyRole.primary.rawValue
+    var gasMixData: Data = Data()
+    var cylinderSetData: Data = Data()
+    var transmitterID: UUID?
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var schemaVersion: Int = 1
+
+    @Relationship(deleteRule: .cascade, inverse: \PressureGapEntity.gasSupply)
+    var pressureGaps: [PressureGapEntity]? = []
+
+    init() {}
+}
+
+@Model
+final class TransmitterEntity {
+    var id: UUID = UUID()
+    var serialNumber: String = ""
+    var tankSlotRaw: Int = TankSlot.t1.rawValue
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class PressureGapEntity {
+    var id: UUID = UUID()
+    var gasSupplyID: UUID = UUID()
+    var sourceRecordID: UUID?
+    var startSampleIndex: Int = 0
+    var endSampleIndex: Int = 0
+    var reasonRaw: String = PressureGapReason.aiOff.rawValue
+    var schemaVersion: Int = 1
+
+    var gasSupply: GasSupplyEntity?
+
+    init() {}
+}
+
+@Model
+final class DiveDerivationEntity {
+    var id: UUID = UUID()
+    var kindRaw: String = DiveUndoKind.merge.rawValue
+    var payload: Data = Data()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class EquipmentConfigurationEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    var cylinderSetData: Data?
+    var exposureSuitData: Data?
+    var rigData: Data?
+    var accessoriesData: Data = Data()
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class WeightCheckEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var dateTime: Date = Date(timeIntervalSince1970: 0)
+    var linkedDiveID: UUID?
+    var notes: String?
+    var equipmentConfigurationID: UUID = UUID()
+    var waterTypeRaw: String = WaterType.fresh.rawValue
+    var totalWeightGrams: Int64 = 0
+    var distributionData: Data = Data()
+    var tankGasStateData: Data = Data()
+    var outcomeData: Data = Data()
+    var provenanceRaw: String = WeightCheckProvenance.userEntered.rawValue
+    var isConfirmed: Bool = false
+    var isPinned: Bool = false
+    var isExcluded: Bool = false
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class DiveSiteEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    var location: String?
+    var coordinatesData: Data?
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class TeammateEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    var notes: String?
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class LabelEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class OverrideEntity {
+    var id: UUID = UUID()
+    var targetID: UUID = UUID()
+    var fieldKey: String = ""
+    var valueData: Data = Data()
+    var sourceRaw: String = OverrideSource.userEntered.rawValue
+    var recordedAt: Date = Date(timeIntervalSince1970: 0)
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class IdentityAliasEntity {
+    var id: UUID = UUID()
+    var sourceIdentity: UUID = UUID()
+    var resolvedDiveIDsData: Data = Data()
+    var kindRaw: String = AliasKind.mergedIntoPrimary.rawValue
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class DiveTombstoneEntity {
+    var id: UUID = UUID()
+    var absorbedDiveID: UUID = UUID()
+    var mergedIntoDiveID: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class AppSettingsEntity {
+    var id: UUID = UUID()
+    var displayUnitSystemRaw: String = UnitSystem.metric.rawValue
+    var bodyMassData: Data?
+    var defaultPlanningSCRData: Data?
+    var teamSize: Int = 2
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+#endif

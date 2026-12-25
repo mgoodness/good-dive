@@ -1,0 +1,227 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+@testable import GoodDiveUI
+
+@Suite("Dive detail view model")
+@MainActor
+struct DiveDetailViewModelTests {
+    @Test("Detail presents logbook, linked weight check, derived values with overrides, imported data and profile")
+    func detailPresentation() async throws {
+        let store = InMemoryGoodDiveStore()
+        let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
+        let teammate = Teammate(createdAt: diveUITestReference, name: "Alex")
+        let label = Label(createdAt: diveUITestReference, name: "Training")
+        let config = EquipmentConfiguration(
+            id: UUID(),
+            createdAt: diveUITestReference,
+            name: "D12 drysuit",
+            cylinderSet: CylinderSet(
+                cylinder: CylinderPresetCatalog.cylinder(for: .twelveLitre),
+                count: .single,
+                valveConfiguration: ValveConfiguration(connection: .din)
+            ),
+            exposureSuit: ExposureSuit(kind: .drysuit, undergarment: Undergarment(name: "Warm"))
+        )
+        try await store.saveDiveSite(site)
+        try await store.saveTeammate(teammate)
+        try await store.saveLabel(label)
+        try await store.saveEquipmentConfiguration(config)
+
+        // A preceding same-day dive ending at 09:10 gives the current dive a 50 min surface interval.
+        let previousStart = diveUITestDate(2026, 1, 15, 9, 0)
+        let previous = try diveUITestBundle(
+            fingerprint: 0x2000,
+            start: previousStart,
+            samples: [
+                diveUITestSample(0, depthMetres: 10, pressure: 200),
+                diveUITestSample(600, depthMetres: 10, pressure: 150),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(previous.bundle)
+
+        let start = diveUITestDate(2026, 1, 15, 10, 0)
+        let current = try diveUITestBundle(
+            fingerprint: 0x2001,
+            start: start,
+            samples: [
+                diveUITestSample(0, depthMetres: 10, pressure: 200, temperatureCelsius: 17),
+                diveUITestSample(600, depthMetres: 10, pressure: 150, temperatureCelsius: 19),
+            ],
+            deviceDuration: 700,
+            deviceMaxDepthMetres: 20,
+            sourceDiveNumber: 42
+        )
+        var dive = current.dive
+        dive.name = "Deep wall"
+        dive.diveNumber = 99
+        dive.diveSiteID = site.id
+        dive.teammateIDs = [teammate.id]
+        dive.labelIDs = [label.id]
+        dive.notes = "Great dive"
+        dive.conditions = DiveConditions(
+            weather: "Sunny",
+            visibility: "20 m",
+            airTemperature: EnteredTemperature(value: 24, unit: .celsius)
+        )
+        dive.entry = .boat
+        dive.equipmentConfigurationID = config.id
+        let check = WeightCheck(
+            id: UUID(),
+            createdAt: diveUITestReference,
+            dateTime: start,
+            linkedDiveID: dive.id,
+            notes: "Felt neutral",
+            equipmentConfigurationID: config.id,
+            waterType: .salt,
+            totalWeight: Mass(grams: 14_000),
+            distribution: WeightDistribution(
+                ditchable: Mass(grams: 4_000),
+                backplate: Mass(grams: 4_000),
+                trimPockets: Mass(grams: 2_000),
+                ankleOther: Mass(grams: 4_000)
+            ),
+            tankGasState: .full,
+            outcome: .neutral(
+                stopDepth: UnitConversion.depth(3, in: .metres),
+                reserveGas: UnitConversion.pressure(50, in: .bar)
+            )
+        )
+        try await store.saveWeightCheck(check)
+        dive.weightCheckID = check.id
+        var bundle = current.bundle
+        bundle.dive = dive
+        _ = try await store.upsertImportedBundle(bundle)
+
+        let recordedAt = diveUITestDate(2026, 1, 15, 12, 0)
+        let override = Override(
+            targetID: dive.id,
+            fieldKey: SCRFieldKey.endPressure,
+            value: .pressure(UnitConversion.pressure(160, in: .bar)),
+            source: .userEntered,
+            recordedAt: recordedAt
+        )
+        try await store.saveOverride(override)
+
+        let service = DiveEditingService(store: store)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: service,
+            diveID: dive.id,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        #expect(model.displayName == "Deep wall")
+        #expect(model.siteSubtitle == "Blue Hole")
+        #expect(model.dateTimeText == "2026-01-15 10:00")
+        #expect(model.durationText == "10:00")
+        #expect(model.maxDepthText == "10 m")
+
+        let logbook = model.logbook
+        #expect(logbook.name == "Deep wall")
+        #expect(logbook.diveNumberText == "99")
+        #expect(logbook.diveNumberIsOverridden == true)
+        #expect(logbook.siteName == "Blue Hole")
+        #expect(logbook.teammates == ["Alex"])
+        #expect(logbook.labels == ["Training"])
+        #expect(logbook.notes == "Great dive")
+        #expect(logbook.weather == "Sunny")
+        #expect(logbook.visibility == "20 m")
+        #expect(logbook.airTemperatureText == "24 °C")
+        #expect(logbook.entryText == "Boat")
+
+        #expect(model.equipment?.name == "D12 drysuit")
+        #expect(model.equipment?.components.contains { $0.contains("12 L") } == true)
+
+        let weight = try #require(model.weightCheckSummary)
+        #expect(weight.configurationName == "D12 drysuit")
+        #expect(weight.waterTypeText == "Salt")
+        #expect(weight.totalWeightText == "14 kg")
+        #expect(
+            weight.distributionText
+                == "Ditchable 4 kg · Backplate 4 kg · Trim 2 kg · Ankle/other 4 kg"
+        )
+        #expect(weight.tankGasStateText == "Full")
+        #expect(weight.outcomeText == "Neutral at 3 m with 50 bar reserve")
+        #expect(weight.notes == "Felt neutral")
+
+        let derived = model.derived
+        #expect(derived.inWaterDurationText == "10:00")
+        #expect(derived.deviceDurationText == "11:40")
+        #expect(derived.deviceDurationDiffers == true)
+        #expect(derived.averageDepthText == "10 m")
+        #expect(derived.meanTemperatureText == "18 °C")
+        #expect(derived.temperatureRangeText == "17 °C – 19 °C")
+        #expect(derived.surfaceIntervalText == "50:00")
+        #expect(derived.gasSupplyStartPressureText == "200 bar")
+        #expect(derived.gasSupplyEndPressureText == "150 bar")
+        #expect(derived.scr.isAvailable == true)
+        #expect(derived.scr.valueText == "24.0 L/min")
+        #expect(derived.scr.isOverridden == true)
+        #expect(derived.scr.unavailableReasons.isEmpty)
+        let overridePresentation = try #require(derived.overrideProvenance.first)
+        #expect(overridePresentation.fieldLabel == "End pressure")
+        #expect(overridePresentation.valueText == "160 bar")
+        #expect(overridePresentation.sourceText == "User entered")
+        #expect(overridePresentation.recordedAtText == "2026-01-15 12:00")
+
+        let imported = try #require(model.importedData)
+        #expect(imported.isReadOnly == true)
+        #expect(imported.records.count == 1)
+        let record = imported.records[0]
+        #expect(record.modelText == "Peregrine TX")
+        #expect(record.firmwareText == "V105")
+        #expect(record.logversionText == "17")
+        #expect(record.serialText == "00000000")
+        #expect(record.deviceDurationText == "11:40")
+        #expect(record.deviceMaxDepthText == "20 m")
+        #expect(record.readOnlyNote == "Imported data is read-only")
+        #expect(imported.overrides.contains { $0.fieldLabel == "End pressure" })
+
+        #expect(model.profile.depthPoints.count == 2)
+        #expect(model.profile.pressure.segments.count == 1)
+        #expect(model.profile.pressure.segments[0].count == 2)
+    }
+    @Test("Manual dive without gas supply reports SCR unavailable reasons and no imported data")
+    func unavailableSCRAndManualDive() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(
+            name: "Manual dive",
+            startTime: diveUITestDate(2026, 1, 15, 9, 0)
+        )
+        try await store.saveDive(dive)
+        let service = DiveEditingService(store: store)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: service,
+            diveID: dive.id,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        #expect(model.importedData == nil)
+        #expect(model.derived.deviceDurationText == nil)
+        #expect(model.derived.deviceDurationDiffers == false)
+        #expect(model.derived.scr.isAvailable == false)
+        #expect(model.derived.scr.valueText == nil)
+        #expect(
+            model.derived.scr.unavailableReasons == [
+                "No primary gas supply",
+                "Missing pressure readings",
+                "Missing in-water duration",
+                "Missing depth data",
+            ]
+        )
+        #expect(model.profile.depthPoints.isEmpty)
+        #expect(model.splitCandidates.isEmpty)
+        #expect(model.canSplit == false)
+        #expect(model.canUndo == false)
+    }
+}

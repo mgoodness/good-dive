@@ -1,0 +1,173 @@
+import Foundation
+import Observation
+import GoodDiveDomain
+import GoodDiveImport
+
+/// `@MainActor` state machine and presentation model for the BLE-only Import
+/// screen (SPEC §4.3, §6.2; ADR-0012).
+@MainActor
+@Observable
+public final class ImportViewModel {
+    public enum Phase: Equatable, Sendable {
+        case idle
+        case connecting
+        case readingManifest
+        case importingDive(index: Int, total: Int, identity: SourceRecordIdentity)
+        case completed(summary: ImportSummary, wasCancelled: Bool)
+        case failed(ImportFailure)
+    }
+
+    public private(set) var phase: Phase = .idle
+    public private(set) var environmentState: ImportEnvironmentState = .ready
+    public private(set) var lastSummary: ImportSummary?
+    public private(set) var lastWarnings: [ImportWarning] = []
+    public private(set) var liveSkipped: [ImportSkippedDive] = []
+    public private(set) var manifestDiveCount: Int = 0
+    public private(set) var diagnosticsSessions: [ImportDiagnosticsSession] = []
+    public private(set) var diagnosticsText: String = ""
+    @ObservationIgnored public let session: any ImportSessionDriver
+    @ObservationIgnored public let diagnosticsLog: ImportDiagnosticsLog
+    @ObservationIgnored private var importTask: Task<Void, Never>?
+    @ObservationIgnored private var liveSummary = ImportSummary()
+
+    public init(
+        session: any ImportSessionDriver,
+        diagnosticsLog: ImportDiagnosticsLog = ImportDiagnosticsLog()
+    ) {
+        self.session = session
+        self.diagnosticsLog = diagnosticsLog
+    }
+
+    public var canStartImport: Bool {
+        environmentState == .ready && !isRunning
+    }
+
+    public var isRunning: Bool {
+        switch phase {
+        case .connecting, .readingManifest, .importingDive:
+            true
+        case .idle, .completed, .failed:
+            false
+        }
+    }
+
+    /// Plain failure message for alert-free inline failure reporting.
+    public var failureMessage: String? {
+        guard case .failed(let failure) = phase else { return nil }
+        return failure.message
+    }
+
+    /// Bounded connect-attempt guidance shown beside the scan action.
+    public var timeoutGuidance: String {
+        "\(ImportFailure.connectTimeoutGuidance) (attempt times out ~\(ImportFailure.connectTimeoutSeconds) s)"
+    }
+
+    /// Recovery action label for the current precondition state.
+    public var recoveryActionTitle: String? {
+        switch environmentState.recoveryAction {
+        case .none: nil
+        case .turnOnBluetooth: "Open Bluetooth Settings"
+        case .openSettings: "Open Settings"
+        }
+    }
+
+    public func load() async {
+        await refreshEnvironment()
+        await refreshDiagnostics()
+    }
+
+    /// Refreshes the local diagnostics view and share-sheet export text.
+    public func refreshDiagnostics() async {
+        diagnosticsSessions = await diagnosticsLog.sessions()
+        diagnosticsText = await diagnosticsLog.exportText()
+    }
+
+    public func refreshEnvironment() async {
+        environmentState = await session.environmentState()
+    }
+
+    public func performRecovery() async {
+        guard environmentState != .ready else { return }
+        await session.openBluetoothSettings()
+    }
+
+    public func startImport() {
+        guard canStartImport else { return }
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.performImport()
+        }
+        importTask = task
+    }
+
+    /// Retry runs a fresh manifest-driven pass (ADR-0012).
+    public func retry() {
+        startImport()
+    }
+
+    /// Requests a clean stop: completed dives stay saved, any partial dive is
+    /// discarded by the pipeline and no error is shown (ADR-0012).
+    public func cancelImport() {
+        importTask?.cancel()
+    }
+
+    public func waitForImportCompletion() async {
+        let task = importTask
+        await task?.value
+    }
+
+    private func performImport() async {
+        liveSummary = ImportSummary()
+        liveSkipped = []
+        lastWarnings = []
+        manifestDiveCount = 0
+        phase = .connecting
+        do {
+            let result = try await session.runImport { [weak self] event in
+                await self?.handleProgress(event)
+            }
+            lastSummary = result.summary
+            lastWarnings = result.warnings
+            liveSkipped = result.summary.skipped
+            phase = .completed(summary: result.summary, wasCancelled: result.wasCancelled)
+        } catch let failure as ImportFailure {
+            phase = .failed(failure)
+        } catch is CancellationError {
+            let summary = liveSummary
+            lastSummary = summary
+            phase = .completed(summary: summary, wasCancelled: true)
+        } catch {
+            phase = .failed(.refused(.protocolViolation("Unexpected import error")))
+        }
+        await refreshDiagnostics()
+    }
+
+    private func handleProgress(_ event: ImportProgressEvent) {
+        switch event {
+        case .connecting:
+            phase = .connecting
+        case .readingManifest:
+            phase = .readingManifest
+        case .manifestLoaded(let diveCount):
+            manifestDiveCount = diveCount
+        case .diveStarted(let index, let total, let identity):
+            manifestDiveCount = total
+            phase = .importingDive(index: index, total: total, identity: identity)
+        case .diveFinished(_, _, let identity, let outcome):
+            switch outcome {
+            case .imported:
+                liveSummary.imported += 1
+            case .refreshed:
+                liveSummary.refreshed += 1
+            case .skipped(let reason):
+                let skipped = ImportSkippedDive(
+                    identity: identity,
+                    fingerprint: identity.fingerprint.rawValue,
+                    reason: reason
+                )
+                liveSummary.skipped.append(skipped)
+                liveSkipped = liveSummary.skipped
+            }
+        }
+    }
+}

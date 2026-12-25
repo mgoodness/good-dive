@@ -1,0 +1,74 @@
+import SwiftUI
+import GoodDiveDomain
+import GoodDiveImport
+
+/// Root view for the macOS, iOS and iPadOS app targets: the Variant A app
+/// shell (SPEC §6.1–6.4; ADR-0010).
+///
+/// Owns the `@MainActor` `AppShellViewModel`, injects the `GoodDiveStore` and
+/// export seams into the SwiftUI environment, and selects the platform chrome:
+/// - macOS: full sidebar + window toolbar.
+/// - iPad: full sidebar at wide widths, 72 pt icon rail below 800 pt
+///   (iPad mini 744 pt portrait) with both orientations supported.
+/// - iPhone: bottom tab bar for the four primary sections + Settings, with
+///   pushed dive detail.
+public struct GoodDiveRootView: View {
+    @State private var model: AppShellViewModel
+    @State private var editingService: DiveEditingService
+    private let platform: AppPlatform
+    private let importSession: any ImportSessionDriver
+    private let importDiagnosticsLog: ImportDiagnosticsLog
+    private let syncStatusUpdates: AsyncStream<SyncStatus>?
+
+    @MainActor
+    public init(
+        store: any GoodDiveStore = InMemoryGoodDiveStore(),
+        platform: AppPlatform? = nil,
+        syncStatus: SyncStatus = .localOnly,
+        exportService: (any ExportArchiveService)? = nil,
+        restoreService: (any ArchiveRestoreService)? = nil,
+        initialSection: AppSection = .diveLog,
+        syncStatusUpdates: AsyncStream<SyncStatus>? = nil,
+        importTransportProvider: any BleTransportProvider = UnavailableBleTransportProvider()
+    ) {
+        self.platform = platform ?? AppPlatform.current
+        let diagnosticsLog = ImportDiagnosticsLog()
+        self.importDiagnosticsLog = diagnosticsLog
+        self.syncStatusUpdates = syncStatusUpdates
+        self.importSession = ImportSessionDefaults.makeSessionDriver(
+            store: store,
+            transportProvider: importTransportProvider,
+            diagnosticsLog: diagnosticsLog
+        )
+        let resolvedExportService = exportService ?? StoreExportArchiveService(store: store)
+        let resolvedRestoreService = restoreService ?? StoreArchiveRestoreService(store: store)
+        _model = State(
+            initialValue: AppShellViewModel(
+                store: store,
+                initialSection: initialSection,
+                syncStatus: syncStatus,
+                exportService: resolvedExportService,
+                restoreService: resolvedRestoreService
+            )
+        )
+        _editingService = State(initialValue: DiveEditingService(store: store))
+    }
+
+    public var body: some View {
+        AppShellView(model: model, platform: platform)
+            .environment(model)
+            .environment(\.goodDiveStore, model.store)
+            .environment(\.exportArchiveService, model.exportService)
+            .environment(\.diveEditingService, editingService)
+            .environment(\.importSessionDriver, importSession)
+            .environment(\.importDiagnosticsLog, importDiagnosticsLog)
+            .task {
+                await model.load()
+                if let syncStatusUpdates {
+                    for await status in syncStatusUpdates {
+                        model.updateSyncStatus(status)
+                    }
+                }
+            }
+    }
+}

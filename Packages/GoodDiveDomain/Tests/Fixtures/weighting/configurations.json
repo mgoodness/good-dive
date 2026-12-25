@@ -1,0 +1,165 @@
+{
+  "set": "configurations",
+  "description": "Representative Equipment configurations for the weighting model.",
+  "entries": [
+    {
+      "id": "single-al80-wetsuit",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a71 anatomy; cylinder/backplate/light values from cited manufacturer fixtures.",
+      "basis": "manufacturer",
+      "inputs": {
+        "uuid": "10000000-0000-0000-0000-000000000001",
+        "name": "Single Catalina S80 + 5 mm wetsuit",
+        "cylinder": {
+          "name": "Catalina S80",
+          "waterCapacityMillilitres": 11100,
+          "ratedPressureMillibars": 207000,
+          "preset": "al80",
+          "count": 1,
+          "valveConnection": "din",
+          "hasIsolationManifold": false
+        },
+        "exposureSuit": {
+          "kind": "wetsuit",
+          "thicknessMillimetres": 5
+        },
+        "rig": {
+          "name": "Backplate and wing",
+          "backplateMaterial": "stainlessSteel",
+          "wing": "Eclipse 30",
+          "harness": "DIR"
+        },
+        "accessories": []
+      },
+      "expected": {
+        "resolvedCylinderSpecID": "catalina-s80",
+        "backplateBuoyancyGrams": -2220,
+        "accessoryCount": 0,
+        "transmitterCount": 0
+      }
+    },
+    {
+      "id": "doubles-hp100-drysuit",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a71 anatomy; cylinder/backplate/light values from cited manufacturer fixtures.",
+      "basis": "manufacturer",
+      "inputs": {
+        "uuid": "10000000-0000-0000-0000-000000000002",
+        "name": "Doubles PST HP100 + drysuit and undergarment",
+        "cylinder": {
+          "name": "PST E7-100",
+          "waterCapacityMillilitres": 12730,
+          "ratedPressureMillibars": 237000,
+          "preset": "hp100",
+          "count": 2,
+          "valveConnection": "din",
+          "hasIsolationManifold": true
+        },
+        "exposureSuit": {
+          "kind": "drysuit",
+          "thicknessMillimetres": null,
+          "undergarment": {
+            "name": "Heavyweight",
+            "thicknessMillimetres": 250
+          }
+        },
+        "rig": {
+          "name": "Backplate and wing",
+          "backplateMaterial": "stainlessSteel",
+          "wing": "Eclipse 40",
+          "harness": "DIR"
+        },
+        "accessories": []
+      },
+      "expected": {
+        "resolvedCylinderSpecID": "pst-e7-100",
+        "backplateBuoyancyGrams": -2220,
+        "accessoryCount": 0,
+        "transmitterCount": 0
+      }
+    },
+    {
+      "id": "sidemount-two-transmitters",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a71 anatomy; cylinder/backplate/light values from cited manufacturer fixtures.",
+      "basis": "manufacturer",
+      "inputs": {
+        "uuid": "10000000-0000-0000-0000-000000000003",
+        "name": "Sidemount PST HP100 \u00d72 with two Swift transmitters",
+        "cylinder": {
+          "name": "PST E7-100",
+          "waterCapacityMillilitres": 12730,
+          "ratedPressureMillibars": 237000,
+          "preset": "hp100",
+          "count": 2,
+          "valveConnection": "din",
+          "hasIsolationManifold": false
+        },
+        "exposureSuit": {
+          "kind": "wetsuit",
+          "thicknessMillimetres": 5
+        },
+        "rig": {
+          "name": "Sidemount rig",
+          "backplateMaterial": "aluminium",
+          "wing": "Sidemount wing",
+          "harness": "DIR"
+        },
+        "accessories": [],
+        "transmitters": [
+          {
+            "serialNumber": "123456",
+            "tankSlot": 1
+          },
+          {
+            "serialNumber": "654321",
+            "tankSlot": 2
+          }
+        ]
+      },
+      "expected": {
+        "resolvedCylinderSpecID": "pst-e7-100",
+        "backplateBuoyancyGrams": -770,
+        "accessoryCount": 0,
+        "transmitterCount": 2
+      }
+    },
+    {
+      "id": "al80-wetsuit-canister-light",
+      "source": "SPEC \u00a72.3 and issue #8 \u00a71 anatomy; cylinder/backplate/light values from cited manufacturer fixtures.",
+      "basis": "manufacturer",
+      "inputs": {
+        "uuid": "10000000-0000-0000-0000-000000000004",
+        "name": "Single Catalina S80 + wetsuit + canister light",
+        "cylinder": {
+          "name": "Catalina S80",
+          "waterCapacityMillilitres": 11100,
+          "ratedPressureMillibars": 207000,
+          "preset": "al80",
+          "count": 1,
+          "valveConnection": "din",
+          "hasIsolationManifold": false
+        },
+        "exposureSuit": {
+          "kind": "wetsuit",
+          "thicknessMillimetres": 5
+        },
+        "rig": {
+          "name": "Backplate and wing",
+          "backplateMaterial": "stainlessSteel",
+          "wing": "Eclipse 30",
+          "harness": "DIR"
+        },
+        "accessories": [
+          {
+            "name": "Halcyon Explorer 9",
+            "category": "canisterLight"
+          }
+        ]
+      },
+      "expected": {
+        "resolvedCylinderSpecID": "catalina-s80",
+        "backplateBuoyancyGrams": -2220,
+        "accessoryCount": 1,
+        "transmitterCount": 0
+      }
+    }
+  ]
+}

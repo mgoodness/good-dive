@@ -1,0 +1,362 @@
+import SwiftUI
+import GoodDiveDomain
+
+/// Content for the dive log screen: filters, display-name fallback rows and
+/// multi-select merge (SPEC §2.4, §6.2).
+struct DiveLogContentView: View {
+    @State private var model: DiveLogViewModel
+    @State private var dateFilterEnabled = false
+    @State private var dateFrom = Date()
+    @State private var dateTo = Date()
+
+    private let displayUnitSystem: UnitSystem
+    private let refreshToken: Int
+    private let onOpenDive: (UUID) -> Void
+
+    init(
+        store: any GoodDiveStore,
+        editingService: DiveEditingService?,
+        displayUnitSystem: UnitSystem,
+        refreshToken: Int = 0,
+        onOpenDive: @escaping (UUID) -> Void
+    ) {
+        _model = State(
+            initialValue: DiveLogViewModel(
+                store: store,
+                editingService: editingService ?? DiveEditingService(store: store),
+                displayUnitSystem: displayUnitSystem
+            )
+        )
+        self.displayUnitSystem = displayUnitSystem
+        self.refreshToken = refreshToken
+        self.onOpenDive = onOpenDive
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                filterBar
+
+                if let errorMessage = model.errorMessage {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                if let statusMessage = model.statusMessage {
+                    Text(statusMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if model.isSelectingForMerge {
+                    mergeBar
+                }
+
+                if model.rows.isEmpty {
+                    emptyState
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(model.rows) { row in
+                            Button {
+                                if model.isSelectingForMerge {
+                                    model.toggleMergeSelection(row.diveID)
+                                } else {
+                                    onOpenDive(row.diveID)
+                                }
+                            } label: {
+                                DiveLogRowView(
+                                    row: row,
+                                    isSelecting: model.isSelectingForMerge,
+                                    isSelected: model.selectedDiveIDs.contains(row.diveID)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("dive-log-row-\(row.diveID.uuidString)")
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+        .task {
+            await model.reload()
+        }
+        .onChange(of: displayUnitSystem) { _, newValue in
+            model.displayUnitSystem = newValue
+            Task { await model.reload() }
+        }
+        .onChange(of: refreshToken) { _, _ in
+            Task { await model.reload() }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Dive log")
+                    .font(.title2.bold())
+                Text(model.rows.count == 1 ? "1 dive" : "\(model.rows.count) dives")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("New dive") {
+                Task {
+                    if let id = await model.createManualDive() {
+                        onOpenDive(id)
+                    }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("dive-log-new-dive")
+            if !model.rows.isEmpty || model.isSelectingForMerge {
+                Button(model.isSelectingForMerge ? "Cancel" : "Select") {
+                    model.setMergeSelectionMode(!model.isSelectingForMerge)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel(model.isSelectingForMerge ? "Cancel merge selection" : "Select dives to merge")
+            }
+        }
+    }
+
+    private var filterBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !model.labels.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(model.labels) { label in
+                            let selected = model.filter.labelIDs.contains(label.id)
+                            Button {
+                                Task { await model.toggleLabel(label.id) }
+                            } label: {
+                                Text(label.name)
+                                    .font(.caption)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                                    .background(
+                                        Capsule().fill(
+                                            selected
+                                                ? Color.accentColor.opacity(0.18)
+                                                : Color.secondary.opacity(0.12)
+                                        )
+                                    )
+                                    .overlay(
+                                        Capsule().stroke(
+                                            selected ? Color.accentColor : Color.clear,
+                                            lineWidth: 1
+                                        )
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Filter label \(label.name)")
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 12) {
+                Picker(
+                    "Site",
+                    selection: Binding(
+                        get: { model.filter.diveSiteID },
+                        set: { newValue in
+                            Task { await model.setSite(newValue) }
+                        }
+                    )
+                ) {
+                    Text("All sites").tag(Optional<UUID>.none)
+                    ForEach(model.sites) { site in
+                        Text(site.name).tag(Optional(site.id))
+                    }
+                }
+                .pickerStyle(.menu)
+
+                Picker(
+                    "Teammate",
+                    selection: Binding(
+                        get: { model.filter.teammateID },
+                        set: { newValue in
+                            Task { await model.setTeammate(newValue) }
+                        }
+                    )
+                ) {
+                    Text("All teammates").tag(Optional<UUID>.none)
+                    ForEach(model.teammates) { teammate in
+                        Text(teammate.name).tag(Optional(teammate.id))
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+
+            HStack(spacing: 10) {
+                Toggle(
+                    "Date",
+                    isOn: Binding(
+                        get: { dateFilterEnabled },
+                        set: { enabled in
+                            dateFilterEnabled = enabled
+                            Task {
+                                await model.setDateRange(
+                                    from: enabled ? dateFrom : nil,
+                                    to: enabled ? dateTo : nil
+                                )
+                            }
+                        }
+                    )
+                )
+                .toggleStyle(.switch)
+                .labelsHidden()
+                Text("Date filter")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if model.filter.isActive {
+                    Button("Clear filters") {
+                        dateFilterEnabled = false
+                        Task { await model.clearFilters() }
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                }
+            }
+
+            if dateFilterEnabled {
+                HStack(spacing: 12) {
+                    DatePicker(
+                        "From",
+                        selection: Binding(
+                            get: { dateFrom },
+                            set: { newValue in
+                                dateFrom = newValue
+                                if dateFilterEnabled {
+                                    Task { await model.setDateRange(from: dateFrom, to: dateTo) }
+                                }
+                            }
+                        ),
+                        displayedComponents: .date
+                    )
+                    DatePicker(
+                        "To",
+                        selection: Binding(
+                            get: { dateTo },
+                            set: { newValue in
+                                dateTo = newValue
+                                if dateFilterEnabled {
+                                    Task { await model.setDateRange(from: dateFrom, to: dateTo) }
+                                }
+                            }
+                        ),
+                        displayedComponents: .date
+                    )
+                }
+                .font(.caption)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.secondary.opacity(0.08))
+        )
+    }
+
+    private var mergeBar: some View {
+        HStack {
+            Text("\(model.selectedDiveIDs.count) selected")
+                .font(.callout)
+            Spacer()
+            Button("Merge \(model.selectedDiveIDs.count) dives") {
+                Task {
+                    if let mergedID = await model.mergeSelected() {
+                        onOpenDive(mergedID)
+                    }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.canMergeSelection)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.accentColor.opacity(0.10))
+        )
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.filter.isActive ? "No dives match these filters" : "No dives yet")
+                .font(.headline)
+            Text(
+                model.filter.isActive
+                    ? "Adjust or clear the label, site, teammate and date filters."
+                    : "Import dives from your dive computer to fill the log."
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 24)
+    }
+}
+
+private struct DiveLogRowView: View {
+    let row: DiveLogRowPresentation
+    let isSelecting: Bool
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            if isSelecting {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .font(.title3)
+                    .padding(.top, 2)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(row.displayName)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(1)
+                    if let siteName = row.siteName {
+                        Text(siteName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Text(row.dateTimeText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 14) {
+                    Label(row.durationText, systemImage: "clock")
+                    Label(row.maxDepthText, systemImage: "arrow.down.to.line")
+                    if let surfaceIntervalText = row.surfaceIntervalText {
+                        Label("Surface \(surfaceIntervalText)", systemImage: "hourglass")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 0)
+
+            if !isSelecting {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.secondary.opacity(0.07))
+        )
+        .contentShape(Rectangle())
+    }
+}

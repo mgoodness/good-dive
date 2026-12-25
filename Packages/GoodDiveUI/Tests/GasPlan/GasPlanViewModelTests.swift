@@ -1,0 +1,268 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+@testable import GoodDiveUI
+
+@Suite("Gas plan view model")
+@MainActor
+struct GasPlanViewModelTests {
+    @Test("starts on the unit system's default cylinder set and exposes the notecard table")
+    func defaults() {
+        let model = GasPlanViewModel(unitSystem: .metric)
+
+        #expect(model.unitSystem == .metric)
+        #expect(model.selectedOption.preset == .twelveLitre)
+        #expect(model.selectedOption.count == .doubles)
+        #expect(model.selectedPickerLabel == "D12 (24 L) · 200 bar")
+        #expect(model.presentation.title == "D12 (24 L) · rated fill 200 bar")
+        #expect(model.presentation.rows.count == 13)
+        #expect(model.presentation.rows[9].minimumGas == "50")
+        #expect(model.presentation.rows[9].maxGasTimeMinutes == "45")
+    }
+
+    @Test("imperial view model pins psi and the AL80 planning table")
+    func imperialDefaults() {
+        let model = GasPlanViewModel(unitSystem: .imperial)
+
+        #expect(model.unitSystem == .imperial)
+        #expect(model.selectedPickerLabel == "AL80 · 3000 psi")
+        #expect(model.presentation.meta.contains("SCR 0.75 ft³/min"))
+        #expect(model.presentation.rows[9].turnPressureThirds == "2600")
+    }
+
+    @Test("selecting a different cylinder set swaps the displayed table")
+    func singleSelectPickerSwapsTable() throws {
+        let model = GasPlanViewModel(unitSystem: .metric)
+        let hp100 = try #require(
+            model.options.first { $0.preset == .hp100 && $0.count == .single }
+        )
+
+        model.selectCylinder(id: hp100.id)
+
+        #expect(model.selectedOptionID == hp100.id)
+        #expect(model.selectedPickerLabel == hp100.pickerLabel)
+        #expect(model.presentation.title == "HP100 (12.9 L) · rated fill 237 bar")
+        #expect(model.presentation.rows.count == 13)
+
+        // Unknown ids are ignored rather than blanking the screen.
+        model.selectCylinder(id: "not-a-cylinder-set")
+        #expect(model.selectedOptionID == hp100.id)
+    }
+
+    @Test("pinning is one-shot so a display preference change never recomputes the plan")
+    func pinnedUnitSystemDoesNotChange() {
+        let model = GasPlanViewModel()
+        model.pin(unitSystem: .metric, planningSCR: nil)
+        let original = model.presentation
+
+        model.pin(unitSystem: .imperial, planningSCR: 18)
+
+        #expect(model.unitSystem == .metric)
+        #expect(model.selectedOptionID == GasPlanCylinderCatalog.defaultOptionID(for: .metric))
+        #expect(model.presentation == original)
+    }
+
+    @Test("pinned planning SCR override flows into the table and meta line")
+    func planningSCROverride() {
+        let model = GasPlanViewModel(unitSystem: .metric, planningSCR: 25)
+        #expect(model.presentation.meta.contains("SCR 25 L/min"))
+        #expect(model.presentation.rows[9].consumptionPer5Minutes == "21")
+    }
+
+    @Test("print dialog opens with the viewed set preselected and tracks counts separately from the picker")
+    func printDialogSelectionAndCounts() throws {
+        let model = GasPlanViewModel(unitSystem: .metric)
+        let d12ID = model.selectedOptionID
+        #expect(!model.isPrintDialogPresented)
+
+        model.openPrintDialog()
+        #expect(model.isPrintDialogPresented)
+        #expect(model.printCardCount == 1)
+        #expect(model.printSheetCount == 1)
+        #expect(model.printCountText == "1 card → 1 Letter sheet")
+        #expect(model.printButtonTitle == "Print 1 notecard")
+        #expect(model.canPrint)
+
+        let second = try #require(
+            model.options.first { $0.preset == .fifteenLitre && $0.count == .single }
+        )
+        let third = try #require(
+            model.options.first { $0.preset == .al80 && $0.count == .single }
+        )
+        model.setPrintSelection(id: second.id, isSelected: true)
+        model.setPrintSelection(id: third.id, isSelected: true)
+
+        #expect(model.printCardCount == 3)
+        #expect(model.printSheetCount == 1)
+        #expect(model.printCountText == "3 cards → 1 Letter sheet")
+        #expect(model.printButtonTitle == "Print 3 notecards")
+
+        // Dialog multi-select is independent of the single-select picker.
+        #expect(model.selectedOption.preset == .twelveLitre)
+        #expect(model.printSelection == [d12ID, second.id, third.id])
+        #expect(model.selectedPrintOptions.map(\.id) == [
+            d12ID,
+            second.id,
+            third.id,
+        ])
+
+        let fourth = try #require(
+            model.options.first { $0.preset == .al80 && $0.count == .doubles }
+        )
+        model.setPrintSelection(id: fourth.id, isSelected: true)
+        #expect(model.printCardCount == 4)
+        #expect(model.printSheetCount == 2)
+        #expect(model.printCountText == "4 cards → 2 Letter sheets")
+
+        // Selecting in the picker does not alter the print selection.
+        model.selectCylinder(id: second.id)
+        #expect(model.printCardCount == 4)
+
+        model.setPrintSelection(id: d12ID, isSelected: false)
+        model.setPrintSelection(id: third.id, isSelected: false)
+        model.setPrintSelection(id: fourth.id, isSelected: false)
+        #expect(model.printCardCount == 1)
+
+        model.setPrintSelection(id: second.id, isSelected: false)
+        #expect(model.printCardCount == 0)
+        #expect(model.printSheetCount == 0)
+        #expect(model.printCountText == "0 cards → 0 Letter sheets")
+        #expect(model.printButtonTitle == "Print 0 notecards")
+        #expect(!model.canPrint)
+
+        model.closePrintDialog()
+        #expect(!model.isPrintDialogPresented)
+    }
+
+    @Test("confirming Print closes the dialog and returns the selected notecard document")
+    func confirmPrintDocument() throws {
+        let model = GasPlanViewModel(unitSystem: .metric)
+        let second = try #require(
+            model.options.first { $0.preset == .fifteenLitre && $0.count == .single }
+        )
+        model.openPrintDialog()
+        model.setPrintSelection(id: second.id, isSelected: true)
+
+        let document = try #require(model.confirmPrint())
+        #expect(!model.isPrintDialogPresented)
+        #expect(document.cardCount == 2)
+        #expect(document.sheetCount == 1)
+        #expect(document.pages.map(\.count) == [2])
+        #expect(document.cards.map(\.presentation.title) == [
+            "D12 (24 L) · rated fill 200 bar",
+            "15 L · rated fill 200 bar",
+        ])
+
+        model.openPrintDialog()
+        model.setPrintSelection(id: model.selectedOptionID, isSelected: false)
+        model.setPrintSelection(id: second.id, isSelected: false)
+        #expect(model.confirmPrint() == nil)
+        #expect(model.isPrintDialogPresented)
+    }
+
+    @Test("print dialog describes Avery 5388 and offers no preview")
+    func printDialogHint() {
+        let model = GasPlanViewModel(unitSystem: .metric)
+        #expect(
+            model.printDialogGeometryHint
+                == "Avery 5388 · 5\"×3\" cards · one full cylinder-set table per card · 3 per Letter sheet · 100% scale"
+        )
+        #expect(model.showsPrintPreview == false)
+    }
+
+    private func recentEntry(
+        _ index: Int,
+        scr: Decimal,
+        windowSeconds: Int = 600
+    ) -> RecentDiveSCR {
+        RecentDiveSCR(
+            diveID: UUID(uuidString: String(format: "%08x-0000-4000-8000-000000000000", index))!,
+            occurredAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+            scr: SCR(value: scr, unitSystem: .metric),
+            pressureWindow: DeviceDuration(seconds: windowSeconds),
+            unitSystem: .metric
+        )
+    }
+
+    @Test("log-derived Planning SCR uses 75th percentile default, selectable methods and include/exclude")
+    func logDerivedPlanningSCR() {
+        let entries = [
+            recentEntry(1, scr: 10),
+            recentEntry(2, scr: 12),
+            recentEntry(3, scr: 14),
+            recentEntry(4, scr: 16),
+            recentEntry(5, scr: 99, windowSeconds: 120),
+        ]
+        let shortID = entries[4].diveID
+        let model = GasPlanViewModel()
+        model.pin(unitSystem: .metric, planningSCR: nil, recentDiveEntries: entries)
+        model.setUseLogDerivedSCR(true)
+
+        #expect(model.planningSCROriginText == "Log-derived · 75th percentile")
+        #expect(model.planningSCR == Decimal(string: "14.5")!)
+        #expect(model.planningSCRAggregateCountText == "4 contributing dives")
+        #expect(model.recentDiveRows.count == 5)
+        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isContributing == false)
+        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isShortWindow == true)
+
+        model.setAggregationMethod(.mean)
+        #expect(model.planningSCR == 13)
+        #expect(model.planningSCROriginText == "Log-derived · Mean")
+        model.setAggregationMethod(.median)
+        #expect(model.planningSCR == 13)
+        #expect(model.planningSCROriginText == "Log-derived · Median")
+
+        model.setDiveIncluded(shortID, isIncluded: true)
+        #expect(model.planningSCRAggregateCountText == "5 contributing dives")
+        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isManuallyIncluded == true)
+        #expect(model.planningSCR != 13)
+
+        model.setAggregationMethod(.mean)
+        let excludedID = entries[3].diveID
+        model.setDiveIncluded(excludedID, isIncluded: false)
+        #expect(model.planningSCRAggregateCountText == "4 contributing dives")
+        #expect(model.recentDiveRows.first { $0.diveID == excludedID }?.isExcluded == true)
+    }
+
+    @Test("Planning SCR override replaces log-derived SCR and travels with the plan and prints")
+    func planningSCROverrideTravelsWithPlan() {
+        let entries = [recentEntry(1, scr: 10), recentEntry(2, scr: 12)]
+        let model = GasPlanViewModel()
+        model.pin(unitSystem: .metric, planningSCR: nil, recentDiveEntries: entries)
+        model.setUseLogDerivedSCR(true)
+        model.setOverride(25)
+
+        #expect(model.planningSCROriginText == "Override")
+        #expect(model.planningSCROverrideText == "25")
+        #expect(model.planningSCRValueText == "25 L/min")
+        #expect(model.presentation.meta.contains("SCR 25 L/min"))
+        #expect(model.printTables.first?.planningSCR == 25)
+
+        model.updateOverrideText("22.5")
+        #expect(model.planningSCR == Decimal(string: "22.5")!)
+        model.updateOverrideText("")
+        #expect(model.planningSCROriginText.contains("Log-derived"))
+        #expect(model.planningSCR == Decimal(string: "11.5")!)
+    }
+
+    @Test("recent dive loader collects valid Dive SCRs with their pressure windows")
+    func recentDiveLoader() async throws {
+        let store = InMemoryGoodDiveStore()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let imported = try diveUITestBundle(
+            fingerprint: 0x9191,
+            start: start,
+            samples: [
+                diveUITestSample(0, depthMetres: 10, pressure: 200),
+                diveUITestSample(600, depthMetres: 10, pressure: 150),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let service = DiveEditingService(store: store)
+        let entries = await GasPlanRecentDiveLoader.load(store: store, editingService: service)
+        #expect(entries.count == 1)
+        #expect(entries[0].diveID == imported.diveID)
+        #expect(entries[0].pressureWindow == DeviceDuration(seconds: 600))
+        #expect(entries[0].scr.value == 30)
+    }
+}

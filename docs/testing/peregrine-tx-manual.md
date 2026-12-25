@@ -1,0 +1,111 @@
+# Peregrine TX physical-device manual smoke test
+
+**When:** before releases only, on a developer machine with a physical
+Shearwater Peregrine TX and working Bluetooth. **Never run in CI** and never
+commit raw BLE captures, PacketLogger traces, or the real device serial.
+
+Automated CI replays the anonymised transcript with a scripted fake transport
+and the 61 anonymised observed dives, so those paths are already covered
+offline. This checklist validates the one thing CI cannot: real BLE transport
+and firmware behaviour.
+
+Record on the release ticket (or issue #44):
+
+- App version/build: `________________`
+- Host Mac/iOS model + OS version: `________________`
+- Peregrine TX firmware (from RDBI `0x8011`, e.g. `V105 Classic`): `________________`
+- Device serial handling (zeroed/anonymised in any shared artifact): `________________`
+- Date and tester: `________________`
+- Overall outcome: PASS / FAIL (attach local diagnostics summary only after
+  checking it contains no personal content)
+
+## 0. Safety and provenance
+
+- [ ] Keep any raw PacketLogger/`.pklg` trace and the real serial **local
+      only**; do not add them to the repository, CI artifacts, or tickets.
+- [ ] Use a device with a known dive log (at least two dives) and enough
+      battery for the session.
+- [ ] Ensure Bluetooth permission is granted to the app on the host; be ready
+      to toggle Bluetooth/permission for the failure-state checks.
+- [ ] Do not update firmware during this smoke test unless separately planned;
+      record the observed firmware string and logversion instead.
+
+## 1. Scan
+
+- [ ] Open the Import flow and start a scan.
+- [ ] Confirm the Peregrine TX is discovered with its advertised Shearwater
+      serial service / local name (`Peregrine` / `Peregrine TX` as reported)
+      and a changing RSSI; nearby unrelated BLE devices are ignored.
+- [ ] Turn Bluetooth off (or deny permission) and confirm the UI shows a
+      recoverable state with a retry path, not a crash or silent spinner.
+- [ ] Restore Bluetooth/permission and confirm scanning recovers.
+- [ ] Outcome: `________________`
+
+## 2. Connect
+
+- [ ] Connect to the discovered device and confirm GATT service discovery and
+      notification subscription on the Shearwater serial service
+      (`FE25C237-0ECE-443C-B0AA-E02033E7029D`).
+- [ ] Confirm the handshake reads RDBI `0x8010` serial, `0x8011` firmware,
+      `0x8060` model (`13` for Peregrine TX), and `0x8021` log-upload base
+      address (`0x80000000`).
+- [ ] Confirm an unsupported/unknown model or malformed response would be
+      refused with no partial import (if a safe negative test is available;
+      otherwise verify the identity shown matches the physical device).
+- [ ] Confirm disconnect during handshake surfaces a clear recovery state.
+- [ ] Outcome: `________________`
+
+## 3. Manifest
+
+- [ ] Fetch the manifest page (`0x35` observed 9-byte upload-init variant and
+      `0x36` block reads, honouring the device-reported max response length,
+      expected `0x82` = 130 bytes for manifests).
+- [ ] Confirm the manifest lists the expected dives (fingerprint + address)
+      and reports deleted slots if any; opaque trailing bytes do not break
+      parsing.
+- [ ] On a incremental re-check, confirm the known-fingerprint stop skips
+      already-seen entries while still discovering new manifest entries.
+- [ ] Exit the manifest upload (`0x37` → `77 00`) and confirm the session
+      remains healthy for dive download.
+- [ ] Outcome: `________________`
+
+## 4. Download
+
+- [ ] Download one dive: confirm compressed upload-init (`0x35 10 24 ...`),
+      block numbering from 1, per-block LRE/XOR decode, and final decompressed
+      PNF stream parse; verify depth/duration/sample count, final PNF model
+      byte 13, and canonical identity (serial + fingerprint) look correct in
+      the UI.
+- [ ] Confirm block size honours the device-reported max response (`0x92` =
+      146 bytes for dives) and completes without protocol errors.
+- [ ] Download the full set of new dives; then run the import again and
+      confirm it is idempotent (0 new dives, existing records untouched).
+- [ ] If cancellation or disconnect is safe to test (e.g. cancel after the
+      first completed dive), confirm completed dives remain saved and the
+      interrupted dive is not half-stored, with a retry path.
+- [ ] Confirm a corrupt/failed dive would fail alone without stopping the
+      rest of the batch (covered by fake transport; note any real-device
+      divergence).
+- [ ] Outcome: `________________`
+
+## 5. Diagnostics
+
+- [ ] Open the local diagnostics export/log and confirm it records the session
+      steps: identity reads, manifest/download commands, byte counts, per-dive
+      success/failure, and duration.
+- [ ] Confirm it redacts personal content and uses the anonymised/zeroed serial
+      convention for anything shared, keeps at most the last 10 sessions, and
+      can be cleared.
+- [ ] Confirm permission-denied / Bluetooth-off / timeout states expose plain
+      recovery guidance in the diagnostics/UI.
+- [ ] Close/end the session cleanly (`0x2E 0x90 0x20 0x00` WDBI end-session)
+      and confirm disconnect is clean; no lingering scan/connection.
+- [ ] Outcome: `________________`
+
+## 6. Reporting
+
+- [ ] Record the observed firmware/logversion, app build, host OS, and each
+      section outcome on the release ticket.
+- [ ] If firmware/protocol behaviour differs from the transcript fixtures,
+      note the exact command/response shape (anonymised) and open a follow-up
+      ticket; do not commit raw capture data.

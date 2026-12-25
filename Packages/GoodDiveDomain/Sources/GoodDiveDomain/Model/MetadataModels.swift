@@ -1,0 +1,96 @@
+import Foundation
+
+/// Manually entered coordinates for a Dive site.
+public struct GeoCoordinates: Hashable, Sendable, Codable {
+    public var latitude: Decimal
+    public var longitude: Decimal
+
+    public init(latitude: Decimal, longitude: Decimal) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// A reusable named place where a dive happens: a name, optional location
+/// text and optional coordinates (GLOSSARY: Dive site; ADR-0007).
+public struct DiveSite: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public var createdAt: Date
+    public var name: String
+    public var location: String?
+    public var coordinates: GeoCoordinates?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        name: String,
+        location: String? = nil,
+        coordinates: GeoCoordinates? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.name = name
+        self.location = location
+        self.coordinates = coordinates
+    }
+}
+
+/// A reusable person who dives with the diver: a name plus optional notes
+/// (GLOSSARY: Teammate; ADR-0007).
+public struct Teammate: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public var createdAt: Date
+    public var name: String
+    public var notes: String?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        name: String,
+        notes: String? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.name = name
+        self.notes = notes
+    }
+}
+
+/// A flat, user-defined classification label applied to dives for filtering and
+/// querying (GLOSSARY: Label; ADR-0007). Case-insensitive uniqueness and
+/// rename/delete semantics are owned by the metadata model (#37).
+public struct Label: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public var createdAt: Date
+    public var name: String
+
+    public init(id: UUID = UUID(), createdAt: Date, name: String) {
+        self.id = id
+        self.createdAt = createdAt
+        self.name = name
+    }
+}
+
+/// App-level persisted preferences: display units, optional diver body mass,
+/// default Planning SCR and team size (SPEC §6.2 Settings).
+///
+/// Body mass keeps its entered unit and canonical grams (ADR-0009); changing
+/// display units never rewrites it.
+public struct AppSettings: Hashable, Sendable, Codable {
+    public var displayUnitSystem: UnitSystem
+    public var bodyMass: EnteredMass?
+    public var defaultPlanningSCR: SCR?
+    public var teamSize: Int
+
+    public init(
+        displayUnitSystem: UnitSystem = .metric,
+        bodyMass: EnteredMass? = nil,
+        defaultPlanningSCR: SCR? = nil,
+        teamSize: Int = 2
+    ) {
+        self.displayUnitSystem = displayUnitSystem
+        self.bodyMass = bodyMass
+        self.defaultPlanningSCR = defaultPlanningSCR
+        self.teamSize = teamSize
+    }
+}

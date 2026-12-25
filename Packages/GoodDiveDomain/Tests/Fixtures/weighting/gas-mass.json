@@ -1,0 +1,134 @@
+{
+  "set": "gas-mass",
+  "description": "Gas mass deltas from water capacity \u00d7 pressure \u00d7 gas density.",
+  "entries": [
+    {
+      "id": "al80-air-full-207bar",
+      "source": "Formula and worked examples: SPEC \u00a72.3; weighting research fact sheet \u00a72.2\u20132.3 (m = waterCapacity \u00d7 pressure \u00d7 gasDensity / 10^6 grams).",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 0,
+        "preset": "air",
+        "waterCapacityMillilitres": 11100,
+        "cylinderCount": 1,
+        "pressureMillibars": 207000
+      },
+      "expected": {
+        "massGrams": 2815
+      }
+    },
+    {
+      "id": "al80-air-50bar",
+      "source": "Formula and worked examples: SPEC \u00a72.3; weighting research fact sheet \u00a72.2\u20132.3 (m = waterCapacity \u00d7 pressure \u00d7 gasDensity / 10^6 grams).",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 0,
+        "preset": "air",
+        "waterCapacityMillilitres": 11100,
+        "cylinderCount": 1,
+        "pressureMillibars": 50000
+      },
+      "expected": {
+        "massGrams": 680
+      }
+    },
+    {
+      "id": "al80-air-500psi-reserve",
+      "source": "SPEC \u00a72.3; weighting fact sheet \u00a72.3 (500 psi = 34.47 bar, not 50 bar)",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 0,
+        "preset": "air",
+        "waterCapacityMillilitres": 11100,
+        "cylinderCount": 1,
+        "pressureMillibars": 34474
+      },
+      "expected": {
+        "massGrams": 469
+      }
+    },
+    {
+      "id": "d12-air-full-232bar",
+      "source": "SPEC \u00a72.3; weighting fact sheet \u00a72.3 D12 worked example",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 0,
+        "preset": "air",
+        "waterCapacityMillilitres": 12000,
+        "cylinderCount": 2,
+        "pressureMillibars": 232000
+      },
+      "expected": {
+        "massGrams": 6821
+      }
+    },
+    {
+      "id": "al80-nx32-full",
+      "source": "SPEC \u00a72.3 (NX32 density 1.239 kg/m\u00b3 at 15 \u00b0C)",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 32,
+        "heliumPercent": 0,
+        "preset": "nx32",
+        "waterCapacityMillilitres": 11100,
+        "cylinderCount": 1,
+        "pressureMillibars": 207000
+      },
+      "expected": {
+        "massGrams": 2847
+      }
+    },
+    {
+      "id": "al80-18-45-full",
+      "source": "SPEC \u00a72.3 (18/45 density 0.758 kg/m\u00b3 at 15 \u00b0C)",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 18,
+        "heliumPercent": 45,
+        "preset": "mix18_45",
+        "waterCapacityMillilitres": 11100,
+        "cylinderCount": 1,
+        "pressureMillibars": 207000
+      },
+      "expected": {
+        "massGrams": 1742
+      }
+    },
+    {
+      "id": "12l-air-200bar-full",
+      "source": "SPEC \u00a72.3; weighting fact sheet \u00a72.3 12 L steel worked example",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 0,
+        "preset": "air",
+        "waterCapacityMillilitres": 12000,
+        "cylinderCount": 1,
+        "pressureMillibars": 200000
+      },
+      "expected": {
+        "massGrams": 2940
+      }
+    },
+    {
+      "id": "hp100-air-full-237bar",
+      "source": "SPEC \u00a72.3; weighting fact sheet \u00a72.3 HP100 worked example",
+      "basis": "physics",
+      "inputs": {
+        "oxygenPercent": 21,
+        "heliumPercent": 0,
+        "preset": "air",
+        "waterCapacityMillilitres": 12730,
+        "cylinderCount": 1,
+        "pressureMillibars": 237000
+      },
+      "expected": {
+        "massGrams": 3696
+      }
+    }
+  ]
+}

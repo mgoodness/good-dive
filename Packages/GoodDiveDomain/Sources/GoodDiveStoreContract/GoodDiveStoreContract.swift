@@ -1,0 +1,612 @@
+import Foundation
+import Testing
+import GoodDiveDomain
+
+/// Reusable contract suite for any `GoodDiveStore` implementation.
+///
+/// The same suite runs against the in-memory reference store on Linux and
+/// macOS and against the SwiftData + CloudKit implementation on the macOS
+/// runner (SPEC §7.3). Each method creates its own store through `makeStore`
+/// and asserts observable behaviour through the repository protocol only.
+public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
+    public typealias StoreFactory = @Sendable () async throws -> Store
+
+    private let makeStore: StoreFactory
+
+    public init(makeStore: @escaping StoreFactory) {
+        self.makeStore = makeStore
+    }
+
+    // MARK: - Factories
+
+    private static func date(_ offset: TimeInterval = 0) -> Date {
+        Date(timeIntervalSince1970: 1_800_000_000 + offset)
+    }
+
+    private static func uuid(_ suffix: String) -> UUID {
+        UUID(uuidString: "00000000-0000-0000-0000-0000000000\(suffix)")!
+    }
+
+    private static func makeCylinder(_ name: String = "D12") -> Cylinder {
+        Cylinder(
+            id: uuid("10"),
+            name: name,
+            waterCapacity: Volume(millilitres: 12_000),
+            ratedPressure: Pressure(millibars: 200_000),
+            preset: .twelveLitre
+        )
+    }
+
+    private static func makeCylinderSet() -> CylinderSet {
+        CylinderSet(
+            id: uuid("11"),
+            label: "D12",
+            cylinder: makeCylinder(),
+            count: .doubles,
+            valveConfiguration: ValveConfiguration(connection: .din, hasIsolationManifold: true)
+        )
+    }
+
+    private static func makeSourceRecord(
+        serial: String = "00000000",
+        fingerprint: UInt32 = 0x0000_0001,
+        rawPNF: Data = Data([0x01, 0x02, 0x03, 0x04]),
+        createdAt: Date = date()
+    ) -> SourceRecord {
+        SourceRecord(
+            computerSerial: DiveComputerSerial(serial),
+            fingerprint: PNFFingerprint(rawValue: fingerprint),
+            rawPNF: rawPNF,
+            createdAt: createdAt,
+            startTime: createdAt,
+            modelCode: 13,
+            logversion: 17,
+            sampleIntervalMilliseconds: 10_000,
+            deviceDuration: DeviceDuration(seconds: 1_800),
+            sampleCount: 3
+        )
+    }
+
+    private static func makeBundle(
+        serial: String = "00000000",
+        fingerprint: UInt32 = 0x0000_0001,
+        createdAt: Date = date()
+    ) -> SourceRecordBundle {
+        let record = makeSourceRecord(serial: serial, fingerprint: fingerprint, createdAt: createdAt)
+        let dive = Dive(
+            id: record.id,
+            identityKind: .computerSource,
+            sourceRecordIDs: [record.id],
+            createdAt: createdAt,
+            startTime: createdAt,
+            waterType: .salt,
+            name: "Initial",
+            diveNumber: 1
+        )
+        let chunks = [
+            SampleChunk(sourceRecordID: record.id, chunkIndex: 1, payload: Data([0x02])),
+            SampleChunk(sourceRecordID: record.id, chunkIndex: 0, payload: Data([0x01])),
+        ]
+        let transmitter = Transmitter(
+            id: uuid("22"),
+            serialNumber: "210634",
+            tankSlot: .t1,
+            createdAt: createdAt
+        )
+        let supply = GasSupply(
+            id: uuid("20"),
+            diveID: record.id,
+            sourceRecordID: record.id,
+            role: .primary,
+            gasMix: GasMix(oxygenPercent: Decimal(32), heliumPercent: Decimal(0), preset: .nx32),
+            cylinderSet: makeCylinderSet(),
+            transmitterID: transmitter.id,
+            createdAt: createdAt
+        )
+        let gap = PressureGap(
+            id: uuid("21"),
+            gasSupplyID: supply.id,
+            sourceRecordID: record.id,
+            startSampleIndex: 1,
+            endSampleIndex: 2,
+            reason: .aiOff
+        )
+        return SourceRecordBundle(
+            sourceRecord: record,
+            dive: dive,
+            sampleChunks: chunks,
+            gasSupplies: [supply],
+            transmitters: [transmitter],
+            pressureGaps: [gap]
+        )
+    }
+
+    // MARK: - Contract tests
+
+    /// A new store contains no entities, aliases, tombstones or settings.
+    public func emptyStoreStartsEmpty() async throws {
+        let store = try await makeStore()
+        #expect(try await store.dives().isEmpty)
+        #expect(try await store.allSourceRecords().isEmpty)
+        #expect(try await store.allGasSupplies().isEmpty)
+        #expect(try await store.allTransmitters().isEmpty)
+        #expect(try await store.allPressureGaps().isEmpty)
+        #expect(try await store.allDiveDerivations().isEmpty)
+        #expect(try await store.allEquipmentConfigurations().isEmpty)
+        #expect(try await store.allWeightChecks().isEmpty)
+        #expect(try await store.allDiveSites().isEmpty)
+        #expect(try await store.allTeammates().isEmpty)
+        #expect(try await store.allLabels().isEmpty)
+        #expect(try await store.allOverrides().isEmpty)
+        #expect(try await store.allAliases().isEmpty)
+        #expect(try await store.allTombstones().isEmpty)
+        #expect(try await store.settings() == nil)
+        #expect(try await store.dive(id: Self.uuid("FF")) == nil)
+        #expect(try await store.sourceRecord(id: Self.uuid("FF")) == nil)
+        #expect(try await store.alias(sourceIdentity: Self.uuid("FF")) == nil)
+        #expect(try await store.tombstone(absorbedDiveID: Self.uuid("FF")) == nil)
+        #expect(try await store.resolveIdentity(Self.uuid("FF")) == nil)
+    }
+
+    /// Dive CRUD, update and deterministic list ordering (newest start first,
+    /// nil start last, UUID ascending as tie-break).
+    public func diveCRUDAndOrdering() async throws {
+        let store = try await makeStore()
+        let idA = Self.uuid("A1")
+        let idB = Self.uuid("B2")
+        let idC = Self.uuid("C3")
+
+        let diveA = Dive(id: idA, createdAt: Self.date(0), startTime: Self.date(0), name: "A")
+        let diveB = Dive(id: idB, createdAt: Self.date(0), startTime: Self.date(60), name: "B")
+        let diveC = Dive(id: idC, createdAt: Self.date(0), startTime: nil, name: "C")
+        try await store.saveDive(diveA)
+        try await store.saveDive(diveB)
+        try await store.saveDive(diveC)
+
+        #expect(try await store.dive(id: idA) == diveA)
+        #expect(try await store.dives().map(\.id) == [idB, idA, idC])
+
+        var updated = diveA
+        updated.name = "A renamed"
+        updated.notes = "updated"
+        try await store.saveDive(updated)
+        #expect(try await store.dive(id: idA) == updated)
+        #expect(try await store.dives().count == 3)
+
+        // Equal start times order by UUID ascending.
+        let tieLow = Self.uuid("01")
+        let tieHigh = Self.uuid("02")
+        try await store.saveDive(Dive(id: tieHigh, createdAt: Self.date(0), startTime: Self.date(120)))
+        try await store.saveDive(Dive(id: tieLow, createdAt: Self.date(0), startTime: Self.date(120)))
+        let ordered = try await store.dives().map(\.id)
+        #expect(ordered.prefix(2) == [tieLow, tieHigh])
+
+        try await store.deleteDive(id: idA)
+        #expect(try await store.dive(id: idA) == nil)
+        #expect(try await store.dives().count == 4)
+        // Deleting a missing dive is idempotent.
+        try await store.deleteDive(id: idA)
+    }
+
+    /// Dive queries combine label any-match, site, teammate and date filters,
+    /// and hide tombstoned dives unless asked.
+    public func diveQueriesFilterByMetadataAndDates() async throws {
+        let store = try await makeStore()
+        let site1 = Self.uuid("31")
+        let site2 = Self.uuid("32")
+        let teammate1 = Self.uuid("41")
+        let teammate2 = Self.uuid("42")
+        let label1 = Self.uuid("51")
+        let label2 = Self.uuid("52")
+        let label3 = Self.uuid("53")
+
+        let dive1ID = Self.uuid("61")
+        let dive2ID = Self.uuid("62")
+        let dive1 = Dive(
+            id: dive1ID,
+            createdAt: Self.date(0),
+            startTime: Self.date(0),
+            diveSiteID: site1,
+            teammateIDs: [teammate1],
+            labelIDs: [label1, label2]
+        )
+        let dive2 = Dive(
+            id: dive2ID,
+            createdAt: Self.date(0),
+            startTime: Self.date(100),
+            diveSiteID: site2,
+            teammateIDs: [teammate2],
+            labelIDs: [label2]
+        )
+        try await store.saveDive(dive1)
+        try await store.saveDive(dive2)
+
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [label1])).map(\.id) == [dive1ID])
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [label1, label2])).map(\.id) == [dive2ID, dive1ID])
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [label3])).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(diveSiteID: site1)).map(\.id) == [dive1ID])
+        #expect(try await store.dives(matching: DiveQuery(teammateID: teammate2)).map(\.id) == [dive2ID])
+        #expect(try await store.dives(matching: DiveQuery(startDate: Self.date(50))).map(\.id) == [dive2ID])
+        #expect(try await store.dives(matching: DiveQuery(endDate: Self.date(50))).map(\.id) == [dive1ID])
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [label2], teammateID: teammate2)).map(\.id) == [dive2ID])
+
+        try await store.saveTombstone(
+            DiveTombstone(absorbedDiveID: dive1ID, mergedIntoDiveID: dive2ID, createdAt: Self.date(200))
+        )
+        #expect(try await store.dives().map(\.id) == [dive2ID])
+        #expect(try await store.dives(matching: DiveQuery(includeTombstoned: true)).map(\.id) == [dive2ID, dive1ID])
+    }
+
+    /// Transactional bundle upsert commits source record, dive, chunks, gas
+    /// supplies and gaps together; re-upserting the same canonical identity
+    /// refreshes source-derived data without duplicating or clobbering logbook
+    /// edits or overrides.
+    public func sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook() async throws {
+        let store = try await makeStore()
+        let bundle = Self.makeBundle()
+
+        let firstOutcome = try await store.upsertImportedBundle(bundle)
+        #expect(firstOutcome == .inserted)
+        let recordID = bundle.sourceRecord.id
+        #expect(try await store.dive(id: recordID) == bundle.dive)
+        #expect(try await store.sourceRecord(id: recordID) == bundle.sourceRecord)
+        #expect(try await store.sampleChunks(sourceRecordID: recordID).map(\.chunkIndex) == [0, 1])
+        #expect(try await store.gasSupplies(diveID: recordID).map(\.id) == [Self.uuid("20")])
+        #expect(try await store.allTransmitters().map(\.id) == [Self.uuid("22")])
+        #expect(try await store.gasSupplies(diveID: recordID).first?.transmitterID == Self.uuid("22"))
+        #expect(try await store.pressureGaps(gasSupplyID: Self.uuid("20")).map(\.startSampleIndex) == [1])
+
+        var edited = bundle.dive
+        edited.name = "Edited name"
+        edited.notes = "Keep me"
+        edited.labelIDs = [Self.uuid("71")]
+        edited.diveSiteID = Self.uuid("72")
+        edited.logbookRevision = 2
+        try await store.saveDive(edited)
+        try await store.saveOverride(
+            Override(
+                id: Self.uuid("81"),
+                targetID: recordID,
+                fieldKey: "startPressure",
+                value: .pressure(Pressure(millibars: 200_000)),
+                recordedAt: Self.date(1)
+            )
+        )
+
+        var refreshedBundle = bundle
+        refreshedBundle.dive.name = "Should not overwrite"
+        refreshedBundle.dive.notes = nil
+        refreshedBundle.dive.labelIDs = []
+        refreshedBundle.dive.logbookRevision = 0
+        refreshedBundle.dive.sourceRecordIDs = []
+        refreshedBundle.sampleChunks = [
+            SampleChunk(sourceRecordID: recordID, chunkIndex: 0, payload: Data([0xAA])),
+            SampleChunk(sourceRecordID: recordID, chunkIndex: 1, payload: Data([0xBB])),
+            SampleChunk(sourceRecordID: recordID, chunkIndex: 2, payload: Data([0xCC])),
+        ]
+
+        let secondOutcome = try await store.upsertImportedBundle(refreshedBundle)
+        #expect(secondOutcome == .refreshed)
+
+        let storedDive = try await store.dive(id: recordID)
+        #expect(storedDive?.name == "Edited name")
+        #expect(storedDive?.notes == "Keep me")
+        #expect(storedDive?.labelIDs == [Self.uuid("71")])
+        #expect(storedDive?.diveSiteID == Self.uuid("72"))
+        #expect(storedDive?.logbookRevision == 2)
+        #expect(storedDive?.sourceRecordIDs == [recordID])
+        #expect(try await store.dives().count == 1)
+        #expect(try await store.allSourceRecords().count == 1)
+        #expect(try await store.sampleChunks(sourceRecordID: recordID).map(\.chunkIndex) == [0, 1, 2])
+        #expect(try await store.sampleChunks(sourceRecordID: recordID).first?.payload == Data([0xAA]))
+        #expect(try await store.overrides(targetID: recordID).count == 1)
+    }
+
+    /// An invalid bundle throws before writing anything, leaving the store
+    /// unchanged (per-dive atomic commit).
+    public func sourceRecordBundleCommitsAtomicallyAndRejectsInvalidChunks() async throws {
+        let store = try await makeStore()
+        var bundle = Self.makeBundle(fingerprint: 0x0000_0002)
+        let wrongSourceID = Self.uuid("99")
+        bundle.sampleChunks = [
+            SampleChunk(sourceRecordID: wrongSourceID, chunkIndex: 0, payload: Data([0x01]))
+        ]
+
+        await #expect(throws: GoodDiveStoreError.self) {
+            _ = try await store.upsertImportedBundle(bundle)
+        }
+
+        #expect(try await store.allDives().isEmpty)
+        #expect(try await store.allSourceRecords().isEmpty)
+        #expect(try await store.allGasSupplies().isEmpty)
+        #expect(try await store.allPressureGaps().isEmpty)
+        #expect(try await store.sampleChunks(sourceRecordID: bundle.sourceRecord.id).isEmpty)
+    }
+
+    /// Alias records resolve absorbed/split source identities to derived
+    /// dives; re-importing an aliased identity refreshes sources but does not
+    /// recreate the original dive. Tombstones hide absorbed dives.
+    public func aliasResolutionAndTombstoneVisibility() async throws {
+        let store = try await makeStore()
+        let bundle = Self.makeBundle(fingerprint: 0x0000_0003)
+        let sourceID = bundle.sourceRecord.id
+        let primaryID = Self.uuid("D1")
+        let primary = Dive(id: primaryID, createdAt: Self.date(0), startTime: Self.date(0), name: "Primary")
+        try await store.saveDive(primary)
+
+        let alias = IdentityAlias(
+            sourceIdentity: sourceID,
+            resolvedDiveIDs: [primaryID],
+            kind: .mergedIntoPrimary,
+            createdAt: Self.date(1)
+        )
+        try await store.saveAlias(alias)
+        #expect(try await store.alias(sourceIdentity: sourceID) == alias)
+        #expect(try await store.resolveIdentity(sourceID)?.diveIDs == [primaryID])
+        #expect(try await store.resolveIdentity(sourceID)?.aliasKind == .mergedIntoPrimary)
+        #expect(try await store.resolveIdentity(primaryID)?.diveIDs == [primaryID])
+
+        let outcome = try await store.upsertImportedBundle(bundle)
+        #expect(outcome == .resolvedToAlias([primaryID]))
+        #expect(try await store.dive(id: sourceID) == nil)
+        #expect(try await store.sourceRecord(id: sourceID) != nil)
+        #expect(try await store.sampleChunks(sourceRecordID: sourceID).count == 2)
+        #expect(try await store.dive(id: primaryID) == primary)
+
+        // Split alias maps one source identity to both halves.
+        let splitTarget = Self.uuid("D2")
+        let splitAlias = IdentityAlias(
+            sourceIdentity: primaryID,
+            resolvedDiveIDs: [primaryID, splitTarget],
+            kind: .split,
+            createdAt: Self.date(2)
+        )
+        try await store.saveAlias(splitAlias)
+        #expect(try await store.resolveIdentity(primaryID)?.diveIDs == [primaryID, splitTarget])
+        #expect(try await store.resolveIdentity(primaryID)?.aliasKind == .split)
+        try await store.deleteAlias(sourceIdentity: primaryID)
+        #expect(try await store.alias(sourceIdentity: primaryID) == nil)
+
+        // Tombstone hides an absorbed dive and resolves to the merged dive.
+        let absorbedID = Self.uuid("D3")
+        let absorbed = Dive(id: absorbedID, createdAt: Self.date(0), startTime: Self.date(-100))
+        try await store.saveDive(absorbed)
+        let tombstone = DiveTombstone(
+            absorbedDiveID: absorbedID,
+            mergedIntoDiveID: primaryID,
+            createdAt: Self.date(3)
+        )
+        try await store.saveTombstone(tombstone)
+        #expect(try await store.tombstone(absorbedDiveID: absorbedID) == tombstone)
+        let resolved = try await store.resolveIdentity(absorbedID)
+        #expect(resolved?.diveIDs == [primaryID])
+        #expect(resolved?.isTombstoned == true)
+        #expect(try await store.dives().map(\.id) == [primaryID])
+        #expect(try await store.dives(matching: DiveQuery(includeTombstoned: true)).map(\.id) == [primaryID, absorbedID])
+        try await store.deleteTombstone(absorbedDiveID: absorbedID)
+        #expect(try await store.tombstone(absorbedDiveID: absorbedID) == nil)
+        #expect(try await store.dives().map(\.id) == [primaryID, absorbedID])
+    }
+
+    /// Gas supplies, transmitters and pressure gaps round-trip with child
+    /// lookups and ordered pressure-gap queries.
+    public func gasDataCRUDAndChildQueries() async throws {
+        let store = try await makeStore()
+        let transmitter = Transmitter(
+            id: Self.uuid("A0"),
+            serialNumber: "123456",
+            tankSlot: .t1,
+            createdAt: Self.date(0)
+        )
+        try await store.saveTransmitter(transmitter)
+        #expect(try await store.transmitter(id: transmitter.id) == transmitter)
+        #expect(try await store.allTransmitters() == [transmitter])
+
+        let diveID = Self.uuid("A1")
+        let supply = GasSupply(
+            id: Self.uuid("A2"),
+            diveID: diveID,
+            sourceRecordID: nil,
+            role: .primary,
+            gasMix: GasMix(oxygenPercent: Decimal(21), heliumPercent: Decimal(35), preset: .normoxicTriox21_35),
+            cylinderSet: Self.makeCylinderSet(),
+            transmitterID: transmitter.id,
+            createdAt: Self.date(0)
+        )
+        try await store.saveGasSupply(supply)
+        #expect(try await store.gasSupply(id: supply.id) == supply)
+        #expect(try await store.gasSupplies(diveID: diveID) == [supply])
+        #expect(try await store.allGasSupplies() == [supply])
+
+        let gapLate = PressureGap(
+            id: Self.uuid("A3"),
+            gasSupplyID: supply.id,
+            startSampleIndex: 10,
+            endSampleIndex: 12,
+            reason: .noSignal90SecondsPlus
+        )
+        let gapEarly = PressureGap(
+            id: Self.uuid("A4"),
+            gasSupplyID: supply.id,
+            startSampleIndex: 2,
+            endSampleIndex: 2,
+            reason: .transmitterNotPaired
+        )
+        try await store.savePressureGap(gapLate)
+        try await store.savePressureGap(gapEarly)
+        #expect(try await store.pressureGap(id: gapLate.id) == gapLate)
+        #expect(try await store.pressureGaps(gasSupplyID: supply.id).map(\.id) == [gapEarly.id, gapLate.id])
+        #expect(try await store.allPressureGaps().count == 2)
+
+        try await store.deletePressureGap(id: gapEarly.id)
+        #expect(try await store.pressureGap(id: gapEarly.id) == nil)
+        try await store.deleteGasSupply(id: supply.id)
+        #expect(try await store.gasSupply(id: supply.id) == nil)
+        try await store.deleteTransmitter(id: transmitter.id)
+        #expect(try await store.transmitter(id: transmitter.id) == nil)
+    }
+
+    /// Split/merge derivation records persist and delete by derived dive ID.
+    public func derivationRecordsCRUD() async throws {
+        let store = try await makeStore()
+        let primary = Dive(id: Self.uuid("A6"), createdAt: Self.date(0), startTime: Self.date(0))
+        let absorbed = Dive(id: Self.uuid("A7"), createdAt: Self.date(0), startTime: Self.date(10))
+        guard let plan = DiveMetadataInheritance.planMerge(of: [primary, absorbed]) else {
+            Issue.record("Expected merge metadata plan")
+            return
+        }
+        let mergeRecord = DiveMergeRecord(
+            mergedDiveID: primary.id,
+            orderedSourceDives: [primary, absorbed],
+            metadataPlan: plan,
+            mergedRevision: 0,
+            aliasSourceIdentities: [absorbed.id],
+            createdAt: Self.date(20)
+        )
+        let record = DiveDerivationRecord(mergeRecord: mergeRecord)
+        try await store.saveDiveDerivation(record)
+        #expect(try await store.diveDerivation(id: record.id) == record)
+        #expect(try await store.allDiveDerivations() == [record])
+        try await store.deleteDiveDerivation(id: record.id)
+        #expect(try await store.diveDerivation(id: record.id) == nil)
+        #expect(try await store.allDiveDerivations().isEmpty)
+    }
+
+    /// Equipment configurations, weight checks and reusable metadata entities
+    /// support CRUD, relationship references and linked-dive lookups.
+    public func equipmentWeightChecksAndMetadataCRUD() async throws {
+        let store = try await makeStore()
+        let configuration = EquipmentConfiguration(
+            id: Self.uuid("B0"),
+            createdAt: Self.date(0),
+            name: "Wetsuit single",
+            cylinderSet: Self.makeCylinderSet()
+        )
+        try await store.saveEquipmentConfiguration(configuration)
+        #expect(try await store.equipmentConfiguration(id: configuration.id) == configuration)
+        #expect(try await store.allEquipmentConfigurations() == [configuration])
+
+        var renamedConfiguration = configuration
+        renamedConfiguration.name = "Wetsuit AL80"
+        try await store.saveEquipmentConfiguration(renamedConfiguration)
+        #expect(try await store.equipmentConfiguration(id: configuration.id)?.name == "Wetsuit AL80")
+
+        let diveID = Self.uuid("B1")
+        let check = WeightCheck(
+            id: Self.uuid("B2"),
+            createdAt: Self.date(0),
+            dateTime: Self.date(0),
+            linkedDiveID: diveID,
+            notes: "Neutral",
+            equipmentConfigurationID: configuration.id,
+            waterType: .fresh,
+            totalWeight: Mass(grams: 12_000),
+            distribution: WeightDistribution(
+                ditchable: Mass(grams: 4_000),
+                backplate: Mass(grams: 4_000),
+                trimPockets: Mass(grams: 4_000),
+                ankleOther: Mass(grams: 0)
+            ),
+            tankGasState: .reserve,
+            outcome: .neutral(stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 5_000_000))
+        )
+        try await store.saveWeightCheck(check)
+        #expect(try await store.weightCheck(id: check.id) == check)
+        #expect(try await store.weightCheck(forDiveID: diveID) == check)
+        #expect(try await store.allWeightChecks() == [check])
+        try await store.deleteWeightCheck(id: check.id)
+        #expect(try await store.weightCheck(id: check.id) == nil)
+        #expect(try await store.weightCheck(forDiveID: diveID) == nil)
+
+        let site = DiveSite(id: Self.uuid("C0"), createdAt: Self.date(0), name: "Site", location: "Bay")
+        let teammate = Teammate(id: Self.uuid("C1"), createdAt: Self.date(0), name: "Sam")
+        let label = Label(id: Self.uuid("C2"), createdAt: Self.date(0), name: "Deep")
+        try await store.saveDiveSite(site)
+        try await store.saveTeammate(teammate)
+        try await store.saveLabel(label)
+        #expect(try await store.diveSite(id: site.id) == site)
+        #expect(try await store.teammate(id: teammate.id) == teammate)
+        #expect(try await store.label(id: label.id) == label)
+
+        var renamedLabel = label
+        renamedLabel.name = "Deeper"
+        try await store.saveLabel(renamedLabel)
+        #expect(try await store.label(id: label.id)?.name == "Deeper")
+
+        let dive = Dive(
+            id: diveID,
+            createdAt: Self.date(0),
+            startTime: Self.date(0),
+            diveSiteID: site.id,
+            teammateIDs: [teammate.id],
+            labelIDs: [label.id]
+        )
+        try await store.saveDive(dive)
+        #expect(try await store.dive(id: diveID)?.labelIDs == [label.id])
+        #expect(try await store.dives(matching: DiveQuery(labelIDs: [label.id])).map(\.id) == [diveID])
+        #expect(try await store.dives(matching: DiveQuery(diveSiteID: site.id)).map(\.id) == [diveID])
+        #expect(try await store.dives(matching: DiveQuery(teammateID: teammate.id)).map(\.id) == [diveID])
+
+        try await store.deleteDiveSite(id: site.id)
+        try await store.deleteTeammate(id: teammate.id)
+        try await store.deleteLabel(id: label.id)
+        try await store.deleteEquipmentConfiguration(id: configuration.id)
+        #expect(try await store.allDiveSites().isEmpty)
+        #expect(try await store.allTeammates().isEmpty)
+        #expect(try await store.allLabels().isEmpty)
+        #expect(try await store.allEquipmentConfigurations().isEmpty)
+    }
+
+    /// Overrides round-trip ordered by recorded time and survive a bundle
+    /// refresh of their target.
+    public func overridesPersistAcrossReimport() async throws {
+        let store = try await makeStore()
+        let bundle = Self.makeBundle(fingerprint: 0x0000_0004)
+        let targetID = bundle.sourceRecord.id
+        let late = Override(
+            id: Self.uuid("E2"),
+            targetID: targetID,
+            fieldKey: "scr",
+            value: .number(Decimal(18)),
+            recordedAt: Self.date(20)
+        )
+        let early = Override(
+            id: Self.uuid("E1"),
+            targetID: targetID,
+            fieldKey: "startPressure",
+            value: .pressure(Pressure(millibars: 200_000)),
+            recordedAt: Self.date(10)
+        )
+        try await store.saveOverride(late)
+        try await store.saveOverride(early)
+        #expect(try await store.override(id: early.id) == early)
+        #expect(try await store.overrides(targetID: targetID).map(\.id) == [early.id, late.id])
+        #expect(try await store.allOverrides().count == 2)
+
+        _ = try await store.upsertImportedBundle(bundle)
+        #expect(try await store.overrides(targetID: targetID).map(\.id) == [early.id, late.id])
+
+        try await store.deleteOverride(id: early.id)
+        #expect(try await store.override(id: early.id) == nil)
+        #expect(try await store.overrides(targetID: targetID).map(\.id) == [late.id])
+    }
+
+    /// Settings round-trip through save, update and fetch.
+    public func settingsRoundTrip() async throws {
+        let store = try await makeStore()
+        let settings = AppSettings(
+            displayUnitSystem: .imperial,
+            bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
+            defaultPlanningSCR: SCR(value: Decimal(string: "0.75")!, unitSystem: .imperial),
+            teamSize: 3
+        )
+        try await store.saveSettings(settings)
+        #expect(try await store.settings() == settings)
+
+        var updated = settings
+        updated.displayUnitSystem = .metric
+        updated.teamSize = 2
+        try await store.saveSettings(updated)
+        #expect(try await store.settings() == updated)
+    }
+}
