@@ -6,12 +6,17 @@ import GoodDiveImport
 /// `ImportViewModel` values (SPEC §4.3, §6.2; ADR-0012).
 struct ImportView: View {
     let model: ImportViewModel
+    let presentation: ImportScreenPresentation
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Import")
                     .font(.title2.bold())
+
+                if let reloadError = model.reloadErrorMessage {
+                    LoadErrorView(message: reloadError)
+                }
 
                 connectionCard
 
@@ -53,9 +58,9 @@ struct ImportView: View {
                 if !model.liveSkipped.isEmpty {
                     skippedList(model.liveSkipped)
                 }
-            } else if model.environmentState != .ready {
+            } else if presentation.environmentState != .ready {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(model.environmentState.message)
+                    Text(presentation.environmentState.message)
                         .font(.callout)
                     HStack(spacing: 10) {
                         if let title = model.recoveryActionTitle {
@@ -132,24 +137,24 @@ struct ImportView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            if model.diagnosticsSessions.isEmpty {
+            if presentation.diagnosticsSessions.isEmpty {
                 Text("No import sessions recorded yet.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(model.diagnosticsSessions.enumerated()), id: \.offset) { _, session in
+                    ForEach(Array(presentation.diagnosticsSessions.enumerated()), id: \.offset) { _, session in
                         Text(ImportPresentation.diagnosticsSessionLine(session))
                             .font(.caption.monospaced())
                     }
                 }
             }
 
-            ShareLink(item: model.diagnosticsText) {
+            ShareLink(item: presentation.diagnosticsText) {
                 Label("Export diagnostics", systemImage: "square.and.arrow.up")
             }
             .buttonStyle(.bordered)
-            .disabled(model.diagnosticsText.isEmpty)
+            .disabled(presentation.diagnosticsText.isEmpty)
         }
     }
 

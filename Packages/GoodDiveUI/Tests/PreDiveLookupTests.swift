@@ -57,9 +57,9 @@ struct PreDiveLookupTests {
 
         #expect(model.selectedConfigurationID == fixture.configuration.id)
         #expect(model.selectedWaterType == .salt)
-        #expect(model.presentation?.lookupState == .numeric)
-        #expect(model.presentation?.headline == "14.0 kg")
-        #expect(model.presentation?.basisText == "based on 3 checks")
+        #expect(model.recommendation?.lookupState == .numeric)
+        #expect(model.recommendation?.headline == "14.0 kg")
+        #expect(model.recommendation?.basisText == "based on 3 checks")
     }
 
     @Test("Lookup shows the no-anchor state when the configuration has no neutral check")
@@ -72,9 +72,9 @@ struct PreDiveLookupTests {
         )
         await model.load()
 
-        #expect(model.presentation?.lookupState == .noAnchor)
-        #expect(model.presentation?.headline == "No anchor")
-        #expect(model.presentation?.prompts == ["Log a new weight check"])
+        #expect(model.recommendation?.lookupState == .noAnchor)
+        #expect(model.recommendation?.headline == "No anchor")
+        #expect(model.recommendation?.prompts == ["Log a new weight check"])
     }
 
     @Test("Lookup withholds when the nearest configuration has an unknown component change")
@@ -96,10 +96,10 @@ struct PreDiveLookupTests {
         )
         await model.load()
 
-        #expect(model.presentation?.lookupState == .withheld)
-        #expect(model.presentation?.headline == "Withheld")
-        #expect(model.presentation?.unknownComponentsText == "Exposure suit")
-        #expect(model.presentation?.prompts == [
+        #expect(model.recommendation?.lookupState == .withheld)
+        #expect(model.recommendation?.headline == "Withheld")
+        #expect(model.recommendation?.unknownComponentsText == "Exposure suit")
+        #expect(model.recommendation?.prompts == [
             "Log a new weight check",
             "Provide a component offset",
         ])
@@ -115,10 +115,10 @@ struct PreDiveLookupTests {
         )
         await model.load()
 
-        #expect(model.presentation?.lookupState == .withheld)
-        #expect(model.presentation?.detail
+        #expect(model.recommendation?.lookupState == .withheld)
+        #expect(model.recommendation?.detail
             == "Missing diver body mass — add body mass or log a check in this water type.")
-        #expect(model.presentation?.prompts == [
+        #expect(model.recommendation?.prompts == [
             "Add diver body mass in Settings",
             "Log a check in this water type",
         ])
@@ -147,10 +147,10 @@ struct PreDiveLookupTests {
         )
         await model.load()
 
-        #expect(model.presentation?.lookupState == .lowConfidence)
-        #expect(model.presentation?.statusTitle == "Low confidence")
-        #expect(model.presentation?.headline == "15.5 kg")
-        #expect(model.presentation?.detail == "Low confidence — nearest configuration estimate")
+        #expect(model.recommendation?.lookupState == .lowConfidence)
+        #expect(model.recommendation?.statusTitle == "Low confidence")
+        #expect(model.recommendation?.headline == "15.5 kg")
+        #expect(model.recommendation?.detail == "Low confidence — nearest configuration estimate")
     }
 
     private func makeStoreWithAnchors(

@@ -5,7 +5,9 @@ import Observation
 /// `@MainActor` view model for dive detail.
 ///
 /// Reads only `GoodDiveStore` value types and domain services; imported data is
-/// presented read-only with Override provenance (ADR-0003, ADR-0008).
+/// presented read-only with Override provenance (ADR-0003, ADR-0008). The
+/// screen waits on `state` so no card, field value or field action is shown
+/// until the initial load completes.
 @MainActor
 @Observable
 final class DiveDetailViewModel {
@@ -26,45 +28,18 @@ final class DiveDetailViewModel {
     var isGasSupplyChooserPresented = false
     var gasSupplyChooserSelection: DefaultCylinder
 
-    var dive: Dive?
-    var isNotFound = false
-    var isLoading = false
+    private var loadState = LoadStateStore<DiveDetailPresentation>()
+    /// Loaded dive presentation; `.initialLoading` until `reload()` finishes.
+    var state: LoadState<DiveDetailPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; the loaded dive stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     var errorMessage: String?
     var statusMessage: String?
 
-    var displayName = ""
-    var displayNameSource: DiveDisplayNameSource = .placeholder
-    var siteSubtitle: String?
-    var dateTimeText: String?
-    var durationText = "—"
-    var maxDepthText = "—"
-    /// Effective duration shown/prefilled for logbook edits: in-water duration,
-    /// falling back to Device duration when samples are absent or empty.
-    var derivedDuration: DeviceDuration?
-    /// Effective average depth shown/prefilled for logbook edits: in-water
-    /// average depth, falling back to the imported summary average depth.
-    var derivedAverageDepth: Depth?
+    static let diveNotLoadedMessage = "Dive not loaded"
+    static let diveNotFoundMessage = "Dive not found"
 
-    var logbook = LogbookPresentation.empty
-    var equipment: EquipmentSummaryPresentation?
-    var weightCheckSummary: WeightCheckSummaryPresentation?
-    var derived = DerivedValuesPresentation.empty
-    var importedData: ImportedDataPresentation?
-    var profile = DiveProfilePresentation.build(samples: [], storedGaps: [])
-
-    var splitCandidates: [SplitCandidatePresentation] = []
-    var undoKind: DiveUndoKind?
-    var mergeChoices: [MergeDiveChoice] = []
     var mergeSelectionIDs: Set<UUID> = []
-
-    var allSites: [DiveSite] = []
-    var allTeammates: [Teammate] = []
-    var allLabels: [Label] = []
-    var allEquipmentConfigurations: [EquipmentConfiguration] = []
-    var allWeightChecks: [WeightCheck] = []
-    var activeOverrides: [Override] = []
-    var gasSupplies: [GasSupply] = []
-    var linkedWeightCheck: WeightCheck?
 
     var pendingUndoConfirmation: UndoConfirmationPresentation?
     var replacementDiveID: UUID?
@@ -107,57 +82,94 @@ final class DiveDetailViewModel {
         hasExplicitDefaultCylinder ? defaultCylinder : .fallback
     }
 
+    // MARK: Live model accessors used by editor sheets and actions
+
+    private var content: DiveDetailPresentation? {
+        state.content
+    }
+
+    var dive: Dive? { content?.dive }
+    /// Effective duration shown/prefilled for logbook edits: in-water duration,
+    /// falling back to Device duration when samples are absent or empty.
+    var derivedDuration: DeviceDuration? { content?.derivedDuration }
+    /// Effective average depth shown/prefilled for logbook edits: in-water
+    /// average depth, falling back to the imported summary average depth.
+    var derivedAverageDepth: Depth? { content?.derivedAverageDepth }
+
+    var allSites: [DiveSite] { content?.allSites ?? [] }
+    var allTeammates: [Teammate] { content?.allTeammates ?? [] }
+    var allLabels: [Label] { content?.allLabels ?? [] }
+    var allEquipmentConfigurations: [EquipmentConfiguration] {
+        content?.allEquipmentConfigurations ?? []
+    }
+    var allWeightChecks: [WeightCheck] { content?.allWeightChecks ?? [] }
+    var activeOverrides: [Override] { content?.activeOverrides ?? [] }
+    var gasSupplies: [GasSupply] { content?.gasSupplies ?? [] }
+    var linkedWeightCheck: WeightCheck? { content?.linkedWeightCheck }
+
+    // MARK: Action availability (loaded state only)
+
+    var canEditLogbook: Bool { content != nil }
+    var canEditGasSupplies: Bool { content != nil }
+    var canEditWeightCheck: Bool { content != nil }
+
     var canSplit: Bool {
-        !splitCandidates.isEmpty
+        guard let content else { return false }
+        return !content.splitCandidates.isEmpty
     }
 
     var canUndo: Bool {
-        undoKind != nil
+        content?.undoKind != nil
+    }
+
+    var canMerge: Bool {
+        (content?.mergeChoices.count ?? 0) >= 2
     }
 
     var canMergeSelection: Bool {
-        mergeSelectionIDs.count >= 2
+        content != nil && mergeSelectionIDs.count >= 2
     }
 
     var undoActionTitle: String? {
+        guard let content, let undoKind = content.undoKind else { return nil }
         switch undoKind {
-        case .split: "Unsplit"
-        case .merge: "Unmerge"
-        case nil: nil
+        case .split: return "Unsplit"
+        case .merge: return "Unmerge"
         }
     }
 
     // MARK: Load
 
     func reload() async {
-        isLoading = true
-        defer { isLoading = false }
+        loadState.beginLoad()
         do {
             guard let loaded = try await store.dive(id: diveID) else {
-                isNotFound = true
-                dive = nil
-                errorMessage = "Dive not found"
+                loadState.fail(Self.diveNotFoundMessage)
                 return
             }
-            isNotFound = false
-            dive = loaded
 
             let sites = try await store.allDiveSites()
             let teammates = try await store.allTeammates()
             let labels = try await store.allLabels()
-            allSites = sites.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            allTeammates = teammates.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            allLabels = labels.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            allEquipmentConfigurations = try await store.allEquipmentConfigurations()
-            allWeightChecks = try await store.allWeightChecks()
+            let sortedSites = sites.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            let sortedTeammates = teammates.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            let sortedLabels = labels.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            let configurations = try await store.allEquipmentConfigurations()
+            let weightChecks = try await store.allWeightChecks()
 
             let siteByID = Dictionary(uniqueKeysWithValues: sites.map { ($0.id, $0) })
             let teammateByID = Dictionary(uniqueKeysWithValues: teammates.map { ($0.id, $0) })
             let labelByID = Dictionary(uniqueKeysWithValues: labels.map { ($0.id, $0) })
             let configurationByID = Dictionary(
-                uniqueKeysWithValues: allEquipmentConfigurations.map { ($0.id, $0) }
+                uniqueKeysWithValues: configurations.map { ($0.id, $0) }
             )
-            let weightCheckByID = Dictionary(uniqueKeysWithValues: allWeightChecks.map { ($0.id, $0) })
+            let weightCheckByID = Dictionary(uniqueKeysWithValues: weightChecks.map { ($0.id, $0) })
 
             let siteName = loaded.diveSiteID.flatMap { siteByID[$0]?.name }
             let dateFormatter = MetadataDateFormatter(timeZone: timeZone, locale: locale)
@@ -166,10 +178,9 @@ final class DiveDetailViewModel {
                 siteName: siteName,
                 dateFormatter: dateFormatter
             )
-            displayName = listRow.displayName.value
-            displayNameSource = listRow.displayName.source
-            siteSubtitle = listRow.siteName
-            dateTimeText = loaded.startTime.map {
+            let loadedDisplayName = listRow.displayName.value
+            let loadedSiteSubtitle = listRow.siteName
+            let loadedDateTimeText = loaded.startTime.map {
                 DiveDisplayFormat.dateTime($0, calendar: calendar, locale: locale)
             }
 
@@ -181,13 +192,11 @@ final class DiveDetailViewModel {
                 }
             }
             let supplies = try await store.gasSupplies(diveID: loaded.id)
-            gasSupplies = supplies
             let overrides = try await collectOverrides(
                 dive: loaded,
                 sourceRecordIDs: sourceRecords.map(\.id),
                 supplyIDs: supplies.map(\.id)
             )
-            activeOverrides = overrides
             let overridePresentations = overrides.map { presentOverride($0) }
 
             // Derived values and profile.
@@ -197,7 +206,7 @@ final class DiveDetailViewModel {
             if let primarySupply = supplies.first(where: { $0.role == .primary }) ?? supplies.first {
                 storedGaps = try await store.pressureGaps(gasSupplyID: primarySupply.id)
             }
-            profile = DiveProfilePresentation.build(
+            let loadedProfile = DiveProfilePresentation.build(
                 samples: samples,
                 storedGaps: storedGaps
             )
@@ -217,15 +226,19 @@ final class DiveDetailViewModel {
                 durationSeconds = nil
             }
             let maxDepth = summary?.maxDepth ?? firstSource?.deviceMaxDepth
-            durationText = durationSeconds.map(DiveDisplayFormat.duration(seconds:)) ?? "—"
-            maxDepthText = maxDepth.map { DiveDisplayFormat.depth($0, in: displayUnitSystem) } ?? "—"
-            derivedDuration = durationSeconds.map(DeviceDuration.init(seconds:))
-            derivedAverageDepth = summary?.averageDepth ?? firstSource?.deviceAverageDepth
+            let loadedDurationText =
+                durationSeconds.map(DiveDisplayFormat.duration(seconds:)) ?? "—"
+            let loadedMaxDepthText =
+                maxDepth.map { DiveDisplayFormat.depth($0, in: displayUnitSystem) } ?? "—"
+            let loadedDerivedDuration = durationSeconds.map(DeviceDuration.init(seconds:))
+            let loadedDerivedAverageDepth =
+                summary?.averageDepth ?? firstSource?.deviceAverageDepth
 
-            derived = presentDerived(
+            let loadedDerived = presentDerived(
                 summary: summary,
                 surfaceInterval: surfaceInterval,
-                overrides: overridePresentations
+                overrides: overridePresentations,
+                hasGasSupplies: !supplies.isEmpty
             )
 
             // Linked Weight check summary.
@@ -237,8 +250,7 @@ final class DiveDetailViewModel {
             } else {
                 linkedCheck = nil
             }
-            linkedWeightCheck = linkedCheck
-            weightCheckSummary = linkedCheck.map {
+            let loadedWeightCheckSummary = linkedCheck.map {
                 presentWeightCheck(
                     $0,
                     configurationName: configurationByID[$0.equipmentConfigurationID]?.name
@@ -247,12 +259,13 @@ final class DiveDetailViewModel {
             }
 
             // Equipment configuration link.
+            let loadedEquipment: EquipmentSummaryPresentation?
             if let configurationID = loaded.equipmentConfigurationID,
                let configuration = configurationByID[configurationID]
             {
-                equipment = presentEquipment(configuration)
+                loadedEquipment = presentEquipment(configuration)
             } else {
-                equipment = nil
+                loadedEquipment = nil
             }
 
             // Logbook fields.
@@ -266,7 +279,7 @@ final class DiveDetailViewModel {
             let airTemperatureText = loaded.conditions.airTemperature.map { entered in
                 DiveDisplayFormat.temperature(entered.canonical, in: displayUnitSystem)
             }
-            logbook = LogbookPresentation(
+            let loadedLogbook = LogbookPresentation(
                 name: nonBlank(loaded.name),
                 diveNumberText: loaded.diveNumber.map(String.init),
                 diveNumberIsOverridden: diveNumberOverridden,
@@ -284,10 +297,11 @@ final class DiveDetailViewModel {
             )
 
             // Imported Source records rendered read-only.
+            let loadedImportedData: ImportedDataPresentation?
             if sourceRecords.isEmpty {
-                importedData = nil
+                loadedImportedData = nil
             } else {
-                importedData = ImportedDataPresentation(
+                loadedImportedData = ImportedDataPresentation(
                     isReadOnly: true,
                     records: sourceRecords.map { presentSourceRecord($0) },
                     overrides: overridePresentations
@@ -296,7 +310,7 @@ final class DiveDetailViewModel {
 
             // Valid split points and undo availability.
             let rawCandidates = (try? await editingService.splitCandidates(for: loaded.id)) ?? []
-            splitCandidates = rawCandidates.map { candidate in
+            let loadedSplitCandidates = rawCandidates.map { candidate in
                 let splitMilliseconds = samples.indices.contains(candidate.splitPoint.sampleIndex)
                     ? samples[candidate.splitPoint.sampleIndex].timeMilliseconds
                     : 0
@@ -310,11 +324,11 @@ final class DiveDetailViewModel {
                     detailText: "Surface interval \(surfaceText) · \(candidate.firstHalfSampleCount) samples before, \(candidate.secondHalfSampleCount) after"
                 )
             }
-            undoKind = await editingService.pendingUndo(for: loaded.id)
+            let loadedUndoKind = await editingService.pendingUndo(for: loaded.id)
 
             // Merge selection choices.
             let visibleDives = try await store.dives()
-            mergeChoices = visibleDives.map { choiceDive in
+            let loadedMergeChoices = visibleDives.map { choiceDive in
                 let choiceSite = choiceDive.diveSiteID.flatMap { siteID in
                     sites.first { $0.id == siteID }?.name
                 }
@@ -339,9 +353,37 @@ final class DiveDetailViewModel {
                 mergeSelectionIDs.insert(loaded.id)
             }
 
+            let presentation = DiveDetailPresentation(
+                dive: loaded,
+                displayName: loadedDisplayName,
+                siteSubtitle: loadedSiteSubtitle,
+                dateTimeText: loadedDateTimeText,
+                durationText: loadedDurationText,
+                maxDepthText: loadedMaxDepthText,
+                derivedDuration: loadedDerivedDuration,
+                derivedAverageDepth: loadedDerivedAverageDepth,
+                logbook: loadedLogbook,
+                equipment: loadedEquipment,
+                weightCheckSummary: loadedWeightCheckSummary,
+                derived: loadedDerived,
+                importedData: loadedImportedData,
+                profile: loadedProfile,
+                splitCandidates: loadedSplitCandidates,
+                undoKind: loadedUndoKind,
+                mergeChoices: loadedMergeChoices,
+                allSites: sortedSites,
+                allTeammates: sortedTeammates,
+                allLabels: sortedLabels,
+                allEquipmentConfigurations: configurations,
+                allWeightChecks: weightChecks,
+                activeOverrides: overrides,
+                gasSupplies: supplies,
+                linkedWeightCheck: linkedCheck
+            )
+            loadState.succeed(presentation)
             errorMessage = nil
         } catch {
-            errorMessage = "Could not load dive: \(error.localizedDescription)"
+            loadState.fail("Could not load dive: \(error.localizedDescription)")
         }
     }
 }

@@ -42,6 +42,12 @@ final class GasPlanViewModel {
     private(set) var selectedOptionID: String
     private(set) var table: PlanningTable
     private(set) var presentation: GasPlanTablePresentation
+    private var loadState = LoadStateStore<GasPlanTablePresentation>()
+    /// Initial-load state; `.initialLoading` until settings are loaded, the
+    /// plan is pinned and the recent-dive SCR entries have finished loading.
+    var state: LoadState<GasPlanTablePresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; the current plan stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
 
     /// Open state of the secondary Print notecards dialog (no preview).
     private(set) var isPrintDialogPresented: Bool = false
@@ -94,13 +100,7 @@ final class GasPlanViewModel {
     /// Creates the initial model synchronously from settings the shell has
     /// already loaded, so the Gas plan opens directly on the configured default
     /// cylinder instead of showing the unit default until async loading finishes.
-    /// When settings have not loaded yet, the model stays unpinned so the screen
-    /// can pin it once `shell.load()` completes.
-    static func initialModel(
-        settings: AppSettings,
-        isSettingsLoaded: Bool
-    ) -> GasPlanViewModel {
-        guard isSettingsLoaded else { return GasPlanViewModel() }
+    static func initialModel(settings: AppSettings) -> GasPlanViewModel {
         let defaultCylinder: DefaultCylinder? = settings.hasExplicitDefaultCylinder
             ? settings.defaultCylinder
             : nil
@@ -150,6 +150,27 @@ final class GasPlanViewModel {
     func setRecentDiveEntries(_ entries: [RecentDiveSCR]) {
         recentDiveEntries = entries
         applyPlanningSCRSelection()
+    }
+
+    /// Loads the recent-dive SCR pool and marks the screen's initial load
+    /// complete. The planning-SCR recent-dives section is only rendered from
+    /// `.loaded`, so it never treats an in-flight load as an empty list.
+    func loadRecentDives(
+        store: any GoodDiveStore,
+        editingService: DiveEditingService
+    ) async {
+        loadState.beginLoad()
+        do {
+            let entries = try await GasPlanRecentDiveLoader.load(
+                store: store,
+                editingService: editingService
+            )
+            recentDiveEntries = entries
+            applyPlanningSCRSelection()
+            loadState.succeed(presentation)
+        } catch {
+            loadState.fail("Could not load recent dives: \(error.localizedDescription)")
+        }
     }
 
     func setUseLogDerivedSCR(_ enabled: Bool) {
@@ -402,6 +423,7 @@ final class GasPlanViewModel {
         )
         table = generated
         presentation = GasPlanTablePresentation(table: generated)
+        loadState.publishIfLoaded(presentation)
     }
 
     private static func generateTable(
@@ -427,8 +449,8 @@ enum GasPlanRecentDiveLoader {
     static func load(
         store: any GoodDiveStore,
         editingService: DiveEditingService
-    ) async -> [RecentDiveSCR] {
-        let dives = (try? await store.dives()) ?? []
+    ) async throws -> [RecentDiveSCR] {
+        let dives = try await store.dives()
         var entries: [RecentDiveSCR] = []
         for dive in dives {
             guard let summary = try? await editingService.derivedSummary(for: dive.id),

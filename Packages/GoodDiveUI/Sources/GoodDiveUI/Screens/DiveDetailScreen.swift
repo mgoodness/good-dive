@@ -16,16 +16,18 @@ public struct DiveDetailScreen: View {
     }
 
     public var body: some View {
-        DiveDetailContentView(
-            store: store,
-            editingService: editingService,
-            diveID: diveID,
-            displayUnitSystem: shell.settings.displayUnitSystem,
-            defaultCylinder: shell.settings.defaultCylinder,
-            hasExplicitDefaultCylinder: shell.settings.hasExplicitDefaultCylinder,
-            onBack: { shell.returnToDiveLog() },
-            onOpenDive: { id in shell.openDive(id: id) }
-        )
+        LoadStateView(state: shell.state) { settings in
+            DiveDetailContentView(
+                store: store,
+                editingService: editingService,
+                diveID: diveID,
+                displayUnitSystem: settings.displayUnitSystem,
+                defaultCylinder: settings.defaultCylinder,
+                hasExplicitDefaultCylinder: settings.hasExplicitDefaultCylinder,
+                onBack: { shell.returnToDiveLog() },
+                onOpenDive: { id in shell.openDive(id: id) }
+            )
+        }
     }
 
     /// Back control title shown on every platform (SPEC §6.2).

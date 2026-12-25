@@ -2,6 +2,14 @@ import Foundation
 import GoodDiveDomain
 import Observation
 
+/// Fully loaded metadata management presentation consumed non-optionally by
+/// the Settings section; no lists or add/edit actions render before `.loaded`.
+struct MetadataManagementPresentation {
+    let sites: [DiveSite]
+    let teammates: [Teammate]
+    let labels: [Label]
+}
+
 /// `@MainActor` state for managing reusable metadata entities in Settings:
 /// rename/delete sites, teammates and labels; edit site location/coordinates
 /// and teammate notes (SPEC §2.4).
@@ -10,12 +18,12 @@ import Observation
 final class MetadataManagementViewModel {
     @ObservationIgnored let store: any GoodDiveStore
 
-    private(set) var sites: [DiveSite] = []
-    private(set) var teammates: [Teammate] = []
-    private(set) var labels: [Label] = []
+    private var loadState = LoadStateStore<MetadataManagementPresentation>()
+    var state: LoadState<MetadataManagementPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; loaded lists stay visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     private(set) var errorMessage: String?
     private(set) var statusMessage: String?
-    private(set) var isLoaded: Bool = false
 
     private var service: MetadataService {
         MetadataService(store: store)
@@ -26,25 +34,32 @@ final class MetadataManagementViewModel {
     }
 
     func load() async {
+        loadState.beginLoad()
         do {
             try await reload()
             errorMessage = nil
         } catch {
-            errorMessage = "Could not load metadata: \(error.localizedDescription)"
+            loadState.fail("Could not load metadata: \(error.localizedDescription)")
         }
-        isLoaded = true
     }
 
     private func reload() async throws {
-        sites = try await store.allDiveSites().sorted {
+        let loadedSites = try await store.allDiveSites().sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
-        teammates = try await store.allTeammates().sorted {
+        let loadedTeammates = try await store.allTeammates().sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
-        labels = try await store.allLabels().sorted {
+        let loadedLabels = try await store.allLabels().sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
+        loadState.succeed(
+            MetadataManagementPresentation(
+                sites: loadedSites,
+                teammates: loadedTeammates,
+                labels: loadedLabels
+            )
+        )
     }
 
     // MARK: Dive sites

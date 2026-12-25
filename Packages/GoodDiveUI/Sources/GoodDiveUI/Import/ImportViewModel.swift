@@ -3,6 +3,14 @@ import Observation
 import GoodDiveDomain
 import GoodDiveImport
 
+/// Fully loaded import screen presentation consumed non-optionally by the
+/// screen wrapper; the import view renders only after its initial load.
+struct ImportScreenPresentation: Equatable {
+    let environmentState: ImportEnvironmentState
+    let diagnosticsSessions: [ImportDiagnosticsSession]
+    let diagnosticsText: String
+}
+
 /// `@MainActor` state machine and presentation model for the BLE-only Import
 /// screen (SPEC §4.3, §6.2; ADR-0012).
 @MainActor
@@ -25,6 +33,11 @@ public final class ImportViewModel {
     public private(set) var manifestDiveCount: Int = 0
     public private(set) var diagnosticsSessions: [ImportDiagnosticsSession] = []
     public private(set) var diagnosticsText: String = ""
+    private var loadState = LoadStateStore<ImportScreenPresentation>()
+    /// Loaded import screen presentation; `.initialLoading` until `load()` finishes.
+    var state: LoadState<ImportScreenPresentation> { loadState.state }
+    /// Error from a load or refresh after `.loaded`; loaded content stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     @ObservationIgnored public let session: any ImportSessionDriver
     @ObservationIgnored public let diagnosticsLog: ImportDiagnosticsLog
     @ObservationIgnored private var importTask: Task<Void, Never>?
@@ -74,18 +87,39 @@ public final class ImportViewModel {
     }
 
     public func load() async {
-        await refreshEnvironment()
-        await refreshDiagnostics()
+        loadState.beginLoad()
+        do {
+            environmentState = try await session.environmentState()
+            diagnosticsSessions = await diagnosticsLog.sessions()
+            diagnosticsText = await diagnosticsLog.exportText()
+            loadState.succeed(makePresentation())
+        } catch {
+            loadState.fail("Could not load import: \(error.localizedDescription)")
+        }
     }
 
     /// Refreshes the local diagnostics view and share-sheet export text.
     public func refreshDiagnostics() async {
         diagnosticsSessions = await diagnosticsLog.sessions()
         diagnosticsText = await diagnosticsLog.exportText()
+        loadState.publishIfLoaded(makePresentation())
     }
 
     public func refreshEnvironment() async {
-        environmentState = await session.environmentState()
+        do {
+            environmentState = try await session.environmentState()
+            loadState.publishIfLoaded(makePresentation())
+        } catch {
+            loadState.fail("Could not refresh import: \(error.localizedDescription)")
+        }
+    }
+
+    private func makePresentation() -> ImportScreenPresentation {
+        ImportScreenPresentation(
+            environmentState: environmentState,
+            diagnosticsSessions: diagnosticsSessions,
+            diagnosticsText: diagnosticsText
+        )
     }
 
     public func performRecovery() async {

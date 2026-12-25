@@ -47,41 +47,56 @@ struct DiveDetailContentView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Button(action: onBack) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                        Text(DiveDetailScreen.backTitle)
-                    }
-                    .font(.callout.weight(.semibold))
+        VStack(alignment: .leading, spacing: 14) {
+            Button(action: onBack) {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                    Text(DiveDetailScreen.backTitle)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back to Dive log")
+                .font(.callout.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to Dive log")
 
-                if model.isNotFound {
-                    Text("Dive not found")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                } else {
-                    headerCard
-                    if model.canSplit {
-                        splitCard
+            LoadStateView(state: model.state) { presentation in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        headerCard(presentation)
+                        if !presentation.splitCandidates.isEmpty {
+                            splitCard(presentation)
+                        }
+                        profileCard(presentation)
+                        logbookCard(presentation)
+                        weightCheckCard(presentation)
+                        equipmentCard(presentation)
+                        gasSupplyCard(presentation)
+                        derivedCard(presentation)
+                        if let imported = presentation.importedData {
+                            importedCard(imported)
+                        }
                     }
-                    profileCard
-                    logbookCard
-                    weightCheckCard
-                    equipmentCard
-                    gasSupplyCard
-                    derivedCard
-                    if let imported = model.importedData {
-                        importedCard(imported)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .sheet(isPresented: $showMergeSheet) {
+                    MergeDivesSheet(model: model, mergeChoices: presentation.mergeChoices) { mergedDiveID in
+                        showMergeSheet = false
+                        if mergedDiveID != model.diveID {
+                            onOpenDive(mergedDiveID)
+                        }
                     }
+                }
+                .sheet(isPresented: $showPreDiveLookup) {
+                    DiveWeightCheckLookupPanel(
+                        dive: presentation.dive,
+                        check: presentation.linkedWeightCheck,
+                        allowsSelection: false
+                    )
+                    .padding()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding()
         .navigationTitle("Dive")
         .modifier(HideSystemBackButton())
         .task {
@@ -99,24 +114,6 @@ struct DiveDetailContentView: View {
         }
         .sheet(isPresented: $showLogbookEditor) {
             DiveLogbookEditorView(model: model)
-        }
-        .sheet(isPresented: $showMergeSheet) {
-            MergeDivesSheet(model: model) { mergedDiveID in
-                showMergeSheet = false
-                if mergedDiveID != model.diveID {
-                    onOpenDive(mergedDiveID)
-                }
-            }
-        }
-        .sheet(isPresented: $showPreDiveLookup) {
-            if let dive = model.dive {
-                DiveWeightCheckLookupPanel(
-                    dive: dive,
-                    check: model.linkedWeightCheck,
-                    allowsSelection: false
-                )
-                .padding()
-            }
         }
         .sheet(isPresented: $showWeightCheckEditor) {
             DiveWeightCheckEditorSheet(model: model)
@@ -178,12 +175,12 @@ struct DiveDetailContentView: View {
 
     // MARK: Header
 
-    private var headerCard: some View {
+    private func headerCard(_ presentation: DiveDetailPresentation) -> some View {
         DiveDetailCard {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(model.displayName)
+                Text(presentation.displayName)
                     .font(.title2.bold())
-                if let badge = identityBadge {
+                if let badge = identityBadge(presentation.dive) {
                     Text(badge)
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6)
@@ -191,20 +188,20 @@ struct DiveDetailContentView: View {
                         .background(Capsule().fill(Color.secondary.opacity(0.16)))
                 }
             }
-            if let siteSubtitle = model.siteSubtitle {
+            if let siteSubtitle = presentation.siteSubtitle {
                 Text(siteSubtitle)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            if let dateTimeText = model.dateTimeText {
+            if let dateTimeText = presentation.dateTimeText {
                 Text(dateTimeText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             HStack(spacing: 10) {
-                DiveDetailMetricTile(title: "Duration", value: model.durationText)
-                DiveDetailMetricTile(title: "Max depth", value: model.maxDepthText)
+                DiveDetailMetricTile(title: "Duration", value: presentation.durationText)
+                DiveDetailMetricTile(title: "Max depth", value: presentation.maxDepthText)
             }
 
             HStack(spacing: 8) {
@@ -212,12 +209,14 @@ struct DiveDetailContentView: View {
                     showLogbookEditor = true
                 }
                 .buttonStyle(.bordered)
+                .disabled(!model.canEditLogbook)
 
-                if model.mergeChoices.count >= 2 {
+                if model.canMerge {
                     Button("Merge…") {
                         showMergeSheet = true
                     }
                     .buttonStyle(.bordered)
+                    .disabled(!model.canEditLogbook)
                 }
 
                 if let undoTitle = model.undoActionTitle {
@@ -228,6 +227,9 @@ struct DiveDetailContentView: View {
                 }
             }
 
+            if let reloadErrorMessage = model.reloadErrorMessage {
+                LoadErrorView(message: reloadErrorMessage)
+            }
             if let statusMessage = model.statusMessage {
                 Text(statusMessage)
                     .font(.caption)
@@ -241,8 +243,7 @@ struct DiveDetailContentView: View {
         }
     }
 
-    private var identityBadge: String? {
-        guard let dive = model.dive else { return nil }
+    private func identityBadge(_ dive: Dive) -> String? {
         switch dive.identityKind {
         case .manual:
             return "Manual"
@@ -255,9 +256,9 @@ struct DiveDetailContentView: View {
 
     // MARK: Split
 
-    private var splitCard: some View {
+    private func splitCard(_ presentation: DiveDetailPresentation) -> some View {
         DiveDetailCard(title: "Split at surface interval") {
-            ForEach(model.splitCandidates) { item in
+            ForEach(presentation.splitCandidates) { item in
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title)
@@ -279,13 +280,13 @@ struct DiveDetailContentView: View {
 
     // MARK: Profile
 
-    private var profileCard: some View {
+    private func profileCard(_ presentation: DiveDetailPresentation) -> some View {
         DiveDetailCard(title: "Profile") {
             DiveProfileChartView(
-                presentation: model.profile,
+                presentation: presentation.profile,
                 unitSystem: model.displayUnitSystem
             )
-            if let inWater = model.derived.inWaterDurationText {
+            if let inWater = presentation.derived.inWaterDurationText {
                 Text("In-water window \(inWater)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -295,41 +296,42 @@ struct DiveDetailContentView: View {
 
     // MARK: Logbook
 
-    private var logbookCard: some View {
-        DiveDetailCard(title: "Metadata & logbook") {
-            fieldRow("Name", model.logbook.name ?? "—")
+    private func logbookCard(_ presentation: DiveDetailPresentation) -> some View {
+        let logbook = presentation.logbook
+        return DiveDetailCard(title: "Metadata & logbook") {
+            fieldRow("Name", logbook.name ?? "—")
             fieldRow(
                 "Dive number",
-                model.logbook.diveNumberText ?? "—",
-                detail: model.logbook.diveNumberIsOverridden
-                    ? "Override · imported #\(model.logbook.importedDiveNumberText ?? "—") preserved on source record"
+                logbook.diveNumberText ?? "—",
+                detail: logbook.diveNumberIsOverridden
+                    ? "Override · imported #\(logbook.importedDiveNumberText ?? "—") preserved on source record"
                     : nil
             )
-            fieldRow("Site", model.logbook.siteName ?? "—")
+            fieldRow("Site", logbook.siteName ?? "—")
             fieldRow(
                 "Teammates",
-                model.logbook.teammates.isEmpty ? "—" : model.logbook.teammates.joined(separator: ", ")
+                logbook.teammates.isEmpty ? "—" : logbook.teammates.joined(separator: ", ")
             )
             fieldRow(
                 "Labels",
-                model.logbook.labels.isEmpty ? "—" : model.logbook.labels.joined(separator: ", ")
+                logbook.labels.isEmpty ? "—" : logbook.labels.joined(separator: ", ")
             )
-            fieldRow("Notes", model.logbook.notes ?? "—")
-            fieldRow("Conditions", conditionsText)
-            fieldRow("Entry", model.logbook.entryText ?? "—")
-            fieldRow("Equipment", model.logbook.equipmentName ?? "—")
+            fieldRow("Notes", logbook.notes ?? "—")
+            fieldRow("Conditions", conditionsText(logbook))
+            fieldRow("Entry", logbook.entryText ?? "—")
+            fieldRow("Equipment", logbook.equipmentName ?? "—")
         }
     }
 
-    private var conditionsText: String {
+    private func conditionsText(_ logbook: LogbookPresentation) -> String {
         var parts: [String] = []
-        if let weather = model.logbook.weather {
+        if let weather = logbook.weather {
             parts.append(weather)
         }
-        if let visibility = model.logbook.visibility {
+        if let visibility = logbook.visibility {
             parts.append("Visibility \(visibility)")
         }
-        if let temperature = model.logbook.airTemperatureText {
+        if let temperature = logbook.airTemperatureText {
             parts.append("Air \(temperature)")
         }
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
@@ -337,9 +339,9 @@ struct DiveDetailContentView: View {
 
     // MARK: Weight check
 
-    private var weightCheckCard: some View {
+    private func weightCheckCard(_ presentation: DiveDetailPresentation) -> some View {
         DiveDetailCard(title: "Weight check") {
-            if let weight = model.weightCheckSummary {
+            if let weight = presentation.weightCheckSummary {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(weight.configurationName)
                         .font(.callout.weight(.semibold))
@@ -364,10 +366,11 @@ struct DiveDetailContentView: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
-                Button(model.linkedWeightCheck == nil ? "Log weight check" : "Edit weight check") {
+                Button(presentation.linkedWeightCheck == nil ? "Log weight check" : "Edit weight check") {
                     showWeightCheckEditor = true
                 }
                 .buttonStyle(.bordered)
+                .disabled(!model.canEditWeightCheck)
 
                 Button("Pre-dive lookup") {
                     showPreDiveLookup = true
@@ -379,9 +382,9 @@ struct DiveDetailContentView: View {
 
     // MARK: Equipment
 
-    private var equipmentCard: some View {
+    private func equipmentCard(_ presentation: DiveDetailPresentation) -> some View {
         DiveDetailCard(title: "Equipment configuration") {
-            if let equipment = model.equipment {
+            if let equipment = presentation.equipment {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(equipment.name)
                         .font(.callout.weight(.semibold))
@@ -403,9 +406,9 @@ struct DiveDetailContentView: View {
 
     // MARK: Gas supply
 
-    private var gasSupplyCard: some View {
+    private func gasSupplyCard(_ presentation: DiveDetailPresentation) -> some View {
         DiveDetailCard(title: "Gas supplies") {
-            if model.gasSupplies.isEmpty {
+            if presentation.gasSupplies.isEmpty {
                 Text("No gas supply on this dive")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -413,9 +416,10 @@ struct DiveDetailContentView: View {
                     model.presentGasSupplyChooser()
                 }
                 .buttonStyle(.bordered)
+                .disabled(!model.canEditGasSupplies)
                 .accessibilityIdentifier("add-gas-supply")
             } else {
-                ForEach(model.gasSupplies) { supply in
+                ForEach(presentation.gasSupplies) { supply in
                     let cylinder = supply.cylinderSet.cylinder
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -441,12 +445,14 @@ struct DiveDetailContentView: View {
                                 gasSupplyEditingDraft = model.gasSupplyDraft(for: supply)
                             }
                             .buttonStyle(.bordered)
+                            .disabled(!model.canEditGasSupplies)
                             Button(role: .destructive) {
                                 pendingGasSupplyDeletion = supply
                             } label: {
                                 Image(systemName: "trash")
                             }
                             .buttonStyle(.borderless)
+                            .disabled(!model.canEditGasSupplies)
                             .accessibilityLabel("Delete \(supply.cylinderDisplayName)")
                         }
                     }
@@ -457,18 +463,19 @@ struct DiveDetailContentView: View {
 
     // MARK: Derived values
 
-    private var derivedCard: some View {
-        DiveDetailCard(title: "Derived values") {
+    private func derivedCard(_ presentation: DiveDetailPresentation) -> some View {
+        let derived = presentation.derived
+        return DiveDetailCard(title: "Derived values") {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text("SCR")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 12)
-                    if model.derived.scr.isAvailable {
-                        Text(model.derived.scr.valueText ?? "—")
+                    if derived.scr.isAvailable {
+                        Text(derived.scr.valueText ?? "—")
                             .font(.callout.weight(.semibold))
-                        if model.derived.scr.isOverridden {
+                        if derived.scr.isOverridden {
                             Text("Override")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.orange)
@@ -479,9 +486,9 @@ struct DiveDetailContentView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if !model.derived.scr.unavailableReasons.isEmpty {
+                if !derived.scr.unavailableReasons.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(model.derived.scr.unavailableReasons, id: \.self) { reason in
+                        ForEach(derived.scr.unavailableReasons, id: \.self) { reason in
                             Text("• \(reason)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -492,35 +499,35 @@ struct DiveDetailContentView: View {
 
             fieldRow(
                 "In-water duration",
-                model.derived.inWaterDurationText ?? "—",
-                detail: model.derived.deviceDurationDiffers
-                    ? "Device duration (secondary): \(model.derived.deviceDurationText ?? "—")"
+                derived.inWaterDurationText ?? "—",
+                detail: derived.deviceDurationDiffers
+                    ? "Device duration (secondary): \(derived.deviceDurationText ?? "—")"
                     : nil,
                 detailColor: .secondary
             )
-            if let averageDepth = model.derived.averageDepthText {
+            if let averageDepth = derived.averageDepthText {
                 fieldRow("Average depth", averageDepth)
             }
-            if let meanTemperature = model.derived.meanTemperatureText {
-                let value = model.derived.temperatureRangeText.map {
+            if let meanTemperature = derived.meanTemperatureText {
+                let value = derived.temperatureRangeText.map {
                     "\(meanTemperature) (\($0))"
                 } ?? meanTemperature
                 fieldRow("Temperature", value)
             }
-            fieldRow("Surface interval", model.derived.surfaceIntervalText ?? "—")
-            if let start = model.derived.gasSupplyStartPressureText {
+            fieldRow("Surface interval", derived.surfaceIntervalText ?? "—")
+            if let start = derived.gasSupplyStartPressureText {
                 fieldRow("Gas supply start pressure", start)
             }
-            if let end = model.derived.gasSupplyEndPressureText {
+            if let end = derived.gasSupplyEndPressureText {
                 fieldRow("Gas supply end pressure", end)
             }
 
-            if !model.derived.overrideProvenance.isEmpty {
+            if !derived.overrideProvenance.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Override provenance")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.orange)
-                    ForEach(model.derived.overrideProvenance) { override in
+                    ForEach(derived.overrideProvenance) { override in
                         Text(
                             "\(override.fieldLabel): \(override.valueText) · \(override.sourceText) · \(override.recordedAtText)"
                         )
@@ -686,6 +693,7 @@ private struct HideSystemBackButton: ViewModifier {
 /// other dive must be selected so the merge has 2+ dives (SPEC §2.1).
 struct MergeDivesSheet: View {
     @Bindable var model: DiveDetailViewModel
+    let mergeChoices: [MergeDiveChoice]
     let onMerged: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -693,7 +701,7 @@ struct MergeDivesSheet: View {
         NavigationStack {
             List {
                 Section("Select dives to merge with this one") {
-                    ForEach(model.mergeChoices) { choice in
+                    ForEach(mergeChoices) { choice in
                         Button {
                             model.toggleMergeSelection(choice.id)
                         } label: {

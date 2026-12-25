@@ -17,170 +17,13 @@ public struct SettingsScreen: View {
     public init() {}
 
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Settings")
-                    .font(.title2.bold())
-
-                SettingsCard(title: "Units & profile") {
-                    Picker(
-                        "Display units",
-                        selection: Binding(
-                            get: { shell.settings.displayUnitSystem },
-                            set: { unitSystem in
-                                Task { await shell.setDisplayUnitSystem(unitSystem) }
-                            }
-                        )
-                    ) {
-                        Text("Metric").tag(UnitSystem.metric)
-                        Text("Imperial").tag(UnitSystem.imperial)
-                    }
-                    .pickerStyle(.segmented)
-
-                    HStack {
-                        Text("Diver body mass (optional)")
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        TextField("Optional", text: $bodyMassText)
-                            .onChange(of: bodyMassText) { _, newText in
-                                updateBodyMass(newText)
-                            }
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 110)
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                        Text(shell.bodyMassUnitSymbol)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    HStack {
-                        Text("Default planning SCR")
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        TextField("GUE default", text: $planningSCRText)
-                            .onChange(of: planningSCRText) { _, newText in
-                                updatePlanningSCR(newText)
-                            }
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 90)
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                        Text(shell.planningSCRUnitSymbol)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Stepper(
-                        "Team size default: \(shell.settings.teamSize)",
-                        value: Binding(
-                            get: { shell.settings.teamSize },
-                            set: { newValue in
-                                Task { await shell.setTeamSize(newValue) }
-                            }
-                        ),
-                        in: 1...12
-                    )
-
-                    Picker(
-                        "Default cylinder",
-                        selection: Binding(
-                            get: {
-                                shell.settings.hasExplicitDefaultCylinder
-                                    ? shell.settings.defaultCylinder
-                                    : nil
-                            },
-                            set: { cylinder in
-                                if let cylinder {
-                                    Task { await shell.setDefaultCylinder(cylinder) }
-                                } else {
-                                    Task { await shell.clearExplicitDefaultCylinder() }
-                                }
-                            }
-                        )
-                    ) {
-                        Text("Unit default (D12 / AL80)")
-                            .tag(DefaultCylinder?.none)
-                        ForEach(DefaultCylinder.publishedOptions, id: \.self) { cylinder in
-                            Text(cylinder.displayLabel(unitSystem: shell.settings.displayUnitSystem))
-                                .tag(Optional(cylinder))
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .accessibilityIdentifier("settings-default-cylinder")
-                }
-
-                SettingsCard(title: "Sync & backup") {
-                    SettingsRow(label: "iCloud sync", value: shell.syncStatus.settingsDetail)
-                    if let lastSynced = shell.syncStatus.lastSynced {
-                        SettingsRow(
-                            label: "Last synced",
-                            value: lastSynced.formatted(date: .abbreviated, time: .shortened)
-                        )
-                    }
-                    SettingsRow(label: "Account", value: shell.syncStatus.accountSummary)
-                    SettingsRow(label: "Export archive", value: "versioned zip (JSON + raw PNF)")
-
-                    HStack(spacing: 10) {
-                        Button("Export archive…") {
-                            Task { await shell.exportArchive() }
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(shell.isExporting)
-
-                        if shell.isExporting {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                    }
-
-                    if let message = shell.exportMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Divider()
-
-                    Picker("Restore mode", selection: $restoreMode) {
-                        Text("Merge (keep existing)").tag(ArchiveRestoreMode.merge)
-                        Text("Replace (delete extras)").tag(ArchiveRestoreMode.replace)
-                    }
-                    .pickerStyle(.segmented)
-
-                    HStack(spacing: 10) {
-                        Button("Restore archive…") {
-                            isRestoreImporterPresented = true
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(shell.isRestoring)
-
-                        if shell.isRestoring {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                    }
-
-                    if let message = shell.restoreMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                MetadataManagementSection(store: shell.store)
-
-                if let errorMessage = shell.errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
+        LoadStateView(state: shell.state) { settings in
+            ScrollView {
+                settingsContent(settings)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
         }
         .task {
-            if !shell.isLoaded {
+            if shell.state.content == nil {
                 await shell.load()
             }
             syncTextFields()
@@ -222,6 +65,172 @@ public struct SettingsScreen: View {
                 "Replace restore will delete \(confirmation.deletionPlan.totalCount) existing records not present in the archive. This cannot be undone."
             )
         }
+    }
+
+    private func settingsContent(_ settings: AppSettings) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Settings")
+                .font(.title2.bold())
+
+            SettingsCard(title: "Units & profile") {
+                Picker(
+                    "Display units",
+                    selection: Binding(
+                        get: { settings.displayUnitSystem },
+                        set: { unitSystem in
+                            Task { await shell.setDisplayUnitSystem(unitSystem) }
+                        }
+                    )
+                ) {
+                    Text("Metric").tag(UnitSystem.metric)
+                    Text("Imperial").tag(UnitSystem.imperial)
+                }
+                .pickerStyle(.segmented)
+
+                HStack {
+                    Text("Diver body mass (optional)")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    TextField("Optional", text: $bodyMassText)
+                        .onChange(of: bodyMassText) { _, newText in
+                            updateBodyMass(newText)
+                        }
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 110)
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+                    Text(shell.bodyMassUnitSymbol)
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack {
+                    Text("Default planning SCR")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    TextField("GUE default", text: $planningSCRText)
+                        .onChange(of: planningSCRText) { _, newText in
+                            updatePlanningSCR(newText)
+                        }
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 90)
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+                    Text(shell.planningSCRUnitSymbol)
+                        .foregroundStyle(.secondary)
+                }
+
+                Stepper(
+                    "Team size default: \(settings.teamSize)",
+                    value: Binding(
+                        get: { settings.teamSize },
+                        set: { newValue in
+                            Task { await shell.setTeamSize(newValue) }
+                        }
+                    ),
+                    in: 1...12
+                )
+
+                Picker(
+                    "Default cylinder",
+                    selection: Binding(
+                        get: {
+                            settings.hasExplicitDefaultCylinder
+                                ? settings.defaultCylinder
+                                : nil
+                        },
+                        set: { cylinder in
+                            if let cylinder {
+                                Task { await shell.setDefaultCylinder(cylinder) }
+                            } else {
+                                Task { await shell.clearExplicitDefaultCylinder() }
+                            }
+                        }
+                    )
+                ) {
+                    Text("Unit default (D12 / AL80)")
+                        .tag(DefaultCylinder?.none)
+                    ForEach(DefaultCylinder.publishedOptions, id: \.self) { cylinder in
+                        Text(cylinder.displayLabel(unitSystem: settings.displayUnitSystem))
+                            .tag(Optional(cylinder))
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("settings-default-cylinder")
+            }
+
+            SettingsCard(title: "Sync & backup") {
+                SettingsRow(label: "iCloud sync", value: shell.syncStatus.settingsDetail)
+                if let lastSynced = shell.syncStatus.lastSynced {
+                    SettingsRow(
+                        label: "Last synced",
+                        value: lastSynced.formatted(date: .abbreviated, time: .shortened)
+                    )
+                }
+                SettingsRow(label: "Account", value: shell.syncStatus.accountSummary)
+                SettingsRow(label: "Export archive", value: "versioned zip (JSON + raw PNF)")
+
+                HStack(spacing: 10) {
+                    Button("Export archive…") {
+                        Task { await shell.exportArchive() }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(shell.isExporting)
+
+                    if shell.isExporting {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+
+                if let message = shell.exportMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Divider()
+
+                Picker("Restore mode", selection: $restoreMode) {
+                    Text("Merge (keep existing)").tag(ArchiveRestoreMode.merge)
+                    Text("Replace (delete extras)").tag(ArchiveRestoreMode.replace)
+                }
+                .pickerStyle(.segmented)
+
+                HStack(spacing: 10) {
+                    Button("Restore archive…") {
+                        isRestoreImporterPresented = true
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(shell.isRestoring)
+
+                    if shell.isRestoring {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+
+                if let message = shell.restoreMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            MetadataManagementSection(store: shell.store)
+
+            if let reloadErrorMessage = shell.reloadErrorMessage {
+                LoadErrorView(message: reloadErrorMessage)
+            }
+            if let errorMessage = shell.errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
     }
 
     private func syncTextFields() {

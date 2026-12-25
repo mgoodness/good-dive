@@ -30,20 +30,20 @@ struct AppShellViewModelTests {
         try await store.saveDive(dive)
 
         let model = AppShellViewModel(store: store)
-        #expect(!model.diveLogModel.hasLoaded)
-        #expect(model.diveLogModel.rows.isEmpty)
+        #expect(model.diveLogModel.state.isInitialLoading)
+        #expect(model.diveLogModel.state.content == nil)
 
         await model.bootstrap()
 
-        #expect(model.isLoaded)
-        #expect(model.diveLogModel.hasLoaded)
-        #expect(model.diveLogModel.rows.map(\.diveID) == [dive.id])
+        #expect(model.state.content != nil)
+        #expect(model.diveLogModel.state.content != nil)
+        #expect(model.diveLogModel.state.content?.rows.map(\.diveID) == [dive.id])
 
         let shared = model.diveLogModel
         model.select(.gasPlan)
         model.select(.diveLog)
         #expect(model.diveLogModel === shared)
-        #expect(model.diveLogModel.rows.map(\.diveID) == [dive.id])
+        #expect(model.diveLogModel.state.content?.rows.map(\.diveID) == [dive.id])
     }
 
     @Test("Loads persisted settings from the store")

@@ -40,8 +40,8 @@ struct DiveDetailActionsTests {
         )
         await model.reload()
         #expect(model.canSplit == true)
-        #expect(model.splitCandidates.count == 1)
-        let candidate = model.splitCandidates[0]
+        #expect(try diveDetailContent(model).splitCandidates.count == 1)
+        let candidate = try diveDetailContent(model).splitCandidates[0]
         #expect(candidate.title == "Split at 1:50")
         #expect(candidate.detailText == "Surface interval 1:00 · 3 samples before, 3 after")
         #expect(model.canUndo == false)
@@ -50,13 +50,13 @@ struct DiveDetailActionsTests {
         #expect(model.errorMessage == nil)
         #expect(try await store.dives().count == 2)
         #expect(model.canUndo == true)
-        #expect(model.undoKind == .split)
+        #expect(try diveDetailContent(model).undoKind == .split)
         #expect(model.undoActionTitle == "Unsplit")
 
         await model.requestUndo()
         #expect(model.pendingUndoConfirmation == nil)
         #expect(try await store.dives().count == 1)
-        #expect(model.undoKind == nil)
+        #expect(try diveDetailContent(model).undoKind == nil)
         #expect(model.errorMessage == nil)
     }
 
@@ -79,7 +79,7 @@ struct DiveDetailActionsTests {
             locale: diveUITestLocale()
         )
         await model.reload()
-        let candidate = try #require(model.splitCandidates.first)
+        let candidate = try #require(try diveDetailContent(model).splitCandidates.first)
         await model.split(at: candidate.candidate)
         let secondHalfID = try #require(
             try await store.dives().map(\.id).first { $0 != imported.diveID }
@@ -146,7 +146,7 @@ struct DiveDetailActionsTests {
             locale: diveUITestLocale()
         )
         await model.reload()
-        #expect(model.mergeChoices.count == 2)
+        #expect(try diveDetailContent(model).mergeChoices.count == 2)
         #expect(model.canMergeSelection == false)
         await model.mergeSelected()
         #expect(model.errorMessage == "Select at least two dives to merge")
@@ -170,7 +170,7 @@ struct DiveDetailActionsTests {
             locale: diveUITestLocale()
         )
         await mergedModel.reload()
-        #expect(mergedModel.undoKind == .merge)
+        #expect(try diveDetailContent(mergedModel).undoKind == .merge)
         #expect(mergedModel.undoActionTitle == "Unmerge")
 
         var editedMerged = try #require(try await store.dive(id: importedA.diveID))

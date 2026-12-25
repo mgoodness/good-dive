@@ -13,87 +13,69 @@ public struct GasPlanScreen: View {
     public init() {}
 
     public var body: some View {
-        GasPlanScreenContent(
-            settings: shell.settings,
-            isSettingsLoaded: shell.isLoaded
-        )
+        LoadStateView(state: shell.state) { settings in
+            GasPlanScreenContent(settings: settings)
+        }
     }
 }
 
 private struct GasPlanScreenContent: View {
-    @Environment(AppShellViewModel.self) private var shell
     @Environment(\.diveEditingService) private var editingService
     @Environment(\.goodDiveStore) private var store
     @State private var model: GasPlanViewModel
 
-    init(settings: AppSettings, isSettingsLoaded: Bool) {
-        _model = State(
-            initialValue: GasPlanViewModel.initialModel(
-                settings: settings,
-                isSettingsLoaded: isSettingsLoaded
-            )
-        )
+    init(settings: AppSettings) {
+        _model = State(initialValue: GasPlanViewModel.initialModel(settings: settings))
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Gas plan")
-                            .font(.title2.bold())
-                        Text("Pick a cylinder set to view its gas plan")
+        LoadStateView(state: model.state) { presentation in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let reloadError = model.reloadErrorMessage {
+                        LoadErrorView(message: reloadError)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Gas plan")
+                                .font(.title2.bold())
+                            Text("Pick a cylinder set to view its gas plan")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Print notecards…") {
+                            model.openPrintDialog()
+                        }
+                        .buttonStyle(GasPlanGhostButtonStyle())
+                        .accessibilityIdentifier("gas-plan-print-notecards")
+                    }
+
+                    GasPlanCylinderPickerRow(model: model)
+
+                    planningSCRCard
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Gas plan · \(presentation.title)")
+                            .font(.headline)
+                        Text(presentation.meta)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        GasPlanNotecardTableView(presentation: presentation)
                     }
-                    Spacer(minLength: 8)
-                    Button("Print notecards…") {
-                        model.openPrintDialog()
-                    }
-                    .buttonStyle(GasPlanGhostButtonStyle())
-                    .accessibilityIdentifier("gas-plan-print-notecards")
-                }
-
-                GasPlanCylinderPickerRow(model: model)
-
-                planningSCRCard
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Gas plan · \(model.presentation.title)")
-                        .font(.headline)
-                    Text(model.presentation.meta)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    GasPlanNotecardTableView(presentation: model.presentation)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.secondary.opacity(0.06))
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.secondary.opacity(0.06))
-                )
+                .padding()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
         }
         .task {
-            if !shell.isLoaded {
-                await shell.load()
-            }
-            if !model.isPinned {
-                model.pin(
-                    unitSystem: shell.settings.displayUnitSystem,
-                    planningSCR: pinnedPlanningSCR,
-                    defaultCylinder: shell.settings.hasExplicitDefaultCylinder
-                        ? shell.settings.defaultCylinder
-                        : nil
-                )
-            }
-            let recentEntries = await GasPlanRecentDiveLoader.load(
-                store: store,
-                editingService: editingService ?? DiveEditingService(store: store)
-            )
-            model.setRecentDiveEntries(recentEntries)
+            await loadInitialData()
         }
         .sheet(
             isPresented: Binding(
@@ -203,15 +185,11 @@ private struct GasPlanScreenContent: View {
         )
     }
 
-    /// Settings overrides only apply when they were entered in the same unit
-    /// system the plan is pinned to; otherwise the pinned GUE default applies.
-    private var pinnedPlanningSCR: Decimal? {
-        guard let scr = shell.settings.defaultPlanningSCR,
-              scr.unitSystem == shell.settings.displayUnitSystem
-        else {
-            return nil
-        }
-        return scr.value
+    private func loadInitialData() async {
+        await model.loadRecentDives(
+            store: store,
+            editingService: editingService ?? DiveEditingService(store: store)
+        )
     }
 }
 

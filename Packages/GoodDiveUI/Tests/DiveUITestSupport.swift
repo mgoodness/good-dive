@@ -1,8 +1,10 @@
 import Foundation
+import Testing
 import GoodDiveDomain
 @testable import GoodDiveUI
 #if os(macOS)
 import AppKit
+import PDFKit
 import SwiftUI
 #endif
 
@@ -23,6 +25,29 @@ func diveUITestLocale() -> Locale {
     Locale(identifier: "en_US_POSIX")
 }
 
+@MainActor
+func diveDetailContent(_ model: DiveDetailViewModel) throws -> DiveDetailPresentation {
+    try #require(model.state.content)
+}
+
+func diveUITestDrysuitConfiguration(
+    id: UUID = UUID(),
+    createdAt: Date = Date(timeIntervalSince1970: 0)
+) -> EquipmentConfiguration {
+    EquipmentConfiguration(
+        id: id,
+        createdAt: createdAt,
+        name: "D12 · Drysuit",
+        cylinderSet: CylinderSet(
+            cylinder: CylinderPresetCatalog.cylinder(for: .twelveLitre),
+            count: .doubles,
+            valveConfiguration: ValveConfiguration(connection: .din)
+        ),
+        exposureSuit: ExposureSuit(kind: .drysuit),
+        rig: Rig(backplateMaterial: .stainlessSteel)
+    )
+}
+
 func diveUITestGasSupplyDraft() -> DiveGasSupplyDraft {
     DiveGasSupplyDraft(
         id: UUID(),
@@ -40,6 +65,23 @@ func dialogHost<Content: View>(_ dialog: Content) -> NSSize {
     let hosting = NSHostingView(rootView: dialog)
     hosting.layoutSubtreeIfNeeded()
     return hosting.fittingSize
+}
+
+@MainActor
+func renderedPDFText<Content: View>(_ view: Content, size: CGSize) -> String {
+    let renderer = ImageRenderer(content: view)
+    let data = NSMutableData()
+    var mediaBox = CGRect(origin: .zero, size: size)
+    guard let consumer = CGDataConsumer(data: data as CFMutableData),
+          let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
+    else { return "" }
+    renderer.render { _, render in
+        context.beginPDFPage(nil)
+        render(context)
+        context.endPDFPage()
+        context.closePDF()
+    }
+    return PDFDocument(data: data as Data)?.string ?? ""
 }
 #endif
 

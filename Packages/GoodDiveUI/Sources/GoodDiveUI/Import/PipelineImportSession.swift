@@ -23,7 +23,7 @@ public struct PipelineImportSession: ImportSessionDriver {
         self.context = context
     }
 
-    public func environmentState() async -> ImportEnvironmentState {
+    public func environmentState() async throws -> ImportEnvironmentState {
         await transportProvider.environmentState()
     }
 

@@ -41,8 +41,8 @@ struct DiveDetailReviewFixTests {
             now: { diveUITestReference }
         )
         await model.reload()
-        #expect(model.derived.scr.isAvailable == false)
-        #expect(model.derived.scr.unavailableReasons.contains("Missing cylinder capacity"))
+        #expect(try diveDetailContent(model).derived.scr.isAvailable == false)
+        #expect(try diveDetailContent(model).derived.scr.unavailableReasons.contains("Missing cylinder capacity"))
         let loadedSupply = try #require(model.primaryGasSupply)
         var draft = model.gasSupplyDraft(for: loadedSupply)
         draft.preset = .custom
@@ -55,8 +55,8 @@ struct DiveDetailReviewFixTests {
         let storedSupply = try #require(try await store.gasSupply(id: loadedSupply.id))
         #expect(storedSupply.cylinderSet.cylinder.waterCapacity.millilitres == 12_000)
         #expect(storedSupply.cylinderSet.cylinder.ratedPressure.millibars == 200_000)
-        #expect(model.derived.scr.isAvailable)
-        #expect(model.derived.scr.valueText == "30.0 L/min")
+        #expect(try diveDetailContent(model).derived.scr.isAvailable)
+        #expect(try diveDetailContent(model).derived.scr.valueText == "30.0 L/min")
     }
 
     @Test("Imperial gas-supply draft keeps water capacity in litres and an unchanged save preserves the canonical HP100 cylinder")
@@ -258,7 +258,7 @@ struct DiveDetailReviewFixTests {
         )
         await model.reload()
         #expect(model.gasSupplies.isEmpty)
-        #expect(model.derived.scr.isAvailable == false)
+        #expect(try diveDetailContent(model).derived.scr.isAvailable == false)
 
         let supplyID = try #require(await model.addGasSupply(preset: .twelveLitre))
         #expect(try await store.gasSupply(id: supplyID)?.diveID == diveID)
@@ -270,8 +270,8 @@ struct DiveDetailReviewFixTests {
         let saved = await model.saveLogbook(draft)
         #expect(saved)
         #expect(model.errorMessage == nil)
-        #expect(model.derived.scr.isAvailable)
-        #expect(model.derived.scr.valueText == "30.0 L/min")
+        #expect(try diveDetailContent(model).derived.scr.isAvailable)
+        #expect(try diveDetailContent(model).derived.scr.valueText == "30.0 L/min")
 
         let overrides = try await store.overrides(targetID: diveID)
         #expect(Set(overrides.map(\.fieldKey)) == [
@@ -281,7 +281,7 @@ struct DiveDetailReviewFixTests {
             OverrideFieldKey.averageDepth.rawValue,
         ])
         #expect(overrides.allSatisfy { $0.source == .userEntered && $0.recordedAt == now })
-        #expect(model.derived.overrideProvenance.contains { $0.fieldLabel == "Start pressure" })
+        #expect(try diveDetailContent(model).derived.overrideProvenance.contains { $0.fieldLabel == "Start pressure" })
         #expect(model.logbookDraft.startPressureText == "200")
         #expect(model.logbookDraft.durationText == "10:00")
 
@@ -289,10 +289,10 @@ struct DiveDetailReviewFixTests {
         var scrDraft = model.logbookDraft
         scrDraft.scrOverrideText = "22.5"
         #expect(await model.saveLogbook(scrDraft))
-        #expect(model.derived.scr.valueText == "22.5 L/min")
-        #expect(model.derived.scr.isOverridden)
+        #expect(try diveDetailContent(model).derived.scr.valueText == "22.5 L/min")
+        #expect(try diveDetailContent(model).derived.scr.isOverridden)
         let storedOverrides = try await store.overrides(targetID: diveID)
         #expect(storedOverrides.contains { $0.fieldKey == OverrideFieldKey.scr.rawValue })
-        #expect(model.derived.overrideProvenance.contains { $0.fieldLabel == "SCR" && $0.valueText == "22.5" })
+        #expect(try diveDetailContent(model).derived.overrideProvenance.contains { $0.fieldLabel == "SCR" && $0.valueText == "22.5" })
     }
 }

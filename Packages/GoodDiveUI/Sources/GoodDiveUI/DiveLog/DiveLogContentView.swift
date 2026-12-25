@@ -26,58 +26,57 @@ struct DiveLogContentView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                filterBar
+        LoadStateView(state: model.state) { content in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    header(content)
+                    filterBar(content)
 
-                if let errorMessage = model.errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-                if let statusMessage = model.statusMessage {
-                    Text(statusMessage)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                    if let reloadError = model.reloadErrorMessage {
+                        LoadErrorView(message: reloadError)
+                    }
+                    if let errorMessage = model.errorMessage {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    if let statusMessage = model.statusMessage {
+                        Text(statusMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
 
-                if model.isSelectingForMerge {
-                    mergeBar
-                }
+                    if model.isSelectingForMerge {
+                        mergeBar
+                    }
 
-                if model.rows.isEmpty {
-                    if model.hasLoaded {
+                    if content.rows.isEmpty {
                         emptyState
                     } else {
-                        ProgressView()
-                            .controlSize(.small)
-                            .padding(.vertical, 24)
-                    }
-                } else {
-                    LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(model.rows) { row in
-                            Button {
-                                if model.isSelectingForMerge {
-                                    model.toggleMergeSelection(row.diveID)
-                                } else {
-                                    onOpenDive(row.diveID)
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(content.rows) { row in
+                                Button {
+                                    if model.isSelectingForMerge {
+                                        model.toggleMergeSelection(row.diveID)
+                                    } else {
+                                        onOpenDive(row.diveID)
+                                    }
+                                } label: {
+                                    DiveLogRowView(
+                                        row: row,
+                                        isSelecting: model.isSelectingForMerge,
+                                        isSelected: model.selectedDiveIDs.contains(row.diveID)
+                                    )
                                 }
-                            } label: {
-                                DiveLogRowView(
-                                    row: row,
-                                    isSelecting: model.isSelectingForMerge,
-                                    isSelected: model.selectedDiveIDs.contains(row.diveID)
-                                )
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("dive-log-row-\(row.diveID.uuidString)")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("dive-log-row-\(row.diveID.uuidString)")
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
         }
         .task {
             await model.reload()
@@ -91,12 +90,12 @@ struct DiveLogContentView: View {
         }
     }
 
-    private var header: some View {
+    private func header(_ content: DiveLogPresentation) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Dive log")
                     .font(.title2.bold())
-                Text(model.rows.count == 1 ? "1 dive" : "\(model.rows.count) dives")
+                Text(content.rows.count == 1 ? "1 dive" : "\(content.rows.count) dives")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -109,8 +108,9 @@ struct DiveLogContentView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .disabled(!model.canCreateManualDive)
             .accessibilityIdentifier("dive-log-new-dive")
-            if !model.rows.isEmpty || model.isSelectingForMerge {
+            if !content.rows.isEmpty || model.isSelectingForMerge {
                 Button(model.isSelectingForMerge ? "Cancel" : "Select") {
                     model.setMergeSelectionMode(!model.isSelectingForMerge)
                 }
@@ -120,12 +120,12 @@ struct DiveLogContentView: View {
         }
     }
 
-    private var filterBar: some View {
+    private func filterBar(_ content: DiveLogPresentation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !model.labels.isEmpty {
+            if !content.labels.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(model.labels) { label in
+                        ForEach(content.labels) { label in
                             let selected = model.filter.labelIDs.contains(label.id)
                             Button {
                                 Task { await model.toggleLabel(label.id) }
@@ -167,7 +167,7 @@ struct DiveLogContentView: View {
                     )
                 ) {
                     Text("All sites").tag(Optional<UUID>.none)
-                    ForEach(model.sites) { site in
+                    ForEach(content.sites) { site in
                         Text(site.name).tag(Optional(site.id))
                     }
                 }
@@ -183,7 +183,7 @@ struct DiveLogContentView: View {
                     )
                 ) {
                     Text("All teammates").tag(Optional<UUID>.none)
-                    ForEach(model.teammates) { teammate in
+                    ForEach(content.teammates) { teammate in
                         Text(teammate.name).tag(Optional(teammate.id))
                     }
                 }

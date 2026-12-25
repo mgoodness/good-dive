@@ -58,6 +58,14 @@ struct DiveLogRowPresentation: Identifiable, Hashable, Sendable {
     var id: UUID { diveID }
 }
 
+/// Fully loaded dive log presentation consumed non-optionally by the view.
+struct DiveLogPresentation {
+    let rows: [DiveLogRowPresentation]
+    let labels: [Label]
+    let sites: [DiveSite]
+    let teammates: [Teammate]
+}
+
 /// `@MainActor` view model for the dive log list.
 ///
 /// Drives the list off `GoodDiveStore` value types and the domain metadata and
@@ -75,19 +83,21 @@ final class DiveLogViewModel {
     var displayUnitSystem: UnitSystem
     var filter: DiveLogFilter
 
-    private(set) var rows: [DiveLogRowPresentation] = []
-    private(set) var labels: [Label] = []
-    private(set) var sites: [DiveSite] = []
-    private(set) var teammates: [Teammate] = []
-    private(set) var isLoading = false
-    private(set) var hasLoaded = false
+    private var loadState = LoadStateStore<DiveLogPresentation>()
+    /// Loaded log presentation; `.initialLoading` until `reload()` completes.
+    var state: LoadState<DiveLogPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; loaded rows stay visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     private(set) var errorMessage: String?
     private(set) var statusMessage: String?
     private(set) var isSelectingForMerge = false
     private(set) var selectedDiveIDs: Set<UUID> = []
 
+    var canCreateManualDive: Bool { state.content != nil }
+    var canFilter: Bool { state.content != nil }
+
     var canMergeSelection: Bool {
-        selectedDiveIDs.count >= 2
+        state.content != nil && selectedDiveIDs.count >= 2
     }
 
     init(
@@ -110,25 +120,22 @@ final class DiveLogViewModel {
         self.now = now
     }
 
-    /// Loads metadata entities and the filtered dive rows.
+    /// Loads metadata entities and the filtered dive rows. A reload after the
+    /// initial load keeps the currently loaded rows visible while refreshing.
     func reload() async {
-        isLoading = true
-        defer {
-            isLoading = false
-            hasLoaded = true
-        }
+        loadState.beginLoad()
         do {
-            labels = try await store.allLabels().sorted {
+            let loadedLabels = try await store.allLabels().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
-            sites = try await store.allDiveSites().sorted {
+            let loadedSites = try await store.allDiveSites().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
-            teammates = try await store.allTeammates().sorted {
+            let loadedTeammates = try await store.allTeammates().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
 
-            let siteNames = Dictionary(uniqueKeysWithValues: sites.map { ($0.id, $0.name) })
+            let siteNames = Dictionary(uniqueKeysWithValues: loadedSites.map { ($0.id, $0.name) })
             let sourceRecords = try await store.allSourceRecords()
             let sourceByID = Dictionary(uniqueKeysWithValues: sourceRecords.map { ($0.id, $0) })
             let dives = try await store.dives(matching: filter.query(calendar: calendar))
@@ -188,22 +195,30 @@ final class DiveLogViewModel {
                     )
                 )
             }
-            rows = built
+            loadState.succeed(
+                DiveLogPresentation(
+                    rows: built,
+                    labels: loadedLabels,
+                    sites: loadedSites,
+                    teammates: loadedTeammates
+                )
+            )
             errorMessage = nil
         } catch {
-            errorMessage = "Could not load dive log: \(error.localizedDescription)"
-            rows = []
+            loadState.fail("Could not load dive log: \(error.localizedDescription)")
         }
     }
 
     // MARK: Filters
 
     func setFilter(_ filter: DiveLogFilter) async {
+        guard canFilter else { return }
         self.filter = filter
         await reload()
     }
 
     func toggleLabel(_ labelID: UUID) async {
+        guard canFilter else { return }
         if filter.labelIDs.contains(labelID) {
             filter.labelIDs.remove(labelID)
         } else {
@@ -213,22 +228,26 @@ final class DiveLogViewModel {
     }
 
     func setSite(_ siteID: UUID?) async {
+        guard canFilter else { return }
         filter.diveSiteID = siteID
         await reload()
     }
 
     func setTeammate(_ teammateID: UUID?) async {
+        guard canFilter else { return }
         filter.teammateID = teammateID
         await reload()
     }
 
     func setDateRange(from startDay: Date?, to endDay: Date?) async {
+        guard canFilter else { return }
         filter.startDay = startDay
         filter.endDay = endDay
         await reload()
     }
 
     func clearFilters() async {
+        guard canFilter else { return }
         filter = DiveLogFilter()
         await reload()
     }
@@ -240,6 +259,7 @@ final class DiveLogViewModel {
         startTime: Date? = nil,
         waterType: WaterType? = nil
     ) async -> UUID? {
+        guard canCreateManualDive else { return nil }
         let timestamp = now()
         let id = UUID()
         let dive = Dive(
@@ -274,7 +294,7 @@ final class DiveLogViewModel {
     }
 
     func toggleMergeSelection(_ diveID: UUID) {
-        guard isSelectingForMerge else { return }
+        guard state.content != nil, isSelectingForMerge else { return }
         if selectedDiveIDs.contains(diveID) {
             selectedDiveIDs.remove(diveID)
         } else {
@@ -284,6 +304,7 @@ final class DiveLogViewModel {
 
     /// Merges the selected dives (requires 2+), keeping the earliest primary.
     func mergeSelected() async -> UUID? {
+        guard state.content != nil else { return nil }
         guard selectedDiveIDs.count >= 2 else {
             errorMessage = "Select at least two dives to merge"
             return nil

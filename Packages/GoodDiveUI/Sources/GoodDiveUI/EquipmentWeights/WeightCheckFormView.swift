@@ -3,13 +3,18 @@ import GoodDiveDomain
 
 struct WeightCheckFormSection: View {
     let model: EquipmentWeightsViewModel
+    let presentation: EquipmentWeightsPresentation
 
     @State private var form: WeightCheckFormModel
     @State private var isSaving = false
     @State private var confirmationMessage: String?
 
-    init(model: EquipmentWeightsViewModel) {
+    init(
+        model: EquipmentWeightsViewModel,
+        presentation: EquipmentWeightsPresentation
+    ) {
         self.model = model
+        self.presentation = presentation
         _form = State(initialValue: model.makeWeightCheckForm())
     }
 
@@ -19,7 +24,7 @@ struct WeightCheckFormSection: View {
             VStack(alignment: .leading, spacing: 10) {
                 Picker("Configuration", selection: $form.configurationID) {
                     Text("Select configuration").tag(UUID?.none)
-                    ForEach(model.configurations) { configuration in
+                    ForEach(presentation.configurations) { configuration in
                         Text(configuration.name).tag(Optional(configuration.id))
                     }
                 }
@@ -130,7 +135,7 @@ struct WeightCheckFormSection: View {
 
                 Picker("Linked dive", selection: $form.linkedDiveID) {
                     Text("None").tag(UUID?.none)
-                    ForEach(model.dives) { dive in
+                    ForEach(presentation.dives) { dive in
                         Text(EquipmentWeightsDisplay.diveTitle(dive))
                             .tag(Optional(dive.id))
                     }

@@ -11,34 +11,34 @@ import GoodDiveImport
 public struct ImportScreen: View {
     @Environment(\.importSessionDriver) private var session
     @Environment(\.importDiagnosticsLog) private var diagnosticsLog
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var model: ImportViewModel?
 
     public init() {}
 
     public var body: some View {
-        Group {
-            if let model {
-                ImportView(model: model)
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .task {
-            await setUp()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active, let model else { return }
-            Task { await model.refreshEnvironment() }
-        }
+        ImportScreenContent(session: session, diagnosticsLog: diagnosticsLog)
+    }
+}
+
+private struct ImportScreenContent: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var model: ImportViewModel
+
+    init(session: any ImportSessionDriver, diagnosticsLog: ImportDiagnosticsLog) {
+        _model = State(
+            initialValue: ImportViewModel(session: session, diagnosticsLog: diagnosticsLog)
+        )
     }
 
-    @MainActor
-    private func setUp() async {
-        if model == nil {
-            model = ImportViewModel(session: session, diagnosticsLog: diagnosticsLog)
+    var body: some View {
+        LoadStateView(state: model.state) { presentation in
+            ImportView(model: model, presentation: presentation)
         }
-        await model?.load()
+        .task {
+            await model.load()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await model.refreshEnvironment() }
+        }
     }
 }

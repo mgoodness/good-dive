@@ -250,6 +250,10 @@ extension DiveDetailViewModel {
     /// converts to canonical. This mirrors the logbook Override baseline rules.
     @discardableResult
     func saveGasSupply(_ draft: DiveGasSupplyDraft) async -> Bool {
+        guard canEditGasSupplies else {
+            errorMessage = Self.diveNotLoadedMessage
+            return false
+        }
         guard let parsedWaterCapacity = EditableWaterCapacity.parsePositiveVolume(draft.waterCapacityText)
         else {
             errorMessage = "Cylinder water capacity must be a positive number"
@@ -318,6 +322,10 @@ extension DiveDetailViewModel {
     /// promotes the earliest remaining supply when a primary was deleted.
     @discardableResult
     func deleteGasSupply(id: UUID) async -> Bool {
+        guard canEditGasSupplies else {
+            errorMessage = Self.diveNotLoadedMessage
+            return false
+        }
         do {
             guard try await store.gasSupply(id: id) != nil else {
                 errorMessage = "Gas supply not found"
@@ -360,6 +368,7 @@ extension DiveDetailViewModel {
     /// Opens the Gas-supply chooser with the configured default preselected
     /// when it appears in the offered options.
     func presentGasSupplyChooser() {
+        guard canEditGasSupplies else { return }
         gasSupplyChooserSelection = offeredGasSupplyChooserSelection(
             resolvedDefaultCylinder
         )
@@ -377,7 +386,7 @@ extension DiveDetailViewModel {
     /// a failure keeps the chooser open with its error message visible.
     @discardableResult
     func confirmGasSupplyChooser() async -> UUID? {
-        guard isGasSupplyChooserPresented else { return nil }
+        guard canEditGasSupplies, isGasSupplyChooserPresented else { return nil }
         let selection = offeredGasSupplyChooserSelection(gasSupplyChooserSelection)
         gasSupplyChooserSelection = selection
         guard let supplyID = await addGasSupply(
@@ -405,8 +414,12 @@ extension DiveDetailViewModel {
         preset: CylinderPreset,
         count: CylinderCount = .single
     ) async -> UUID? {
-        guard let dive else {
-            errorMessage = "Dive not found"
+        guard canEditGasSupplies else {
+            errorMessage = Self.diveNotLoadedMessage
+            return nil
+        }
+        guard let loadedDive = dive else {
+            errorMessage = Self.diveNotFoundMessage
             return nil
         }
         do {
@@ -419,7 +432,7 @@ extension DiveDetailViewModel {
             )
             let supply = GasSupply(
                 id: supplyID,
-                diveID: dive.id,
+                diveID: loadedDive.id,
                 sourceRecordID: nil,
                 role: .primary,
                 gasMix: GasMix(oxygenPercent: 21, heliumPercent: 0, preset: .air),
@@ -461,6 +474,10 @@ extension DiveDetailViewModel {
 
     @discardableResult
     func saveWeightCheck(_ form: WeightCheckFormModel) async -> Bool {
+        guard canEditWeightCheck else {
+            errorMessage = Self.diveNotLoadedMessage
+            return false
+        }
         do {
             _ = try await form.save(using: store)
             errorMessage = nil

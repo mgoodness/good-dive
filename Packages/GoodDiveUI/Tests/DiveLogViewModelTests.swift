@@ -3,6 +3,11 @@ import Testing
 import GoodDiveDomain
 @testable import GoodDiveUI
 
+@MainActor
+private func loadedLogContent(_ model: DiveLogViewModel) throws -> DiveLogPresentation {
+    try #require(model.state.content)
+}
+
 @Suite("Dive log view model")
 @MainActor
 struct DiveLogViewModelTests {
@@ -37,22 +42,22 @@ struct DiveLogViewModelTests {
         )
         await model.reload()
 
-        #expect(model.rows.count == 4)
-        let namedRow = try #require(model.rows.first { $0.diveID == named.id })
+        #expect(try loadedLogContent(model).rows.count == 4)
+        let namedRow = try #require(try loadedLogContent(model).rows.first { $0.diveID == named.id })
         #expect(namedRow.displayName == "Warm-up")
         #expect(namedRow.displayNameSource == .name)
         #expect(namedRow.siteName == nil)
 
-        let siteRow = try #require(model.rows.first { $0.diveID == siteDiveResolved.id })
+        let siteRow = try #require(try loadedLogContent(model).rows.first { $0.diveID == siteDiveResolved.id })
         #expect(siteRow.displayName == "Blue Hole")
         #expect(siteRow.displayNameSource == .diveSite)
         #expect(siteRow.siteName == nil)
 
-        let numberedRow = try #require(model.rows.first { $0.diveID == numbered.id })
+        let numberedRow = try #require(try loadedLogContent(model).rows.first { $0.diveID == numbered.id })
         #expect(numberedRow.displayName == "Dive #7")
         #expect(numberedRow.displayNameSource == .diveNumber)
 
-        let datedRow = try #require(model.rows.first { $0.diveID == dated.id })
+        let datedRow = try #require(try loadedLogContent(model).rows.first { $0.diveID == dated.id })
         #expect(datedRow.displayName == "2026-01-13")
         #expect(datedRow.displayNameSource == .date)
     }
@@ -117,12 +122,12 @@ struct DiveLogViewModelTests {
             locale: diveUITestLocale()
         )
         await model.reload()
-        #expect(model.rows.count == 3)
-        let row1 = try #require(model.rows.first { $0.diveID == imported1.diveID })
+        #expect(try loadedLogContent(model).rows.count == 3)
+        let row1 = try #require(try loadedLogContent(model).rows.first { $0.diveID == imported1.diveID })
         #expect(row1.durationText == "10:00")
         #expect(row1.maxDepthText == "20 m")
         #expect(row1.dateTimeText == "2026-01-15 09:00")
-        let row2 = try #require(model.rows.first { $0.diveID == imported2.diveID })
+        let row2 = try #require(try loadedLogContent(model).rows.first { $0.diveID == imported2.diveID })
         #expect(row2.durationText == "5:00")
         #expect(row2.maxDepthText == "10 m")
         #expect(row2.surfaceIntervalText == "50:00")
@@ -131,10 +136,10 @@ struct DiveLogViewModelTests {
         await model.setFilter(
             DiveLogFilter(labelIDs: [labelA.id, labelB.id], diveSiteID: site.id)
         )
-        #expect(Set(model.rows.map(\.diveID)) == [imported1.diveID, imported2.diveID])
+        #expect(Set(try loadedLogContent(model).rows.map(\.diveID)) == [imported1.diveID, imported2.diveID])
 
         await model.setFilter(DiveLogFilter(labelIDs: [labelA.id], diveSiteID: site.id))
-        #expect(model.rows.map(\.diveID) == [imported1.diveID])
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [imported1.diveID])
 
         await model.setFilter(
             DiveLogFilter(
@@ -143,16 +148,16 @@ struct DiveLogViewModelTests {
                 endDay: diveUITestDate(2026, 1, 15)
             )
         )
-        #expect(model.rows.map(\.diveID) == [imported1.diveID])
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [imported1.diveID])
 
         await model.setDateRange(from: diveUITestDate(2026, 1, 16), to: diveUITestDate(2026, 1, 16))
-        #expect(model.rows.map(\.diveID) == [dive3.id])
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [dive3.id])
 
         await model.clearFilters()
-        #expect(model.rows.count == 3)
-        #expect(model.labels.map(\.name).sorted() == ["FUN", "Training"])
-        #expect(model.sites.map(\.name) == ["Blue Hole"])
-        #expect(model.teammates.map(\.name) == ["Alex"])
+        #expect(try loadedLogContent(model).rows.count == 3)
+        #expect(try loadedLogContent(model).labels.map(\.name).sorted() == ["FUN", "Training"])
+        #expect(try loadedLogContent(model).sites.map(\.name) == ["Blue Hole"])
+        #expect(try loadedLogContent(model).teammates.map(\.name) == ["Alex"])
     }
     @Test("Log list merge selection requires two dives and merges into the earliest")
     func mergeSelection() async throws {
@@ -210,7 +215,7 @@ struct DiveLogViewModelTests {
         #expect(try await store.dives().count == 1)
         #expect(model.isSelectingForMerge == false)
         #expect(model.selectedDiveIDs.isEmpty)
-        #expect(model.rows.count == 1)
+        #expect(try loadedLogContent(model).rows.count == 1)
         #expect(model.statusMessage?.contains("Merged 2") == true)
     }
 
@@ -237,7 +242,7 @@ struct DiveLogViewModelTests {
         #expect(stored.name == "Pool session")
         #expect(stored.startTime == fixedNow)
         #expect(stored.waterType == .fresh)
-        #expect(model.rows.map(\.diveID) == [id])
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [id])
         #expect(model.errorMessage == nil)
     }
 }

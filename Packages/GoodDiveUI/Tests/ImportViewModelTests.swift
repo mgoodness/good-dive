@@ -6,6 +6,7 @@ import GoodDiveImport
 
 actor ScriptedImportSession: ImportSessionDriver {
     private var state: ImportEnvironmentState
+    private var environmentFailing = false
     private var steps: [Step]
     private(set) var runCount = 0
     private(set) var openSettingsCount = 0
@@ -40,8 +41,15 @@ actor ScriptedImportSession: ImportSessionDriver {
         self.state = state
     }
 
-    func environmentState() async -> ImportEnvironmentState {
-        state
+    func setEnvironmentFailing(_ value: Bool) {
+        environmentFailing = value
+    }
+
+    func environmentState() async throws -> ImportEnvironmentState {
+        if environmentFailing {
+            throw SimulatedStoreFailure()
+        }
+        return state
     }
 
     func openBluetoothSettings() async {

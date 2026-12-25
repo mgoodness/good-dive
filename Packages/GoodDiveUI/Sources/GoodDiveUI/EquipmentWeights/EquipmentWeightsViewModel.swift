@@ -2,6 +2,44 @@ import Foundation
 import GoodDiveDomain
 import Observation
 
+/// Fully loaded Equipment & weights presentation consumed non-optionally by
+/// the screen; no field content or actions render before `.loaded`.
+struct EquipmentWeightsPresentation {
+    let configurations: [EquipmentConfiguration]
+    let checks: [WeightCheck]
+    let dives: [Dive]
+    let overrides: [Override]
+    let settings: AppSettings
+    let selectedConfigurationID: UUID?
+    let selectedWaterType: WaterType
+    let targetGasState: TankGasState
+    let gasMixPreset: GasMixPreset
+    let dryGearMass: Mass?
+    let componentOffsets: [WeightingComponentKey: Mass]
+    let recommendationResult: WeightRecommendationResult?
+    let recommendation: WeightRecommendationPresentation?
+
+    var selectedConfiguration: EquipmentConfiguration? {
+        guard let selectedConfigurationID else { return nil }
+        return configurations.first { $0.id == selectedConfigurationID }
+    }
+
+    var configurationChecks: [WeightCheck] {
+        guard let selectedConfigurationID else { return [] }
+        return checks
+            .filter {
+                $0.equipmentConfigurationID == selectedConfigurationID
+                    && $0.waterType == selectedWaterType
+            }
+            .sorted { lhs, rhs in
+                if lhs.dateTime != rhs.dateTime {
+                    return lhs.dateTime > rhs.dateTime
+                }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+    }
+}
+
 /// `@MainActor` state for the Equipment & weights screen: equipment
 /// configurations, weight checks, recommendation evaluation, anchor
 /// pin/exclude/Override controls and the pre-dive lookup seam (SPEC §2.3,
@@ -40,7 +78,12 @@ public final class EquipmentWeightsViewModel {
     public private(set) var recommendationResult: WeightRecommendationResult?
     public private(set) var recommendation: WeightRecommendationPresentation?
     public private(set) var errorMessage: String?
-    public private(set) var isLoaded: Bool = false
+    private var loadState = LoadStateStore<EquipmentWeightsPresentation>()
+    /// Loaded screen presentation; `.initialLoading` until `load()` reaches
+    /// `.loaded`. Later reloads keep the loaded content visible.
+    var state: LoadState<EquipmentWeightsPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; loaded content stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
 
     public init(store: any GoodDiveStore) {
         self.store = store
@@ -51,31 +94,14 @@ public final class EquipmentWeightsViewModel {
         return configurations.first { $0.id == selectedConfigurationID }
     }
 
-    /// Weight checks for the selected configuration + water type, most recent
-    /// first, with pin/exclude controls available on each row.
-    public var configurationChecks: [WeightCheck] {
-        guard let selectedConfigurationID else { return [] }
-        return checks
-            .filter {
-                $0.equipmentConfigurationID == selectedConfigurationID
-                    && $0.waterType == selectedWaterType
-            }
-            .sorted { lhs, rhs in
-                if lhs.dateTime != rhs.dateTime {
-                    return lhs.dateTime > rhs.dateTime
-                }
-                return lhs.id.uuidString < rhs.id.uuidString
-            }
-    }
-
     public func load() async {
+        loadState.beginLoad()
         do {
             try await reload()
             errorMessage = nil
         } catch {
-            errorMessage = "Could not load equipment and weights: \(error.localizedDescription)"
+            loadState.fail("Could not load equipment and weights: \(error.localizedDescription)")
         }
-        isLoaded = true
     }
 
     public func selectConfiguration(_ id: UUID?) {
@@ -123,30 +149,53 @@ public final class EquipmentWeightsViewModel {
 
     /// Re-evaluates the recommendation from the currently loaded store values.
     public func recomputeRecommendation() {
-        guard let configuration = selectedConfiguration else {
+        if let configuration = selectedConfiguration {
+            let options = WeightingOptions(
+                displayUnitSystem: settings.displayUnitSystem,
+                gasMix: gasMix,
+                bodyMass: settings.bodyMass?.canonical,
+                dryGearMass: dryGearMass,
+                reservePressure: WeightingConstants.defaultReservePressure,
+                componentOffsets: componentOffsets,
+                overrides: overrides,
+                configurations: configurations
+            )
+            let result = WeightRecommendationEngine.recommend(
+                for: configuration,
+                waterType: selectedWaterType,
+                targetGasState: targetGasState,
+                checks: checks,
+                options: options
+            )
+            recommendationResult = result
+            recommendation = WeightRecommendationPresentation.make(result: result, checks: checks)
+        } else {
             recommendationResult = nil
             recommendation = nil
-            return
         }
-        let options = WeightingOptions(
-            displayUnitSystem: settings.displayUnitSystem,
-            gasMix: gasMix,
-            bodyMass: settings.bodyMass?.canonical,
-            dryGearMass: dryGearMass,
-            reservePressure: WeightingConstants.defaultReservePressure,
-            componentOffsets: componentOffsets,
-            overrides: overrides,
-            configurations: configurations
-        )
-        let result = WeightRecommendationEngine.recommend(
-            for: configuration,
-            waterType: selectedWaterType,
-            targetGasState: targetGasState,
+        publishLoadedState()
+    }
+
+    private func makePresentation() -> EquipmentWeightsPresentation {
+        EquipmentWeightsPresentation(
+            configurations: configurations,
             checks: checks,
-            options: options
+            dives: dives,
+            overrides: overrides,
+            settings: settings,
+            selectedConfigurationID: selectedConfigurationID,
+            selectedWaterType: selectedWaterType,
+            targetGasState: targetGasState,
+            gasMixPreset: gasMixPreset,
+            dryGearMass: dryGearMass,
+            componentOffsets: componentOffsets,
+            recommendationResult: recommendationResult,
+            recommendation: recommendation
         )
-        recommendationResult = result
-        recommendation = WeightRecommendationPresentation.make(result: result, checks: checks)
+    }
+
+    private func publishLoadedState() {
+        loadState.publishIfLoaded(makePresentation())
     }
 
     // MARK: - Configuration edits
@@ -328,5 +377,6 @@ public final class EquipmentWeightsViewModel {
             selectedConfigurationID = configurations.first?.id
         }
         recomputeRecommendation()
+        loadState.succeed(makePresentation())
     }
 }

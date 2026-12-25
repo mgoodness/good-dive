@@ -230,10 +230,7 @@ struct GasPlanViewModelTests {
         var settings = AppSettings()
         settings.defaultCylinder = DefaultCylinder(preset: .hp100, count: .single)
         settings.hasExplicitDefaultCylinder = true
-        let model = GasPlanViewModel.initialModel(
-            settings: settings,
-            isSettingsLoaded: true
-        )
+        let model = GasPlanViewModel.initialModel(settings: settings)
         #expect(model.isPinned)
         #expect(model.selectedOptionID == "hp100-1")
         #expect(model.selectedOption.preset == .hp100)
@@ -242,56 +239,25 @@ struct GasPlanViewModelTests {
         var explicitFallback = AppSettings()
         explicitFallback.defaultCylinder = .fallback
         explicitFallback.hasExplicitDefaultCylinder = true
-        let explicitFallbackModel = GasPlanViewModel.initialModel(
-            settings: explicitFallback,
-            isSettingsLoaded: true
-        )
+        let explicitFallbackModel = GasPlanViewModel.initialModel(settings: explicitFallback)
         #expect(explicitFallbackModel.selectedOptionID == "twelveLitre-1")
 
         var legacy = AppSettings()
         legacy.defaultCylinder = DefaultCylinder(preset: .hp100, count: .single)
         legacy.hasExplicitDefaultCylinder = false
-        let legacyModel = GasPlanViewModel.initialModel(
-            settings: legacy,
-            isSettingsLoaded: true
-        )
+        let legacyModel = GasPlanViewModel.initialModel(settings: legacy)
         #expect(legacyModel.selectedOptionID == GasPlanCylinderCatalog.defaultOptionID(for: .metric))
 
         var imperial = AppSettings(displayUnitSystem: .imperial)
         imperial.defaultCylinder = DefaultCylinder(preset: .lp104, count: .doubles)
         imperial.hasExplicitDefaultCylinder = true
         imperial.defaultPlanningSCR = SCR(value: 0.8, unitSystem: .imperial)
-        let imperialModel = GasPlanViewModel.initialModel(
-            settings: imperial,
-            isSettingsLoaded: true
-        )
+        let imperialModel = GasPlanViewModel.initialModel(settings: imperial)
         #expect(imperialModel.unitSystem == .imperial)
         #expect(imperialModel.selectedOptionID == "lp104-2")
         #expect(imperialModel.presentation.meta.contains("SCR 0.8 ft³/min"))
     }
 
-    @Test("initial model stays unpinned until settings have loaded")
-    func initialModelWaitsForSettingsLoad() {
-        var settings = AppSettings()
-        settings.defaultCylinder = DefaultCylinder(preset: .hp100, count: .single)
-        settings.hasExplicitDefaultCylinder = true
-        settings.displayUnitSystem = .imperial
-
-        let model = GasPlanViewModel.initialModel(
-            settings: settings,
-            isSettingsLoaded: false
-        )
-        #expect(!model.isPinned)
-
-        model.pin(
-            unitSystem: settings.displayUnitSystem,
-            planningSCR: nil,
-            defaultCylinder: settings.defaultCylinder
-        )
-        #expect(model.isPinned)
-        #expect(model.unitSystem == .imperial)
-        #expect(model.selectedOptionID == "hp100-1")
-    }
 
     @Test("pinning applies an explicit configured default cylinder and user selection afterwards still works")
     func pinAppliesConfiguredDefaultCylinder() throws {
@@ -401,7 +367,7 @@ struct GasPlanViewModelTests {
         )
         _ = try await store.upsertImportedBundle(imported.bundle)
         let service = DiveEditingService(store: store)
-        let entries = await GasPlanRecentDiveLoader.load(store: store, editingService: service)
+        let entries = try await GasPlanRecentDiveLoader.load(store: store, editingService: service)
         #expect(entries.count == 1)
         #expect(entries[0].diveID == imported.diveID)
         #expect(entries[0].pressureWindow == DeviceDuration(seconds: 600))

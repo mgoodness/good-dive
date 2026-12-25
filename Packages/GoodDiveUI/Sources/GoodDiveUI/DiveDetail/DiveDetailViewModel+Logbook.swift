@@ -65,8 +65,8 @@ extension DiveDetailViewModel {
     /// provenance. Bumps `logbookRevision` only when logbook fields changed.
     @discardableResult
     func saveLogbook(_ draft: DiveLogbookDraft) async -> Bool {
-        guard let current = dive else {
-            errorMessage = "Dive not found"
+        guard canEditLogbook, let current = dive else {
+            errorMessage = canEditLogbook ? Self.diveNotFoundMessage : Self.diveNotLoadedMessage
             return false
         }
         if let issue = DiveLogbookValidation.diveNumberIssue(draft.diveNumber) {

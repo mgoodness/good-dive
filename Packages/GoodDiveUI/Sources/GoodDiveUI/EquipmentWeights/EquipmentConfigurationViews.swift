@@ -3,17 +3,18 @@ import GoodDiveDomain
 
 struct EquipmentConfigurationSection: View {
     let model: EquipmentWeightsViewModel
+    let presentation: EquipmentWeightsPresentation
 
     @State private var editorTarget: ConfigurationEditorTarget?
     @State private var pendingDeletion: EquipmentConfiguration?
 
     var body: some View {
         EquipmentCard(title: "Equipment configurations") {
-            if model.configurations.isEmpty {
+            if presentation.configurations.isEmpty {
                 Text("No equipment configurations yet. Create one to attach weight checks and recommendations.")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(model.configurations) { configuration in
+                ForEach(presentation.configurations) { configuration in
                     HStack(alignment: .top, spacing: 8) {
                         Button {
                             model.selectConfiguration(configuration.id)
@@ -30,7 +31,7 @@ struct EquipmentConfigurationSection: View {
                         }
                         .buttonStyle(.plain)
 
-                        if model.selectedConfigurationID == configuration.id {
+                        if presentation.selectedConfigurationID == configuration.id {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(Color.accentColor)
                                 .accessibilityLabel("Selected")

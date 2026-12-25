@@ -115,13 +115,13 @@ struct DiveDetailViewModelTests {
         )
         await model.reload()
 
-        #expect(model.displayName == "Deep wall")
-        #expect(model.siteSubtitle == "Blue Hole")
-        #expect(model.dateTimeText == "2026-01-15 10:00")
-        #expect(model.durationText == "10:00")
-        #expect(model.maxDepthText == "10 m")
+        #expect(try diveDetailContent(model).displayName == "Deep wall")
+        #expect(try diveDetailContent(model).siteSubtitle == "Blue Hole")
+        #expect(try diveDetailContent(model).dateTimeText == "2026-01-15 10:00")
+        #expect(try diveDetailContent(model).durationText == "10:00")
+        #expect(try diveDetailContent(model).maxDepthText == "10 m")
 
-        let logbook = model.logbook
+        let logbook = try diveDetailContent(model).logbook
         #expect(logbook.name == "Deep wall")
         #expect(logbook.diveNumberText == "99")
         #expect(logbook.diveNumberIsOverridden == true)
@@ -134,10 +134,10 @@ struct DiveDetailViewModelTests {
         #expect(logbook.airTemperatureText == "24 °C")
         #expect(logbook.entryText == "Boat")
 
-        #expect(model.equipment?.name == "D12 drysuit")
-        #expect(model.equipment?.components.contains { $0.contains("12 L") } == true)
+        #expect(try diveDetailContent(model).equipment?.name == "D12 drysuit")
+        #expect(try diveDetailContent(model).equipment?.components.contains { $0.contains("12 L") } == true)
 
-        let weight = try #require(model.weightCheckSummary)
+        let weight = try #require(try diveDetailContent(model).weightCheckSummary)
         #expect(weight.configurationName == "D12 drysuit")
         #expect(weight.waterTypeText == "Salt")
         #expect(weight.totalWeightText == "14 kg")
@@ -149,7 +149,7 @@ struct DiveDetailViewModelTests {
         #expect(weight.outcomeText == "Neutral at 3 m with 50 bar reserve")
         #expect(weight.notes == "Felt neutral")
 
-        let derived = model.derived
+        let derived = try diveDetailContent(model).derived
         #expect(derived.inWaterDurationText == "10:00")
         #expect(derived.deviceDurationText == "11:40")
         #expect(derived.deviceDurationDiffers == true)
@@ -169,7 +169,7 @@ struct DiveDetailViewModelTests {
         #expect(overridePresentation.sourceText == "User entered")
         #expect(overridePresentation.recordedAtText == "2026-01-15 12:00")
 
-        let imported = try #require(model.importedData)
+        let imported = try #require(try diveDetailContent(model).importedData)
         #expect(imported.isReadOnly == true)
         #expect(imported.records.count == 1)
         let record = imported.records[0]
@@ -182,9 +182,68 @@ struct DiveDetailViewModelTests {
         #expect(record.readOnlyNote == "Imported data is read-only")
         #expect(imported.overrides.contains { $0.fieldLabel == "End pressure" })
 
-        #expect(model.profile.depthPoints.count == 2)
-        #expect(model.profile.pressure.segments.count == 1)
-        #expect(model.profile.pressure.segments[0].count == 2)
+        #expect(try diveDetailContent(model).profile.depthPoints.count == 3)
+        #expect(try diveDetailContent(model).profile.depthPoints.first?.depth.millimetres == 0)
+        #expect(try diveDetailContent(model).profile.pressure.segments.count == 1)
+        #expect(try diveDetailContent(model).profile.pressure.segments[0].count == 2)
+    }
+
+    @Test("Detail profile trims and anchors without mutating resolved samples or derived values")
+    func profileTrimsPresentationOnly() async throws {
+        let store = InMemoryGoodDiveStore()
+        let start = diveUITestDate(2026, 2, 1, 10, 0)
+        let samples: [DiveSample] = [
+            diveUITestSample(10, depthMetres: 5, pressure: 200, temperatureCelsius: 18),
+            diveUITestSample(70, depthMetres: 10, pressure: 190, temperatureCelsius: 18),
+            diveUITestSample(130, depthMetres: 12, pressure: 180, temperatureCelsius: 18),
+            diveUITestSample(190, depthMetres: 0, pressure: 175, temperatureCelsius: 18),
+            diveUITestSample(250, depthMetres: 0, pressure: 170, temperatureCelsius: 18),
+        ]
+        let imported = try diveUITestBundle(
+            fingerprint: 0x2062,
+            start: start,
+            samples: samples,
+            deviceDuration: 300,
+            deviceMaxDepthMetres: 12
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+
+        let service = DiveEditingService(store: store)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: service,
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        // Resolved source samples stay full-length; trimming is presentation only.
+        #expect(try await service.samples(for: imported.diveID) == samples)
+
+        #expect(
+            try diveDetailContent(model).profile.depthPoints.map(\.timeMilliseconds)
+                == [10_000, 10_000, 70_000, 130_000]
+        )
+        #expect(try diveDetailContent(model).profile.depthPoints.map(\.depth.millimetres) == [0, 5_000, 10_000, 12_000])
+        #expect(try diveDetailContent(model).profile.durationMilliseconds == 120_000)
+        #expect(try diveDetailContent(model).profile.maxDepth == Depth(millimetres: 12_000))
+        #expect(
+            try diveDetailContent(model).profile.pressure.segments.map { segment in
+                segment.map(\.pressure.millibars)
+            } == [[200_000, 190_000, 180_000]]
+        )
+
+        // Derived values and secondary device duration are unchanged.
+        #expect(try diveDetailContent(model).derived.inWaterDurationText == "2:00")
+        #expect(try diveDetailContent(model).derived.deviceDurationText == "5:00")
+        #expect(try diveDetailContent(model).derived.deviceDurationDiffers == true)
+        #expect(try diveDetailContent(model).derived.gasSupplyStartPressureText == "200 bar")
+        #expect(try diveDetailContent(model).derived.gasSupplyEndPressureText == "180 bar")
+        #expect(try diveDetailContent(model).derived.meanTemperatureText == "18 °C")
+        #expect(try diveDetailContent(model).importedData?.records.first?.deviceDurationText == "5:00")
     }
     @Test("Manual dive without gas supply reports SCR unavailable reasons and no imported data")
     func unavailableSCRAndManualDive() async throws {
@@ -206,21 +265,21 @@ struct DiveDetailViewModelTests {
         )
         await model.reload()
 
-        #expect(model.importedData == nil)
-        #expect(model.derived.deviceDurationText == nil)
-        #expect(model.derived.deviceDurationDiffers == false)
-        #expect(model.derived.scr.isAvailable == false)
-        #expect(model.derived.scr.valueText == nil)
+        #expect(try diveDetailContent(model).importedData == nil)
+        #expect(try diveDetailContent(model).derived.deviceDurationText == nil)
+        #expect(try diveDetailContent(model).derived.deviceDurationDiffers == false)
+        #expect(try diveDetailContent(model).derived.scr.isAvailable == false)
+        #expect(try diveDetailContent(model).derived.scr.valueText == nil)
         #expect(
-            model.derived.scr.unavailableReasons == [
+            try diveDetailContent(model).derived.scr.unavailableReasons == [
                 "No primary gas supply",
                 "Missing pressure readings",
                 "Missing in-water duration",
                 "Missing depth data",
             ]
         )
-        #expect(model.profile.depthPoints.isEmpty)
-        #expect(model.splitCandidates.isEmpty)
+        #expect(try diveDetailContent(model).profile.depthPoints.isEmpty)
+        #expect(try diveDetailContent(model).splitCandidates.isEmpty)
         #expect(model.canSplit == false)
         #expect(model.canUndo == false)
     }

@@ -21,7 +21,7 @@ struct EquipmentWeightsViewModelTests {
 
         #expect(model.configurations.map(\.id) == [fixture.configuration.id])
         #expect(model.selectedConfigurationID == fixture.configuration.id)
-        #expect(model.configurationChecks.count == 3)
+        #expect(try #require(model.state.content).configurationChecks.count == 3)
         #expect(model.recommendation?.lookupState == .numeric)
         #expect(model.recommendation?.headline == "14.0 kg")
         #expect(model.recommendation?.basisText == "based on 3 checks")
@@ -55,7 +55,7 @@ struct EquipmentWeightsViewModelTests {
         let saved = await model.saveWeightCheck(form)
 
         #expect(saved != nil)
-        #expect(model.configurationChecks.count == 3)
+        #expect(try #require(model.state.content).configurationChecks.count == 3)
         #expect(model.recommendation?.basisText == "based on 3 checks")
         #expect(model.recommendation?.headline == "14.0 kg")
     }
@@ -73,7 +73,8 @@ struct EquipmentWeightsViewModelTests {
         model.selectConfiguration(fixture.configuration.id)
         model.selectWaterType(.salt)
         model.setTargetGasState(.reserve)
-        let oldest = try #require(model.configurationChecks.first { $0.totalWeight == Mass(grams: 12_000) })
+        let checks = try #require(model.state.content).configurationChecks
+        let oldest = try #require(checks.first { $0.totalWeight == Mass(grams: 12_000) })
         #expect(model.recommendation?.contributingChecks.contains { $0.id == oldest.id } == false)
 
         await model.togglePin(checkID: oldest.id)
@@ -99,7 +100,8 @@ struct EquipmentWeightsViewModelTests {
         model.setTargetGasState(.reserve)
         #expect(model.recommendation?.headline == "13.5 kg")
 
-        let latest = try #require(model.configurationChecks.first { $0.totalWeight == Mass(grams: 14_000) })
+        let checks = try #require(model.state.content).configurationChecks
+        let latest = try #require(checks.first { $0.totalWeight == Mass(grams: 14_000) })
         await model.toggleExclude(checkID: latest.id)
 
         let stored = try #require(try await fixture.store.weightCheck(id: latest.id))

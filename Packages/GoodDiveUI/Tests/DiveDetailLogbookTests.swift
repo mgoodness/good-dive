@@ -80,11 +80,11 @@ struct DiveDetailLogbookTests {
         #expect(persisted.entry == .shore)
         #expect(persisted.equipmentConfigurationID == config.id)
         #expect(persisted.logbookRevision == 3)
-        #expect(model.logbook.name == "Edited dive")
-        #expect(model.logbook.diveNumberText == "7")
-        #expect(model.logbook.entryText == "Shore")
-        #expect(model.logbook.equipmentName == "D12 drysuit")
-        #expect(model.logbook.airTemperatureText == "25 °C")
+        #expect(try diveDetailContent(model).logbook.name == "Edited dive")
+        #expect(try diveDetailContent(model).logbook.diveNumberText == "7")
+        #expect(try diveDetailContent(model).logbook.entryText == "Shore")
+        #expect(try diveDetailContent(model).logbook.equipmentName == "D12 drysuit")
+        #expect(try diveDetailContent(model).logbook.airTemperatureText == "25 °C")
 
         // Saving an unchanged draft does not bump the revision again.
         let unchanged = await model.saveLogbook(model.logbookDraft)
