@@ -170,6 +170,64 @@ struct GasPlanViewModelTests {
         #expect(model.showsPrintPreview == false)
     }
 
+    @Test("configured default cylinder is preselected when present in the pinned unit system's catalog")
+    func configuredDefaultCylinder() {
+        let metric = GasPlanViewModel(
+            unitSystem: .metric,
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .single)
+        )
+        #expect(metric.selectedOptionID == "hp100-1")
+        #expect(metric.selectedOption.preset == .hp100)
+        #expect(metric.selectedOption.count == .single)
+
+        let fallbackMetric = GasPlanViewModel(unitSystem: .metric, defaultCylinder: .fallback)
+        #expect(fallbackMetric.selectedOptionID == "twelveLitre-1")
+        #expect(fallbackMetric.selectedOption.preset == .twelveLitre)
+        #expect(fallbackMetric.selectedOption.count == .single)
+
+        let imperial = GasPlanViewModel(
+            unitSystem: .imperial,
+            defaultCylinder: DefaultCylinder(preset: .lp104, count: .doubles)
+        )
+        #expect(imperial.selectedOptionID == "lp104-2")
+        #expect(imperial.selectedOption.preset == .lp104)
+        #expect(imperial.selectedOption.count == .doubles)
+    }
+
+    @Test("unavailable configured default cylinder falls back to the unit system's existing default")
+    func defaultCylinderFallback() {
+        let metric = GasPlanViewModel(
+            unitSystem: .metric,
+            defaultCylinder: DefaultCylinder(preset: .lp85, count: .single)
+        )
+        #expect(metric.selectedOptionID == GasPlanCylinderCatalog.defaultOptionID(for: .metric))
+
+        let imperial = GasPlanViewModel(
+            unitSystem: .imperial,
+            defaultCylinder: DefaultCylinder(preset: .twelveLitre, count: .doubles)
+        )
+        #expect(imperial.selectedOptionID == GasPlanCylinderCatalog.defaultOptionID(for: .imperial))
+    }
+
+    @Test("pinning applies the configured default cylinder and user selection afterwards still works")
+    func pinAppliesConfiguredDefaultCylinder() throws {
+        let model = GasPlanViewModel()
+        model.pin(
+            unitSystem: .metric,
+            planningSCR: nil,
+            defaultCylinder: DefaultCylinder(preset: .fifteenLitre, count: .single)
+        )
+        #expect(model.selectedOptionID == "fifteenLitre-1")
+        #expect(model.selectedPickerLabel == "15 L · 200 bar")
+        #expect(model.printSelection == ["fifteenLitre-1"])
+
+        let d12 = try #require(
+            model.options.first { $0.preset == .twelveLitre && $0.count == .doubles }
+        )
+        model.selectCylinder(id: d12.id)
+        #expect(model.selectedOptionID == d12.id)
+    }
+
     private func recentEntry(
         _ index: Int,
         scr: Decimal,
