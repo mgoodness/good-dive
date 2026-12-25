@@ -78,8 +78,8 @@ enum GasPlanNotecardPrinter {
         _ document: GasPlanNotecardDocument,
         layout: Avery5388Layout
     ) {
-        guard UIPrintInteractionController.isPrintable,
-              let data = GasPlanNotecardPDFRenderer.data(for: document, layout: layout)
+        guard let data = GasPlanNotecardPDFRenderer.data(for: document, layout: layout),
+              UIPrintInteractionController.canPrint(data)
         else {
             return
         }
