@@ -1,5 +1,6 @@
 import SwiftUI
 import GoodDiveDomain
+import GoodDiveImport
 
 /// Import screen (SPEC §4.3, §6.2; feature ticket #43).
 ///
