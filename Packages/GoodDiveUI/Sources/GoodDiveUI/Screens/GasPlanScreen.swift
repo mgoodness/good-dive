@@ -9,13 +9,33 @@ import GoodDiveDomain
 /// preview). Gas plans are never saved.
 public struct GasPlanScreen: View {
     @Environment(AppShellViewModel.self) private var shell
-    @Environment(\.diveEditingService) private var editingService
-    @Environment(\.goodDiveStore) private var store
-    @State private var model = GasPlanViewModel()
 
     public init() {}
 
     public var body: some View {
+        GasPlanScreenContent(
+            settings: shell.settings,
+            isSettingsLoaded: shell.isLoaded
+        )
+    }
+}
+
+private struct GasPlanScreenContent: View {
+    @Environment(AppShellViewModel.self) private var shell
+    @Environment(\.diveEditingService) private var editingService
+    @Environment(\.goodDiveStore) private var store
+    @State private var model: GasPlanViewModel
+
+    init(settings: AppSettings, isSettingsLoaded: Bool) {
+        _model = State(
+            initialValue: GasPlanViewModel.initialModel(
+                settings: settings,
+                isSettingsLoaded: isSettingsLoaded
+            )
+        )
+    }
+
+    var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -86,18 +106,20 @@ public struct GasPlanScreen: View {
             if !shell.isLoaded {
                 await shell.load()
             }
+            if !model.isPinned {
+                model.pin(
+                    unitSystem: shell.settings.displayUnitSystem,
+                    planningSCR: pinnedPlanningSCR,
+                    defaultCylinder: shell.settings.hasExplicitDefaultCylinder
+                        ? shell.settings.defaultCylinder
+                        : nil
+                )
+            }
             let recentEntries = await GasPlanRecentDiveLoader.load(
                 store: store,
                 editingService: editingService ?? DiveEditingService(store: store)
             )
-            model.pin(
-                unitSystem: shell.settings.displayUnitSystem,
-                planningSCR: pinnedPlanningSCR,
-                defaultCylinder: shell.settings.hasExplicitDefaultCylinder
-                    ? shell.settings.defaultCylinder
-                    : nil,
-                recentDiveEntries: recentEntries
-            )
+            model.setRecentDiveEntries(recentEntries)
         }
         .sheet(
             isPresented: Binding(

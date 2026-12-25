@@ -91,6 +91,32 @@ final class GasPlanViewModel {
         self.printSelection = [defaultID]
     }
 
+    /// Creates the initial model synchronously from settings the shell has
+    /// already loaded, so the Gas plan opens directly on the configured default
+    /// cylinder instead of showing the unit default until async loading finishes.
+    /// When settings have not loaded yet, the model stays unpinned so the screen
+    /// can pin it once `shell.load()` completes.
+    static func initialModel(
+        settings: AppSettings,
+        isSettingsLoaded: Bool
+    ) -> GasPlanViewModel {
+        guard isSettingsLoaded else { return GasPlanViewModel() }
+        let defaultCylinder: DefaultCylinder? = settings.hasExplicitDefaultCylinder
+            ? settings.defaultCylinder
+            : nil
+        let planningSCR: Decimal? = {
+            guard let scr = settings.defaultPlanningSCR,
+                  scr.unitSystem == settings.displayUnitSystem
+            else { return nil }
+            return scr.value
+        }()
+        return GasPlanViewModel(
+            unitSystem: settings.displayUnitSystem,
+            planningSCR: planningSCR,
+            defaultCylinder: defaultCylinder
+        )
+    }
+
     /// Pins the unit system and optional Planning SCR override once. Later calls
     /// are ignored so a display-preference change never recomputes a pinned plan
     /// (SPEC §5.1; ADR-0004).
