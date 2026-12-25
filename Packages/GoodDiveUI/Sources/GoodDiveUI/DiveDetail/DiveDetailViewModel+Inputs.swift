@@ -230,9 +230,11 @@ extension DiveDetailViewModel {
             id: supply.id,
             name: cylinder.name,
             preset: cylinder.preset,
+            // Water capacity is edited in litres in every unit system; only
+            // tank-volume displays switch to nominal ft³ in imperial (ADR-0009).
             waterCapacityText: DiveDisplayFormat.volumeValue(
                 cylinder.waterCapacity,
-                in: displayUnitSystem
+                in: .metric
             ),
             ratedPressureText: DiveDisplayFormat.pressureValue(
                 cylinder.ratedPressure,
@@ -274,7 +276,7 @@ extension DiveDetailViewModel {
             let existingCylinder = supply.cylinderSet.cylinder
             let waterCapacity = capacityUnchanged
                 ? existingCylinder.waterCapacity
-                : UnitConversion.volume(capacityValue, in: displayUnitSystem.volumeUnit)
+                : UnitConversion.volume(capacityValue, in: .litres)
             let ratedPressure = pressureUnchanged
                 ? existingCylinder.ratedPressure
                 : UnitConversion.pressure(pressureValue, in: displayUnitSystem.pressureUnit)

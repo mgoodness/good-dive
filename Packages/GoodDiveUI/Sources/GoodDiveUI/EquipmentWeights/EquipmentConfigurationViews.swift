@@ -211,7 +211,7 @@ struct EquipmentConfigurationEditorSheet: View {
                             .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.leading)
                             .focused($focusedField, equals: .waterCapacity)
-                            Text(form.volumeUnitSymbol)
+                            Text(form.waterCapacityUnitSymbol)
                                 .foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
                         }

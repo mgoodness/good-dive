@@ -399,20 +399,15 @@ struct DiveDetailContentView: View {
             } else {
                 ForEach(model.gasSupplies) { supply in
                     let cylinder = supply.cylinderSet.cylinder
-                    let capacityText = DiveDisplayFormat.volumeValue(
-                        cylinder.waterCapacity,
-                        in: model.displayUnitSystem
-                    )
-                    let ratedText = DiveDisplayFormat.pressureValue(
-                        cylinder.ratedPressure,
-                        in: model.displayUnitSystem
-                    )
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(supply.cylinderDisplayName)
                                 .font(.callout.weight(.semibold))
                             Text(
-                                "\(capacityText) \(model.displayUnitSystem.volumeUnit.symbol) · \(ratedText) \(model.displayUnitSystem.pressureUnit.symbol) · \(supply.cylinderSet.count == .doubles ? "Doubles" : "Single")"
+                                DiveDisplayFormat.gasSupplySubtitle(
+                                    supply.cylinderSet,
+                                    in: model.displayUnitSystem
+                                )
                             )
                             .font(.caption)
                             .foregroundStyle(.secondary)

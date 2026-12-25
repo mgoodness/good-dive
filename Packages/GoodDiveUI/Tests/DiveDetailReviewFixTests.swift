@@ -59,7 +59,7 @@ struct DiveDetailReviewFixTests {
         #expect(model.derived.scr.valueText == "30.0 L/min")
     }
 
-    @Test("Imperial gas-supply draft is display-rounded and an unchanged save preserves the canonical HP100 cylinder")
+    @Test("Imperial gas-supply draft keeps water capacity in litres and an unchanged save preserves the canonical HP100 cylinder")
     func imperialGasSupplyRoundTripUnchanged() async throws {
         let store = InMemoryGoodDiveStore()
         let dive = diveUITestDive(name: "HP100 dive", startTime: diveUITestReference)
@@ -89,7 +89,7 @@ struct DiveDetailReviewFixTests {
         await model.reload()
         let loaded = try #require(model.primaryGasSupply)
         let draft = model.gasSupplyDraft(for: loaded)
-        #expect(draft.waterCapacityText == "0.46")
+        #expect(draft.waterCapacityText == "12.9")
         #expect(draft.ratedPressureText == "3442")
         #expect(draft.preset == .hp100)
 
@@ -104,15 +104,12 @@ struct DiveDetailReviewFixTests {
         #expect(unchangedCylinder.gueTankFactor == descriptor.gueTankFactor)
 
         var edited = model.gasSupplyDraft(for: unchanged)
-        edited.waterCapacityText = "0.50"
+        edited.waterCapacityText = "14"
         edited.ratedPressureText = "3000"
         #expect(await model.saveGasSupply(edited))
         let updated = try #require(try await store.gasSupply(id: supply.id))
         let updatedCylinder = updated.cylinderSet.cylinder
-        #expect(
-            updatedCylinder.waterCapacity
-                == UnitConversion.volume(Decimal(string: "0.50")!, in: .cubicFeet)
-        )
+        #expect(updatedCylinder.waterCapacity == Volume(millilitres: 14_000))
         #expect(
             updatedCylinder.ratedPressure
                 == UnitConversion.pressure(Decimal(3000), in: .psi)

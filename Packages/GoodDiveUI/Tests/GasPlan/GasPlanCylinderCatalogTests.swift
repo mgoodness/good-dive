@@ -26,15 +26,15 @@ struct GasPlanCylinderCatalogTests {
         let options = GasPlanCylinderCatalog.options(for: .imperial)
 
         let al80 = options.first { $0.preset == .al80 && $0.count == .single }
-        #expect(al80?.pickerLabel == "AL80 · 3000 psi")
+        #expect(al80?.pickerLabel == "AL80 (80 ft³) · 3000 psi")
         #expect(al80?.ratedFillText == "3000 psi")
         #expect(GasPlanCylinderCatalog.defaultOptionID(for: .imperial) == al80?.id)
 
         let d80 = options.first { $0.preset == .al80 && $0.count == .doubles }
-        #expect(d80?.pickerLabel == "D80 · 3000 psi")
+        #expect(d80?.pickerLabel == "D80 (160 ft³) · 3000 psi")
 
         let hp100 = options.first { $0.preset == .hp100 && $0.count == .doubles }
-        #expect(hp100?.pickerLabel == "DHP100 · 3442 psi")
+        #expect(hp100?.pickerLabel == "DHP100 (200 ft³) · 3442 psi")
     }
 
     @Test("initial option honours an explicit default and falls back to the unit default for legacy installs")
