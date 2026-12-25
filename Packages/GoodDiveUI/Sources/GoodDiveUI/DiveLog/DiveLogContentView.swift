@@ -81,8 +81,7 @@ struct DiveLogContentView: View {
         .task {
             await model.reload()
         }
-        .onChange(of: displayUnitSystem) { _, newValue in
-            model.displayUnitSystem = newValue
+        .onChange(of: displayUnitSystem) { _, _ in
             Task { await model.reload() }
         }
         .onChange(of: refreshToken) { _, _ in
