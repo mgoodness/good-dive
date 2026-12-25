@@ -32,6 +32,12 @@ final class DiveDetailViewModel {
     var dateTimeText: String?
     var durationText = "—"
     var maxDepthText = "—"
+    /// Effective duration shown/prefilled for logbook edits: in-water duration,
+    /// falling back to Device duration when samples are absent or empty.
+    var derivedDuration: DeviceDuration?
+    /// Effective average depth shown/prefilled for logbook edits: in-water
+    /// average depth, falling back to the imported summary average depth.
+    var derivedAverageDepth: Depth?
 
     var logbook = LogbookPresentation.empty
     var equipment: EquipmentSummaryPresentation?
@@ -192,6 +198,8 @@ final class DiveDetailViewModel {
             let maxDepth = summary?.maxDepth ?? firstSource?.deviceMaxDepth
             durationText = durationSeconds.map(DiveDisplayFormat.duration(seconds:)) ?? "—"
             maxDepthText = maxDepth.map { DiveDisplayFormat.depth($0, in: displayUnitSystem) } ?? "—"
+            derivedDuration = durationSeconds.map(DeviceDuration.init(seconds:))
+            derivedAverageDepth = summary?.averageDepth ?? firstSource?.deviceAverageDepth
 
             derived = presentDerived(
                 summary: summary,

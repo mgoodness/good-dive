@@ -56,26 +56,36 @@ enum DiveDisplayFormat {
 
     // MARK: Measurements
 
-    static func depth(_ depth: Depth, in unitSystem: UnitSystem) -> String {
+    /// Numeric depth display value (no unit) rounded to the display increment:
+    /// 0.1 m metric or whole feet imperial.
+    static func depthValue(_ depth: Depth, in unitSystem: UnitSystem) -> String {
         let increment = unitSystem == .metric ? Decimal(string: "0.1")! : Decimal(1)
         let value = UnitConversion.displayDepth(
             depth,
             in: unitSystem.depthUnit,
             roundingIncrement: increment
         )
-        let unit = unitSystem.depthUnit.symbol
-        return "\(formatted(value, maxFractionDigits: 1)) \(unit)"
+        return formatted(value, maxFractionDigits: 1)
     }
 
-    static func pressure(_ pressure: Pressure, in unitSystem: UnitSystem) -> String {
+    static func depth(_ depth: Depth, in unitSystem: UnitSystem) -> String {
+        "\(depthValue(depth, in: unitSystem)) \(unitSystem.depthUnit.symbol)"
+    }
+
+    /// Numeric pressure display value (no unit) rounded to the display
+    /// increment: 0.1 bar metric or whole psi imperial.
+    static func pressureValue(_ pressure: Pressure, in unitSystem: UnitSystem) -> String {
         let increment = unitSystem == .metric ? Decimal(string: "0.1")! : Decimal(1)
         let value = UnitConversion.displayPressure(
             pressure,
             in: unitSystem.pressureUnit,
             roundingIncrement: increment
         )
-        let unit = unitSystem.pressureUnit.symbol
-        return "\(formatted(value, maxFractionDigits: 1)) \(unit)"
+        return formatted(value, maxFractionDigits: 1)
+    }
+
+    static func pressure(_ pressure: Pressure, in unitSystem: UnitSystem) -> String {
+        "\(pressureValue(pressure, in: unitSystem)) \(unitSystem.pressureUnit.symbol)"
     }
 
     static func temperature(_ temperature: Temperature, in unitSystem: UnitSystem) -> String {

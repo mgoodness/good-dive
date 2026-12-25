@@ -6,6 +6,16 @@ extension DiveDetailViewModel {
     // MARK: Logbook editing
 
     /// Current editable logbook draft for the loaded dive.
+    ///
+    /// Prefilled-derived-vs-Override UX: duration and average depth show an
+    /// existing Override when present, otherwise the dive's current derived
+    /// value (duration falls back to Device duration when samples are absent or
+    /// empty; average depth falls back to the imported summary average). Saving
+    /// only creates an Override for a field the user actually changed; clearing
+    /// a field removes its Override and reverts to the derived value. Pressure
+    /// and SCR fields stay blank unless an Override exists. Numeric pressure
+    /// and depth values use the app's display rounding (0.1 bar/m, whole
+    /// psi/ft), and unchanged text preserves the Override's canonical value.
     var logbookDraft: DiveLogbookDraft {
         guard let dive else { return DiveLogbookDraft() }
         var draft = DiveLogbookDraft()
@@ -26,21 +36,22 @@ extension DiveDetailViewModel {
         draft.equipmentConfigurationID = dive.equipmentConfigurationID
         draft.weightCheckID = dive.weightCheckID
         if case let .pressure(value)? = latestOverrideValue(.startPressure, targetID: dive.id) {
-            draft.startPressureText = Self.format(
-                UnitConversion.value(of: value, in: displayUnitSystem.pressureUnit)
-            )
+            draft.startPressureText = DiveDisplayFormat.pressureValue(value, in: displayUnitSystem)
         }
         if case let .pressure(value)? = latestOverrideValue(.endPressure, targetID: dive.id) {
-            draft.endPressureText = Self.format(
-                UnitConversion.value(of: value, in: displayUnitSystem.pressureUnit)
-            )
+            draft.endPressureText = DiveDisplayFormat.pressureValue(value, in: displayUnitSystem)
         }
         if case let .duration(value)? = latestOverrideValue(.duration, targetID: dive.id) {
             draft.durationText = DiveDisplayFormat.duration(value)
+        } else if let derivedDuration, derivedDuration.seconds > 0 {
+            draft.durationText = DiveDisplayFormat.duration(derivedDuration)
         }
         if case let .depth(value)? = latestOverrideValue(.averageDepth, targetID: dive.id) {
-            draft.averageDepthText = Self.format(
-                UnitConversion.value(of: value, in: displayUnitSystem.depthUnit)
+            draft.averageDepthText = DiveDisplayFormat.depthValue(value, in: displayUnitSystem)
+        } else if let derivedAverageDepth {
+            draft.averageDepthText = DiveDisplayFormat.depthValue(
+                derivedAverageDepth,
+                in: displayUnitSystem
             )
         }
         if case let .number(value)? = latestOverrideValue(.scr, targetID: dive.id) {
