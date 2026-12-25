@@ -19,6 +19,12 @@ final class DiveDetailViewModel {
 
     var displayUnitSystem: UnitSystem
     var defaultCylinder: DefaultCylinder
+    /// Whether Settings holds an explicitly chosen default Cylinder; a legacy
+    /// setting keeps the 12 L single fallback for new Gas supplies (SPEC §2.2).
+    var hasExplicitDefaultCylinder: Bool
+
+    var isGasSupplyChooserPresented = false
+    var gasSupplyChooserSelection: DefaultCylinder
 
     var dive: Dive?
     var isNotFound = false
@@ -70,6 +76,7 @@ final class DiveDetailViewModel {
         diveID: UUID,
         displayUnitSystem: UnitSystem = .metric,
         defaultCylinder: DefaultCylinder = .fallback,
+        hasExplicitDefaultCylinder: Bool = true,
         calendar: Calendar = .current,
         timeZone: TimeZone = .current,
         locale: Locale = .current,
@@ -80,6 +87,10 @@ final class DiveDetailViewModel {
         self.diveID = diveID
         self.displayUnitSystem = displayUnitSystem
         self.defaultCylinder = defaultCylinder
+        self.hasExplicitDefaultCylinder = hasExplicitDefaultCylinder
+        self.gasSupplyChooserSelection = hasExplicitDefaultCylinder
+            ? defaultCylinder
+            : .fallback
         self.calendar = calendar
         self.timeZone = timeZone
         self.locale = locale
