@@ -66,8 +66,16 @@ _Avoid_: Edit, correction
 ### Cylinders and gas
 
 **Cylinder**:
-A physical gas cylinder with a water capacity and a rated pressure.
+A physical gas cylinder with a **Water capacity**, a rated pressure and a **Nominal gas volume**.
 _Avoid_: Tank
+
+**Water capacity**:
+The internal volume of a **Cylinder** — shown in litres in metric (e.g. 12 L, AL80 11.1 L).
+_Avoid_: Tank size (in imperial), cylinder volume
+
+**Nominal gas volume**:
+The gas volume a **Cylinder** holds at its rated pressure — shown in cubic feet in imperial (e.g. AL80 80 ft³, HP100 100 ft³); metric presets derive it from water capacity × rated pressure.
+_Avoid_: Water capacity, tank size (for water capacity)
 
 **Cylinder set**:
 A **Cylinder** and its count — a single or a doubles set — together with its valve/manifold configuration, as a unit of gas capacity and cylinder-assembly buoyancy/weight.

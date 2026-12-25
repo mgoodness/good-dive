@@ -1,0 +1,9 @@
+# Gas supplies are user-managed after initial import
+
+A **Gas supply** — its **Cylinder set** (cylinder preset/name, water capacity, rated pressure, single/doubles), its role/primary status and its existence — is user-managed data once the first import for a source identity has seeded it. Re-importing or refreshing that source identity updates only source-derived Dive fields and sample chunks; it never overwrites cylinder edits, replaces a Transmitter link, re-seeds Pressure gaps, or resurrects a deleted Gas supply. Transmitters are shared by serial across dives and are retained when a supply is deleted; Pressure gaps belong to their Gas supply and are deleted with it. When deleting a `.primary` Gas supply leaves other supplies on the dive and none is primary, the earliest remaining supply (`createdAt`, then `id`) is promoted to `.primary`; deleting the only supply leaves the dive without supplies and Dive SCR unavailable unless an Override provides the inputs. Source records, raw samples and Overrides remain immutable and untouched (ADR-0003, ADR-0005). Archive export records the remaining supplies; restore and reconcile use the same `GoodDiveStore` contract, which both store implementations are tested against (ADR-0011).
+
+**Considered Options**
+
+- Treat imported gas supplies as immutable source-derived rows and recreate them on every import — rejected: users need to correct or remove bogus imported tanks, and re-import would resurrect deletions and clobber edits.
+- Delete a supply's Transmitter row with the supply — rejected: a Transmitter serial is a physical sender that can be shared or paired across dives, not owned by one supply.
+- Leave no primary supply or promote an arbitrary one on deletion — rejected: the deterministic earliest-remaining rule keeps the primary-supply invariant (and Dive SCR targeting) well-defined and testable.
