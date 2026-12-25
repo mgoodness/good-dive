@@ -187,6 +187,39 @@ struct DiveGasSupplyChooserSheet: View {
     }
 }
 
+/// Sheet presenting the offline pre-dive weight lookup prefilled from a
+/// dive's weight-check card (SPEC §6.4). Uses the shared sheet toolbar so
+/// Done (and Escape) always dismiss it.
+struct DiveWeightCheckLookupSheet: View {
+    let dive: Dive
+    let check: WeightCheck?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                DiveWeightCheckLookupPanel(
+                    dive: dive,
+                    check: check,
+                    title: "",
+                    allowsSelection: false
+                )
+                .padding()
+            }
+            .navigationTitle("Pre-dive weight lookup")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                    .keyboardShortcut(.cancelAction)
+                }
+            }
+        }
+        .frame(minWidth: EditorDialogMetrics.minimumWidth)
+    }
+}
+
 /// Weight-check entry on dive detail (SPEC §2.3, §6.2), prefilled with the
 /// dive's configuration, water type and link and carrying a date/time field
 /// plus neutral-check reserve gas.

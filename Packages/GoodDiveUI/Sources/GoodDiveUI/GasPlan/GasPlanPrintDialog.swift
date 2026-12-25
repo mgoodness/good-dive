@@ -62,6 +62,7 @@ struct GasPlanPrintDialog: View {
                     model.closePrintDialog()
                 }
                 .buttonStyle(GasPlanGhostButtonStyle())
+                .keyboardShortcut(.cancelAction)
 
                 Button(model.printButtonTitle) {
                     if let document = model.confirmPrint() {
@@ -70,6 +71,7 @@ struct GasPlanPrintDialog: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!model.canPrint)
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(18)

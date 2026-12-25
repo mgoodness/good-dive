@@ -86,12 +86,10 @@ struct DiveDetailContentView: View {
                     }
                 }
                 .sheet(isPresented: $showPreDiveLookup) {
-                    DiveWeightCheckLookupPanel(
+                    DiveWeightCheckLookupSheet(
                         dive: presentation.dive,
-                        check: presentation.linkedWeightCheck,
-                        allowsSelection: false
+                        check: presentation.linkedWeightCheck
                     )
-                    .padding()
                 }
             }
         }
@@ -749,6 +747,7 @@ struct MergeDivesSheet: View {
                     Button("Cancel") {
                         dismiss()
                     }
+                    .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Merge \(model.mergeSelectionIDs.count)") {
@@ -762,6 +761,7 @@ struct MergeDivesSheet: View {
                         }
                     }
                     .disabled(!model.canMergeSelection || model.isWorking)
+                    .keyboardShortcut(.defaultAction)
                 }
             }
         }
