@@ -78,9 +78,12 @@ public final class EquipmentWeightsViewModel {
     public private(set) var recommendationResult: WeightRecommendationResult?
     public private(set) var recommendation: WeightRecommendationPresentation?
     public private(set) var errorMessage: String?
+    private var loadState = LoadStateStore<EquipmentWeightsPresentation>()
     /// Loaded screen presentation; `.initialLoading` until `load()` reaches
     /// `.loaded`. Later reloads keep the loaded content visible.
-    private(set) var state: LoadState<EquipmentWeightsPresentation> = .initialLoading
+    var state: LoadState<EquipmentWeightsPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; loaded content stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
 
     public init(store: any GoodDiveStore) {
         self.store = store
@@ -91,36 +94,13 @@ public final class EquipmentWeightsViewModel {
         return configurations.first { $0.id == selectedConfigurationID }
     }
 
-    /// Weight checks for the selected configuration + water type, most recent
-    /// first, with pin/exclude controls available on each row.
-    public var configurationChecks: [WeightCheck] {
-        guard let selectedConfigurationID else { return [] }
-        return checks
-            .filter {
-                $0.equipmentConfigurationID == selectedConfigurationID
-                    && $0.waterType == selectedWaterType
-            }
-            .sorted { lhs, rhs in
-                if lhs.dateTime != rhs.dateTime {
-                    return lhs.dateTime > rhs.dateTime
-                }
-                return lhs.id.uuidString < rhs.id.uuidString
-            }
-    }
-
     public func load() async {
-        if state.content == nil {
-            state = .initialLoading
-        }
+        loadState.beginLoad()
         do {
             try await reload()
             errorMessage = nil
         } catch {
-            let message = "Could not load equipment and weights: \(error.localizedDescription)"
-            errorMessage = message
-            if state.content == nil {
-                state = .failed(message)
-            }
+            loadState.fail("Could not load equipment and weights: \(error.localizedDescription)")
         }
     }
 
@@ -215,9 +195,7 @@ public final class EquipmentWeightsViewModel {
     }
 
     private func publishLoadedState() {
-        if case .loaded = state {
-            state = .loaded(makePresentation())
-        }
+        loadState.publishIfLoaded(makePresentation())
     }
 
     // MARK: - Configuration edits
@@ -399,6 +377,6 @@ public final class EquipmentWeightsViewModel {
             selectedConfigurationID = configurations.first?.id
         }
         recomputeRecommendation()
-        state = .loaded(makePresentation())
+        loadState.succeed(makePresentation())
     }
 }

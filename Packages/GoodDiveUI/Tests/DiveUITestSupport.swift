@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import GoodDiveDomain
 @testable import GoodDiveUI
 #if os(macOS)
@@ -22,6 +23,29 @@ func diveUITestCalendar() -> Calendar {
 
 func diveUITestLocale() -> Locale {
     Locale(identifier: "en_US_POSIX")
+}
+
+@MainActor
+func diveDetailContent(_ model: DiveDetailViewModel) throws -> DiveDetailPresentation {
+    try #require(model.state.content)
+}
+
+func diveUITestDrysuitConfiguration(
+    id: UUID = UUID(),
+    createdAt: Date = Date(timeIntervalSince1970: 0)
+) -> EquipmentConfiguration {
+    EquipmentConfiguration(
+        id: id,
+        createdAt: createdAt,
+        name: "D12 · Drysuit",
+        cylinderSet: CylinderSet(
+            cylinder: CylinderPresetCatalog.cylinder(for: .twelveLitre),
+            count: .doubles,
+            valveConfiguration: ValveConfiguration(connection: .din)
+        ),
+        exposureSuit: ExposureSuit(kind: .drysuit),
+        rig: Rig(backplateMaterial: .stainlessSteel)
+    )
 }
 
 func diveUITestGasSupplyDraft() -> DiveGasSupplyDraft {

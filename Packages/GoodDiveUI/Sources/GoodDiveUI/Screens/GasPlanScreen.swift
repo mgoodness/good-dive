@@ -13,32 +13,28 @@ public struct GasPlanScreen: View {
     public init() {}
 
     public var body: some View {
-        GasPlanScreenContent(
-            settings: shell.state.content ?? AppSettings(),
-            isSettingsLoaded: shell.state.content != nil
-        )
+        LoadStateView(state: shell.state) { settings in
+            GasPlanScreenContent(settings: settings)
+        }
     }
 }
 
 private struct GasPlanScreenContent: View {
-    @Environment(AppShellViewModel.self) private var shell
     @Environment(\.diveEditingService) private var editingService
     @Environment(\.goodDiveStore) private var store
     @State private var model: GasPlanViewModel
 
-    init(settings: AppSettings, isSettingsLoaded: Bool) {
-        _model = State(
-            initialValue: GasPlanViewModel.initialModel(
-                settings: settings,
-                isSettingsLoaded: isSettingsLoaded
-            )
-        )
+    init(settings: AppSettings) {
+        _model = State(initialValue: GasPlanViewModel.initialModel(settings: settings))
     }
 
     var body: some View {
         LoadStateView(state: model.state) { presentation in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let reloadError = model.reloadErrorMessage {
+                        LoadErrorView(message: reloadError)
+                    }
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Gas plan")
@@ -190,37 +186,10 @@ private struct GasPlanScreenContent: View {
     }
 
     private func loadInitialData() async {
-        if shell.state.content == nil {
-            await shell.load()
-        }
-        guard case .loaded(let settings) = shell.state else {
-            model.failLoading(shell.state.errorMessage ?? "Could not load settings")
-            return
-        }
-        if !model.isPinned {
-            model.pin(
-                unitSystem: settings.displayUnitSystem,
-                planningSCR: pinnedPlanningSCR(for: settings),
-                defaultCylinder: settings.hasExplicitDefaultCylinder
-                    ? settings.defaultCylinder
-                    : nil
-            )
-        }
         await model.loadRecentDives(
             store: store,
             editingService: editingService ?? DiveEditingService(store: store)
         )
-    }
-
-    /// Settings overrides only apply when they were entered in the same unit
-    /// system the plan is pinned to; otherwise the pinned GUE default applies.
-    private func pinnedPlanningSCR(for settings: AppSettings) -> Decimal? {
-        guard let scr = settings.defaultPlanningSCR,
-              scr.unitSystem == settings.displayUnitSystem
-        else {
-            return nil
-        }
-        return scr.value
     }
 }
 

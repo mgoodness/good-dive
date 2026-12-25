@@ -32,6 +32,9 @@ struct DiveLogContentView: View {
                     header(content)
                     filterBar(content)
 
+                    if let reloadError = model.reloadErrorMessage {
+                        LoadErrorView(message: reloadError)
+                    }
                     if let errorMessage = model.errorMessage {
                         Text(errorMessage)
                             .font(.caption)

@@ -30,8 +30,8 @@ private struct ImportScreenContent: View {
     }
 
     var body: some View {
-        LoadStateView(state: model.state) { _ in
-            ImportView(model: model)
+        LoadStateView(state: model.state) { presentation in
+            ImportView(model: model, presentation: presentation)
         }
         .task {
             await model.load()

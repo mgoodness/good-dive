@@ -8,7 +8,6 @@ import Observation
 struct DiveDetailPresentation {
     let dive: Dive
     let displayName: String
-    let displayNameSource: DiveDisplayNameSource
     let siteSubtitle: String?
     let dateTimeText: String?
     let durationText: String
@@ -72,20 +71,6 @@ struct DerivedValuesPresentation: Hashable, Sendable {
     let gasSupplyEndPressureText: String?
     let scr: SCRPresentation
     let overrideProvenance: [OverrideProvenancePresentation]
-
-    static let empty = DerivedValuesPresentation(
-        inWaterDurationText: nil,
-        deviceDurationText: nil,
-        deviceDurationDiffers: false,
-        averageDepthText: nil,
-        meanTemperatureText: nil,
-        temperatureRangeText: nil,
-        surfaceIntervalText: nil,
-        gasSupplyStartPressureText: nil,
-        gasSupplyEndPressureText: nil,
-        scr: .unavailable,
-        overrideProvenance: []
-    )
 }
 
 /// Good Dive-owned metadata/logbook fields shown on the detail screen.
@@ -104,22 +89,6 @@ struct LogbookPresentation: Hashable, Sendable {
     let airTemperatureText: String?
     let entryText: String?
     let equipmentName: String?
-
-    static let empty = LogbookPresentation(
-        name: nil,
-        diveNumberText: nil,
-        diveNumberIsOverridden: false,
-        importedDiveNumberText: nil,
-        siteName: nil,
-        teammates: [],
-        labels: [],
-        notes: nil,
-        weather: nil,
-        visibility: nil,
-        airTemperatureText: nil,
-        entryText: nil,
-        equipmentName: nil
-    )
 }
 
 struct EquipmentSummaryPresentation: Hashable, Sendable {

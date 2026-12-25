@@ -39,6 +39,44 @@ public enum LoadState<Content> {
 
 extension LoadState: Equatable where Content: Equatable {}
 
+/// Owns the shared load-before-display invariant for a store-backed view model.
+///
+/// - `beginLoad()` never drops loaded content on a refresh, so reloads never
+///   flash the initial loading state.
+/// - `succeed(_:)` publishes the new presentation and clears any reload error.
+/// - `fail(_:)` publishes `.failed` only when nothing has loaded yet; after
+///   `.loaded` it keeps the previous presentation visible and records
+///   `reloadErrorMessage` so the screen can show it inline.
+struct LoadStateStore<Content> {
+    private(set) var state: LoadState<Content> = .initialLoading
+    private(set) var reloadErrorMessage: String?
+
+    mutating func beginLoad() {
+        if state.content == nil {
+            state = .initialLoading
+        }
+    }
+
+    mutating func succeed(_ content: Content) {
+        state = .loaded(content)
+        reloadErrorMessage = nil
+    }
+
+    mutating func fail(_ message: String) {
+        if state.content == nil {
+            state = .failed(message)
+        } else {
+            reloadErrorMessage = message
+        }
+    }
+
+    mutating func publishIfLoaded(_ content: Content) {
+        if case .loaded = state {
+            state = .loaded(content)
+        }
+    }
+}
+
 /// Shared loading view with a stable accessibility label and identifier.
 struct LoadingView: View {
     static let accessibilityLabel = "Loading…"

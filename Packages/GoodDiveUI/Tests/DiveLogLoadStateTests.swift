@@ -19,10 +19,6 @@ struct DiveLogLoadStateTests {
 
         #expect(model.state.isInitialLoading)
         #expect(model.state.content == nil)
-        #expect(model.rows.isEmpty)
-        #expect(model.labels.isEmpty)
-        #expect(model.sites.isEmpty)
-        #expect(model.teammates.isEmpty)
     }
 
     @Test("Loaded state carries rows and filter metadata")
@@ -103,7 +99,7 @@ struct DiveLogLoadStateTests {
 
         #expect(!model.state.isInitialLoading)
         #expect(model.state.content?.rows.map(\.diveID) == [dive.id])
-        #expect(model.errorMessage == "Could not load dive log: Storage unavailable")
+        #expect(model.reloadErrorMessage == "Could not load dive log: Storage unavailable")
     }
 }
 
@@ -133,6 +129,23 @@ struct DiveLogPreLoadRenderTests {
         #expect(!text.contains("New dive"))
         #expect(!text.contains("All sites"))
         #expect(!text.contains("Date filter"))
+    }
+
+    @Test("Failed shell settings load shows the explicit error instead of dive log data")
+    func failedShellSettingsLoadShowsError() async {
+        let inner = InMemoryGoodDiveStore()
+        let store = FailingGasSupplyStore(inner: inner, failing: .readAll)
+        let shell = AppShellViewModel(store: store)
+        await shell.load()
+        let view = DiveLogScreen()
+            .environment(shell)
+            .environment(\.goodDiveStore, store)
+        let text = renderedPDFText(view, size: CGSize(width: 900, height: 700))
+
+        #expect(text.contains("Could not load settings: Storage unavailable"))
+        #expect(!text.contains("Dive log"))
+        #expect(!text.contains("New dive"))
+        #expect(!text.contains("0 dives"))
     }
 }
 #endif

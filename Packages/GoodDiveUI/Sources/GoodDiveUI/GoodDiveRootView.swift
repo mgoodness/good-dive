@@ -60,7 +60,11 @@ public struct GoodDiveRootView: View {
     public var body: some View {
         Group {
             if isBootstrapped {
-                AppShellView(model: model, platform: platform)
+                if case .failed(let message) = model.state {
+                    LoadErrorView(message: message)
+                } else {
+                    AppShellView(model: model, platform: platform)
+                }
             } else {
                 LoadingView()
             }

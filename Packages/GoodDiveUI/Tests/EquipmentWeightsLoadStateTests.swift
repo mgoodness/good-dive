@@ -6,18 +6,6 @@ import GoodDiveDomain
 @Suite("Equipment and weights load state")
 @MainActor
 struct EquipmentWeightsLoadStateTests {
-    private func makeConfiguration() -> EquipmentConfiguration {
-        EquipmentConfiguration(
-            createdAt: Date(timeIntervalSince1970: 0),
-            name: "D12 · Drysuit",
-            cylinderSet: CylinderSet(
-                cylinder: CylinderPresetCatalog.cylinder(for: .twelveLitre),
-                count: .doubles,
-                valveConfiguration: ValveConfiguration(connection: .din)
-            )
-        )
-    }
-
     @Test("Initial state is loading with no configurations or recommendation exposed")
     func initialState() {
         let model = EquipmentWeightsViewModel(store: InMemoryGoodDiveStore())
@@ -32,7 +20,7 @@ struct EquipmentWeightsLoadStateTests {
     func loadedState() async throws {
         let store = InMemoryGoodDiveStore()
         try await store.saveSettings(AppSettings(displayUnitSystem: .metric))
-        let configuration = makeConfiguration()
+        let configuration = diveUITestDrysuitConfiguration()
         try await store.saveEquipmentConfiguration(configuration)
         let checkDate = Date(timeIntervalSince1970: 100)
         let check = WeightCheck(
@@ -81,7 +69,7 @@ struct EquipmentWeightsLoadStateTests {
     func reloadKeepsLoadedContent() async throws {
         let inner = InMemoryGoodDiveStore()
         let failureSwitch = StoreReadFailureSwitch()
-        let configuration = makeConfiguration()
+        let configuration = diveUITestDrysuitConfiguration()
         try await inner.saveEquipmentConfiguration(configuration)
         let store = FailingGasSupplyStore(
             inner: inner,
@@ -98,7 +86,7 @@ struct EquipmentWeightsLoadStateTests {
 
         #expect(!model.state.isInitialLoading)
         #expect(model.state.content?.configurations.map(\.id) == [configuration.id])
-        #expect(model.errorMessage == "Could not load equipment and weights: Storage unavailable")
+        #expect(model.reloadErrorMessage == "Could not load equipment and weights: Storage unavailable")
     }
 }
 

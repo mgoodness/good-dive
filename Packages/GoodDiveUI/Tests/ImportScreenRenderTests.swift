@@ -49,7 +49,10 @@ struct ImportScreenRenderTests {
                 await model.waitForImportCompletion()
                 #expect(model.phase == expectedPhase)
             }
-            let hosting = NSHostingView(rootView: ImportView(model: model))
+            let presentation = try! #require(model.state.content)
+            let hosting = NSHostingView(
+                rootView: ImportView(model: model, presentation: presentation)
+            )
             hosting.frame = NSRect(x: 0, y: 0, width: 392, height: 800)
             hosting.layoutSubtreeIfNeeded()
             #expect(hosting.fittingSize.width >= 0)

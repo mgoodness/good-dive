@@ -37,10 +37,12 @@ public final class PreDiveLookupViewModel {
     public var targetGasState: TankGasState = .reserve
 
     public private(set) var recommendationResult: WeightRecommendationResult?
-    public private(set) var presentation: WeightRecommendationPresentation?
-    public private(set) var errorMessage: String?
+    public private(set) var recommendation: WeightRecommendationPresentation?
+    private var loadState = LoadStateStore<PreDiveLookupPresentation>()
     /// Loaded panel presentation; `.initialLoading` until `load()` succeeds.
-    private(set) var state: LoadState<PreDiveLookupPresentation> = .initialLoading
+    var state: LoadState<PreDiveLookupPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; loaded lookup stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
 
     public init(
         store: any GoodDiveStore,
@@ -58,9 +60,7 @@ public final class PreDiveLookupViewModel {
     }
 
     public func load() async {
-        if state.content == nil {
-            state = .initialLoading
-        }
+        loadState.beginLoad()
         do {
             configurations = try await store.allEquipmentConfigurations()
                 .sorted { lhs, rhs in
@@ -78,14 +78,9 @@ public final class PreDiveLookupViewModel {
                 selectedConfigurationID = configurations.first?.id
             }
             recompute()
-            errorMessage = nil
-            state = .loaded(makePresentation())
+            loadState.succeed(makePresentation())
         } catch {
-            let message = "Could not load pre-dive lookup: \(error.localizedDescription)"
-            errorMessage = message
-            if state.content == nil {
-                state = .failed(message)
-            }
+            loadState.fail("Could not load pre-dive lookup: \(error.localizedDescription)")
         }
     }
 
@@ -136,14 +131,12 @@ public final class PreDiveLookupViewModel {
                 options: options
             )
             recommendationResult = result
-            presentation = WeightRecommendationPresentation.make(result: result, checks: checks)
+            recommendation = WeightRecommendationPresentation.make(result: result, checks: checks)
         } else {
             recommendationResult = nil
-            presentation = nil
+            recommendation = nil
         }
-        if case .loaded = state {
-            state = .loaded(makePresentation())
-        }
+        loadState.publishIfLoaded(makePresentation())
     }
 
     private func makePresentation() -> PreDiveLookupPresentation {
@@ -155,7 +148,7 @@ public final class PreDiveLookupViewModel {
             selectedConfigurationID: selectedConfigurationID,
             selectedWaterType: selectedWaterType,
             recommendationResult: recommendationResult,
-            recommendation: presentation
+            recommendation: recommendation
         )
     }
 }

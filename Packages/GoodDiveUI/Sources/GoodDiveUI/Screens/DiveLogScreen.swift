@@ -11,13 +11,15 @@ public struct DiveLogScreen: View {
     public init() {}
 
     public var body: some View {
-        DiveLogContentView(
-            model: shell.diveLogModel,
-            displayUnitSystem: shell.settings.displayUnitSystem,
-            refreshToken: shell.path.count,
-            onOpenDive: { id in
-                shell.openDive(id: id)
-            }
-        )
+        LoadStateView(state: shell.state) { settings in
+            DiveLogContentView(
+                model: shell.diveLogModel,
+                displayUnitSystem: settings.displayUnitSystem,
+                refreshToken: shell.path.count,
+                onOpenDive: { id in
+                    shell.openDive(id: id)
+                }
+            )
+        }
     }
 }

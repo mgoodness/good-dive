@@ -61,7 +61,7 @@ struct AppShellLoadStateTests {
 
         #expect(!shell.state.isInitialLoading)
         #expect(shell.state.content == persisted)
-        #expect(shell.errorMessage == "Could not load settings: Storage unavailable")
+        #expect(shell.reloadErrorMessage == "Could not load settings: Storage unavailable")
     }
 }
 

@@ -115,6 +115,9 @@ private struct PreDiveLookupContent: View {
     var body: some View {
         LoadStateView(state: model.state) { content in
             VStack(alignment: .leading, spacing: 10) {
+                if let reloadError = model.reloadErrorMessage {
+                    LoadErrorView(message: reloadError)
+                }
                 if allowsSelection && !content.configurations.isEmpty {
                     Picker(
                         "Configuration",

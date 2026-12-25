@@ -23,7 +23,7 @@ extension DiveDetailViewModel {
     /// Requests Unsplit or Unmerge, surfacing the edit-discard confirmation
     /// warning when logbook edits were made since the derived operation.
     func requestUndo() async {
-        guard state.content != nil, !isWorking, let kind = undoKind else { return }
+        guard let content = state.content, !isWorking, let kind = content.undoKind else { return }
         isWorking = true
         defer { isWorking = false }
         do {

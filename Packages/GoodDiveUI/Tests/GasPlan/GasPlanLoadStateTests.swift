@@ -90,7 +90,7 @@ struct GasPlanLoadStateTests {
 
         #expect(!model.state.isInitialLoading)
         #expect(model.state.content == loaded)
-        #expect(model.errorMessage == "Could not load recent dives: Storage unavailable")
+        #expect(model.reloadErrorMessage == "Could not load recent dives: Storage unavailable")
     }
 }
 
@@ -113,6 +113,37 @@ struct GasPlanPreLoadRenderTests {
         #expect(!text.contains("Derive from recent dives"))
         #expect(!text.contains("Print notecards"))
         #expect(!text.contains("Gas plan ·"))
+    }
+
+    @Test("Loading shell settings shows loading instead of fabricated default settings")
+    func shellLoadingShowsLoading() {
+        let store = InMemoryGoodDiveStore()
+        let shell = AppShellViewModel(store: store)
+        let view = GasPlanScreen()
+            .environment(shell)
+            .environment(\.goodDiveStore, store)
+        let text = renderedPDFText(view, size: CGSize(width: 1000, height: 1200))
+
+        #expect(text.contains(LoadingView.accessibilityLabel))
+        #expect(!text.contains("Gas plan"))
+        #expect(!text.contains("D12"))
+        #expect(!text.contains("Print notecards"))
+    }
+
+    @Test("Failed shell settings load shows explicit error instead of the gas plan")
+    func shellFailureShowsError() async {
+        let inner = InMemoryGoodDiveStore()
+        let store = FailingGasSupplyStore(inner: inner, failing: .readAll)
+        let shell = AppShellViewModel(store: store)
+        await shell.load()
+        let view = GasPlanScreen()
+            .environment(shell)
+            .environment(\.goodDiveStore, store)
+        let text = renderedPDFText(view, size: CGSize(width: 1000, height: 1200))
+
+        #expect(text.contains("Could not load settings: Storage unavailable"))
+        #expect(!text.contains("Gas plan"))
+        #expect(!text.contains("Print notecards"))
     }
 }
 #endif

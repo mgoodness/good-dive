@@ -66,7 +66,7 @@ extension DiveDetailViewModel {
     @discardableResult
     func saveLogbook(_ draft: DiveLogbookDraft) async -> Bool {
         guard canEditLogbook, let current = dive else {
-            errorMessage = canEditLogbook ? "Dive not found" : "Dive not loaded"
+            errorMessage = canEditLogbook ? Self.diveNotFoundMessage : Self.diveNotLoadedMessage
             return false
         }
         if let issue = DiveLogbookValidation.diveNumberIssue(draft.diveNumber) {

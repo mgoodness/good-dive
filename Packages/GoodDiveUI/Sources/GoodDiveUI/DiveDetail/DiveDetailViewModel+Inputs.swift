@@ -251,7 +251,7 @@ extension DiveDetailViewModel {
     @discardableResult
     func saveGasSupply(_ draft: DiveGasSupplyDraft) async -> Bool {
         guard canEditGasSupplies else {
-            errorMessage = "Dive not loaded"
+            errorMessage = Self.diveNotLoadedMessage
             return false
         }
         guard let parsedWaterCapacity = EditableWaterCapacity.parsePositiveVolume(draft.waterCapacityText)
@@ -323,7 +323,7 @@ extension DiveDetailViewModel {
     @discardableResult
     func deleteGasSupply(id: UUID) async -> Bool {
         guard canEditGasSupplies else {
-            errorMessage = "Dive not loaded"
+            errorMessage = Self.diveNotLoadedMessage
             return false
         }
         do {
@@ -415,11 +415,11 @@ extension DiveDetailViewModel {
         count: CylinderCount = .single
     ) async -> UUID? {
         guard canEditGasSupplies else {
-            errorMessage = "Dive not loaded"
+            errorMessage = Self.diveNotLoadedMessage
             return nil
         }
         guard let loadedDive = dive else {
-            errorMessage = "Dive not found"
+            errorMessage = Self.diveNotFoundMessage
             return nil
         }
         do {
@@ -475,7 +475,7 @@ extension DiveDetailViewModel {
     @discardableResult
     func saveWeightCheck(_ form: WeightCheckFormModel) async -> Bool {
         guard canEditWeightCheck else {
-            errorMessage = "Dive not loaded"
+            errorMessage = Self.diveNotLoadedMessage
             return false
         }
         do {

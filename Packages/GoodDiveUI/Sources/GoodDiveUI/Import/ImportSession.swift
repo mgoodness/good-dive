@@ -7,7 +7,7 @@ import GoodDiveImport
 /// from the app-layer `BleTransportProvider`; tests use a scripted driver.
 public protocol ImportSessionDriver: Sendable {
     /// Current Bluetooth permission/power precondition.
-    func environmentState() async -> ImportEnvironmentState
+    func environmentState() async throws -> ImportEnvironmentState
     /// Runs one fresh manifest-driven import pass.
     func runImport(
         onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void

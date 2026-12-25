@@ -77,6 +77,22 @@ struct DiveDetailContentView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .sheet(isPresented: $showMergeSheet) {
+                    MergeDivesSheet(model: model, mergeChoices: presentation.mergeChoices) { mergedDiveID in
+                        showMergeSheet = false
+                        if mergedDiveID != model.diveID {
+                            onOpenDive(mergedDiveID)
+                        }
+                    }
+                }
+                .sheet(isPresented: $showPreDiveLookup) {
+                    DiveWeightCheckLookupPanel(
+                        dive: presentation.dive,
+                        check: presentation.linkedWeightCheck,
+                        allowsSelection: false
+                    )
+                    .padding()
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -98,24 +114,6 @@ struct DiveDetailContentView: View {
         }
         .sheet(isPresented: $showLogbookEditor) {
             DiveLogbookEditorView(model: model)
-        }
-        .sheet(isPresented: $showMergeSheet) {
-            MergeDivesSheet(model: model) { mergedDiveID in
-                showMergeSheet = false
-                if mergedDiveID != model.diveID {
-                    onOpenDive(mergedDiveID)
-                }
-            }
-        }
-        .sheet(isPresented: $showPreDiveLookup) {
-            if let presentation = model.state.content {
-                DiveWeightCheckLookupPanel(
-                    dive: presentation.dive,
-                    check: presentation.linkedWeightCheck,
-                    allowsSelection: false
-                )
-                .padding()
-            }
         }
         .sheet(isPresented: $showWeightCheckEditor) {
             DiveWeightCheckEditorSheet(model: model)
@@ -229,6 +227,9 @@ struct DiveDetailContentView: View {
                 }
             }
 
+            if let reloadErrorMessage = model.reloadErrorMessage {
+                LoadErrorView(message: reloadErrorMessage)
+            }
             if let statusMessage = model.statusMessage {
                 Text(statusMessage)
                     .font(.caption)
@@ -692,6 +693,7 @@ private struct HideSystemBackButton: ViewModifier {
 /// other dive must be selected so the merge has 2+ dives (SPEC §2.1).
 struct MergeDivesSheet: View {
     @Bindable var model: DiveDetailViewModel
+    let mergeChoices: [MergeDiveChoice]
     let onMerged: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -699,7 +701,7 @@ struct MergeDivesSheet: View {
         NavigationStack {
             List {
                 Section("Select dives to merge with this one") {
-                    ForEach(model.mergeChoices) { choice in
+                    ForEach(mergeChoices) { choice in
                         Button {
                             model.toggleMergeSelection(choice.id)
                         } label: {

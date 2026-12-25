@@ -42,10 +42,12 @@ final class GasPlanViewModel {
     private(set) var selectedOptionID: String
     private(set) var table: PlanningTable
     private(set) var presentation: GasPlanTablePresentation
+    private var loadState = LoadStateStore<GasPlanTablePresentation>()
     /// Initial-load state; `.initialLoading` until settings are loaded, the
     /// plan is pinned and the recent-dive SCR entries have finished loading.
-    private(set) var state: LoadState<GasPlanTablePresentation> = .initialLoading
-    private(set) var errorMessage: String?
+    var state: LoadState<GasPlanTablePresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; the current plan stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
 
     /// Open state of the secondary Print notecards dialog (no preview).
     private(set) var isPrintDialogPresented: Bool = false
@@ -98,13 +100,7 @@ final class GasPlanViewModel {
     /// Creates the initial model synchronously from settings the shell has
     /// already loaded, so the Gas plan opens directly on the configured default
     /// cylinder instead of showing the unit default until async loading finishes.
-    /// When settings have not loaded yet, the model stays unpinned so the screen
-    /// can pin it once `shell.load()` completes.
-    static func initialModel(
-        settings: AppSettings,
-        isSettingsLoaded: Bool
-    ) -> GasPlanViewModel {
-        guard isSettingsLoaded else { return GasPlanViewModel() }
+    static func initialModel(settings: AppSettings) -> GasPlanViewModel {
         let defaultCylinder: DefaultCylinder? = settings.hasExplicitDefaultCylinder
             ? settings.defaultCylinder
             : nil
@@ -163,6 +159,7 @@ final class GasPlanViewModel {
         store: any GoodDiveStore,
         editingService: DiveEditingService
     ) async {
+        loadState.beginLoad()
         do {
             let entries = try await GasPlanRecentDiveLoader.load(
                 store: store,
@@ -170,23 +167,9 @@ final class GasPlanViewModel {
             )
             recentDiveEntries = entries
             applyPlanningSCRSelection()
-            errorMessage = nil
-            state = .loaded(presentation)
+            loadState.succeed(presentation)
         } catch {
-            let message = "Could not load recent dives: \(error.localizedDescription)"
-            errorMessage = message
-            if state.content == nil {
-                state = .failed(message)
-            }
-        }
-    }
-
-    /// Records an initial load failure (for example settings loading failed)
-    /// so the screen renders the explicit error state instead of placeholders.
-    func failLoading(_ message: String) {
-        errorMessage = message
-        if state.content == nil {
-            state = .failed(message)
+            loadState.fail("Could not load recent dives: \(error.localizedDescription)")
         }
     }
 
@@ -440,9 +423,7 @@ final class GasPlanViewModel {
         )
         table = generated
         presentation = GasPlanTablePresentation(table: generated)
-        if case .loaded = state {
-            state = .loaded(presentation)
-        }
+        loadState.publishIfLoaded(presentation)
     }
 
     private static func generateTable(

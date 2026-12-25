@@ -83,17 +83,15 @@ final class DiveLogViewModel {
     var displayUnitSystem: UnitSystem
     var filter: DiveLogFilter
 
+    private var loadState = LoadStateStore<DiveLogPresentation>()
     /// Loaded log presentation; `.initialLoading` until `reload()` completes.
-    private(set) var state: LoadState<DiveLogPresentation> = .initialLoading
+    var state: LoadState<DiveLogPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; loaded rows stay visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     private(set) var errorMessage: String?
     private(set) var statusMessage: String?
     private(set) var isSelectingForMerge = false
     private(set) var selectedDiveIDs: Set<UUID> = []
-
-    var rows: [DiveLogRowPresentation] { state.content?.rows ?? [] }
-    var labels: [Label] { state.content?.labels ?? [] }
-    var sites: [DiveSite] { state.content?.sites ?? [] }
-    var teammates: [Teammate] { state.content?.teammates ?? [] }
 
     var canCreateManualDive: Bool { state.content != nil }
     var canFilter: Bool { state.content != nil }
@@ -125,9 +123,7 @@ final class DiveLogViewModel {
     /// Loads metadata entities and the filtered dive rows. A reload after the
     /// initial load keeps the currently loaded rows visible while refreshing.
     func reload() async {
-        if state.content == nil {
-            state = .initialLoading
-        }
+        loadState.beginLoad()
         do {
             let loadedLabels = try await store.allLabels().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
@@ -199,7 +195,7 @@ final class DiveLogViewModel {
                     )
                 )
             }
-            state = .loaded(
+            loadState.succeed(
                 DiveLogPresentation(
                     rows: built,
                     labels: loadedLabels,
@@ -209,11 +205,7 @@ final class DiveLogViewModel {
             )
             errorMessage = nil
         } catch {
-            let message = "Could not load dive log: \(error.localizedDescription)"
-            if state.content == nil {
-                state = .failed(message)
-            }
-            errorMessage = message
+            loadState.fail("Could not load dive log: \(error.localizedDescription)")
         }
     }
 

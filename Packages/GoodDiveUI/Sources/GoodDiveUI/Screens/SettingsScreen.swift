@@ -220,6 +220,9 @@ public struct SettingsScreen: View {
 
             MetadataManagementSection(store: shell.store)
 
+            if let reloadErrorMessage = shell.reloadErrorMessage {
+                LoadErrorView(message: reloadErrorMessage)
+            }
             if let errorMessage = shell.errorMessage {
                 Text(errorMessage)
                     .font(.caption)

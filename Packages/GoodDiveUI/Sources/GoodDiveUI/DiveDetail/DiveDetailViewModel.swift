@@ -28,10 +28,16 @@ final class DiveDetailViewModel {
     var isGasSupplyChooserPresented = false
     var gasSupplyChooserSelection: DefaultCylinder
 
+    private var loadState = LoadStateStore<DiveDetailPresentation>()
     /// Loaded dive presentation; `.initialLoading` until `reload()` finishes.
-    private(set) var state: LoadState<DiveDetailPresentation> = .initialLoading
+    var state: LoadState<DiveDetailPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; the loaded dive stays visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     var errorMessage: String?
     var statusMessage: String?
+
+    static let diveNotLoadedMessage = "Dive not loaded"
+    static let diveNotFoundMessage = "Dive not found"
 
     var mergeSelectionIDs: Set<UUID> = []
 
@@ -76,44 +82,19 @@ final class DiveDetailViewModel {
         hasExplicitDefaultCylinder ? defaultCylinder : .fallback
     }
 
-    // MARK: Loaded presentation accessors
+    // MARK: Live model accessors used by editor sheets and actions
 
     private var content: DiveDetailPresentation? {
         state.content
     }
 
     var dive: Dive? { content?.dive }
-    var isNotFound: Bool {
-        if case .failed(let message) = state {
-            return message == "Dive not found"
-        }
-        return false
-    }
-    var displayName: String { content?.displayName ?? "" }
-    var displayNameSource: DiveDisplayNameSource { content?.displayNameSource ?? .placeholder }
-    var siteSubtitle: String? { content?.siteSubtitle }
-    var dateTimeText: String? { content?.dateTimeText }
-    var durationText: String { content?.durationText ?? "—" }
-    var maxDepthText: String { content?.maxDepthText ?? "—" }
     /// Effective duration shown/prefilled for logbook edits: in-water duration,
     /// falling back to Device duration when samples are absent or empty.
     var derivedDuration: DeviceDuration? { content?.derivedDuration }
     /// Effective average depth shown/prefilled for logbook edits: in-water
     /// average depth, falling back to the imported summary average depth.
     var derivedAverageDepth: Depth? { content?.derivedAverageDepth }
-
-    var logbook: LogbookPresentation { content?.logbook ?? .empty }
-    var equipment: EquipmentSummaryPresentation? { content?.equipment }
-    var weightCheckSummary: WeightCheckSummaryPresentation? { content?.weightCheckSummary }
-    var derived: DerivedValuesPresentation { content?.derived ?? .empty }
-    var importedData: ImportedDataPresentation? { content?.importedData }
-    var profile: DiveProfilePresentation {
-        content?.profile ?? DiveProfilePresentation.build(samples: [], storedGaps: [])
-    }
-
-    var splitCandidates: [SplitCandidatePresentation] { content?.splitCandidates ?? [] }
-    var undoKind: DiveUndoKind? { content?.undoKind }
-    var mergeChoices: [MergeDiveChoice] { content?.mergeChoices ?? [] }
 
     var allSites: [DiveSite] { content?.allSites ?? [] }
     var allTeammates: [Teammate] { content?.allTeammates ?? [] }
@@ -133,15 +114,16 @@ final class DiveDetailViewModel {
     var canEditWeightCheck: Bool { content != nil }
 
     var canSplit: Bool {
-        content != nil && !splitCandidates.isEmpty
+        guard let content else { return false }
+        return !content.splitCandidates.isEmpty
     }
 
     var canUndo: Bool {
-        content != nil && undoKind != nil
+        content?.undoKind != nil
     }
 
     var canMerge: Bool {
-        content != nil && mergeChoices.count >= 2
+        (content?.mergeChoices.count ?? 0) >= 2
     }
 
     var canMergeSelection: Bool {
@@ -149,27 +131,20 @@ final class DiveDetailViewModel {
     }
 
     var undoActionTitle: String? {
-        guard content != nil else { return nil }
+        guard let content, let undoKind = content.undoKind else { return nil }
         switch undoKind {
         case .split: return "Unsplit"
         case .merge: return "Unmerge"
-        case nil: return nil
         }
     }
 
     // MARK: Load
 
     func reload() async {
-        if state.content == nil {
-            state = .initialLoading
-        }
+        loadState.beginLoad()
         do {
             guard let loaded = try await store.dive(id: diveID) else {
-                let message = "Dive not found"
-                if state.content == nil {
-                    state = .failed(message)
-                }
-                errorMessage = message
+                loadState.fail(Self.diveNotFoundMessage)
                 return
             }
 
@@ -204,7 +179,6 @@ final class DiveDetailViewModel {
                 dateFormatter: dateFormatter
             )
             let loadedDisplayName = listRow.displayName.value
-            let loadedDisplayNameSource = listRow.displayName.source
             let loadedSiteSubtitle = listRow.siteName
             let loadedDateTimeText = loaded.startTime.map {
                 DiveDisplayFormat.dateTime($0, calendar: calendar, locale: locale)
@@ -382,7 +356,6 @@ final class DiveDetailViewModel {
             let presentation = DiveDetailPresentation(
                 dive: loaded,
                 displayName: loadedDisplayName,
-                displayNameSource: loadedDisplayNameSource,
                 siteSubtitle: loadedSiteSubtitle,
                 dateTimeText: loadedDateTimeText,
                 durationText: loadedDurationText,
@@ -407,14 +380,10 @@ final class DiveDetailViewModel {
                 gasSupplies: supplies,
                 linkedWeightCheck: linkedCheck
             )
-            state = .loaded(presentation)
+            loadState.succeed(presentation)
             errorMessage = nil
         } catch {
-            let message = "Could not load dive: \(error.localizedDescription)"
-            if state.content == nil {
-                state = .failed(message)
-            }
-            errorMessage = message
+            loadState.fail("Could not load dive: \(error.localizedDescription)")
         }
     }
 }

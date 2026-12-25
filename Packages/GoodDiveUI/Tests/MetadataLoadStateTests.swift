@@ -12,9 +12,6 @@ struct MetadataLoadStateTests {
 
         #expect(model.state.isInitialLoading)
         #expect(model.state.content == nil)
-        #expect(model.sites.isEmpty)
-        #expect(model.teammates.isEmpty)
-        #expect(model.labels.isEmpty)
     }
 
     @Test("Loaded state carries sites, teammates and labels")
@@ -62,7 +59,7 @@ struct MetadataLoadStateTests {
 
         #expect(!model.state.isInitialLoading)
         #expect(model.state.content?.sites.map(\.name) == ["Kept site"])
-        #expect(model.errorMessage == "Could not load metadata: Storage unavailable")
+        #expect(model.reloadErrorMessage == "Could not load metadata: Storage unavailable")
     }
 }
 

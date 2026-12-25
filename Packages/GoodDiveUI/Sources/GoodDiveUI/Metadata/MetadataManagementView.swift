@@ -16,6 +16,9 @@ struct MetadataManagementSection: View {
         SettingsCard(title: "Sites, teammates & labels") {
             LoadStateView(state: model.state) { content in
                 VStack(alignment: .leading, spacing: 10) {
+                    if let reloadError = model.reloadErrorMessage {
+                        LoadErrorView(message: reloadError)
+                    }
                     if let errorMessage = model.errorMessage {
                         Text(errorMessage)
                             .font(.caption)

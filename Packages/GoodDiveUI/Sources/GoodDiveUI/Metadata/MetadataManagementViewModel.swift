@@ -18,13 +18,12 @@ struct MetadataManagementPresentation {
 final class MetadataManagementViewModel {
     @ObservationIgnored let store: any GoodDiveStore
 
-    private(set) var state: LoadState<MetadataManagementPresentation> = .initialLoading
+    private var loadState = LoadStateStore<MetadataManagementPresentation>()
+    var state: LoadState<MetadataManagementPresentation> { loadState.state }
+    /// Error from a reload after `.loaded`; loaded lists stay visible.
+    var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     private(set) var errorMessage: String?
     private(set) var statusMessage: String?
-
-    var sites: [DiveSite] { state.content?.sites ?? [] }
-    var teammates: [Teammate] { state.content?.teammates ?? [] }
-    var labels: [Label] { state.content?.labels ?? [] }
 
     private var service: MetadataService {
         MetadataService(store: store)
@@ -35,18 +34,12 @@ final class MetadataManagementViewModel {
     }
 
     func load() async {
-        if state.content == nil {
-            state = .initialLoading
-        }
+        loadState.beginLoad()
         do {
             try await reload()
             errorMessage = nil
         } catch {
-            let message = "Could not load metadata: \(error.localizedDescription)"
-            errorMessage = message
-            if state.content == nil {
-                state = .failed(message)
-            }
+            loadState.fail("Could not load metadata: \(error.localizedDescription)")
         }
     }
 
@@ -60,7 +53,7 @@ final class MetadataManagementViewModel {
         let loadedLabels = try await store.allLabels().sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
-        state = .loaded(
+        loadState.succeed(
             MetadataManagementPresentation(
                 sites: loadedSites,
                 teammates: loadedTeammates,

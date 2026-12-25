@@ -13,6 +13,9 @@ struct EquipmentAndWeightsContent: View {
         LoadStateView(state: model.state) { presentation in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let reloadError = model.reloadErrorMessage {
+                        LoadErrorView(message: reloadError)
+                    }
                     if let errorMessage = model.errorMessage {
                         Text(errorMessage)
                             .font(.callout)

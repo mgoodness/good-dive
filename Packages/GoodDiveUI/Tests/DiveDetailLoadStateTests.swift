@@ -142,7 +142,7 @@ struct DiveDetailLoadStateTests {
 
         #expect(!model.state.isInitialLoading)
         #expect(model.state.content?.displayName == "Kept loaded dive")
-        #expect(model.errorMessage == "Could not load dive: Storage unavailable")
+        #expect(model.reloadErrorMessage == "Could not load dive: Storage unavailable")
     }
 }
 
@@ -170,6 +170,23 @@ struct DiveDetailPreLoadRenderTests {
         #expect(!text.contains("Max depth"))
         #expect(!text.contains("Dive not found"))
         #expect(!text.contains("Metadata & logbook"))
+    }
+
+    @Test("Failed shell settings load shows the explicit error instead of dive detail data")
+    func failedShellSettingsLoadShowsError() async {
+        let inner = InMemoryGoodDiveStore()
+        let store = FailingGasSupplyStore(inner: inner, failing: .readAll)
+        let shell = AppShellViewModel(store: store)
+        await shell.load()
+        let view = DiveDetailScreen(diveID: UUID())
+            .environment(shell)
+            .environment(\.goodDiveStore, store)
+        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
+
+        #expect(text.contains("Could not load settings: Storage unavailable"))
+        #expect(!text.contains("Edit logbook"))
+        #expect(!text.contains("Duration"))
+        #expect(!text.contains("Dive not found"))
     }
 }
 #endif

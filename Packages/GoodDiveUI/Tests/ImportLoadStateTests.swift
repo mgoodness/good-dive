@@ -35,6 +35,33 @@ struct ImportLoadStateTests {
         let content = try #require(model.state.content)
         #expect(content.environmentState == .bluetoothOff)
         #expect(content.diagnosticsSessions.count == 1)
+        #expect(content.diagnosticsText.contains("Good Dive Import Diagnostics"))
+    }
+
+    @Test("A failed initial load exposes an error instead of environment or diagnostics placeholders")
+    func failedInitialLoad() async {
+        let session = ScriptedImportSession(environment: .ready)
+        await session.setEnvironmentFailing(true)
+        let model = ImportViewModel(session: session)
+        await model.load()
+
+        #expect(model.state.content == nil)
+        #expect(model.state.errorMessage == "Could not load import: Storage unavailable")
+    }
+
+    @Test("Reload after loaded keeps the previous content visible and never re-enters initial loading")
+    func reloadKeepsLoadedContent() async throws {
+        let session = ScriptedImportSession(environment: .bluetoothOff)
+        let model = ImportViewModel(session: session)
+        await model.load()
+        let loaded = try #require(model.state.content)
+
+        await session.setEnvironmentFailing(true)
+        await model.load()
+
+        #expect(!model.state.isInitialLoading)
+        #expect(model.state.content == loaded)
+        #expect(model.reloadErrorMessage == "Could not load import: Storage unavailable")
     }
 }
 

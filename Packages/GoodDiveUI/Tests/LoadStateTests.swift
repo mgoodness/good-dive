@@ -37,34 +37,43 @@ struct LoadStateTests {
         #expect(state.content == nil)
         #expect(state.errorMessage == "Could not load")
     }
+
+    @Test("Load state store keeps loaded content on reload and records reload failures")
+    func loadStateStoreInvariants() {
+        var store = LoadStateStore<String>()
+        #expect(store.state.isInitialLoading)
+
+        store.beginLoad()
+        store.fail("Initial failure")
+        #expect(store.state.errorMessage == "Initial failure")
+        #expect(store.reloadErrorMessage == nil)
+
+        store.beginLoad()
+        store.succeed("Loaded")
+        #expect(store.state.content == "Loaded")
+
+        store.beginLoad()
+        #expect(store.state.content == "Loaded")
+        store.fail("Reload failure")
+        #expect(store.state.content == "Loaded")
+        #expect(store.reloadErrorMessage == "Reload failure")
+
+        store.succeed("Refreshed")
+        #expect(store.state.content == "Refreshed")
+        #expect(store.reloadErrorMessage == nil)
+    }
 }
 
 #if os(macOS)
 @Suite("Shared load state view render")
 @MainActor
 struct LoadStateViewRenderTests {
-    private func renderedText<V: View>(_ view: V, size: CGSize) -> String {
-        let renderer = ImageRenderer(content: view)
-        let data = NSMutableData()
-        var mediaBox = CGRect(origin: .zero, size: size)
-        guard let consumer = CGDataConsumer(data: data as CFMutableData),
-              let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
-        else { return "" }
-        renderer.render { _, render in
-            context.beginPDFPage(nil)
-            render(context)
-            context.endPDFPage()
-            context.closePDF()
-        }
-        return PDFDocument(data: data as Data)?.string ?? ""
-    }
-
     @Test("Loading state renders the shared loading accessibility label")
     func rendersLoadingState() {
         let view = LoadStateView(state: LoadState<String>.initialLoading) { value in
             Text(value)
         }
-        let text = renderedText(view, size: CGSize(width: 600, height: 400))
+        let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
 
         #expect(text.contains(LoadingView.accessibilityLabel))
     }
@@ -74,7 +83,7 @@ struct LoadStateViewRenderTests {
         let view = LoadStateView(state: LoadState<String>.failed("Could not load data")) { value in
             Text(value)
         }
-        let text = renderedText(view, size: CGSize(width: 600, height: 400))
+        let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
 
         #expect(text.contains("Could not load data"))
     }
@@ -84,7 +93,7 @@ struct LoadStateViewRenderTests {
         let view = LoadStateView(state: LoadState<String>.loaded("Loaded fields")) { value in
             Text(value)
         }
-        let text = renderedText(view, size: CGSize(width: 600, height: 400))
+        let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
 
         #expect(text.contains("Loaded fields"))
         #expect(!text.contains(LoadingView.accessibilityLabel))

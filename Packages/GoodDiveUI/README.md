@@ -101,7 +101,7 @@ fields. This is a global rule new screens must follow:
   from `.loaded` so prefilled drafts are the loaded fields.
 - A failed initial load shows the explicit error state instead of placeholder
   or misleading empty content. A reload after `.loaded` keeps the current
-  content visible while refreshing.
+  content visible while refreshing and surfaces any reload failure inline.
 
 All current screens and panels follow this convention: Dive detail, Dive log,
 Settings, Equipment & weights, Metadata management, Pre-dive lookup, Gas plan

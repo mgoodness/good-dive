@@ -12,17 +12,7 @@ struct PreDiveLookupLoadStateTests {
     ) {
         let store = InMemoryGoodDiveStore()
         try await store.saveSettings(AppSettings(displayUnitSystem: .metric))
-        let configuration = EquipmentConfiguration(
-            createdAt: Date(timeIntervalSince1970: 0),
-            name: "D12 · Drysuit",
-            cylinderSet: CylinderSet(
-                cylinder: CylinderPresetCatalog.cylinder(for: .twelveLitre),
-                count: .doubles,
-                valveConfiguration: ValveConfiguration(connection: .din)
-            ),
-            exposureSuit: ExposureSuit(kind: .drysuit),
-            rig: Rig(backplateMaterial: .stainlessSteel)
-        )
+        let configuration = diveUITestDrysuitConfiguration()
         try await store.saveEquipmentConfiguration(configuration)
         let date = Date(timeIntervalSince1970: 100)
         try await store.saveWeightCheck(
@@ -52,7 +42,7 @@ struct PreDiveLookupLoadStateTests {
         #expect(model.state.isInitialLoading)
         #expect(model.state.content == nil)
         #expect(model.configurations.isEmpty)
-        #expect(model.presentation == nil)
+        #expect(model.recommendation == nil)
     }
 
     @Test("Loaded state carries configurations and the recommendation")
@@ -82,7 +72,7 @@ struct PreDiveLookupLoadStateTests {
 
         #expect(model.state.content == nil)
         #expect(model.state.errorMessage == "Could not load pre-dive lookup: Storage unavailable")
-        #expect(model.presentation == nil)
+        #expect(model.recommendation == nil)
     }
 
     @Test("Reload after loaded keeps the previous content visible and never re-enters initial loading")
@@ -107,7 +97,7 @@ struct PreDiveLookupLoadStateTests {
 
         #expect(!model.state.isInitialLoading)
         #expect(model.state.content?.recommendation?.headline == "14.0 kg")
-        #expect(model.errorMessage == "Could not load pre-dive lookup: Storage unavailable")
+        #expect(model.reloadErrorMessage == "Could not load pre-dive lookup: Storage unavailable")
     }
 }
 
