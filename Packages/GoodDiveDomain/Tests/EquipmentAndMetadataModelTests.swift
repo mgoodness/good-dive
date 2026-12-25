@@ -202,16 +202,29 @@ struct EquipmentAndMetadataModelTests {
         let defaults = AppSettings()
         #expect(defaults.defaultCylinder == DefaultCylinder(preset: .twelveLitre, count: .single))
         #expect(defaults.defaultCylinder == .fallback)
+        #expect(defaults.hasExplicitDefaultCylinder == false)
 
         var settings = defaults
         settings.defaultCylinder = DefaultCylinder(preset: .hp100, count: .doubles)
+        settings.hasExplicitDefaultCylinder = true
         #expect(try roundTrip(settings) == settings)
 
         let legacyJSON = Data(#"{"displayUnitSystem":"imperial","teamSize":3}"#.utf8)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: legacyJSON)
         #expect(decoded.defaultCylinder == .fallback)
+        #expect(decoded.hasExplicitDefaultCylinder == false)
         #expect(decoded.displayUnitSystem == .imperial)
         #expect(decoded.teamSize == 3)
+
+        let cylinderWithoutExplicitFlag = Data(
+            #"{"defaultCylinder":{"preset":"hp100","count":2}}"#.utf8
+        )
+        let decodedCylinder = try JSONDecoder().decode(
+            AppSettings.self,
+            from: cylinderWithoutExplicitFlag
+        )
+        #expect(decodedCylinder.defaultCylinder == DefaultCylinder(preset: .hp100, count: .doubles))
+        #expect(decodedCylinder.hasExplicitDefaultCylinder == false)
     }
 
     @Test("identity aliases and tombstones derive deterministic record IDs")

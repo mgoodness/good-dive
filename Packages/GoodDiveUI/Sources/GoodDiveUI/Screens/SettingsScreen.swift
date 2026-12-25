@@ -85,21 +85,31 @@ public struct SettingsScreen: View {
                     Picker(
                         "Default cylinder",
                         selection: Binding(
-                            get: { shell.settings.defaultCylinder },
+                            get: {
+                                shell.settings.hasExplicitDefaultCylinder
+                                    ? shell.settings.defaultCylinder
+                                    : nil
+                            },
                             set: { cylinder in
-                                Task { await shell.setDefaultCylinder(cylinder) }
+                                if let cylinder {
+                                    Task { await shell.setDefaultCylinder(cylinder) }
+                                } else {
+                                    Task { await shell.clearExplicitDefaultCylinder() }
+                                }
                             }
                         )
                     ) {
+                        Text("Unit default (D12 / AL80)")
+                            .tag(DefaultCylinder?.none)
                         ForEach(defaultCylinderOptions, id: \.self) { cylinder in
                             Text(
-                                CylinderSetNaming.label(
+                                CylinderPresetCatalog.label(
                                     preset: cylinder.preset,
                                     count: cylinder.count,
                                     unitSystem: shell.settings.displayUnitSystem
                                 )
                             )
-                            .tag(cylinder)
+                            .tag(Optional(cylinder))
                         }
                     }
                     .pickerStyle(.menu)

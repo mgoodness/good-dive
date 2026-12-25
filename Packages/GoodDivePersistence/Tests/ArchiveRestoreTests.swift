@@ -59,7 +59,9 @@ struct SwiftDataArchiveTests {
         let settings = AppSettings(
             displayUnitSystem: .imperial,
             bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
-            teamSize: 2
+            teamSize: 2,
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+            hasExplicitDefaultCylinder: true
         )
 
         try await source.saveSourceRecord(record)

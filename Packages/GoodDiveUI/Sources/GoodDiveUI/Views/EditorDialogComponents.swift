@@ -9,6 +9,13 @@ public enum EditorDialogMetrics {
     public static let idealWidth: CGFloat = 460
 }
 
+/// Named outcome of an editor dialog save operation so callers do not encode
+/// failure as an optional string.
+public enum EditorDialogSaveOutcome: Equatable, Sendable {
+    case saved
+    case failed(message: String)
+}
+
 /// Tracks save-in-flight and inline error state for an editor dialog so a
 /// failed save keeps the sheet open with its message visible.
 @MainActor
@@ -22,16 +29,75 @@ public final class EditorDialogSaveState {
     /// Runs the save operation, returning `true` on success. On failure the
     /// returned error message is retained for inline display and the dialog
     /// stays open.
-    public func save(_ operation: () async -> String?) async -> Bool {
+    public func save(
+        _ operation: @MainActor @Sendable () async -> EditorDialogSaveOutcome
+    ) async -> Bool {
         guard !isSaving else { return false }
         isSaving = true
         defer { isSaving = false }
-        if let message = await operation() {
+        switch await operation() {
+        case .saved:
+            errorMessage = nil
+            return true
+        case .failed(let message):
             errorMessage = message
             return false
         }
-        errorMessage = nil
-        return true
+    }
+
+    /// Validates form input and runs a typed save operation; nil input leaves
+    /// the dialog open without starting a save.
+    public func save<Input>(
+        input: @MainActor @Sendable () -> Input?,
+        operation: @MainActor @Sendable (Input) async -> EditorDialogSaveOutcome
+    ) async -> Bool {
+        guard let value = input() else { return false }
+        return await save { await operation(value) }
+    }
+
+    /// Convenience for view models that expose `Bool` + `errorMessage`:
+    /// converts a failed save into the shared named outcome.
+    public func save<Input>(
+        input: @MainActor @Sendable () -> Input?,
+        fallbackMessage: String,
+        operation: @MainActor @Sendable (Input) async -> Bool,
+        errorMessage: @MainActor @Sendable () -> String?
+    ) async -> Bool {
+        await save(input: input) { value in
+            let succeeded = await operation(value)
+            return succeeded
+                ? .saved
+                : .failed(message: errorMessage() ?? fallbackMessage)
+        }
+    }
+
+    /// Shared save/dismiss adapter for editor sheets: validates input, runs the
+    /// save, keeps the sheet open on failure, and dismisses only on success.
+    public func saveAndDismiss<Input>(
+        input: @MainActor @Sendable () -> Input?,
+        operation: @MainActor @Sendable (Input) async -> EditorDialogSaveOutcome,
+        dismiss: @MainActor @Sendable () -> Void
+    ) async {
+        if await save(input: input, operation: operation) {
+            dismiss()
+        }
+    }
+
+    public func saveAndDismiss<Input>(
+        input: @MainActor @Sendable () -> Input?,
+        fallbackMessage: String,
+        operation: @MainActor @Sendable (Input) async -> Bool,
+        errorMessage: @MainActor @Sendable () -> String?,
+        dismiss: @MainActor @Sendable () -> Void
+    ) async {
+        if await save(
+            input: input,
+            fallbackMessage: fallbackMessage,
+            operation: operation,
+            errorMessage: errorMessage
+        ) {
+            dismiss()
+        }
     }
 
     public func clearError() {
@@ -110,7 +176,6 @@ public struct EditorDialogSheet<Content: View>: View {
                     Button("Cancel", action: onCancel)
                         .keyboardShortcut(.cancelAction)
                         .disabled(isSaving)
-                        .accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     HStack(spacing: 6) {

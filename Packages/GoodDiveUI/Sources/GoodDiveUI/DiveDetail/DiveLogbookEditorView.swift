@@ -39,7 +39,7 @@ struct DiveLogbookEditorView: View {
     var body: some View {
         EditorDialogSheet(
             title: "Edit logbook",
-            isSaveDisabled: !form.canSave || model.isWorking,
+            isSaveDisabled: !form.isValid || model.isWorking,
             isSaving: saveState.isSaving,
             errorMessage: saveState.errorMessage ?? addFailureMessage,
             minimumWidth: Self.minimumWidth,
@@ -413,14 +413,13 @@ struct DiveLogbookEditorView: View {
     // MARK: Saving
 
     private func save() async {
-        guard let draftToSave = form.makeDraft() else { return }
-        let saved = await saveState.save {
-            let didSave = await model.saveLogbook(draftToSave)
-            return didSave ? nil : (model.errorMessage ?? "Could not save logbook.")
-        }
-        if saved {
-            dismiss()
-        }
+        await saveState.saveAndDismiss(
+            input: form.makeDraft,
+            fallbackMessage: "Could not save logbook.",
+            operation: { await model.saveLogbook($0) },
+            errorMessage: { model.errorMessage },
+            dismiss: { dismiss() }
+        )
     }
 
     // MARK: Helpers

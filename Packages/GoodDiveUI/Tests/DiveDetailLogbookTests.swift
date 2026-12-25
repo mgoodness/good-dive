@@ -540,6 +540,40 @@ struct DiveDetailLogbookTests {
         #expect(draft.averageDepthText == "15")
     }
 
+    @Test("saveLogbook rejects partial numeric parses with the same strict messages as the form")
+    func saveLogbookRejectsPartialNumericParses() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Strict dive", startTime: diveUITestReference)
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.airTemperature = "25C"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage == "Air temperature must be a number")
+
+        draft = model.logbookDraft
+        draft.startPressureText = "200bar"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage == "Start pressure must be a positive number")
+
+        draft = model.logbookDraft
+        draft.durationText = "10:10abc"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage == "Duration must be mm:ss or seconds")
+        #expect(try await store.overrides(targetID: dive.id).isEmpty)
+    }
+
     @Test("Logbook editor can create reusable site, teammate and label entities")
     func createMetadataEntities() async throws {
         let store = InMemoryGoodDiveStore()

@@ -10,7 +10,7 @@ import GoodDiveDomain
 struct DiveGasSupplyEditorRenderTests {
     @Test("Gas supply editor sheet uses shared macOS dialog proportions")
     func usesSharedDialogProportions() {
-        let size = dialogHost(sheet(draft: validDraft()))
+        let size = dialogHost(sheet(draft: diveUITestGasSupplyDraft()))
         #expect(size.width >= EditorDialogMetrics.minimumWidth)
         #expect(size.height > 0)
         #expect(size.height < 900)
@@ -18,28 +18,17 @@ struct DiveGasSupplyEditorRenderTests {
 
     @Test("Gas supply editor sheet shows inline validation for invalid capacity or pressure")
     func showsInlineValidation() {
-        let valid = dialogHost(sheet(draft: validDraft()))
+        let valid = dialogHost(sheet(draft: diveUITestGasSupplyDraft()))
 
-        var invalidCapacity = validDraft()
+        var invalidCapacity = diveUITestGasSupplyDraft()
         invalidCapacity.waterCapacityText = "0"
         let invalidCapacitySize = dialogHost(sheet(draft: invalidCapacity))
         #expect(invalidCapacitySize.height > valid.height)
 
-        var invalidPressure = validDraft()
+        var invalidPressure = diveUITestGasSupplyDraft()
         invalidPressure.ratedPressureText = "abc"
         let invalidPressureSize = dialogHost(sheet(draft: invalidPressure))
         #expect(invalidPressureSize.height > valid.height)
-    }
-
-    private func validDraft() -> DiveGasSupplyDraft {
-        DiveGasSupplyDraft(
-            id: UUID(),
-            name: "12 L",
-            preset: .twelveLitre,
-            waterCapacityText: "12",
-            ratedPressureText: "200",
-            count: .single
-        )
     }
 
     private func sheet(draft: DiveGasSupplyDraft) -> some View {
@@ -51,12 +40,6 @@ struct DiveGasSupplyEditorRenderTests {
             displayUnitSystem: .metric
         )
         return DiveGasSupplyEditorSheet(model: model, draft: draft)
-    }
-
-    private func dialogHost<Content: View>(_ dialog: Content) -> NSSize {
-        let hosting = NSHostingView(rootView: dialog)
-        hosting.layoutSubtreeIfNeeded()
-        return hosting.fittingSize
     }
 }
 #endif

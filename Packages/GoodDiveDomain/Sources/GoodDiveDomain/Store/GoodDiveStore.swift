@@ -142,6 +142,13 @@ public protocol GoodDiveStore: Sendable {
     /// Atomically inserts or refreshes a complete imported dive bundle by
     /// canonical source identity, resolving absorbed/split identities through
     /// aliases instead of recreating originals.
+    ///
+    /// Seed policy: the bundle's Gas supplies, Transmitters and Pressure gaps
+    /// are written only on the first commit for a source identity. Later
+    /// refreshes leave them user-managed (cylinder edits, deletions, primary
+    /// promotion) so re-import never overwrites them or resurrects a deleted
+    /// Gas supply (SPEC §2.1, §2.2). Source-derived dive fields and sample
+    /// chunks still refresh; logbook fields, Overrides and createdAt stay.
     func upsertImportedBundle(_ bundle: SourceRecordBundle) async throws -> SourceRecordUpsertOutcome
 
     // MARK: Gas data
@@ -153,6 +160,11 @@ public protocol GoodDiveStore: Sendable {
     /// Deletes a Gas supply and its Pressure gaps. Its Transmitter row is kept
     /// because transmitters are shared by serial across dives; source records,
     /// samples and Overrides remain untouched (ADR-0003, ADR-0005).
+    ///
+    /// Primary-supply invariant: deleting a `.primary` Gas supply when other
+    /// supplies remain on the same dive and none is already `.primary`
+    /// promotes the earliest remaining supply (`createdAt`, then `id`) to
+    /// `.primary`. Deleting the only supply leaves the dive without supplies.
     func deleteGasSupply(id: UUID) async throws
 
     func saveTransmitter(_ transmitter: Transmitter) async throws

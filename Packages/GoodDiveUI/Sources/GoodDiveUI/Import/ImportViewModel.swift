@@ -57,11 +57,6 @@ public final class ImportViewModel {
         return failure.message
     }
 
-    /// Bounded connect-attempt guidance shown beside the scan action.
-    public var timeoutGuidance: String {
-        "\(ImportFailure.connectTimeoutGuidance) (attempt times out ~\(ImportFailure.connectTimeoutSeconds) s)"
-    }
-
     /// State-aware guidance shown beside the scan action only when idle and
     /// ready; hidden while running, after completion and after failures (#47).
     public var scanGuidance: String? {

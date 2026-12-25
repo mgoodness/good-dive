@@ -124,7 +124,7 @@ enum GasPlanCylinderCatalog {
                 preset: definition.preset,
                 count: definition.count
             )
-            let name = CylinderSetNaming.label(
+            let name = CylinderPresetCatalog.label(
                 preset: definition.preset,
                 count: definition.count,
                 unitSystem: unitSystem
@@ -161,10 +161,14 @@ enum GasPlanCylinderCatalog {
         }
     }
 
-    /// The configured default cylinder's option ID when the unit system's
-    /// catalog offers it; otherwise the existing unit-based default.
+    /// The explicitly configured default cylinder's option ID when the unit
+    /// system's already-built catalog offers it; otherwise the existing
+    /// unit-based default. A nil `defaultCylinder` means the user has not made
+    /// an explicit choice, so legacy installs keep the unit-based default
+    /// (metric D12 (24 L), imperial AL80) until they pick one in Settings.
     static func initialOptionID(
         for unitSystem: UnitSystem,
+        options: [GasPlanCylinderOption],
         defaultCylinder: DefaultCylinder?
     ) -> String {
         guard let defaultCylinder else {
@@ -174,9 +178,8 @@ enum GasPlanCylinderCatalog {
             preset: defaultCylinder.preset,
             count: defaultCylinder.count
         )
-        if options(for: unitSystem).contains(where: { $0.id == candidate }) {
-            return candidate
-        }
-        return defaultOptionID(for: unitSystem)
+        return options.contains { $0.id == candidate }
+            ? candidate
+            : defaultOptionID(for: unitSystem)
     }
 }

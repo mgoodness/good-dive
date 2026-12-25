@@ -195,10 +195,9 @@ struct ImportViewModelTests {
 
         #expect(model.phase == .failed(.connectionTimeout))
         #expect(model.failureMessage == ImportFailure.connectionTimeout.message)
+        #expect(model.failureMessage?.contains("Computer not found or out of range") == true)
+        #expect(model.failureMessage?.contains("wake it and start Bluetooth") == true)
         #expect(model.scanGuidance == nil)
-        #expect(model.timeoutGuidance.contains("Computer not found or out of range"))
-        #expect(model.timeoutGuidance.contains("wake it and start Bluetooth"))
-        #expect(model.timeoutGuidance.contains("20 s"))
         #expect(await session.runCount == 1)
         #expect(model.lastSummary == nil)
 

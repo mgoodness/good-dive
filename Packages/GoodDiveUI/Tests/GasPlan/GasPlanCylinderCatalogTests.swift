@@ -37,6 +37,48 @@ struct GasPlanCylinderCatalogTests {
         #expect(hp100?.pickerLabel == "DHP100 · 3442 psi")
     }
 
+    @Test("initial option honours an explicit default and falls back to the unit default for legacy installs")
+    func initialOptionID() {
+        let metricOptions = GasPlanCylinderCatalog.options(for: .metric)
+        #expect(
+            GasPlanCylinderCatalog.initialOptionID(
+                for: .metric,
+                options: metricOptions,
+                defaultCylinder: nil
+            ) == GasPlanCylinderCatalog.defaultOptionID(for: .metric)
+        )
+        #expect(
+            GasPlanCylinderCatalog.initialOptionID(
+                for: .metric,
+                options: metricOptions,
+                defaultCylinder: .fallback
+            ) == "twelveLitre-1"
+        )
+        #expect(
+            GasPlanCylinderCatalog.initialOptionID(
+                for: .metric,
+                options: metricOptions,
+                defaultCylinder: DefaultCylinder(preset: .hp100, count: .single)
+            ) == "hp100-1"
+        )
+        #expect(
+            GasPlanCylinderCatalog.initialOptionID(
+                for: .metric,
+                options: metricOptions,
+                defaultCylinder: DefaultCylinder(preset: .lp85, count: .single)
+            ) == GasPlanCylinderCatalog.defaultOptionID(for: .metric)
+        )
+
+        let imperialOptions = GasPlanCylinderCatalog.options(for: .imperial)
+        #expect(
+            GasPlanCylinderCatalog.initialOptionID(
+                for: .imperial,
+                options: imperialOptions,
+                defaultCylinder: DefaultCylinder(preset: .lp104, count: .doubles)
+            ) == "lp104-2"
+        )
+    }
+
     @Test("catalog ids are unique and options expose a cylinder set labelled with the option name")
     func uniqueOptions() throws {
         for unitSystem in UnitSystem.allCases {

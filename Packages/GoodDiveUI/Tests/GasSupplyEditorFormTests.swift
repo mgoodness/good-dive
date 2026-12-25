@@ -19,7 +19,6 @@ struct GasSupplyEditorFormTests {
         )
         let form = GasSupplyEditorFormModel(draft: draft)
         #expect(form.isValid)
-        #expect(form.canSave)
         #expect(form.waterCapacityValidationMessage == nil)
         #expect(form.ratedPressureValidationMessage == nil)
         #expect(form.makeDraft() == draft)
@@ -27,18 +26,16 @@ struct GasSupplyEditorFormTests {
 
     @Test("Cylinder editor form rejects blank, non-numeric and non-positive capacity and pressure")
     func rejectsInvalidNumbers() {
-        let form = GasSupplyEditorFormModel(draft: validDraft())
+        let form = GasSupplyEditorFormModel(draft: diveUITestGasSupplyDraft())
 
         form.waterCapacityText = "   "
         #expect(!form.isValid)
-        #expect(!form.canSave)
         #expect(form.waterCapacityValidationMessage == "Water capacity is required.")
         #expect(form.ratedPressureValidationMessage == nil)
         #expect(form.makeDraft() == nil)
 
         form.waterCapacityText = "12abc"
         #expect(form.waterCapacityValidationMessage == "Water capacity must be a number.")
-        #expect(!form.canSave)
         #expect(form.makeDraft() == nil)
 
         form.waterCapacityText = "1.2.3"
@@ -57,7 +54,6 @@ struct GasSupplyEditorFormTests {
 
         form.ratedPressureText = ""
         #expect(form.ratedPressureValidationMessage == "Rated pressure is required.")
-        #expect(!form.canSave)
         #expect(form.makeDraft() == nil)
 
         form.ratedPressureText = "200bar"
@@ -66,7 +62,6 @@ struct GasSupplyEditorFormTests {
         form.ratedPressureText = "0"
         #expect(form.ratedPressureValidationMessage == "Rated pressure must be greater than zero.")
         #expect(!form.isValid)
-        #expect(!form.canSave)
         #expect(form.makeDraft() == nil)
     }
 
@@ -92,14 +87,4 @@ struct GasSupplyEditorFormTests {
         ))
     }
 
-    private func validDraft() -> DiveGasSupplyDraft {
-        DiveGasSupplyDraft(
-            id: UUID(),
-            name: "12 L",
-            preset: .twelveLitre,
-            waterCapacityText: "12",
-            ratedPressureText: "200",
-            count: .single
-        )
-    }
 }

@@ -14,13 +14,15 @@ struct DefaultCylinderSettingsTests {
             displayUnitSystem: .imperial,
             bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
             teamSize: 2,
-            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+            hasExplicitDefaultCylinder: true
         )
         try await store.saveSettings(settings)
         #expect(try await store.settings() == settings)
 
         var updated = settings
         updated.defaultCylinder = DefaultCylinder(preset: .al80, count: .single)
+        updated.hasExplicitDefaultCylinder = false
         try await store.saveSettings(updated)
         #expect(try await store.settings() == updated)
     }
@@ -31,6 +33,7 @@ struct DefaultCylinderSettingsTests {
         let settings = entity.toDomain()
         #expect(settings.defaultCylinder == DefaultCylinder(preset: .twelveLitre, count: .single))
         #expect(settings.defaultCylinder == .fallback)
+        #expect(settings.hasExplicitDefaultCylinder == false)
     }
 }
 #endif

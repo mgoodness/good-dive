@@ -69,29 +69,17 @@ extension DiveDetailViewModel {
             errorMessage = "Dive not found"
             return false
         }
-        let numberText = draft.diveNumber.trimmingCharacters(in: .whitespacesAndNewlines)
-        var parsedNumber: Int?
-        if !numberText.isEmpty {
-            guard let number = Int(numberText) else {
-                errorMessage = "Dive number must be a whole number"
-                return false
-            }
-            parsedNumber = number
+        if let issue = DiveLogbookValidation.diveNumberIssue(draft.diveNumber) {
+            errorMessage = issue.message
+            return false
         }
-        let temperatureText = draft.airTemperature.trimmingCharacters(in: .whitespacesAndNewlines)
-        var parsedTemperature: EnteredTemperature?
-        if !temperatureText.isEmpty {
-            guard let value = Decimal(
-                string: temperatureText,
-                locale: Locale(identifier: "en_US_POSIX")
-            ) else {
-                errorMessage = "Air temperature must be a number"
-                return false
-            }
-            parsedTemperature = EnteredTemperature(
-                value: value,
-                unit: draft.airTemperatureUnit
-            )
+        let parsedNumber = DiveLogbookValidation.parseDiveNumber(draft.diveNumber)
+        if let issue = DiveLogbookValidation.airTemperatureIssue(draft.airTemperature) {
+            errorMessage = issue.message
+            return false
+        }
+        let parsedTemperature = DiveLogbookValidation.parseAirTemperature(draft.airTemperature).map {
+            EnteredTemperature(value: $0, unit: draft.airTemperatureUnit)
         }
 
         guard let desiredOverrides = desiredSCROverrides(from: draft, targetID: current.id) else {

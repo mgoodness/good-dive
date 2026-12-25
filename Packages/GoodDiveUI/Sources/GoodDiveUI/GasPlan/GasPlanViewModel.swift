@@ -58,6 +58,10 @@ final class GasPlanViewModel {
     /// Creates the view model. Passing `unitSystem` pins the plan immediately;
     /// the screen creates an unpinned model and calls `pin(unitSystem:planningSCR:)`
     /// once the persisted display preference has loaded.
+    ///
+    /// `defaultCylinder` is the user's explicitly chosen default (nil when the
+    /// setting was never explicitly picked), so legacy installs keep the
+    /// unit-based default option.
     init(
         unitSystem: UnitSystem? = nil,
         planningSCR: Decimal? = nil,
@@ -67,6 +71,7 @@ final class GasPlanViewModel {
         let catalog = GasPlanCylinderCatalog.options(for: resolvedUnit)
         let defaultID = GasPlanCylinderCatalog.initialOptionID(
             for: resolvedUnit,
+            options: catalog,
             defaultCylinder: defaultCylinder
         )
         let option = catalog.first { $0.id == defaultID } ?? catalog[0]
@@ -104,6 +109,7 @@ final class GasPlanViewModel {
         options = catalog
         let defaultID = GasPlanCylinderCatalog.initialOptionID(
             for: unitSystem,
+            options: catalog,
             defaultCylinder: defaultCylinder
         )
         selectedOptionID = defaultID

@@ -13,12 +13,10 @@ struct MetadataEditorFormTests {
         let form = SiteEditorFormModel()
         #expect(form.validationIssues.contains(.missingName))
         #expect(!form.isValid)
-        #expect(!form.canSave)
         #expect(form.makeValues() == nil)
 
         form.name = "   Breakwater  "
         #expect(form.isValid)
-        #expect(form.canSave)
         #expect(form.makeValues() == SiteEditorValues(name: "Breakwater", location: nil, coordinates: nil))
     }
 
@@ -47,13 +45,11 @@ struct MetadataEditorFormTests {
         form.latitudeText = "36.6094"
         #expect(form.validationIssues == [.incompleteCoordinates])
         #expect(form.coordinatesValidationMessage == "Enter both latitude and longitude, or leave both blank.")
-        #expect(!form.canSave)
         #expect(form.makeValues() == nil)
 
         form.latitudeText = ""
         form.longitudeText = "-121.8830"
         #expect(form.validationIssues == [.incompleteCoordinates])
-        #expect(!form.canSave)
         #expect(form.makeValues() == nil)
     }
 
@@ -66,7 +62,6 @@ struct MetadataEditorFormTests {
         #expect(form.validationIssues == [.invalidLatitude, .invalidLongitude])
         #expect(form.latitudeValidationMessage == "Latitude must be a number.")
         #expect(form.longitudeValidationMessage == "Longitude must be a number.")
-        #expect(!form.canSave)
         #expect(form.makeValues() == nil)
     }
 
@@ -79,7 +74,6 @@ struct MetadataEditorFormTests {
         #expect(form.validationIssues == [.latitudeOutOfRange, .longitudeOutOfRange])
         #expect(form.latitudeValidationMessage == "Latitude must be between -90 and 90.")
         #expect(form.longitudeValidationMessage == "Longitude must be between -180 and 180.")
-        #expect(!form.canSave)
 
         form.latitudeText = "-90"
         form.longitudeText = "-180"
@@ -119,13 +113,11 @@ struct MetadataEditorFormTests {
         let form = TeammateEditorFormModel()
         #expect(form.validationIssues == [.missingName])
         #expect(form.nameValidationMessage == "Name is required.")
-        #expect(!form.canSave)
         #expect(form.makeValues() == nil)
 
         form.name = "  Sam  "
         form.notes = "  GUE-F  "
         #expect(form.isValid)
-        #expect(form.canSave)
         #expect(form.nameValidationMessage == nil)
         #expect(form.makeValues() == TeammateEditorValues(name: "Sam", notes: "GUE-F"))
 
@@ -149,12 +141,10 @@ struct MetadataEditorFormTests {
     func labelForm() {
         let form = LabelEditorFormModel()
         #expect(form.validationIssues == [.missingName])
-        #expect(!form.canSave)
         #expect(form.makeValues() == nil)
 
         form.name = "  Deep  "
         #expect(form.isValid)
-        #expect(form.canSave)
         #expect(form.makeValues() == LabelEditorValues(name: "Deep"))
 
         let label = Label(createdAt: diveUITestReference, name: "Deep")
@@ -165,7 +155,6 @@ struct MetadataEditorFormTests {
         editing.name = "   "
         #expect(editing.validationIssues == [.missingName])
         #expect(editing.nameValidationMessage == "Name is required.")
-        #expect(!editing.canSave)
         #expect(editing.makeValues() == nil)
     }
 }

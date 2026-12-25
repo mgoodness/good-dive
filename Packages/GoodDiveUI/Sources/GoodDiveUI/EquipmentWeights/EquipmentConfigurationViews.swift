@@ -172,7 +172,7 @@ struct EquipmentConfigurationEditorSheet: View {
                                 CylinderPresetCatalog.presetOrder + [.custom],
                                 id: \.self
                             ) { preset in
-                                Text(EquipmentWeightsDisplay.cylinderPresetTitle(preset))
+                                Text(CylinderPresetCatalog.presetTitle(preset))
                                     .tag(preset)
                             }
                         }
@@ -211,7 +211,6 @@ struct EquipmentConfigurationEditorSheet: View {
                             .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.leading)
                             .focused($focusedField, equals: .waterCapacity)
-                            .accessibilityLabel("Water capacity")
                             Text(form.volumeUnitSymbol)
                                 .foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
@@ -230,7 +229,6 @@ struct EquipmentConfigurationEditorSheet: View {
                             .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.leading)
                             .focused($focusedField, equals: .ratedPressure)
-                            .accessibilityLabel("Rated pressure")
                             Text(form.pressureUnitSymbol)
                                 .foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
@@ -273,7 +271,6 @@ struct EquipmentConfigurationEditorSheet: View {
                                 .textFieldStyle(.roundedBorder)
                                 .multilineTextAlignment(.leading)
                                 .focused($focusedField, equals: .wetsuitThickness)
-                                .accessibilityLabel("Thickness")
                                 Text("mm")
                                     .foregroundStyle(.secondary)
                                     .accessibilityHidden(true)
@@ -299,7 +296,6 @@ struct EquipmentConfigurationEditorSheet: View {
                                 .textFieldStyle(.roundedBorder)
                                 .multilineTextAlignment(.leading)
                                 .focused($focusedField, equals: .undergarmentThickness)
-                                .accessibilityLabel("Undergarment thickness")
                                 Text("mm")
                                     .foregroundStyle(.secondary)
                                     .accessibilityHidden(true)
@@ -380,7 +376,6 @@ struct EquipmentConfigurationEditorSheet: View {
                         .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.leading)
                         .focused($focusedField, equals: .accessoryName)
-                        .accessibilityLabel("Accessory name")
                         Button {
                             form.addAccessory(
                                 name: newAccessoryName,
@@ -403,27 +398,26 @@ struct EquipmentConfigurationEditorSheet: View {
         .onChange(of: form.name) { _, _ in
             didInteractWithName = true
         }
-        .onChange(of: formSnapshot) { _, _ in
+        .onChange(of: form.revision) { _, _ in
             saveState.clearError()
         }
     }
 
-    private var formSnapshot: FormSnapshot {
-        FormSnapshot(form: form)
-    }
-
     private func save() async {
-        let saved = await saveState.save {
-            do {
-                _ = try await model.saveConfiguration(form)
-                return nil
-            } catch {
-                return model.errorMessage ?? "Could not save configuration."
-            }
-        }
-        if saved {
-            dismiss()
-        }
+        await saveState.saveAndDismiss(
+            input: { form },
+            fallbackMessage: "Could not save configuration.",
+            operation: { form in
+                do {
+                    _ = try await model.saveConfiguration(form)
+                    return true
+                } catch {
+                    return false
+                }
+            },
+            errorMessage: { model.errorMessage },
+            dismiss: { dismiss() }
+        )
     }
 
     private func backplateTitle(_ material: BackplateMaterial) -> String {
@@ -439,54 +433,5 @@ struct EquipmentConfigurationEditorSheet: View {
         case .camera: return "Camera"
         case .other: return "Other"
         }
-    }
-}
-
-/// Snapshot of the editable configuration form so the editor can clear a
-/// previous save failure whenever any field changes.
-private struct FormSnapshot: Equatable {
-    let name: String
-    let includesCylinderSet: Bool
-    let cylinderPreset: CylinderPreset
-    let cylinderName: String
-    let cylinderCount: CylinderCount
-    let waterCapacityText: String
-    let ratedPressureText: String
-    let valveConnection: ValveConnection
-    let hasIsolationManifold: Bool
-    let includesExposureSuit: Bool
-    let suitKind: ExposureSuitKind
-    let wetsuitThicknessText: String
-    let undergarmentName: String
-    let undergarmentThicknessText: String
-    let includesRig: Bool
-    let rigName: String
-    let backplateMaterial: BackplateMaterial?
-    let wingName: String
-    let harnessName: String
-    let accessories: [Accessory]
-
-    @MainActor
-    init(form: EquipmentConfigurationFormModel) {
-        name = form.name
-        includesCylinderSet = form.includesCylinderSet
-        cylinderPreset = form.cylinderPreset
-        cylinderName = form.cylinderName
-        cylinderCount = form.cylinderCount
-        waterCapacityText = form.waterCapacityText
-        ratedPressureText = form.ratedPressureText
-        valveConnection = form.valveConnection
-        hasIsolationManifold = form.hasIsolationManifold
-        includesExposureSuit = form.includesExposureSuit
-        suitKind = form.suitKind
-        wetsuitThicknessText = form.wetsuitThicknessText
-        undergarmentName = form.undergarmentName
-        undergarmentThicknessText = form.undergarmentThicknessText
-        includesRig = form.includesRig
-        rigName = form.rigName
-        backplateMaterial = form.backplateMaterial
-        wingName = form.wingName
-        harnessName = form.harnessName
-        accessories = form.accessories
     }
 }

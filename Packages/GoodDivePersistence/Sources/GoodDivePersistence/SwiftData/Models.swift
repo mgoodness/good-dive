@@ -12,6 +12,12 @@ import GoodDiveDomain
 // - enums are stored as raw values (or small JSON blobs for associated values),
 //   never as Codable enum attributes;
 // - every root record carries `schemaVersion` for additive evolution.
+//
+// Additive-compatibility rule (ADR-0011): new optional/defaulted attributes may
+// be added without bumping `goodDiveCurrentSchemaVersion` — existing rows and
+// older archives decode them with their default. Bump the schema version and
+// add a `SchemaMigrationPlan` stage only for changes older clients cannot
+// safely ignore (renames, removals, required non-defaulted fields).
 
 @Model
 final class DiveRecord {
@@ -250,6 +256,9 @@ final class AppSettingsEntity {
     var teamSize: Int = 2
     var defaultCylinderPresetRaw: String = CylinderPreset.twelveLitre.rawValue
     var defaultCylinderCountRaw: Int = CylinderCount.single.rawValue
+    /// True once the user explicitly picked a default cylinder in Settings;
+    /// legacy rows default to `false` so the Gas plan keeps its unit default.
+    var defaultCylinderExplicit: Bool = false
     var schemaVersion: Int = 1
 
     init() {}

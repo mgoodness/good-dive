@@ -2,40 +2,10 @@ import Foundation
 import GoodDiveDomain
 import Observation
 
-/// Inline validation failures for the dive logbook editor's numeric fields
-/// (SPEC §2.4, §5.2; ADR-0007).
-enum DiveLogbookEditorValidationIssue: String, Hashable, Sendable, CaseIterable {
-    case invalidDiveNumber
-    case invalidAirTemperature
-    case invalidStartPressure
-    case invalidEndPressure
-    case invalidDuration
-    case invalidAverageDepth
-    case invalidSCR
-
-    var message: String {
-        switch self {
-        case .invalidDiveNumber:
-            return "Dive number must be a whole number"
-        case .invalidAirTemperature:
-            return "Air temperature must be a number"
-        case .invalidStartPressure:
-            return "Start pressure must be a positive number"
-        case .invalidEndPressure:
-            return "End pressure must be a positive number"
-        case .invalidDuration:
-            return "Duration must be mm:ss or seconds"
-        case .invalidAverageDepth:
-            return "Average depth must be a positive number"
-        case .invalidSCR:
-            return "SCR must be a positive number"
-        }
-    }
-}
-
 /// `@MainActor` form state for the dive logbook editor (SPEC §2.4, §5.2;
-/// ADR-0007). Validates the numeric fields inline before the draft reaches
-/// `saveLogbook`, while preserving every field in the draft unchanged.
+/// ADR-0007). Validates the numeric fields inline through
+/// `DiveLogbookValidation`, the same strict parse/validate implementation
+/// `saveLogbook` uses, while preserving every field in the draft unchanged.
 @MainActor
 @Observable
 final class DiveLogbookEditorFormModel {
@@ -75,82 +45,49 @@ final class DiveLogbookEditorFormModel {
         validationIssues.isEmpty
     }
 
-    /// Save is enabled only while every entered numeric field is valid.
-    var canSave: Bool {
-        isValid
-    }
-
     var diveNumberValidationMessage: String? {
-        let text = Self.trimmed(draft.diveNumber)
-        guard !text.isEmpty else { return nil }
-        return Int(text) == nil ? DiveLogbookEditorValidationIssue.invalidDiveNumber.message : nil
+        DiveLogbookValidation.diveNumberIssue(draft.diveNumber)?.message
     }
 
     var airTemperatureValidationMessage: String? {
-        let text = Self.trimmed(draft.airTemperature)
-        guard !text.isEmpty else { return nil }
-        return Self.parseStrictDecimal(text) == nil
-            ? DiveLogbookEditorValidationIssue.invalidAirTemperature.message
-            : nil
+        DiveLogbookValidation.airTemperatureIssue(draft.airTemperature)?.message
     }
 
     var startPressureValidationMessage: String? {
-        validatorMessage(draft.startPressureText, issue: .invalidStartPressure)
+        DiveLogbookValidation.pressureIssue(
+            draft.startPressureText,
+            issue: .invalidStartPressure
+        )?.message
     }
 
     var endPressureValidationMessage: String? {
-        validatorMessage(draft.endPressureText, issue: .invalidEndPressure)
+        DiveLogbookValidation.pressureIssue(
+            draft.endPressureText,
+            issue: .invalidEndPressure
+        )?.message
     }
 
     var durationValidationMessage: String? {
-        let text = Self.trimmed(draft.durationText)
-        guard !text.isEmpty else { return nil }
-        guard let seconds = DiveDetailViewModel.parseDurationSeconds(text), seconds > 0 else {
-            return DiveLogbookEditorValidationIssue.invalidDuration.message
-        }
-        return nil
+        DiveLogbookValidation.durationIssue(draft.durationText)?.message
     }
 
     var averageDepthValidationMessage: String? {
-        validatorMessage(draft.averageDepthText, issue: .invalidAverageDepth)
+        DiveLogbookValidation.positiveDecimalIssue(
+            draft.averageDepthText,
+            issue: .invalidAverageDepth
+        )?.message
     }
 
     var scrOverrideValidationMessage: String? {
-        validatorMessage(draft.scrOverrideText, issue: .invalidSCR)
+        DiveLogbookValidation.positiveDecimalIssue(
+            draft.scrOverrideText,
+            issue: .invalidSCR
+        )?.message
     }
 
     /// The validated draft; nil while any numeric field is invalid.
     func makeDraft() -> DiveLogbookDraft? {
         guard isValid else { return nil }
         return draft
-    }
-
-    private func validatorMessage(
-        _ text: String,
-        issue: DiveLogbookEditorValidationIssue
-    ) -> String? {
-        let trimmed = Self.trimmed(text)
-        guard !trimmed.isEmpty else { return nil }
-        return Self.parsePositiveDecimal(trimmed) == nil ? issue.message : nil
-    }
-
-    private static func trimmed(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func parseStrictDecimal(_ text: String) -> Decimal? {
-        let pattern = #"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$"#
-        guard text.range(of: pattern, options: .regularExpression) != nil else {
-            return nil
-        }
-        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
-    }
-
-    private static func parsePositiveDecimal(_ text: String) -> Decimal? {
-        let normalized = text.replacingOccurrences(of: ",", with: ".")
-        guard let value = parseStrictDecimal(normalized), value > 0 else {
-            return nil
-        }
-        return value
     }
 }

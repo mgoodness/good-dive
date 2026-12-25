@@ -47,6 +47,11 @@ struct InMemoryPersistenceContractTests {
         try await contract.reimportDoesNotResurrectDeletedGasSupply()
     }
 
+    @Test("deleting a primary gas supply promotes the earliest remaining supply")
+    func deleteGasSupplyPromotesEarliestRemainingPrimary() async throws {
+        try await contract.deleteGasSupplyPromotesEarliestRemainingPrimary()
+    }
+
     @Test("equipment, weight checks and metadata CRUD")
     func equipmentWeightChecksAndMetadataCRUD() async throws {
         try await contract.equipmentWeightChecksAndMetadataCRUD()

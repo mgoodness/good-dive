@@ -25,7 +25,7 @@ struct DiveGasSupplyEditorSheet: View {
         @Bindable var form = form
         EditorDialogSheet(
             title: "Edit gas supply",
-            isSaveDisabled: !form.canSave,
+            isSaveDisabled: !form.isValid,
             isSaving: saveState.isSaving,
             errorMessage: saveState.errorMessage,
             onCancel: { dismiss() },
@@ -35,7 +35,7 @@ struct DiveGasSupplyEditorSheet: View {
                 EditorDialogField("Preset") {
                     Picker("Preset", selection: $form.preset) {
                         ForEach(CylinderPresetCatalog.presetOrder + [.custom], id: \.self) { preset in
-                            Text(EquipmentWeightsDisplay.cylinderPresetTitle(preset))
+                            Text(CylinderPresetCatalog.presetTitle(preset))
                                 .tag(preset)
                         }
                     }
@@ -69,7 +69,6 @@ struct DiveGasSupplyEditorSheet: View {
                             .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.trailing)
                             .focused($focusedField, equals: .waterCapacity)
-                            .accessibilityLabel("Water capacity (\(model.displayUnitSystem.volumeUnit.symbol))")
                             .onChange(of: form.waterCapacityText) { _, _ in saveState.clearError() }
                         Text(model.displayUnitSystem.volumeUnit.symbol)
                             .foregroundStyle(.secondary)
@@ -87,7 +86,6 @@ struct DiveGasSupplyEditorSheet: View {
                             .textFieldStyle(.roundedBorder)
                             .multilineTextAlignment(.trailing)
                             .focused($focusedField, equals: .ratedPressure)
-                            .accessibilityLabel("Rated pressure (\(model.displayUnitSystem.pressureUnit.symbol))")
                             .onChange(of: form.ratedPressureText) { _, _ in saveState.clearError() }
                         Text(model.displayUnitSystem.pressureUnit.symbol)
                             .foregroundStyle(.secondary)
@@ -101,14 +99,13 @@ struct DiveGasSupplyEditorSheet: View {
     }
 
     private func save() async {
-        guard let draft = form.makeDraft() else { return }
-        let saved = await saveState.save {
-            let succeeded = await model.saveGasSupply(draft)
-            return succeeded ? nil : (model.errorMessage ?? "Could not save gas supply.")
-        }
-        if saved {
-            dismiss()
-        }
+        await saveState.saveAndDismiss(
+            input: form.makeDraft,
+            fallbackMessage: "Could not save gas supply.",
+            operation: { await model.saveGasSupply($0) },
+            errorMessage: { model.errorMessage },
+            dismiss: { dismiss() }
+        )
     }
 }
 
