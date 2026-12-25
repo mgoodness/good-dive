@@ -33,6 +33,11 @@ enum GasPlanFormatting {
         unitSystem.pressureUnit.symbol
     }
 
+    /// Whole-number pressure text such as `200 bar` or `3000 psi`.
+    static func pressureText(_ nativePressure: Decimal, unitSystem: UnitSystem) -> String {
+        "\(wholeNumberText(nativePressure)) \(pressureSymbol(for: unitSystem))"
+    }
+
     static func depthSymbol(for unitSystem: UnitSystem) -> String {
         unitSystem.depthUnit.symbol
     }
@@ -46,6 +51,29 @@ enum GasPlanFormatting {
         case .metric: "Metric"
         case .imperial: "Imperial"
         }
+    }
+
+    /// Gas plan selector label: `<Name> · <volume>@<pressure>` where the name
+    /// omits any volume parenthetical and the volume follows the tank-volume
+    /// display convention (metric water capacity in litres, imperial nominal
+    /// gas volume in cubic feet; doubles double the volume).
+    static func cylinderSetSelectorLabel(
+        preset: CylinderPreset,
+        count: CylinderCount,
+        unitSystem: UnitSystem,
+        pressureNative: Decimal
+    ) -> String {
+        let name = CylinderPresetCatalog.baseName(preset: preset, count: count)
+        let volume = DiveDisplayFormat.tankVolume(
+            CylinderPresetCatalog.cylinder(for: preset),
+            count: count,
+            in: unitSystem
+        )
+        let pressure = pressureText(pressureNative, unitSystem: unitSystem)
+        if name == volume {
+            return "\(name)@\(pressure)"
+        }
+        return "\(name) · \(volume)@\(pressure)"
     }
 }
 
@@ -70,14 +98,40 @@ struct GasPlanCylinderOption: Identifiable, Hashable, Sendable {
         GasPlanFormatting.pressureSymbol(for: unitSystem)
     }
 
-    /// Rated fill shown in the picker and print checklist, e.g. `200 bar`.
-    var ratedFillText: String {
-        "\(GasPlanFormatting.wholeNumberText(ratedFillNative)) \(pressureSymbol)"
+    /// Bare Name portion of the selector label, e.g. `D12` or `AL80`.
+    var selectorName: String {
+        CylinderPresetCatalog.baseName(preset: preset, count: count)
     }
 
-    /// Single-select picker label, e.g. `D12 (24 L) · 200 bar`.
+    /// Unit-appropriate tank volume for the selector label: metric water
+    /// capacity in litres, imperial nominal gas volume in cubic feet, doubled
+    /// for doubles (ADR-0009).
+    var selectorVolumeText: String {
+        DiveDisplayFormat.tankVolume(cylinderSet.cylinder, count: count, in: unitSystem)
+    }
+
+    /// Rated fill shown in the print checklist, e.g. `200 bar`.
+    var ratedFillText: String {
+        GasPlanFormatting.pressureText(ratedFillNative, unitSystem: unitSystem)
+    }
+
+    /// Single-select picker label, e.g. `D12 · 24 L@200 bar`.
     var pickerLabel: String {
-        "\(name) · \(ratedFillText)"
+        GasPlanFormatting.cylinderSetSelectorLabel(
+            preset: preset,
+            count: count,
+            unitSystem: unitSystem,
+            pressureNative: ratedFillNative
+        )
+    }
+
+    /// Readable VoiceOver form of the picker label including name, volume and
+    /// rated pressure, without repeating a volume that is already the name.
+    var accessibilityLabel: String {
+        let parts = selectorName == selectorVolumeText
+            ? [selectorName, ratedFillText]
+            : [selectorName, selectorVolumeText, ratedFillText]
+        return parts.joined(separator: ", ")
     }
 }
 

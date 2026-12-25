@@ -54,33 +54,7 @@ private struct GasPlanScreenContent: View {
                     .accessibilityIdentifier("gas-plan-print-notecards")
                 }
 
-                HStack(spacing: 10) {
-                    Text("Cylinder set")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Picker(
-                        "Cylinder set",
-                        selection: Binding(
-                            get: { model.selectedOptionID },
-                            set: { id in model.selectCylinder(id: id) }
-                        )
-                    ) {
-                        ForEach(model.options) { option in
-                            Text(option.pickerLabel).tag(option.id)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .accessibilityIdentifier("gas-plan-cylinder-picker")
-
-                    Spacer(minLength: 8)
-
-                    Text(
-                        "rated fill \(model.selectedOption.ratedFillText) · \(GasPlanFormatting.unitSystemName(model.unitSystem))"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
+                GasPlanCylinderPickerRow(model: model)
 
                 planningSCRCard
 
@@ -238,5 +212,36 @@ private struct GasPlanScreenContent: View {
             return nil
         }
         return scr.value
+    }
+}
+
+/// Single-select cylinder-set picker row on the Gas plan screen (SPEC §6.3).
+struct GasPlanCylinderPickerRow: View {
+    let model: GasPlanViewModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Cylinder set")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Picker(
+                "Cylinder set",
+                selection: Binding(
+                    get: { model.selectedOptionID },
+                    set: { id in model.selectCylinder(id: id) }
+                )
+            ) {
+                ForEach(model.options) { option in
+                    Text(option.pickerLabel)
+                        .accessibilityLabel(option.accessibilityLabel)
+                        .tag(option.id)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .accessibilityIdentifier("gas-plan-cylinder-picker")
+
+            Spacer(minLength: 8)
+        }
     }
 }

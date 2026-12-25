@@ -230,10 +230,7 @@ extension DiveDetailViewModel {
             id: supply.id,
             name: cylinder.name,
             preset: cylinder.preset,
-            waterCapacityText: DiveDisplayFormat.volumeValue(
-                cylinder.waterCapacity,
-                in: displayUnitSystem
-            ),
+            waterCapacityText: EditableWaterCapacity.displayText(for: cylinder.waterCapacity),
             ratedPressureText: DiveDisplayFormat.pressureValue(
                 cylinder.ratedPressure,
                 in: displayUnitSystem
@@ -253,7 +250,8 @@ extension DiveDetailViewModel {
     /// converts to canonical. This mirrors the logbook Override baseline rules.
     @discardableResult
     func saveGasSupply(_ draft: DiveGasSupplyDraft) async -> Bool {
-        guard let capacityValue = StrictDecimal.parsePositiveInput(draft.waterCapacityText) else {
+        guard let parsedWaterCapacity = EditableWaterCapacity.parsePositiveVolume(draft.waterCapacityText)
+        else {
             errorMessage = "Cylinder water capacity must be a positive number"
             return false
         }
@@ -274,7 +272,7 @@ extension DiveDetailViewModel {
             let existingCylinder = supply.cylinderSet.cylinder
             let waterCapacity = capacityUnchanged
                 ? existingCylinder.waterCapacity
-                : UnitConversion.volume(capacityValue, in: displayUnitSystem.volumeUnit)
+                : parsedWaterCapacity
             let ratedPressure = pressureUnchanged
                 ? existingCylinder.ratedPressure
                 : UnitConversion.pressure(pressureValue, in: displayUnitSystem.pressureUnit)
@@ -308,14 +306,10 @@ extension DiveDetailViewModel {
         }
     }
 
-    /// Label for the empty Gas supply action, naming the configured default.
+    /// Generic label for the empty Gas supply action; the chooser names every
+    /// available Cylinder set and preselects the configured default.
     var addGasSupplyTitle: String {
-        let name = CylinderPresetCatalog.label(
-            preset: defaultCylinder.preset,
-            count: defaultCylinder.count,
-            unitSystem: displayUnitSystem
-        )
-        return "Add \(name) gas supply"
+        "Add gas supply"
     }
 
     /// Deletes a Gas supply from this dive, then reloads the dive and derived
@@ -341,10 +335,67 @@ extension DiveDetailViewModel {
         }
     }
 
-    /// Adds a manual primary Gas supply configured from the default Cylinder.
+    /// All Cylinder-set choices offered when adding a Gas supply.
+    var gasSupplyChooserOptions: [DefaultCylinder] {
+        DefaultCylinder.publishedOptions
+    }
+
+    /// The default Cylinder that applies to new Gas supplies: the explicit
+    /// Settings choice when one exists, otherwise the legacy 12 L single.
+    var resolvedDefaultCylinder: DefaultCylinder {
+        Self.resolveDefaultCylinder(
+            defaultCylinder: defaultCylinder,
+            hasExplicitDefaultCylinder: hasExplicitDefaultCylinder
+        )
+    }
+
+    /// Clamps a candidate to an option the chooser actually offers, falling
+    /// back to the 12 L single when it is not in the list (for example Custom).
+    private func offeredGasSupplyChooserSelection(
+        _ candidate: DefaultCylinder
+    ) -> DefaultCylinder {
+        gasSupplyChooserOptions.contains(candidate) ? candidate : .fallback
+    }
+
+    /// Opens the Gas-supply chooser with the configured default preselected
+    /// when it appears in the offered options.
+    func presentGasSupplyChooser() {
+        gasSupplyChooserSelection = offeredGasSupplyChooserSelection(
+            resolvedDefaultCylinder
+        )
+        errorMessage = nil
+        isGasSupplyChooserPresented = true
+    }
+
+    /// Dismisses the chooser without adding a Gas supply.
+    func cancelGasSupplyChooser() {
+        isGasSupplyChooserPresented = false
+    }
+
+    /// Confirms the open chooser and adds the selected Cylinder set. Returns
+    /// nil without touching the dive when no chooser is open or saving fails;
+    /// a failure keeps the chooser open with its error message visible.
+    @discardableResult
+    func confirmGasSupplyChooser() async -> UUID? {
+        guard isGasSupplyChooserPresented else { return nil }
+        let selection = offeredGasSupplyChooserSelection(gasSupplyChooserSelection)
+        gasSupplyChooserSelection = selection
+        guard let supplyID = await addGasSupply(
+            preset: selection.preset,
+            count: selection.count
+        ) else {
+            return nil
+        }
+        isGasSupplyChooserPresented = false
+        return supplyID
+    }
+
+    /// Adds a manual primary Gas supply configured from the resolved default
+    /// Cylinder (explicit Settings choice, otherwise the 12 L single fallback).
     @discardableResult
     func addGasSupply() async -> UUID? {
-        await addGasSupply(preset: defaultCylinder.preset, count: defaultCylinder.count)
+        let resolved = resolvedDefaultCylinder
+        return await addGasSupply(preset: resolved.preset, count: resolved.count)
     }
 
     /// Adds a manual primary Gas supply (for manually created dives without a

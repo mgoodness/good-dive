@@ -126,7 +126,7 @@ struct EquipmentConfigurationFormTests {
         #expect(form.isValid)
     }
 
-    @Test("Imperial cylinder fields show display-rounded values and preserve canonical HP100 preset on save")
+    @Test("Imperial cylinder fields edit water capacity in litres and preserve the canonical HP100 preset on save")
     func imperialCylinderPreservesCanonical() throws {
         let descriptor = CylinderPresetCatalog.cylinder(for: .hp100)
         let existing = EquipmentConfiguration(
@@ -139,8 +139,9 @@ struct EquipmentConfigurationFormTests {
             configuration: existing,
             unitSystem: .imperial
         )
-        #expect(form.waterCapacityText == "0.46")
+        #expect(form.waterCapacityText == "12.9")
         #expect(form.ratedPressureText == "3442")
+        #expect(form.waterCapacityUnitSymbol == "L")
         form.name = "HP100 kit edited"
         let saved = try #require(form.makeConfiguration())
         let cylinder = try #require(saved.cylinderSet?.cylinder)
@@ -152,11 +153,20 @@ struct EquipmentConfigurationFormTests {
         let newForm = EquipmentConfigurationFormModel(unitSystem: .imperial)
         newForm.name = "New HP100"
         newForm.applyCylinderPreset(.hp100)
-        #expect(newForm.waterCapacityText == "0.46")
+        #expect(newForm.waterCapacityText == "12.9")
         #expect(newForm.ratedPressureText == "3442")
         let newSaved = try #require(newForm.makeConfiguration())
         #expect(newSaved.cylinderSet?.cylinder.waterCapacity == descriptor.waterCapacity)
         #expect(newSaved.cylinderSet?.cylinder.preset == .hp100)
+
+        newForm.waterCapacityText = "14"
+        newForm.ratedPressureText = "3000"
+        let edited = try #require(newForm.makeConfiguration())
+        let editedCylinder = try #require(edited.cylinderSet?.cylinder)
+        #expect(editedCylinder.waterCapacity == Volume(millilitres: 14_000))
+        #expect(editedCylinder.ratedPressure == UnitConversion.pressure(Decimal(3_000), in: .psi))
+        #expect(editedCylinder.preset == .custom)
+        #expect(editedCylinder.nominalGasVolume == nil)
     }
 
     @Test("Editing an existing configuration keeps its identity")

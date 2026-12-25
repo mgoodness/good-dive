@@ -79,7 +79,10 @@ struct DiveDetailGasSupplyDeletionTests {
             createdAt: diveUITestReference
         )
         try await inner.saveGasSupply(supply)
-        let model = makeModel(store: FailingDeleteGasSupplyStore(inner: inner), diveID: dive.id)
+        let model = makeModel(
+            store: FailingGasSupplyStore(inner: inner, failing: .delete),
+            diveID: dive.id
+        )
         await model.reload()
         #expect(model.gasSupplies.map(\.id) == [supply.id])
 

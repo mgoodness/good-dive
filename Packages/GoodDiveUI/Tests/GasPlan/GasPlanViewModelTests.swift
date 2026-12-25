@@ -13,7 +13,7 @@ struct GasPlanViewModelTests {
         #expect(model.unitSystem == .metric)
         #expect(model.selectedOption.preset == .twelveLitre)
         #expect(model.selectedOption.count == .doubles)
-        #expect(model.selectedPickerLabel == "D12 (24 L) · 200 bar")
+        #expect(model.selectedPickerLabel == "D12 · 24 L@200 bar")
         #expect(model.presentation.title == "D12 (24 L) · rated fill 200 bar")
         #expect(model.presentation.rows.count == 13)
         #expect(model.presentation.rows[9].minimumGas == "50")
@@ -25,7 +25,7 @@ struct GasPlanViewModelTests {
         let model = GasPlanViewModel(unitSystem: .imperial)
 
         #expect(model.unitSystem == .imperial)
-        #expect(model.selectedPickerLabel == "AL80 · 3000 psi")
+        #expect(model.selectedPickerLabel == "AL80 · 80 ft³@3000 psi")
         #expect(model.presentation.meta.contains("SCR 0.75 ft³/min"))
         #expect(model.presentation.rows[9].turnPressureThirds == "2600")
     }
@@ -40,7 +40,7 @@ struct GasPlanViewModelTests {
         model.selectCylinder(id: hp100.id)
 
         #expect(model.selectedOptionID == hp100.id)
-        #expect(model.selectedPickerLabel == hp100.pickerLabel)
+        #expect(model.selectedPickerLabel == "HP100 · 12.9 L@237 bar")
         #expect(model.presentation.title == "HP100 (12.9 L) · rated fill 237 bar")
         #expect(model.presentation.rows.count == 13)
 
@@ -302,7 +302,7 @@ struct GasPlanViewModelTests {
             defaultCylinder: DefaultCylinder(preset: .fifteenLitre, count: .single)
         )
         #expect(model.selectedOptionID == "fifteenLitre-1")
-        #expect(model.selectedPickerLabel == "15 L · 200 bar")
+        #expect(model.selectedPickerLabel == "15 L@200 bar")
         #expect(model.printSelection == ["fifteenLitre-1"])
 
         let d12 = try #require(

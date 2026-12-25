@@ -64,7 +64,7 @@ struct GasPlanTablePresentationTests {
     func imperialAl80Presentation() {
         let presentation = GasPlanTablePresentation(table: al80ImperialTable())
 
-        #expect(presentation.title == "AL80 · rated fill 3000 psi")
+        #expect(presentation.title == "AL80 (80 ft³) · rated fill 3000 psi")
         #expect(presentation.meta == "Imperial · SCR 0.75 ft³/min · MG 2 divers · floor 500 psi")
         #expect(presentation.leadingColumns.map(\.lines) == [
             ["Max", "depth"],

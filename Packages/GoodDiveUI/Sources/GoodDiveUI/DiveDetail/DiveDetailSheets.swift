@@ -61,7 +61,7 @@ struct DiveGasSupplyEditorSheet: View {
             Section("Capacity & pressure") {
                 EditorDialogField(
                     "Water capacity",
-                    hint: "Positive number in \(model.displayUnitSystem.volumeUnit.symbol)",
+                    hint: "Positive number in \(EditableWaterCapacity.unitSymbol)",
                     validationMessage: form.waterCapacityValidationMessage
                 ) {
                     HStack(spacing: 6) {
@@ -70,7 +70,7 @@ struct DiveGasSupplyEditorSheet: View {
                             .multilineTextAlignment(.trailing)
                             .focused($focusedField, equals: .waterCapacity)
                             .onChange(of: form.waterCapacityText) { _, _ in saveState.clearError() }
-                        Text(model.displayUnitSystem.volumeUnit.symbol)
+                        Text(EditableWaterCapacity.unitSymbol)
                             .foregroundStyle(.secondary)
                             .frame(width: 32, alignment: .leading)
                             .accessibilityHidden(true)
@@ -106,6 +106,84 @@ struct DiveGasSupplyEditorSheet: View {
             errorMessage: { model.errorMessage },
             dismiss: { dismiss() }
         )
+    }
+}
+
+/// Chooser for adding a Gas supply to a dive (SPEC §2.2): every published
+/// Cylinder preset as Single and Doubles (excluding Custom), with the
+/// configured default preselected. Confirming uses the existing primary/air/DIN
+/// Gas-supply semantics; cancelling leaves the dive untouched.
+struct DiveGasSupplyChooserSheet: View {
+    let model: DiveDetailViewModel
+    @State private var isAdding = false
+    @FocusState private var focusedOption: DefaultCylinder?
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: DiveDetailViewModel) {
+        self.model = model
+    }
+
+    var body: some View {
+        EditorDialogSheet(
+            title: "Add gas supply",
+            saveTitle: "Add",
+            isSaveDisabled: false,
+            isSaving: isAdding,
+            errorMessage: model.errorMessage,
+            maximumHeight: 520,
+            onCancel: {
+                model.cancelGasSupplyChooser()
+                dismiss()
+            },
+            onSave: { Task { await confirm() } }
+        ) {
+            Section("Cylinder set") {
+                ForEach(model.gasSupplyChooserOptions, id: \.self) { option in
+                    cylinderOptionRow(option, selection: model.gasSupplyChooserSelection)
+                }
+            }
+        }
+        .defaultFocus($focusedOption, model.gasSupplyChooserSelection)
+        .accessibilityIdentifier("gas-supply-chooser")
+    }
+
+    @ViewBuilder
+    private func cylinderOptionRow(
+        _ option: DefaultCylinder,
+        selection: DefaultCylinder
+    ) -> some View {
+        let label = option.displayLabel(unitSystem: model.displayUnitSystem)
+        let isSelected = option == selection
+        Button {
+            model.gasSupplyChooserSelection = option
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                Text(label)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focused($focusedOption, equals: option)
+        .accessibilityLabel(label)
+        .accessibilityValue(isSelected ? "Selected" : "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(
+            "gas-supply-chooser-\(option.preset.rawValue)-\(option.count.rawValue)"
+        )
+    }
+
+    private func confirm() async {
+        guard !isAdding else { return }
+        isAdding = true
+        defer { isAdding = false }
+        if await model.confirmGasSupplyChooser() != nil {
+            dismiss()
+        }
     }
 }
 

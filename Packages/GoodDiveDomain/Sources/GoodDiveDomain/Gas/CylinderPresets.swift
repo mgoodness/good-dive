@@ -153,6 +153,60 @@ public enum CylinderPresetCatalog {
         )
     }
 
+    /// The cylinder's nominal gas volume at rated pressure: the stored value
+    /// when present, otherwise the ideal-gas volume derived from water capacity
+    /// and rated pressure (water capacity × rated pressure). Nil when a
+    /// custom cylinder has non-positive water capacity or rated pressure.
+    public static func resolvedNominalGasVolume(for cylinder: Cylinder) -> Volume? {
+        if let nominal = cylinder.nominalGasVolume {
+            return nominal
+        }
+        guard cylinder.waterCapacity.millilitres > 0,
+            cylinder.ratedPressure.millibars > 0
+        else {
+            return nil
+        }
+        let waterLitres = Decimal(cylinder.waterCapacity.millilitres) / Decimal(1_000)
+        let ratedBar = Decimal(cylinder.ratedPressure.millibars) / Decimal(1_000)
+        return UnitConversion.volume(waterLitres * ratedBar, in: .litres)
+    }
+
+    /// Display-rounded nominal gas volume in cubic feet for a cylinder set,
+    /// doubled for doubles before rounding. Nil when no nominal gas volume can
+    /// be resolved.
+    public static func nominalGasVolumeCubicFeet(
+        for cylinder: Cylinder,
+        count: CylinderCount = .single
+    ) -> Decimal? {
+        guard let nominal = resolvedNominalGasVolume(for: cylinder) else { return nil }
+        let total = Volume(millilitres: nominal.millilitres * Int64(count.cylinderCount))
+        return UnitConversion.displayVolume(
+            total,
+            in: .cubicFeet,
+            roundingIncrement: Decimal(1)
+        )
+    }
+
+    /// Imperial tank-volume text (nominal gas volume in ft³) shared by
+    /// cylinder labels and tank-volume displays; `—` when unknown.
+    public static func tankGasVolumeText(
+        for cylinder: Cylinder,
+        count: CylinderCount = .single
+    ) -> String {
+        guard let value = nominalGasVolumeCubicFeet(for: cylinder, count: count) else {
+            return "—"
+        }
+        return "\(wholeNumberText(value)) ft³"
+    }
+
+    private static func wholeNumberText(_ value: Decimal) -> String {
+        var source = value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &source, 0, .plain)
+        let text = NSDecimalNumber(decimal: rounded).stringValue
+        return text == "-0" ? "0" : text
+    }
+
     /// The stored GUE rounded tank factor when GUE publishes one, otherwise
     /// the factor derived from rated ft³ ÷ rated psi × 100, rounded to the
     /// hundredths grid of `GUETankFactor`.
@@ -196,7 +250,7 @@ public enum CylinderPresetCatalog {
 
     private enum VolumeSuffix {
         case none
-        case metricOnly
+        case unitSystemVolume
         case alwaysLitres
     }
 
@@ -214,27 +268,27 @@ public enum CylinderPresetCatalog {
         case .al80:
             return PresetNaming(
                 singleName: "AL80", doublesName: "D80",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitSystemVolume, doublesSuffix: .unitSystemVolume
             )
         case .al100:
             return PresetNaming(
                 singleName: "AL100", doublesName: "DAL100",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitSystemVolume, doublesSuffix: .unitSystemVolume
             )
         case .hp100:
             return PresetNaming(
                 singleName: "HP100", doublesName: "DHP100",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitSystemVolume, doublesSuffix: .unitSystemVolume
             )
         case .lp85:
             return PresetNaming(
                 singleName: "LP85", doublesName: "DLP85",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitSystemVolume, doublesSuffix: .unitSystemVolume
             )
         case .lp104:
             return PresetNaming(
                 singleName: "LP104", doublesName: "DLP104",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitSystemVolume, doublesSuffix: .unitSystemVolume
             )
         case .elevenLitre:
             return PresetNaming(
@@ -259,9 +313,20 @@ public enum CylinderPresetCatalog {
         }
     }
 
-    /// Picker title for a bare Cylinder preset (single, no metric volume suffix).
+    /// Picker title for a bare Cylinder preset (single, no volume suffix).
     public static func presetTitle(_ preset: CylinderPreset) -> String {
-        label(preset: preset, count: .single, unitSystem: .imperial)
+        naming(for: preset).singleName
+    }
+
+    /// Bare preset name for a single or doubles set, without any volume
+    /// parenthetical. Used where the volume is shown separately (for example
+    /// the Gas plan selector label).
+    public static func baseName(
+        preset: CylinderPreset,
+        count: CylinderCount
+    ) -> String {
+        let naming = naming(for: preset)
+        return count == .doubles ? naming.doublesName : naming.singleName
     }
 
     /// Consistent display label for a Cylinder preset plus single/doubles count.
@@ -271,16 +336,20 @@ public enum CylinderPresetCatalog {
         unitSystem: UnitSystem
     ) -> String {
         let naming = naming(for: preset)
-        let name = count == .doubles ? naming.doublesName : naming.singleName
+        let name = baseName(preset: preset, count: count)
         let suffix = count == .doubles ? naming.doublesSuffix : naming.singleSuffix
         switch suffix {
         case .none:
             return name
         case .alwaysLitres:
             return "\(name) (\(litreText(for: preset, count: count)) L)"
-        case .metricOnly:
-            guard unitSystem == .metric else { return name }
-            return "\(name) (\(litreText(for: preset, count: count)) L)"
+        case .unitSystemVolume:
+            switch unitSystem {
+            case .metric:
+                return "\(name) (\(litreText(for: preset, count: count)) L)"
+            case .imperial:
+                return "\(name) (\(tankGasVolumeText(for: cylinder(for: preset), count: count)))"
+            }
         }
     }
 

@@ -19,6 +19,12 @@ final class DiveDetailViewModel {
 
     var displayUnitSystem: UnitSystem
     var defaultCylinder: DefaultCylinder
+    /// Whether Settings holds an explicitly chosen default Cylinder; a legacy
+    /// setting keeps the 12 L single fallback for new Gas supplies (SPEC §2.2).
+    var hasExplicitDefaultCylinder: Bool
+
+    var isGasSupplyChooserPresented = false
+    var gasSupplyChooserSelection: DefaultCylinder
 
     var dive: Dive?
     var isNotFound = false
@@ -70,6 +76,7 @@ final class DiveDetailViewModel {
         diveID: UUID,
         displayUnitSystem: UnitSystem = .metric,
         defaultCylinder: DefaultCylinder = .fallback,
+        hasExplicitDefaultCylinder: Bool = false,
         calendar: Calendar = .current,
         timeZone: TimeZone = .current,
         locale: Locale = .current,
@@ -80,10 +87,24 @@ final class DiveDetailViewModel {
         self.diveID = diveID
         self.displayUnitSystem = displayUnitSystem
         self.defaultCylinder = defaultCylinder
+        self.hasExplicitDefaultCylinder = hasExplicitDefaultCylinder
+        self.gasSupplyChooserSelection = Self.resolveDefaultCylinder(
+            defaultCylinder: defaultCylinder,
+            hasExplicitDefaultCylinder: hasExplicitDefaultCylinder
+        )
         self.calendar = calendar
         self.timeZone = timeZone
         self.locale = locale
         self.now = now
+    }
+
+    /// Explicit-vs-fallback rule for the default Cylinder: an explicit
+    /// Settings choice wins, otherwise the legacy 12 L single applies.
+    static func resolveDefaultCylinder(
+        defaultCylinder: DefaultCylinder,
+        hasExplicitDefaultCylinder: Bool
+    ) -> DefaultCylinder {
+        hasExplicitDefaultCylinder ? defaultCylinder : .fallback
     }
 
     var canSplit: Bool {
