@@ -216,9 +216,7 @@ struct DiveProfilePresentation: Hashable, Sendable {
         var depthPoints = retainedSamples.map {
             ProfileDepthPoint(timeMilliseconds: $0.timeMilliseconds, depth: $0.depth)
         }
-        if let first = retainedSamples.first,
-           let start = leadingAnchorTime(samples: samples, first: first)
-        {
+        if let start = leadingAnchorTime(samples: samples) {
             depthPoints.insert(
                 ProfileDepthPoint(timeMilliseconds: start, depth: Depth(millimetres: 0)),
                 at: 0
@@ -268,11 +266,8 @@ struct DiveProfilePresentation: Hashable, Sendable {
     /// for a stream whose first sample is at the interval). When the first
     /// sample is already at depth 0, or no earlier point can be derived, no
     /// duplicate anchor is added.
-    private static func leadingAnchorTime(
-        samples: [DiveSample],
-        first: DiveSample
-    ) -> Int64? {
-        guard first.depth.millimetres > 0 else { return nil }
+    private static func leadingAnchorTime(samples: [DiveSample]) -> Int64? {
+        guard let first = samples.first, first.depth.millimetres > 0 else { return nil }
         let interval: Int64
         if samples.count >= 2 {
             let delta = samples[1].timeMilliseconds - samples[0].timeMilliseconds
@@ -550,24 +545,16 @@ extension DiveProfilePresentation {
         }
         let step = Self.niceStep(
             for: maxValue,
-            candidates: Self.depthStepCandidates(unitSystem),
+            candidates: Self.axisStepCandidates(unitSystem),
             maxIntervals: Swift.max(maxIntervals, 1)
         )
-        var ticks: [ProfileDepthTick] = []
-        var multiple: Int64 = 0
-        while true {
-            let value = step * Decimal(multiple)
-            if value > maxValue { break }
+        return Self.steppedValues(from: 0, through: maxValue, by: step).map { value in
             let depth = UnitConversion.depth(value, in: unitSystem.depthUnit)
-            ticks.append(
-                ProfileDepthTick(
-                    depth: depth,
-                    label: DiveDisplayFormat.depth(depth, in: unitSystem)
-                )
+            return ProfileDepthTick(
+                depth: depth,
+                label: DiveDisplayFormat.depth(depth, in: unitSystem)
             )
-            multiple += 1
         }
-        return ticks
     }
 
     /// Labelled gas-supply pressure ticks inside the plotted pressure range,
@@ -592,25 +579,22 @@ extension DiveProfilePresentation {
         let span = highValue - lowValue
         let step = Self.niceStep(
             for: span,
-            candidates: Self.pressureStepCandidates(unitSystem),
+            candidates: Self.axisStepCandidates(unitSystem),
             maxIntervals: Swift.max(maxIntervals, 1)
         )
         var quotient = lowValue / step
         var firstMultiple = Decimal()
         NSDecimalRound(&firstMultiple, &quotient, 0, .up)
-        var ticks: [ProfilePressureTick] = []
-        var multiple = firstMultiple
-        while true {
-            let value = step * multiple
-            if value > highValue { break }
+        let ticks = Self.steppedValues(
+            from: step * firstMultiple,
+            through: highValue,
+            by: step
+        ).map { value in
             let pressure = UnitConversion.pressure(value, in: unitSystem.pressureUnit)
-            ticks.append(
-                ProfilePressureTick(
-                    pressure: pressure,
-                    label: DiveDisplayFormat.pressure(pressure, in: unitSystem)
-                )
+            return ProfilePressureTick(
+                pressure: pressure,
+                label: DiveDisplayFormat.pressure(pressure, in: unitSystem)
             )
-            multiple += 1
         }
         if ticks.isEmpty {
             return [
@@ -641,12 +625,30 @@ extension DiveProfilePresentation {
         return candidates.last ?? Decimal(1)
     }
 
+    /// Emits ascending tick values from `first` through `upper`, stepping by
+    /// `step`, shared by the depth and pressure axes.
+    private static func steppedValues(
+        from first: Decimal,
+        through upper: Decimal,
+        by step: Decimal
+    ) -> [Decimal] {
+        var values: [Decimal] = []
+        var value = first
+        while value <= upper {
+            values.append(value)
+            value += step
+        }
+        return values
+    }
+
     private static let timeStepCandidates: [Decimal] = [
         1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 300, 600, 900, 1_200, 1_800,
         3_600, 7_200, 10_800, 21_600, 43_200, 86_400, 172_800, 604_800,
     ]
 
-    private static func depthStepCandidates(_ unitSystem: UnitSystem) -> [Decimal] {
+    /// Step candidates shared by the depth and pressure axes, in the display
+    /// unit's own increments (ADR-0009: never convert between unit systems).
+    private static func axisStepCandidates(_ unitSystem: UnitSystem) -> [Decimal] {
         switch unitSystem {
         case .metric:
             [
@@ -661,21 +663,6 @@ extension DiveProfilePresentation {
                 1, 2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000,
                 20_000, 50_000,
             ]
-        }
-    }
-
-    private static func pressureStepCandidates(_ unitSystem: UnitSystem) -> [Decimal] {
-        switch unitSystem {
-        case .metric:
-            [
-                Decimal(string: "0.1")!,
-                Decimal(string: "0.2")!,
-                Decimal(string: "0.5")!,
-                1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1_000, 2_000, 2_500,
-                5_000,
-            ]
-        case .imperial:
-            [1, 2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000]
         }
     }
 }

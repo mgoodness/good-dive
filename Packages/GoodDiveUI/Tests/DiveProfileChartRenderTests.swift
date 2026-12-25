@@ -71,8 +71,77 @@ struct DiveProfileChartRenderTests {
             )
             hosting.frame = NSRect(x: 0, y: 0, width: width, height: 460)
             hosting.layoutSubtreeIfNeeded()
-            #expect(hosting.fittingSize.width >= 0)
+            #expect(abs(hosting.fittingSize.width - width) < 1)
+            #expect(abs(hosting.fittingSize.height - 460) < 1)
+
+            let layout = ProfileChartLayout.standard.resized(to: CGSize(width: width, height: 460))
+            #expect(layout.plotRect.minX >= 0)
+            #expect(layout.plotRect.minY >= 0)
+            #expect(layout.plotRect.maxX <= width)
+            #expect(layout.plotRect.maxY <= 460)
+            #expect(layout.plotRect.width > 0)
+            #expect(layout.plotRect.height > 0)
         }
+
+        // iPad mini portrait keeps four time intervals; a narrow width drops to
+        // three, so its time ticks are sparser while depth ticks stay present.
+        #expect(ProfileChartLayout.maxTimeTickIntervals(forWidth: 744) == 4)
+        #expect(ProfileChartLayout.maxTimeTickIntervals(forWidth: 320) == 3)
+        let wideText = renderedPDFText(
+            DiveProfileChartView(presentation: presentation, unitSystem: .metric)
+                .frame(width: 744, height: 460),
+            size: CGSize(width: 744, height: 460)
+        )
+        #expect(wideText.contains("0:20"))
+        #expect(wideText.contains("1:20"))
+
+        let narrowText = renderedPDFText(
+            DiveProfileChartView(presentation: presentation, unitSystem: .metric)
+                .frame(width: 320, height: 460),
+            size: CGSize(width: 320, height: 460)
+        )
+        #expect(narrowText.contains("0:30"))
+        #expect(narrowText.contains("1:00"))
+        #expect(!narrowText.contains("0:20"))
+        #expect(!narrowText.contains("1:20"))
+        #expect(narrowText.contains("0 m"))
+        #expect(narrowText.contains("15 m"))
+    }
+
+    @Test("Chart exposes accessible axis labels and VoiceOver pointer readout text")
+    func accessibilityLabelsAndReadout() throws {
+        let presentation = profile()
+        #expect(DiveProfileChartView.depthChartAccessibilityLabel == "Depth profile over time")
+        #expect(
+            DiveProfileChartView.pressureChartAccessibilityLabel
+                == "Gas supply pressure profile; gaps are never interpolated"
+        )
+        #expect(DiveProfileChartView.pointerReadoutAccessibilityLabel == "Depth under pointer")
+
+        let depthLabels = presentation.depthAxisTicks(unitSystem: .metric).map(\.label)
+        let timeLabels = presentation.timeAxisTicks().map(\.label)
+        let pressureLabels = presentation.pressureAxisTicks(unitSystem: .metric).map(\.label)
+        #expect(depthLabels == ["0 m", "5 m", "10 m", "15 m"])
+        #expect(timeLabels == ["0:00", "0:20", "0:40", "1:00", "1:20"])
+        #expect(
+            pressureLabels
+                == ["175 bar", "180 bar", "185 bar", "190 bar", "195 bar", "200 bar"]
+        )
+
+        let text = renderedPDFText(
+            DiveProfileChartView(presentation: presentation, unitSystem: .metric)
+                .frame(width: 600, height: 460),
+            size: CGSize(width: 600, height: 460)
+        )
+        for label in depthLabels + timeLabels + pressureLabels {
+            #expect(text.contains(label))
+        }
+
+        let readout = try #require(presentation.readout(atElapsedMilliseconds: 20_000))
+        #expect(readout.accessibleText(in: .metric) == "Time 0:20, Depth 10 m, Pressure 190 bar")
+        #expect(
+            readout.accessibleText(in: .imperial) == "Time 0:20, Depth 33 ft, Pressure 2756 psi"
+        )
     }
 
     @Test("Empty profile stays on the empty-state message and a dive without pressure still shows depth axes")
