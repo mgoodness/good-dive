@@ -569,6 +569,63 @@ struct ArchiveRestoreTests {
         }
     }
 
+    @Test("older archives without a default cylinder decode it as 12 L single")
+    func olderArchiveWithoutDefaultCylinderUsesDefault() async throws {
+        let record = makeSourceRecord()
+        let dive = Dive(
+            id: record.id,
+            identityKind: .computerSource,
+            sourceRecordIDs: [record.id],
+            createdAt: restoreCreatedAt,
+            name: "Archive dive"
+        )
+        let source = InMemoryGoodDiveStore()
+        try await source.saveSourceRecord(record)
+        try await source.saveDive(dive)
+        try await source.saveSettings(
+            AppSettings(
+                displayUnitSystem: .imperial,
+                teamSize: 3,
+                defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
+            )
+        )
+        let data = try await ArchiveExporter().export(
+            from: source,
+            exportedAt: restoreExportDate,
+            appVersion: "1.0.0"
+        )
+        let settingsData = try #require(
+            try ZipArchive.read(data).entry(named: "tables/settings.json")
+        )
+        var object = try #require(
+            try JSONSerialization.jsonObject(with: settingsData) as? [String: Any]
+        )
+        var settings = try #require(object["settings"] as? [String: Any])
+        #expect(settings["defaultCylinder"] != nil)
+        settings.removeValue(forKey: "defaultCylinder")
+        object["settings"] = settings
+        let legacySettings = try JSONSerialization.data(
+            withJSONObject: object,
+            options: [.sortedKeys]
+        )
+        let legacyArchive = try replacingEntry(
+            data,
+            path: "tables/settings.json",
+            with: legacySettings
+        )
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(legacyArchive, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        let restored = try #require(try await target.settings())
+        #expect(restored.defaultCylinder == DefaultCylinder(preset: .twelveLitre, count: .single))
+        #expect(restored.displayUnitSystem == .imperial)
+        #expect(restored.teamSize == 3)
+    }
+
     @Test("confirmed replace deletes existing records from every entity table absent from the archive")
     func confirmedReplaceDeletesAllMissingEntityTypes() async throws {
         let archiveDive = Dive(

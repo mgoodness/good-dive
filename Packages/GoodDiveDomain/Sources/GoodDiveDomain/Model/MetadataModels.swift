@@ -72,25 +72,53 @@ public struct Label: Identifiable, Hashable, Sendable, Codable {
 }
 
 /// App-level persisted preferences: display units, optional diver body mass,
-/// default Planning SCR and team size (SPEC §6.2 Settings).
+/// default Planning SCR, team size and the default Cylinder for new Gas
+/// supplies (SPEC §6.2 Settings).
 ///
 /// Body mass keeps its entered unit and canonical grams (ADR-0009); changing
-/// display units never rewrites it.
+/// display units never rewrites it. Older persisted archives that predate the
+/// default Cylinder decode it as the 12 L single fallback.
 public struct AppSettings: Hashable, Sendable, Codable {
     public var displayUnitSystem: UnitSystem
     public var bodyMass: EnteredMass?
     public var defaultPlanningSCR: SCR?
     public var teamSize: Int
+    public var defaultCylinder: DefaultCylinder
 
     public init(
         displayUnitSystem: UnitSystem = .metric,
         bodyMass: EnteredMass? = nil,
         defaultPlanningSCR: SCR? = nil,
-        teamSize: Int = 2
+        teamSize: Int = 2,
+        defaultCylinder: DefaultCylinder = .fallback
     ) {
         self.displayUnitSystem = displayUnitSystem
         self.bodyMass = bodyMass
         self.defaultPlanningSCR = defaultPlanningSCR
         self.teamSize = teamSize
+        self.defaultCylinder = defaultCylinder
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case displayUnitSystem
+        case bodyMass
+        case defaultPlanningSCR
+        case teamSize
+        case defaultCylinder
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        displayUnitSystem = try container.decodeIfPresent(
+            UnitSystem.self,
+            forKey: .displayUnitSystem
+        ) ?? .metric
+        bodyMass = try container.decodeIfPresent(EnteredMass.self, forKey: .bodyMass)
+        defaultPlanningSCR = try container.decodeIfPresent(SCR.self, forKey: .defaultPlanningSCR)
+        teamSize = try container.decodeIfPresent(Int.self, forKey: .teamSize) ?? 2
+        defaultCylinder = try container.decodeIfPresent(
+            DefaultCylinder.self,
+            forKey: .defaultCylinder
+        ) ?? .fallback
     }
 }
