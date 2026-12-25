@@ -42,6 +42,10 @@ final class GasPlanViewModel {
     private(set) var selectedOptionID: String
     private(set) var table: PlanningTable
     private(set) var presentation: GasPlanTablePresentation
+    /// Initial-load state; `.initialLoading` until settings are loaded, the
+    /// plan is pinned and the recent-dive SCR entries have finished loading.
+    private(set) var state: LoadState<GasPlanTablePresentation> = .initialLoading
+    private(set) var errorMessage: String?
 
     /// Open state of the secondary Print notecards dialog (no preview).
     private(set) var isPrintDialogPresented: Bool = false
@@ -150,6 +154,40 @@ final class GasPlanViewModel {
     func setRecentDiveEntries(_ entries: [RecentDiveSCR]) {
         recentDiveEntries = entries
         applyPlanningSCRSelection()
+    }
+
+    /// Loads the recent-dive SCR pool and marks the screen's initial load
+    /// complete. The planning-SCR recent-dives section is only rendered from
+    /// `.loaded`, so it never treats an in-flight load as an empty list.
+    func loadRecentDives(
+        store: any GoodDiveStore,
+        editingService: DiveEditingService
+    ) async {
+        do {
+            let entries = try await GasPlanRecentDiveLoader.load(
+                store: store,
+                editingService: editingService
+            )
+            recentDiveEntries = entries
+            applyPlanningSCRSelection()
+            errorMessage = nil
+            state = .loaded(presentation)
+        } catch {
+            let message = "Could not load recent dives: \(error.localizedDescription)"
+            errorMessage = message
+            if state.content == nil {
+                state = .failed(message)
+            }
+        }
+    }
+
+    /// Records an initial load failure (for example settings loading failed)
+    /// so the screen renders the explicit error state instead of placeholders.
+    func failLoading(_ message: String) {
+        errorMessage = message
+        if state.content == nil {
+            state = .failed(message)
+        }
     }
 
     func setUseLogDerivedSCR(_ enabled: Bool) {
@@ -402,6 +440,9 @@ final class GasPlanViewModel {
         )
         table = generated
         presentation = GasPlanTablePresentation(table: generated)
+        if case .loaded = state {
+            state = .loaded(presentation)
+        }
     }
 
     private static func generateTable(
@@ -427,8 +468,8 @@ enum GasPlanRecentDiveLoader {
     static func load(
         store: any GoodDiveStore,
         editingService: DiveEditingService
-    ) async -> [RecentDiveSCR] {
-        let dives = (try? await store.dives()) ?? []
+    ) async throws -> [RecentDiveSCR] {
+        let dives = try await store.dives()
         var entries: [RecentDiveSCR] = []
         for dive in dives {
             guard let summary = try? await editingService.derivedSummary(for: dive.id),

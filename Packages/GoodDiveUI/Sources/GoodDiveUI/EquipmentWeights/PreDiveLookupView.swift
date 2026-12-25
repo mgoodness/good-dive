@@ -113,50 +113,44 @@ private struct PreDiveLookupContent: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if allowsSelection && !model.configurations.isEmpty {
-                Picker(
-                    "Configuration",
-                    selection: Binding(
-                        get: { model.selectedConfigurationID },
-                        set: { model.selectConfiguration($0) }
-                    )
-                ) {
-                    Text("Select configuration").tag(UUID?.none)
-                    ForEach(model.configurations) { configuration in
-                        Text(configuration.name).tag(Optional(configuration.id))
+        LoadStateView(state: model.state) { content in
+            VStack(alignment: .leading, spacing: 10) {
+                if allowsSelection && !content.configurations.isEmpty {
+                    Picker(
+                        "Configuration",
+                        selection: Binding(
+                            get: { content.selectedConfigurationID },
+                            set: { model.selectConfiguration($0) }
+                        )
+                    ) {
+                        Text("Select configuration").tag(UUID?.none)
+                        ForEach(content.configurations) { configuration in
+                            Text(configuration.name).tag(Optional(configuration.id))
+                        }
+                    }
+
+                    Picker(
+                        "Water type",
+                        selection: Binding(
+                            get: { content.selectedWaterType },
+                            set: { model.selectWaterType($0) }
+                        )
+                    ) {
+                        ForEach(WaterType.allCases, id: \.self) { type in
+                            Text(WeightPresentationFormatting.waterType(type)).tag(type)
+                        }
                     }
                 }
 
-                Picker(
-                    "Water type",
-                    selection: Binding(
-                        get: { model.selectedWaterType },
-                        set: { model.selectWaterType($0) }
-                    )
-                ) {
-                    ForEach(WaterType.allCases, id: \.self) { type in
-                        Text(WeightPresentationFormatting.waterType(type)).tag(type)
-                    }
+                if content.configurations.isEmpty {
+                    Text("Add an equipment configuration to use pre-dive lookup.")
+                        .foregroundStyle(.secondary)
+                } else if let presentation = content.recommendation {
+                    WeightRecommendationBodyView(presentation: presentation)
+                } else {
+                    Text("Choose a configuration to see a recommendation.")
+                        .foregroundStyle(.secondary)
                 }
-            }
-
-            if let errorMessage = model.errorMessage {
-                Text(errorMessage)
-                    .font(.callout)
-                    .foregroundStyle(.red)
-            }
-
-            if !model.isLoaded {
-                ProgressView()
-            } else if model.configurations.isEmpty {
-                Text("Add an equipment configuration to use pre-dive lookup.")
-                    .foregroundStyle(.secondary)
-            } else if let presentation = model.presentation {
-                WeightRecommendationBodyView(presentation: presentation)
-            } else {
-                Text("Choose a configuration to see a recommendation.")
-                    .foregroundStyle(.secondary)
             }
         }
         .task(id: prefillTaskID) {

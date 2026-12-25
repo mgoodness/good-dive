@@ -78,6 +78,35 @@ Each screen can read `@Environment(AppShellViewModel.self)` and
 `@Environment(\.goodDiveStore)`; the shell owns all routes, tabs, sidebar,
 toolbar and the "‹ Dive log" back control.
 
+## Loading before display (global rule)
+
+Every store-backed screen, sheet and panel loads its data before rendering its
+fields. This is a global rule new screens must follow:
+
+- Each view model exposes one `LoadState<Presentation>` value with three cases:
+  `.initialLoading` (nothing loaded yet), `.loaded(Presentation)` (the fully
+  built presentation value) and `.failed(String)` (the explicit load error).
+  Do not add per-screen `isLoaded` / `hasLoaded` / `isLoading` booleans or
+  optional-model gates; refreshing after `.loaded` keeps the existing
+  `Presentation` visible and never re-enters `.initialLoading`.
+- Views render the shared `LoadStateView` (in `Views/LoadState.swift`) around
+  their content, consuming the loaded presentation non-optionally. It shows the
+  shared `LoadingView` (`ProgressView` with the "Loading…" accessibility label
+  and `loading-state` identifier), the explicit `LoadErrorView` for `.failed`,
+  or the content closure for `.loaded`.
+- While `.initialLoading`, never render default or empty field values (`—`,
+  empty logbook/pickers, "0 dives", default settings, empty recent-dives copy)
+  and never enable field actions (Edit logbook, gas-supply edits, weight-check
+  editing, merge/split/undo, filters, New dive, print). Sheets present only
+  from `.loaded` so prefilled drafts are the loaded fields.
+- A failed initial load shows the explicit error state instead of placeholder
+  or misleading empty content. A reload after `.loaded` keeps the current
+  content visible while refreshing.
+
+All current screens and panels follow this convention: Dive detail, Dive log,
+Settings, Equipment & weights, Metadata management, Pre-dive lookup, Gas plan
+(including its recent-dive SCR load) and Import.
+
 ## Offline previews and platform notes
 
 - `PreviewFixtures.store()` returns an in-memory `GoodDiveStore`; all

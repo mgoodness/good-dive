@@ -7,7 +7,7 @@ extension DiveDetailViewModel {
 
     /// Splits at a validated detected surface interval and reloads the detail.
     func split(at candidate: DiveSplitCandidate) async {
-        guard !isWorking else { return }
+        guard state.content != nil, !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
         do {
@@ -23,7 +23,7 @@ extension DiveDetailViewModel {
     /// Requests Unsplit or Unmerge, surfacing the edit-discard confirmation
     /// warning when logbook edits were made since the derived operation.
     func requestUndo() async {
-        guard !isWorking, let kind = undoKind else { return }
+        guard state.content != nil, !isWorking, let kind = undoKind else { return }
         isWorking = true
         defer { isWorking = false }
         do {
@@ -71,7 +71,7 @@ extension DiveDetailViewModel {
 
     /// Retries the pending undo with edit-discard confirmation.
     func confirmPendingUndo() async {
-        guard let pending = pendingUndoConfirmation, !isWorking else { return }
+        guard state.content != nil, let pending = pendingUndoConfirmation, !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
         do {
@@ -125,7 +125,7 @@ extension DiveDetailViewModel {
     // MARK: Merge selection
 
     func toggleMergeSelection(_ id: UUID) {
-        guard id != diveID else { return }
+        guard state.content != nil, id != diveID else { return }
         if mergeSelectionIDs.contains(id) {
             mergeSelectionIDs.remove(id)
         } else {
@@ -135,7 +135,7 @@ extension DiveDetailViewModel {
 
     /// Merges the current dive plus selected other dives (2+ total).
     func mergeSelected() async {
-        guard !isWorking else { return }
+        guard state.content != nil, !isWorking else { return }
         guard mergeSelectionIDs.count >= 2 else {
             errorMessage = "Select at least two dives to merge"
             return

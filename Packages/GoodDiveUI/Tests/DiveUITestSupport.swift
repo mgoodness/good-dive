@@ -3,6 +3,7 @@ import GoodDiveDomain
 @testable import GoodDiveUI
 #if os(macOS)
 import AppKit
+import PDFKit
 import SwiftUI
 #endif
 
@@ -40,6 +41,23 @@ func dialogHost<Content: View>(_ dialog: Content) -> NSSize {
     let hosting = NSHostingView(rootView: dialog)
     hosting.layoutSubtreeIfNeeded()
     return hosting.fittingSize
+}
+
+@MainActor
+func renderedPDFText<Content: View>(_ view: Content, size: CGSize) -> String {
+    let renderer = ImageRenderer(content: view)
+    let data = NSMutableData()
+    var mediaBox = CGRect(origin: .zero, size: size)
+    guard let consumer = CGDataConsumer(data: data as CFMutableData),
+          let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
+    else { return "" }
+    renderer.render { _, render in
+        context.beginPDFPage(nil)
+        render(context)
+        context.endPDFPage()
+        context.closePDF()
+    }
+    return PDFDocument(data: data as Data)?.string ?? ""
 }
 #endif
 

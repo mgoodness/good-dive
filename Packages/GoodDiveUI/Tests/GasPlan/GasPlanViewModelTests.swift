@@ -401,7 +401,7 @@ struct GasPlanViewModelTests {
         )
         _ = try await store.upsertImportedBundle(imported.bundle)
         let service = DiveEditingService(store: store)
-        let entries = await GasPlanRecentDiveLoader.load(store: store, editingService: service)
+        let entries = try await GasPlanRecentDiveLoader.load(store: store, editingService: service)
         #expect(entries.count == 1)
         #expect(entries[0].diveID == imported.diveID)
         #expect(entries[0].pressureWindow == DeviceDuration(seconds: 600))

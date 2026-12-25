@@ -27,12 +27,14 @@ public final class AppShellViewModel {
     public var selectedSection: AppSection
     /// Pushed routes inside the content navigation stack.
     public var path: [AppRoute]
+    /// Loaded shell settings presentation; `.initialLoading` until the
+    /// initial settings load completes. A reload keeps the loaded settings
+    /// visible while refreshing and never re-enters `.initialLoading`.
+    private(set) var state: LoadState<AppSettings> = .initialLoading
     /// Persisted preferences, loaded on launch and saved on every edit.
-    public var settings: AppSettings
+    public var settings: AppSettings { state.content ?? AppSettings() }
     /// Informational sync state; never blocks local-first behaviour.
     public var syncStatus: SyncStatus
-    /// True once the initial settings load has completed.
-    public var isLoaded: Bool = false
     /// Last settings persistence/load error, if any.
     public var errorMessage: String?
     /// Result message from the last export attempt, if any.
@@ -67,7 +69,6 @@ public final class AppShellViewModel {
         )
         self.selectedSection = initialSection
         self.path = []
-        self.settings = AppSettings()
         self.syncStatus = syncStatus
         self.exportService = exportService
         self.restoreService = restoreService
@@ -97,6 +98,9 @@ public final class AppShellViewModel {
     }
 
     private func loadSettings() async {
+        if state.content == nil {
+            state = .initialLoading
+        }
         var reconcileError: String?
         if let reconciler = store as? any ReconcileRunning {
             do {
@@ -106,14 +110,16 @@ public final class AppShellViewModel {
             }
         }
         do {
-            if let stored = try await store.settings() {
-                settings = stored
-            }
+            let stored = try await store.settings() ?? AppSettings()
+            state = .loaded(stored)
             errorMessage = reconcileError
         } catch {
-            errorMessage = "Could not load settings: \(error.localizedDescription)"
+            let message = "Could not load settings: \(error.localizedDescription)"
+            if state.content == nil {
+                state = .failed(message)
+            }
+            errorMessage = message
         }
-        isLoaded = true
     }
 
     // MARK: Navigation
@@ -211,7 +217,7 @@ public final class AppShellViewModel {
         let updated = transform(settings)
         do {
             try await store.saveSettings(updated)
-            settings = updated
+            state = .loaded(updated)
             errorMessage = nil
         } catch {
             errorMessage = "Could not save settings: \(error.localizedDescription)"
@@ -328,7 +334,7 @@ public final class AppShellViewModel {
             restoreMessage =
                 "Restored archive from \(report.appVersion) (schema \(report.schemaVersion))"
             if let stored = try? await store.settings() {
-                settings = stored
+                state = .loaded(stored)
             }
         case .requiresConfirmation(let confirmation):
             pendingRestoreConfirmation = confirmation

@@ -62,8 +62,7 @@ public struct GoodDiveRootView: View {
             if isBootstrapped {
                 AppShellView(model: model, platform: platform)
             } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingView()
             }
         }
         .environment(model)

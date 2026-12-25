@@ -14,19 +14,19 @@ struct MetadataManagementSection: View {
 
     var body: some View {
         SettingsCard(title: "Sites, teammates & labels") {
-            if !model.isLoaded {
-                ProgressView()
-            } else {
-                if let errorMessage = model.errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
+            LoadStateView(state: model.state) { content in
+                VStack(alignment: .leading, spacing: 10) {
+                    if let errorMessage = model.errorMessage {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    siteList(content.sites)
+                    Divider()
+                    teammateList(content.teammates)
+                    Divider()
+                    labelList(content.labels)
                 }
-                siteList
-                Divider()
-                teammateList
-                Divider()
-                labelList
             }
         }
         .task { await model.load() }
@@ -111,7 +111,7 @@ struct MetadataManagementSection: View {
 
     // MARK: Lists
 
-    private var siteList: some View {
+    private func siteList(_ sites: [DiveSite]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Dive sites")
@@ -126,7 +126,7 @@ struct MetadataManagementSection: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Add dive site")
             }
-            ForEach(model.sites) { site in
+            ForEach(sites) { site in
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(site.name)
@@ -159,7 +159,7 @@ struct MetadataManagementSection: View {
         }
     }
 
-    private var teammateList: some View {
+    private func teammateList(_ teammates: [Teammate]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Teammates")
@@ -174,7 +174,7 @@ struct MetadataManagementSection: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Add teammate")
             }
-            ForEach(model.teammates) { teammate in
+            ForEach(teammates) { teammate in
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(teammate.name)
@@ -202,7 +202,7 @@ struct MetadataManagementSection: View {
         }
     }
 
-    private var labelList: some View {
+    private func labelList(_ labels: [GoodDiveDomain.Label]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Labels")
@@ -217,7 +217,7 @@ struct MetadataManagementSection: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Add label")
             }
-            ForEach(model.labels) { label in
+            ForEach(labels) { label in
                 HStack {
                     Text(label.name)
                     Spacer()
