@@ -18,6 +18,10 @@ public final class AppShellViewModel {
     @ObservationIgnored public let store: any GoodDiveStore
     @ObservationIgnored public let exportService: any ExportArchiveService
     @ObservationIgnored public let restoreService: any ArchiveRestoreService
+    @ObservationIgnored let editingService: DiveEditingService
+    /// Shared dive-log view model so the log keeps its loaded rows across
+    /// section switches and opens with dives already listed.
+    @ObservationIgnored let diveLogModel: DiveLogViewModel
 
     /// Currently selected sidebar/tab section.
     public var selectedSection: AppSection
@@ -51,9 +55,16 @@ public final class AppShellViewModel {
         initialSection: AppSection = .diveLog,
         syncStatus: SyncStatus = .localOnly,
         exportService: any ExportArchiveService = UnavailableExportArchiveService(),
-        restoreService: any ArchiveRestoreService = UnavailableArchiveRestoreService()
+        restoreService: any ArchiveRestoreService = UnavailableArchiveRestoreService(),
+        editingService: DiveEditingService? = nil
     ) {
+        let resolvedEditingService = editingService ?? DiveEditingService(store: store)
         self.store = store
+        self.editingService = resolvedEditingService
+        self.diveLogModel = DiveLogViewModel(
+            store: store,
+            editingService: resolvedEditingService
+        )
         self.selectedSection = initialSection
         self.path = []
         self.settings = AppSettings()
@@ -75,6 +86,17 @@ public final class AppShellViewModel {
     /// Reconciles duplicate same-identity rows on launch, then loads persisted
     /// settings. Failures keep the defaults so the offline app stays usable.
     public func load() async {
+        await loadSettings()
+    }
+
+    /// Loads the shell and the initial dive-log rows before the shell chrome is
+    /// shown, so the Dive log opens with its dives already listed.
+    func bootstrap() async {
+        await loadSettings()
+        await diveLogModel.reload()
+    }
+
+    private func loadSettings() async {
         var reconcileError: String?
         if let reconciler = store as? any ReconcileRunning {
             do {

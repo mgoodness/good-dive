@@ -20,6 +20,32 @@ struct AppShellViewModelTests {
         #expect(model.errorMessage == nil)
     }
 
+    @Test("Bootstrap preloads dive-log rows into the shell-owned shared model")
+    func bootstrapPreloadsDiveLog() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(
+            name: "Preloaded dive",
+            startTime: diveUITestDate(2026, 1, 15, 9, 0)
+        )
+        try await store.saveDive(dive)
+
+        let model = AppShellViewModel(store: store)
+        #expect(!model.diveLogModel.hasLoaded)
+        #expect(model.diveLogModel.rows.isEmpty)
+
+        await model.bootstrap()
+
+        #expect(model.isLoaded)
+        #expect(model.diveLogModel.hasLoaded)
+        #expect(model.diveLogModel.rows.map(\.diveID) == [dive.id])
+
+        let shared = model.diveLogModel
+        model.select(.gasPlan)
+        model.select(.diveLog)
+        #expect(model.diveLogModel === shared)
+        #expect(model.diveLogModel.rows.map(\.diveID) == [dive.id])
+    }
+
     @Test("Loads persisted settings from the store")
     func loadsPersistedSettings() async throws {
         let store = InMemoryGoodDiveStore()

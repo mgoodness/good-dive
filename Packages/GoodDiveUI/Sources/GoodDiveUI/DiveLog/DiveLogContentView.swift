@@ -4,7 +4,7 @@ import GoodDiveDomain
 /// Content for the dive log screen: filters, display-name fallback rows and
 /// multi-select merge (SPEC §2.4, §6.2).
 struct DiveLogContentView: View {
-    @State private var model: DiveLogViewModel
+    private let model: DiveLogViewModel
     @State private var dateFilterEnabled = false
     @State private var dateFrom = Date()
     @State private var dateTo = Date()
@@ -14,19 +14,12 @@ struct DiveLogContentView: View {
     private let onOpenDive: (UUID) -> Void
 
     init(
-        store: any GoodDiveStore,
-        editingService: DiveEditingService?,
+        model: DiveLogViewModel,
         displayUnitSystem: UnitSystem,
         refreshToken: Int = 0,
         onOpenDive: @escaping (UUID) -> Void
     ) {
-        _model = State(
-            initialValue: DiveLogViewModel(
-                store: store,
-                editingService: editingService ?? DiveEditingService(store: store),
-                displayUnitSystem: displayUnitSystem
-            )
-        )
+        self.model = model
         self.displayUnitSystem = displayUnitSystem
         self.refreshToken = refreshToken
         self.onOpenDive = onOpenDive
@@ -54,7 +47,13 @@ struct DiveLogContentView: View {
                 }
 
                 if model.rows.isEmpty {
-                    emptyState
+                    if model.hasLoaded {
+                        emptyState
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                            .padding(.vertical, 24)
+                    }
                 } else {
                     LazyVStack(alignment: .leading, spacing: 8) {
                         ForEach(model.rows) { row in

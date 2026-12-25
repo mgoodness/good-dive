@@ -7,15 +7,12 @@ import GoodDiveDomain
 /// `.diveDetail(id:)` through `shell.openDive(id:)`.
 public struct DiveLogScreen: View {
     @Environment(AppShellViewModel.self) private var shell
-    @Environment(\.goodDiveStore) private var store
-    @Environment(\.diveEditingService) private var editingService
 
     public init() {}
 
     public var body: some View {
         DiveLogContentView(
-            store: store,
-            editingService: editingService,
+            model: shell.diveLogModel,
             displayUnitSystem: shell.settings.displayUnitSystem,
             refreshToken: shell.path.count,
             onOpenDive: { id in

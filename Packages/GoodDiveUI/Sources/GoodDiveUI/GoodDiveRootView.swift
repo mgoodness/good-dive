@@ -15,6 +15,7 @@ import GoodDiveImport
 public struct GoodDiveRootView: View {
     @State private var model: AppShellViewModel
     @State private var editingService: DiveEditingService
+    @State private var isBootstrapped = false
     private let platform: AppPlatform
     private let importSession: any ImportSessionDriver
     private let importDiagnosticsLog: ImportDiagnosticsLog
@@ -42,33 +43,43 @@ public struct GoodDiveRootView: View {
         )
         let resolvedExportService = exportService ?? StoreExportArchiveService(store: store)
         let resolvedRestoreService = restoreService ?? StoreArchiveRestoreService(store: store)
+        let resolvedEditingService = DiveEditingService(store: store)
         _model = State(
             initialValue: AppShellViewModel(
                 store: store,
                 initialSection: initialSection,
                 syncStatus: syncStatus,
                 exportService: resolvedExportService,
-                restoreService: resolvedRestoreService
+                restoreService: resolvedRestoreService,
+                editingService: resolvedEditingService
             )
         )
-        _editingService = State(initialValue: DiveEditingService(store: store))
+        _editingService = State(initialValue: resolvedEditingService)
     }
 
     public var body: some View {
-        AppShellView(model: model, platform: platform)
-            .environment(model)
-            .environment(\.goodDiveStore, model.store)
-            .environment(\.exportArchiveService, model.exportService)
-            .environment(\.diveEditingService, editingService)
-            .environment(\.importSessionDriver, importSession)
-            .environment(\.importDiagnosticsLog, importDiagnosticsLog)
-            .task {
-                await model.load()
-                if let syncStatusUpdates {
-                    for await status in syncStatusUpdates {
-                        model.updateSyncStatus(status)
-                    }
+        Group {
+            if isBootstrapped {
+                AppShellView(model: model, platform: platform)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .environment(model)
+        .environment(\.goodDiveStore, model.store)
+        .environment(\.exportArchiveService, model.exportService)
+        .environment(\.diveEditingService, editingService)
+        .environment(\.importSessionDriver, importSession)
+        .environment(\.importDiagnosticsLog, importDiagnosticsLog)
+        .task {
+            await model.bootstrap()
+            isBootstrapped = true
+            if let syncStatusUpdates {
+                for await status in syncStatusUpdates {
+                    model.updateSyncStatus(status)
                 }
             }
+        }
     }
 }

@@ -80,6 +80,7 @@ final class DiveLogViewModel {
     private(set) var sites: [DiveSite] = []
     private(set) var teammates: [Teammate] = []
     private(set) var isLoading = false
+    private(set) var hasLoaded = false
     private(set) var errorMessage: String?
     private(set) var statusMessage: String?
     private(set) var isSelectingForMerge = false
@@ -112,7 +113,10 @@ final class DiveLogViewModel {
     /// Loads metadata entities and the filtered dive rows.
     func reload() async {
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            hasLoaded = true
+        }
         do {
             labels = try await store.allLabels().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
