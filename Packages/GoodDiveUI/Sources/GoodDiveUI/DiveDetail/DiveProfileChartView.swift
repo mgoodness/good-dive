@@ -98,13 +98,15 @@ struct DiveProfileChartView: View {
 
 // MARK: - Chart layout
 
-private struct ProfileChartLayout {
+struct ProfileChartLayout {
     let size: CGSize
     let leadingGutter: CGFloat
     let trailingInset: CGFloat
     let topInset: CGFloat
     let bottomInset: CGFloat
     let timeAxisHeight: CGFloat
+
+    static let compactWidthBreakpoint: CGFloat = 420
 
     static let standard = ProfileChartLayout(
         size: .zero,
@@ -114,6 +116,10 @@ private struct ProfileChartLayout {
         bottomInset: 2,
         timeAxisHeight: 16
     )
+
+    static func maxTimeTickIntervals(forWidth width: CGFloat) -> Int {
+        width < compactWidthBreakpoint ? 3 : 4
+    }
 
     func resized(to size: CGSize) -> ProfileChartLayout {
         ProfileChartLayout(
@@ -161,6 +167,60 @@ private struct ProfileChartLayout {
     }
 }
 
+private enum ProfileChartDrawing {
+    static func axesPath(in rect: CGRect) -> Path {
+        var axes = Path()
+        axes.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        axes.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        axes.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        return axes
+    }
+
+    static func dot(at center: CGPoint, diameter: CGFloat) -> Path {
+        let radius = diameter / 2
+        return Path(
+            ellipseIn: CGRect(
+                x: center.x - radius,
+                y: center.y - radius,
+                width: diameter,
+                height: diameter
+            )
+        )
+    }
+}
+
+private struct AxisTickLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityLabel(text)
+    }
+}
+
+private struct ProfileTimeAxisLabels: View {
+    let ticks: [ProfileTimeTick]
+    let layout: ProfileChartLayout
+    let durationMilliseconds: Int64
+
+    var body: some View {
+        ForEach(ticks) { tick in
+            AxisTickLabel(text: tick.label)
+                .position(
+                    x: layout.x(
+                        elapsedMilliseconds: tick.elapsedMilliseconds,
+                        durationMilliseconds: durationMilliseconds
+                    ),
+                    y: layout.plotRect.maxY + layout.timeAxisHeight / 2
+                )
+        }
+    }
+}
+
 // MARK: - Depth chart
 
 private struct DiveDepthProfileChart: View {
@@ -178,7 +238,7 @@ private struct DiveDepthProfileChart: View {
             GeometryReader { proxy in
                 let layout = ProfileChartLayout.standard.resized(to: proxy.size)
                 let domain = presentation.chartDomain
-                let maxIntervals = proxy.size.width < 420 ? 3 : 4
+                let maxIntervals = ProfileChartLayout.maxTimeTickIntervals(forWidth: proxy.size.width)
                 let timeTicks = presentation.timeAxisTicks(maxIntervals: maxIntervals)
                 let depthTicks = presentation.depthAxisTicks(unitSystem: unitSystem)
                 ZStack(alignment: .topLeading) {
@@ -198,11 +258,7 @@ private struct DiveDepthProfileChart: View {
                     .accessibilityIdentifier("depth-profile-plot")
 
                     ForEach(depthTicks) { tick in
-                        Text(tick.label)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .fixedSize()
+                        AxisTickLabel(text: tick.label)
                             .position(
                                 x: layout.leadingGutter / 2 - 2,
                                 y: layout.y(
@@ -210,24 +266,13 @@ private struct DiveDepthProfileChart: View {
                                     maxDepth: domain?.maxDepth ?? Depth(millimetres: 0)
                                 )
                             )
-                            .accessibilityLabel(tick.label)
                     }
 
-                    ForEach(timeTicks) { tick in
-                        Text(tick.label)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .position(
-                                x: layout.x(
-                                    elapsedMilliseconds: tick.elapsedMilliseconds,
-                                    durationMilliseconds: domain?.durationMilliseconds ?? 0
-                                ),
-                                y: layout.plotRect.maxY + layout.timeAxisHeight / 2
-                            )
-                            .accessibilityLabel(tick.label)
-                    }
+                    ProfileTimeAxisLabels(
+                        ticks: timeTicks,
+                        layout: layout,
+                        durationMilliseconds: domain?.durationMilliseconds ?? 0
+                    )
                 }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
@@ -261,7 +306,7 @@ private struct DiveDepthProfileChart: View {
                     .font(.caption)
                     .foregroundStyle(.primary)
                     .accessibilityLabel(DiveProfileChartView.pointerReadoutAccessibilityLabel)
-                    .accessibilityValue(accessibleReadout(readout))
+                    .accessibilityValue(readout.accessibleText(in: unitSystem))
                     .accessibilityIdentifier("depth-pointer-readout")
             } else {
                 Text(DiveProfileChartView.pointerHint)
@@ -274,11 +319,7 @@ private struct DiveDepthProfileChart: View {
 
     private var accessibilityValue: String {
         guard let readout else { return "No time selected" }
-        return accessibleReadout(readout)
-    }
-
-    private func accessibleReadout(_ readout: ProfileReadout) -> String {
-        readout.accessibleText(in: unitSystem)
+        return readout.accessibleText(in: unitSystem)
     }
 
     private func updatePointer(
@@ -338,12 +379,8 @@ private struct DiveDepthProfileCanvas: View {
                 depth: Depth(millimetres: 0),
                 maxDepth: domain.maxDepth
             )
-            var axes = Path()
-            axes.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            axes.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            axes.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
             context.stroke(
-                axes,
+                ProfileChartDrawing.axesPath(in: rect),
                 with: .color(Color.secondary.opacity(0.25)),
                 lineWidth: 1
             )
@@ -372,9 +409,10 @@ private struct DiveDepthProfileCanvas: View {
             }
 
             if points.count == 1, let only = points.first {
-                let center = mapPoint(only)
-                let dot = CGRect(x: center.x - 2.5, y: center.y - 2.5, width: 5, height: 5)
-                context.fill(Path(ellipseIn: dot), with: .color(.blue))
+                context.fill(
+                    ProfileChartDrawing.dot(at: mapPoint(only), diameter: 5),
+                    with: .color(.blue)
+                )
                 return
             }
 
@@ -408,8 +446,10 @@ private struct DiveDepthProfileCanvas: View {
                     lineWidth: 1
                 )
                 let y = layout.y(depth: readout.depth, maxDepth: domain.maxDepth)
-                let dotRect = CGRect(x: x - 3.5, y: y - 3.5, width: 7, height: 7)
-                context.fill(Path(ellipseIn: dotRect), with: .color(.blue))
+                context.fill(
+                    ProfileChartDrawing.dot(at: CGPoint(x: x, y: y), diameter: 7),
+                    with: .color(.blue)
+                )
             }
         }
     }
@@ -425,7 +465,7 @@ private struct DivePressureProfileChart: View {
         GeometryReader { proxy in
             let layout = ProfileChartLayout.standard.resized(to: proxy.size)
             let domain = presentation.chartDomain
-            let maxIntervals = proxy.size.width < 420 ? 3 : 4
+            let maxIntervals = ProfileChartLayout.maxTimeTickIntervals(forWidth: proxy.size.width)
             let timeTicks = presentation.timeAxisTicks(maxIntervals: maxIntervals)
             let pressureTicks = presentation.pressureAxisTicks(unitSystem: unitSystem)
             let range = presentation.pressure.pressureRange
@@ -440,33 +480,18 @@ private struct DivePressureProfileChart: View {
                 .accessibilityIdentifier("pressure-profile-plot")
 
                 ForEach(pressureTicks) { tick in
-                    Text(tick.label)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .fixedSize()
+                    AxisTickLabel(text: tick.label)
                         .position(
                             x: layout.leadingGutter / 2 - 2,
                             y: layout.y(pressure: tick.pressure, range: range)
                         )
-                        .accessibilityLabel(tick.label)
                 }
 
-                ForEach(timeTicks) { tick in
-                    Text(tick.label)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .position(
-                            x: layout.x(
-                                elapsedMilliseconds: tick.elapsedMilliseconds,
-                                durationMilliseconds: domain?.durationMilliseconds ?? 0
-                            ),
-                            y: layout.plotRect.maxY + layout.timeAxisHeight / 2
-                        )
-                        .accessibilityLabel(tick.label)
-                }
+                ProfileTimeAxisLabels(
+                    ticks: timeTicks,
+                    layout: layout,
+                    durationMilliseconds: domain?.durationMilliseconds ?? 0
+                )
             }
         }
         .frame(height: 132)
@@ -483,12 +508,8 @@ private struct DivePressureProfileCanvas: View {
             let rect = layout.plotRect
             let range = presentation.pressure.pressureRange
 
-            var axes = Path()
-            axes.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            axes.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            axes.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
             context.stroke(
-                axes,
+                ProfileChartDrawing.axesPath(in: rect),
                 with: .color(Color.secondary.opacity(0.25)),
                 lineWidth: 1
             )
@@ -519,8 +540,10 @@ private struct DivePressureProfileCanvas: View {
                         x: x(point.timeMilliseconds),
                         y: layout.y(pressure: point.pressure, range: range)
                     )
-                    let dot = CGRect(x: center.x - 2.5, y: center.y - 2.5, width: 5, height: 5)
-                    context.fill(Path(ellipseIn: dot), with: .color(.blue))
+                    context.fill(
+                        ProfileChartDrawing.dot(at: center, diameter: 5),
+                        with: .color(.blue)
+                    )
                     continue
                 }
                 var path = Path()
