@@ -442,8 +442,42 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.pressureGap(id: gapEarly.id) == nil)
         try await store.deleteGasSupply(id: supply.id)
         #expect(try await store.gasSupply(id: supply.id) == nil)
+        // Deleting a Gas supply removes its Pressure gaps so no gap points at
+        // a missing supply; Transmitters are shared by serial so they stay.
+        #expect(try await store.pressureGaps(gasSupplyID: supply.id).isEmpty)
+        #expect(try await store.allPressureGaps().isEmpty)
+        #expect(try await store.transmitter(id: transmitter.id) == transmitter)
         try await store.deleteTransmitter(id: transmitter.id)
         #expect(try await store.transmitter(id: transmitter.id) == nil)
+    }
+
+    /// A user-deleted Gas supply stays deleted when the same source identity
+    /// is refreshed by re-import; source records and chunks still refresh.
+    public func reimportDoesNotResurrectDeletedGasSupply() async throws {
+        let store = try await makeStore()
+        let bundle = Self.makeBundle(fingerprint: 0x0000_0005)
+        let recordID = bundle.sourceRecord.id
+        let supplyID = Self.uuid("20")
+
+        let first = try await store.upsertImportedBundle(bundle)
+        #expect(first == .inserted)
+        #expect(try await store.gasSupply(id: supplyID) != nil)
+        #expect(try await store.pressureGaps(gasSupplyID: supplyID).count == 1)
+
+        try await store.deleteGasSupply(id: supplyID)
+        #expect(try await store.gasSupply(id: supplyID) == nil)
+
+        var refreshed = bundle
+        refreshed.sampleChunks = [
+            SampleChunk(sourceRecordID: recordID, chunkIndex: 0, payload: Data([0xEE])),
+        ]
+        let second = try await store.upsertImportedBundle(refreshed)
+        #expect(second == .refreshed)
+        #expect(try await store.gasSupply(id: supplyID) == nil)
+        #expect(try await store.gasSupplies(diveID: recordID).isEmpty)
+        #expect(try await store.allPressureGaps().isEmpty)
+        #expect(try await store.sourceRecord(id: recordID) != nil)
+        #expect(try await store.sampleChunks(sourceRecordID: recordID).map(\.payload) == [Data([0xEE])])
     }
 
     /// Split/merge derivation records persist and delete by derived dive ID.

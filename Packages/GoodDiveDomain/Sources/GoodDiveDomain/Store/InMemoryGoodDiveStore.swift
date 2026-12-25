@@ -126,7 +126,8 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         }
 
         let existingDive = diveStorage[bundle.dive.id]
-        let isRefresh = existingDive != nil || sourceRecordStorage[recordID] != nil
+        let existingRecord = sourceRecordStorage[recordID] != nil
+        let isRefresh = existingDive != nil || existingRecord
 
         guard isRefresh || bundle.dive.sourceRecordIDs.contains(recordID) else {
             throw GoodDiveStoreError.invalidBundle(
@@ -160,14 +161,20 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
             diveStorage[newDive.id] = newDive
         }
 
-        for supply in bundle.gasSupplies {
-            gasSupplyStorage[supply.id] = supply
-        }
-        for transmitter in bundle.transmitters {
-            transmitterStorage[transmitter.id] = transmitter
-        }
-        for gap in bundle.pressureGaps {
-            pressureGapStorage[gap.id] = gap
+        // Gas supplies, transmitters and Pressure gaps are seeded only on the
+        // first commit for a source identity. After that they are user-managed
+        // (cylinder edits, deletions, primary promotion), so re-import must not
+        // overwrite them or resurrect a user-deleted supply (SPEC §2.1, §2.2).
+        if !existingRecord {
+            for supply in bundle.gasSupplies {
+                gasSupplyStorage[supply.id] = supply
+            }
+            for transmitter in bundle.transmitters {
+                transmitterStorage[transmitter.id] = transmitter
+            }
+            for gap in bundle.pressureGaps {
+                pressureGapStorage[gap.id] = gap
+            }
         }
 
         return isRefresh ? .refreshed : .inserted
@@ -221,6 +228,7 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteGasSupply(id: UUID) async throws {
         gasSupplyStorage.removeValue(forKey: id)
+        pressureGapStorage = pressureGapStorage.filter { $0.value.gasSupplyID != id }
     }
 
     public func saveTransmitter(_ transmitter: Transmitter) async throws {

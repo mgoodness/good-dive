@@ -150,6 +150,9 @@ public protocol GoodDiveStore: Sendable {
     func gasSupply(id: UUID) async throws -> GasSupply?
     func gasSupplies(diveID: UUID) async throws -> [GasSupply]
     func allGasSupplies() async throws -> [GasSupply]
+    /// Deletes a Gas supply and its Pressure gaps. Its Transmitter row is kept
+    /// because transmitters are shared by serial across dives; source records,
+    /// samples and Overrides remain untouched (ADR-0003, ADR-0005).
     func deleteGasSupply(id: UUID) async throws
 
     func saveTransmitter(_ transmitter: Transmitter) async throws

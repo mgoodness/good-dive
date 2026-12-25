@@ -329,14 +329,20 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
             context.insert(model)
         }
 
-        for supply in bundle.gasSupplies {
-            try upsertGasSupply(supply, in: context)
-        }
-        for transmitter in bundle.transmitters {
-            try upsertTransmitter(transmitter, in: context)
-        }
-        for gap in bundle.pressureGaps {
-            try upsertPressureGap(gap, in: context)
+        // Gas supplies, transmitters and Pressure gaps are seeded only on the
+        // first commit for a source identity. After that they are user-managed
+        // (cylinder edits, deletions, primary promotion), so re-import must not
+        // overwrite them or resurrect a user-deleted supply (SPEC §2.1, §2.2).
+        if !existingRecord {
+            for supply in bundle.gasSupplies {
+                try upsertGasSupply(supply, in: context)
+            }
+            for transmitter in bundle.transmitters {
+                try upsertTransmitter(transmitter, in: context)
+            }
+            for gap in bundle.pressureGaps {
+                try upsertPressureGap(gap, in: context)
+            }
         }
 
         try context.save()
@@ -406,6 +412,9 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteGasSupply(id: UUID) async throws {
         let context = makeContext()
+        // Remove Pressure gaps explicitly so both stores share the same
+        // no-dangling-reference semantics even on a schema without cascade.
+        try deleteAll(PressureGapEntity.self, in: context) { $0.gasSupplyID == id }
         try deleteAll(GasSupplyEntity.self, in: context) { $0.id == id }
         try context.save()
     }
