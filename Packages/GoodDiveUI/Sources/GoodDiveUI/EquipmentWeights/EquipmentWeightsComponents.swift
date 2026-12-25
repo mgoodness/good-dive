@@ -80,31 +80,15 @@ enum EquipmentWeightsDisplay {
         return parts.isEmpty ? "No components" : parts.joined(separator: " · ")
     }
 
-    static func cylinderPresetTitle(_ preset: CylinderPreset) -> String {
-        switch preset {
-        case .al80: return "AL80"
-        case .al100: return "AL100"
-        case .hp100: return "HP100"
-        case .lp85: return "LP85"
-        case .lp104: return "LP104"
-        case .elevenLitre: return "11 L"
-        case .twelveLitre: return "12 L"
-        case .fifteenLitre: return "15 L"
-        case .custom: return "Custom"
-        }
-    }
-
     static func outcomeText(_ outcome: WeightCheckOutcome, unitSystem: UnitSystem) -> String {
         switch outcome {
         case let .neutral(stopDepth, reserveGas):
             var text = "Neutral"
             if let stopDepth {
-                let depth = UnitConversion.value(of: stopDepth, in: unitSystem.depthUnit)
-                text += " at \(WeightPresentationFormatting.valueText(depth, unitSystem: unitSystem, fractionDigits: 1)) \(unitSystem.depthUnit.symbol)"
+                text += " at \(DiveDisplayFormat.depth(stopDepth, in: unitSystem))"
             }
             if let reserveGas {
-                let pressure = UnitConversion.value(of: reserveGas, in: unitSystem.pressureUnit)
-                text += " with \(WeightPresentationFormatting.valueText(pressure, unitSystem: unitSystem, fractionDigits: 0)) \(unitSystem.pressureUnit.symbol)"
+                text += " with \(DiveDisplayFormat.pressure(reserveGas, in: unitSystem))"
             }
             return text
         case let .overweighted(amount):

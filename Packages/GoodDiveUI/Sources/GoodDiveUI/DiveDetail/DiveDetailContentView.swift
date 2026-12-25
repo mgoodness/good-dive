@@ -11,8 +11,10 @@ struct DiveDetailContentView: View {
     @State private var showPreDiveLookup = false
     @State private var showWeightCheckEditor = false
     @State private var gasSupplyEditingDraft: DiveGasSupplyDraft?
+    @State private var pendingGasSupplyDeletion: GasSupply?
 
     private let displayUnitSystem: UnitSystem
+    private let defaultCylinder: DefaultCylinder
     private let onBack: () -> Void
     private let onOpenDive: (UUID) -> Void
 
@@ -21,6 +23,7 @@ struct DiveDetailContentView: View {
         editingService: DiveEditingService?,
         diveID: UUID,
         displayUnitSystem: UnitSystem,
+        defaultCylinder: DefaultCylinder = .fallback,
         onBack: @escaping () -> Void,
         onOpenDive: @escaping (UUID) -> Void
     ) {
@@ -29,10 +32,12 @@ struct DiveDetailContentView: View {
                 store: store,
                 editingService: editingService ?? DiveEditingService(store: store),
                 diveID: diveID,
-                displayUnitSystem: displayUnitSystem
+                displayUnitSystem: displayUnitSystem,
+                defaultCylinder: defaultCylinder
             )
         )
         self.displayUnitSystem = displayUnitSystem
+        self.defaultCylinder = defaultCylinder
         self.onBack = onBack
         self.onOpenDive = onOpenDive
     }
@@ -82,6 +87,9 @@ struct DiveDetailContentView: View {
             model.displayUnitSystem = newValue
             Task { await model.reload() }
         }
+        .onChange(of: defaultCylinder) { _, newValue in
+            model.defaultCylinder = newValue
+        }
         .sheet(isPresented: $showLogbookEditor) {
             DiveLogbookEditorView(model: model)
         }
@@ -108,6 +116,27 @@ struct DiveDetailContentView: View {
         }
         .sheet(item: $gasSupplyEditingDraft) { draft in
             DiveGasSupplyEditorSheet(model: model, draft: draft)
+        }
+        .confirmationDialog(
+            "Delete gas supply?",
+            isPresented: Binding(
+                get: { pendingGasSupplyDeletion != nil },
+                set: { if !$0 { pendingGasSupplyDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                guard let supply = pendingGasSupplyDeletion else { return }
+                pendingGasSupplyDeletion = nil
+                Task { _ = await model.deleteGasSupply(id: supply.id) }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingGasSupplyDeletion = nil
+            }
+        } message: {
+            if let supply = pendingGasSupplyDeletion {
+                Text("Delete “\(supply.cylinderDisplayName)”? The source record and its readings are kept.")
+            }
         }
         .alert(
             "Discard edits?",
@@ -363,27 +392,27 @@ struct DiveDetailContentView: View {
                 Text("No gas supply on this dive")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Button("Add 12 L gas supply") {
-                    Task { _ = await model.addGasSupply(preset: .twelveLitre) }
+                Button(model.addGasSupplyTitle) {
+                    Task { _ = await model.addGasSupply() }
                 }
                 .buttonStyle(.bordered)
             } else {
                 ForEach(model.gasSupplies) { supply in
                     let cylinder = supply.cylinderSet.cylinder
-                    let capacity = UnitConversion.value(
-                        of: cylinder.waterCapacity,
-                        in: model.displayUnitSystem.volumeUnit
+                    let capacityText = DiveDisplayFormat.volumeValue(
+                        cylinder.waterCapacity,
+                        in: model.displayUnitSystem
                     )
-                    let rated = UnitConversion.value(
-                        of: cylinder.ratedPressure,
-                        in: model.displayUnitSystem.pressureUnit
+                    let ratedText = DiveDisplayFormat.pressureValue(
+                        cylinder.ratedPressure,
+                        in: model.displayUnitSystem
                     )
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(cylinder.name)
+                            Text(supply.cylinderDisplayName)
                                 .font(.callout.weight(.semibold))
                             Text(
-                                "\(DiveDisplayFormat.formatted(capacity, maxFractionDigits: 1)) \(model.displayUnitSystem.volumeUnit.symbol) · \(DiveDisplayFormat.formatted(rated, maxFractionDigits: 0)) \(model.displayUnitSystem.pressureUnit.symbol) · \(supply.cylinderSet.count == .doubles ? "Doubles" : "Single")"
+                                "\(capacityText) \(model.displayUnitSystem.volumeUnit.symbol) · \(ratedText) \(model.displayUnitSystem.pressureUnit.symbol) · \(supply.cylinderSet.count == .doubles ? "Doubles" : "Single")"
                             )
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -394,10 +423,19 @@ struct DiveDetailContentView: View {
                             }
                         }
                         Spacer()
-                        Button("Edit cylinder") {
-                            gasSupplyEditingDraft = model.gasSupplyDraft(for: supply)
+                        HStack(spacing: 6) {
+                            Button("Edit cylinder") {
+                                gasSupplyEditingDraft = model.gasSupplyDraft(for: supply)
+                            }
+                            .buttonStyle(.bordered)
+                            Button(role: .destructive) {
+                                pendingGasSupplyDeletion = supply
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Delete \(supply.cylinderDisplayName)")
                         }
-                        .buttonStyle(.bordered)
                     }
                 }
             }

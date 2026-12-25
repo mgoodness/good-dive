@@ -126,7 +126,8 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         }
 
         let existingDive = diveStorage[bundle.dive.id]
-        let isRefresh = existingDive != nil || sourceRecordStorage[recordID] != nil
+        let existingRecord = sourceRecordStorage[recordID] != nil
+        let isRefresh = existingDive != nil || existingRecord
 
         guard isRefresh || bundle.dive.sourceRecordIDs.contains(recordID) else {
             throw GoodDiveStoreError.invalidBundle(
@@ -160,14 +161,18 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
             diveStorage[newDive.id] = newDive
         }
 
-        for supply in bundle.gasSupplies {
-            gasSupplyStorage[supply.id] = supply
-        }
-        for transmitter in bundle.transmitters {
-            transmitterStorage[transmitter.id] = transmitter
-        }
-        for gap in bundle.pressureGaps {
-            pressureGapStorage[gap.id] = gap
+        // Seed Gas supplies, Transmitters and Pressure gaps only on the first
+        // commit for a source identity (see GoodDiveStore seed policy).
+        if !existingRecord {
+            for supply in bundle.gasSupplies {
+                gasSupplyStorage[supply.id] = supply
+            }
+            for transmitter in bundle.transmitters {
+                transmitterStorage[transmitter.id] = transmitter
+            }
+            for gap in bundle.pressureGaps {
+                pressureGapStorage[gap.id] = gap
+            }
         }
 
         return isRefresh ? .refreshed : .inserted
@@ -220,7 +225,22 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
     }
 
     public func deleteGasSupply(id: UUID) async throws {
-        gasSupplyStorage.removeValue(forKey: id)
+        let deleted = gasSupplyStorage.removeValue(forKey: id)
+        pressureGapStorage = pressureGapStorage.filter { $0.value.gasSupplyID != id }
+        guard let deleted, deleted.role == .primary else { return }
+        let remaining = gasSupplyStorage.values
+            .filter { $0.diveID == deleted.diveID }
+            .sorted { lhs, rhs in
+                if lhs.createdAt != rhs.createdAt {
+                    return lhs.createdAt < rhs.createdAt
+                }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+        guard !remaining.contains(where: { $0.role == .primary }),
+            var promoted = remaining.first
+        else { return }
+        promoted.role = .primary
+        gasSupplyStorage[promoted.id] = promoted
     }
 
     public func saveTransmitter(_ transmitter: Transmitter) async throws {

@@ -45,6 +45,16 @@ struct SwiftDataContractTests {
         try await contract.gasDataCRUDAndChildQueries()
     }
 
+    @Test("re-import does not resurrect a deleted gas supply")
+    func reimportDoesNotResurrectDeletedGasSupply() async throws {
+        try await contract.reimportDoesNotResurrectDeletedGasSupply()
+    }
+
+    @Test("deleting a primary gas supply promotes the earliest remaining supply")
+    func deleteGasSupplyPromotesEarliestRemainingPrimary() async throws {
+        try await contract.deleteGasSupplyPromotesEarliestRemainingPrimary()
+    }
+
     @Test("equipment, weight checks and metadata CRUD")
     func equipmentWeightChecksAndMetadataCRUD() async throws {
         try await contract.equipmentWeightChecksAndMetadataCRUD()

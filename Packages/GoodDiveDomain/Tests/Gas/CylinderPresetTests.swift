@@ -108,6 +108,23 @@ struct CylinderPresetTests {
         #expect(volume == Volume(millilitres: 4_800_000))
     }
 
+    @Test("preset display labels combine preset names, counts and unit suffixes from one table")
+    func presetDisplayLabels() {
+        #expect(CylinderPresetCatalog.label(preset: .twelveLitre, count: .single, unitSystem: .metric) == "12 L")
+        #expect(CylinderPresetCatalog.label(preset: .twelveLitre, count: .doubles, unitSystem: .metric) == "D12 (24 L)")
+        #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .imperial) == "AL80")
+        #expect(CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .imperial) == "DHP100")
+        #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .metric) == "AL80 (11.1 L)")
+        #expect(CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .metric) == "DHP100 (25.8 L)")
+        #expect(CylinderPresetCatalog.label(preset: .elevenLitre, count: .doubles, unitSystem: .imperial) == "D11 (22 L)")
+        #expect(CylinderPresetCatalog.label(preset: .custom, count: .single, unitSystem: .metric) == "Custom")
+        #expect(CylinderPresetCatalog.label(preset: .custom, count: .doubles, unitSystem: .metric) == "2× Custom")
+        #expect(CylinderPresetCatalog.presetTitle(.al80) == "AL80")
+        #expect(CylinderPresetCatalog.presetTitle(.twelveLitre) == "12 L")
+        #expect(CylinderPresetCatalog.presetTitle(.hp100) == "HP100")
+        #expect(CylinderPresetCatalog.presetTitle(.custom) == "Custom")
+    }
+
     @Test("tank labels resolve to published presets only when identifiable")
     func presetMatchingNames() {
         #expect(CylinderPresetCatalog.preset(matchingName: "AL80") == .al80)

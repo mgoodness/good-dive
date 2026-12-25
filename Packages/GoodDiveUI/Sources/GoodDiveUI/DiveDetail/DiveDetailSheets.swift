@@ -5,69 +5,107 @@ import GoodDiveDomain
 /// imported/manual dive can produce a Dive SCR (SPEC §2.2, §5.2).
 struct DiveGasSupplyEditorSheet: View {
     let model: DiveDetailViewModel
-    @State private var draft: DiveGasSupplyDraft
-    @State private var isSaving = false
+    @State private var form: GasSupplyEditorFormModel
+    @State private var saveState = EditorDialogSaveState()
+    @FocusState private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
+
+    private enum Field: Hashable {
+        case name
+        case waterCapacity
+        case ratedPressure
+    }
 
     init(model: DiveDetailViewModel, draft: DiveGasSupplyDraft) {
         self.model = model
-        _draft = State(initialValue: draft)
+        _form = State(initialValue: GasSupplyEditorFormModel(draft: draft))
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Cylinder") {
-                    Picker("Preset", selection: $draft.preset) {
+        @Bindable var form = form
+        EditorDialogSheet(
+            title: "Edit gas supply",
+            isSaveDisabled: !form.isValid,
+            isSaving: saveState.isSaving,
+            errorMessage: saveState.errorMessage,
+            onCancel: { dismiss() },
+            onSave: { Task { await save() } }
+        ) {
+            Section("Cylinder") {
+                EditorDialogField("Preset") {
+                    Picker("Preset", selection: $form.preset) {
                         ForEach(CylinderPresetCatalog.presetOrder + [.custom], id: \.self) { preset in
-                            Text(EquipmentWeightsDisplay.cylinderPresetTitle(preset))
+                            Text(CylinderPresetCatalog.presetTitle(preset))
                                 .tag(preset)
                         }
                     }
-                    TextField("Cylinder name", text: $draft.name)
-                    Picker("Count", selection: $draft.count) {
+                    .pickerStyle(.menu)
+                    .onChange(of: form.preset) { _, _ in saveState.clearError() }
+                }
+                EditorDialogField("Name") {
+                    TextField("Cylinder name", text: $form.name, prompt: Text("Cylinder name"))
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .name)
+                        .onChange(of: form.name) { _, _ in saveState.clearError() }
+                }
+                EditorDialogField("Count") {
+                    Picker("Count", selection: $form.count) {
                         Text("Single").tag(CylinderCount.single)
                         Text("Doubles").tag(CylinderCount.doubles)
                     }
-                    HStack {
-                        TextField("Water capacity", text: $draft.waterCapacityText)
-                        Text(model.displayUnitSystem.volumeUnit.symbol)
-                            .foregroundStyle(.secondary)
-                    }
-                    HStack {
-                        TextField("Rated pressure", text: $draft.ratedPressureText)
-                        Text(model.displayUnitSystem.pressureUnit.symbol)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                if let errorMessage = model.errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: form.count) { _, _ in saveState.clearError() }
                 }
             }
-            .navigationTitle("Edit gas supply")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            isSaving = true
-                            defer { isSaving = false }
-                            if await model.saveGasSupply(draft) {
-                                dismiss()
-                            }
-                        }
+            Section("Capacity & pressure") {
+                EditorDialogField(
+                    "Water capacity",
+                    hint: "Positive number in \(model.displayUnitSystem.volumeUnit.symbol)",
+                    validationMessage: form.waterCapacityValidationMessage
+                ) {
+                    HStack(spacing: 6) {
+                        TextField("Water capacity", text: $form.waterCapacityText, prompt: Text("12"))
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.trailing)
+                            .focused($focusedField, equals: .waterCapacity)
+                            .onChange(of: form.waterCapacityText) { _, _ in saveState.clearError() }
+                        Text(model.displayUnitSystem.volumeUnit.symbol)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 32, alignment: .leading)
+                            .accessibilityHidden(true)
                     }
-                    .disabled(isSaving)
+                }
+                EditorDialogField(
+                    "Rated pressure",
+                    hint: "Positive number in \(model.displayUnitSystem.pressureUnit.symbol)",
+                    validationMessage: form.ratedPressureValidationMessage
+                ) {
+                    HStack(spacing: 6) {
+                        TextField("Rated pressure", text: $form.ratedPressureText, prompt: Text("200"))
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.trailing)
+                            .focused($focusedField, equals: .ratedPressure)
+                            .onChange(of: form.ratedPressureText) { _, _ in saveState.clearError() }
+                        Text(model.displayUnitSystem.pressureUnit.symbol)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 32, alignment: .leading)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
         }
-        .frame(minWidth: 360, minHeight: 360)
+        .defaultFocus($focusedField, .waterCapacity)
+    }
+
+    private func save() async {
+        await saveState.saveAndDismiss(
+            input: form.makeDraft,
+            fallbackMessage: "Could not save gas supply.",
+            operation: { await model.saveGasSupply($0) },
+            errorMessage: { model.errorMessage },
+            dismiss: { dismiss() }
+        )
     }
 }
 

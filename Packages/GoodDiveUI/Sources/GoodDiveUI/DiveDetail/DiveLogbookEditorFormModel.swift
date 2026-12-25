@@ -1,0 +1,93 @@
+import Foundation
+import GoodDiveDomain
+import Observation
+
+/// `@MainActor` form state for the dive logbook editor (SPEC §2.4, §5.2;
+/// ADR-0007). Validates the numeric fields inline through
+/// `DiveLogbookValidation`, the same strict parse/validate implementation
+/// `saveLogbook` uses, while preserving every field in the draft unchanged.
+@MainActor
+@Observable
+final class DiveLogbookEditorFormModel {
+    var draft: DiveLogbookDraft
+
+    init(draft: DiveLogbookDraft = DiveLogbookDraft()) {
+        self.draft = draft
+    }
+
+    var validationIssues: [DiveLogbookEditorValidationIssue] {
+        var issues: [DiveLogbookEditorValidationIssue] = []
+        if diveNumberValidationMessage != nil {
+            issues.append(.invalidDiveNumber)
+        }
+        if airTemperatureValidationMessage != nil {
+            issues.append(.invalidAirTemperature)
+        }
+        if startPressureValidationMessage != nil {
+            issues.append(.invalidStartPressure)
+        }
+        if endPressureValidationMessage != nil {
+            issues.append(.invalidEndPressure)
+        }
+        if durationValidationMessage != nil {
+            issues.append(.invalidDuration)
+        }
+        if averageDepthValidationMessage != nil {
+            issues.append(.invalidAverageDepth)
+        }
+        if scrOverrideValidationMessage != nil {
+            issues.append(.invalidSCR)
+        }
+        return issues
+    }
+
+    var isValid: Bool {
+        validationIssues.isEmpty
+    }
+
+    var diveNumberValidationMessage: String? {
+        DiveLogbookValidation.diveNumberIssue(draft.diveNumber)?.message
+    }
+
+    var airTemperatureValidationMessage: String? {
+        DiveLogbookValidation.airTemperatureIssue(draft.airTemperature)?.message
+    }
+
+    var startPressureValidationMessage: String? {
+        DiveLogbookValidation.pressureIssue(
+            draft.startPressureText,
+            issue: .invalidStartPressure
+        )?.message
+    }
+
+    var endPressureValidationMessage: String? {
+        DiveLogbookValidation.pressureIssue(
+            draft.endPressureText,
+            issue: .invalidEndPressure
+        )?.message
+    }
+
+    var durationValidationMessage: String? {
+        DiveLogbookValidation.durationIssue(draft.durationText)?.message
+    }
+
+    var averageDepthValidationMessage: String? {
+        DiveLogbookValidation.positiveDecimalIssue(
+            draft.averageDepthText,
+            issue: .invalidAverageDepth
+        )?.message
+    }
+
+    var scrOverrideValidationMessage: String? {
+        DiveLogbookValidation.positiveDecimalIssue(
+            draft.scrOverrideText,
+            issue: .invalidSCR
+        )?.message
+    }
+
+    /// The validated draft; nil while any numeric field is invalid.
+    func makeDraft() -> DiveLogbookDraft? {
+        guard isValid else { return nil }
+        return draft
+    }
+}

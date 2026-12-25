@@ -106,6 +106,474 @@ struct DiveDetailLogbookTests {
         #expect(model.errorMessage != nil)
     }
 
+    @Test("Imperial pressure overrides round-trip through the logbook draft without canonical drift")
+    func pressureRoundTripImperial() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5401,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 10, pressure: 200),
+                diveUITestSample(600, depthMetres: 10, pressure: 150),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .imperial,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.startPressureText = "3100"
+        draft.endPressureText = "200"
+        #expect(await model.saveLogbook(draft))
+
+        let expectedStart = UnitConversion.pressure(3100, in: .psi)
+        let expectedEnd = UnitConversion.pressure(200, in: .psi)
+        let firstOverrides = try await store.overrides(targetID: imported.diveID)
+        let firstStart = try #require(firstOverrides.last {
+            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+        })
+        let firstEnd = try #require(firstOverrides.last {
+            OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
+        })
+        #expect(firstStart.value == .pressure(expectedStart))
+        #expect(firstEnd.value == .pressure(expectedEnd))
+
+        let reopened = model.logbookDraft
+        #expect(reopened.startPressureText == "3100")
+        #expect(reopened.endPressureText == "200")
+        #expect(await model.saveLogbook(reopened))
+
+        let resaved = try await store.overrides(targetID: imported.diveID)
+        let resavedStart = try #require(resaved.last {
+            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+        })
+        let resavedEnd = try #require(resaved.last {
+            OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
+        })
+        #expect(resavedStart.id == firstStart.id)
+        #expect(resavedEnd.id == firstEnd.id)
+        #expect(resavedStart.value == .pressure(expectedStart))
+        #expect(resavedEnd.value == .pressure(expectedEnd))
+    }
+
+    @Test("Bar pressure overrides round-trip through the logbook draft without canonical drift")
+    func pressureRoundTripBar() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Metric dive", startTime: diveUITestReference)
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.startPressureText = "200.1"
+        draft.endPressureText = "50"
+        #expect(await model.saveLogbook(draft))
+
+        let reopened = model.logbookDraft
+        #expect(reopened.startPressureText == "200.1")
+        #expect(reopened.endPressureText == "50")
+        #expect(await model.saveLogbook(reopened))
+
+        let overrides = try await store.overrides(targetID: dive.id)
+        let start = try #require(overrides.last {
+            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+        })
+        let end = try #require(overrides.last {
+            OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
+        })
+        #expect(start.value == .pressure(UnitConversion.pressure(Decimal(string: "200.1")!, in: .bar)))
+        #expect(end.value == .pressure(UnitConversion.pressure(50, in: .bar)))
+    }
+
+    @Test("Imperial average depth overrides round-trip through the logbook draft without canonical drift")
+    func averageDepthRoundTripImperial() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Imperial dive", startTime: diveUITestReference)
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            displayUnitSystem: .imperial,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.averageDepthText = "33"
+        #expect(await model.saveLogbook(draft))
+
+        let expectedDepth = UnitConversion.depth(33, in: .feet)
+        let reopened = model.logbookDraft
+        #expect(reopened.averageDepthText == "33")
+        #expect(await model.saveLogbook(reopened))
+
+        let overrides = try await store.overrides(targetID: dive.id)
+        let depth = try #require(overrides.last {
+            OverrideFieldKey.averageDepth.aliases.contains($0.fieldKey)
+        })
+        #expect(depth.value == .depth(expectedDepth))
+    }
+
+    @Test("Re-saving an untouched pressure override preserves its canonical value across display units")
+    func pressureRoundTripPreservesCanonicalAcrossUnits() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Metric dive", startTime: diveUITestReference)
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.startPressureText = "200.25"
+        #expect(await model.saveLogbook(draft))
+        let canonical = Pressure(millibars: 200_250)
+
+        model.displayUnitSystem = .imperial
+        await model.reload()
+        let reopened = model.logbookDraft
+        #expect(reopened.startPressureText == "2904")
+        #expect(await model.saveLogbook(reopened))
+
+        let overrides = try await store.overrides(targetID: dive.id)
+        let start = try #require(overrides.last {
+            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+        })
+        #expect(start.value == .pressure(canonical))
+    }
+
+    @Test("Logbook draft prefills derived duration and average depth for an imported dive without overrides")
+    func draftPrefillsDerivedDurationAndAverageDepth() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5402,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 10),
+                diveUITestSample(600, depthMetres: 10),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        let draft = model.logbookDraft
+        #expect(draft.durationText == "10:00")
+        #expect(draft.averageDepthText == "10")
+        #expect(draft.startPressureText == "")
+        #expect(draft.endPressureText == "")
+        #expect(try await store.overrides(targetID: imported.diveID).isEmpty)
+    }
+
+    @Test("Editing derived prefills to the same canonical value creates no Override")
+    func equivalentDerivedTextCreatesNoOverride() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5403,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 10),
+                diveUITestSample(600, depthMetres: 10),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.notes = "Notes only"
+        draft.durationText = "600"
+        draft.averageDepthText = "10.0"
+        #expect(await model.saveLogbook(draft))
+        #expect(try await store.overrides(targetID: imported.diveID).isEmpty)
+        #expect(try await store.dive(id: imported.diveID)?.notes == "Notes only")
+        #expect(model.logbookDraft.durationText == "10:00")
+        #expect(model.logbookDraft.averageDepthText == "10")
+    }
+
+    @Test("Saving a notes-only logbook edit creates no Overrides for prefilled derived values")
+    func notesOnlySaveCreatesNoOverrides() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5404,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 10, pressure: 200),
+                diveUITestSample(600, depthMetres: 10, pressure: 150),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        #expect(draft.durationText == "10:00")
+        #expect(draft.averageDepthText == "10")
+        draft.notes = "Only notes changed"
+        #expect(await model.saveLogbook(draft))
+        #expect(model.errorMessage == nil)
+        #expect(try await store.overrides(targetID: imported.diveID).isEmpty)
+        let persisted = try #require(try await store.dive(id: imported.diveID))
+        #expect(persisted.notes == "Only notes changed")
+        #expect(persisted.logbookRevision == 1)
+        #expect(model.logbookDraft.durationText == "10:00")
+        #expect(model.logbookDraft.averageDepthText == "10")
+    }
+
+    @Test("Editing one prefilled field creates only that Override")
+    func editingOnePrefilledFieldCreatesOnlyThatOverride() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5405,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 10),
+                diveUITestSample(600, depthMetres: 10),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.averageDepthText = "12"
+        #expect(await model.saveLogbook(draft))
+        let overrides = try await store.overrides(targetID: imported.diveID)
+        #expect(overrides.count == 1)
+        #expect(overrides.first?.fieldKey == OverrideFieldKey.averageDepth.rawValue)
+        #expect(overrides.first?.value == .depth(UnitConversion.depth(12, in: .metres)))
+        #expect(model.logbookDraft.averageDepthText == "12")
+        #expect(model.logbookDraft.durationText == "10:00")
+    }
+
+    @Test("Clearing an Override removes it and reverts to the derived value")
+    func clearingOverrideRevertsToDerived() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5406,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 10, pressure: 200),
+                diveUITestSample(600, depthMetres: 10, pressure: 150),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.durationText = "12:00"
+        draft.averageDepthText = "12"
+        draft.startPressureText = "190"
+        #expect(await model.saveLogbook(draft))
+        #expect(try await store.overrides(targetID: imported.diveID).count == 3)
+        #expect(model.logbookDraft.durationText == "12:00")
+        #expect(model.logbookDraft.averageDepthText == "12")
+        #expect(model.logbookDraft.startPressureText == "190")
+
+        var cleared = model.logbookDraft
+        cleared.averageDepthText = ""
+        cleared.startPressureText = ""
+        #expect(await model.saveLogbook(cleared))
+        let remaining = try await store.overrides(targetID: imported.diveID)
+        #expect(Set(remaining.map(\.fieldKey)) == [OverrideFieldKey.duration.rawValue])
+        #expect(model.logbookDraft.durationText == "12:00")
+        #expect(model.logbookDraft.averageDepthText == "10")
+        #expect(model.logbookDraft.startPressureText == "")
+    }
+
+    @Test("An existing Override displays its value and round-trips unchanged")
+    func existingOverrideRoundTrips() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5407,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 10),
+                diveUITestSample(600, depthMetres: 10),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        try await store.saveOverride(
+            Override(
+                targetID: imported.diveID,
+                fieldKey: OverrideFieldKey.duration.rawValue,
+                value: .duration(DeviceDuration(seconds: 720)),
+                source: .userEntered,
+                recordedAt: diveUITestReference
+            )
+        )
+        try await store.saveOverride(
+            Override(
+                targetID: imported.diveID,
+                fieldKey: OverrideFieldKey.averageDepth.rawValue,
+                value: .depth(Depth(millimetres: 12_000)),
+                source: .userEntered,
+                recordedAt: diveUITestReference
+            )
+        )
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        let draft = model.logbookDraft
+        #expect(draft.durationText == "12:00")
+        #expect(draft.averageDepthText == "12")
+        let before = try await store.overrides(targetID: imported.diveID)
+        #expect(await model.saveLogbook(draft))
+        let after = try await store.overrides(targetID: imported.diveID)
+        #expect(Set(after.map(\.id)) == Set(before.map(\.id)))
+        #expect(model.logbookDraft.durationText == "12:00")
+        #expect(model.logbookDraft.averageDepthText == "12")
+    }
+
+    @Test("Logbook draft falls back to device duration and imported average depth when samples are absent")
+    func draftPrefillsDeviceDurationFallback() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5408,
+            start: diveUITestReference,
+            samples: [],
+            deviceDuration: 600
+        )
+        var record = imported.bundle.sourceRecord
+        record.deviceAverageDepth = Depth(millimetres: 15_000)
+        var bundle = imported.bundle
+        bundle.sourceRecord = record
+        _ = try await store.upsertImportedBundle(bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        let draft = model.logbookDraft
+        #expect(draft.durationText == "10:00")
+        #expect(draft.averageDepthText == "15")
+    }
+
+    @Test("saveLogbook rejects partial numeric parses with the same strict messages as the form")
+    func saveLogbookRejectsPartialNumericParses() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Strict dive", startTime: diveUITestReference)
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.airTemperature = "25C"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage == "Air temperature must be a number")
+
+        draft = model.logbookDraft
+        draft.startPressureText = "200bar"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage == "Start pressure must be a positive number")
+
+        draft = model.logbookDraft
+        draft.durationText = "10:10abc"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage == "Duration must be mm:ss or seconds")
+        #expect(try await store.overrides(targetID: dive.id).isEmpty)
+    }
+
     @Test("Logbook editor can create reusable site, teammate and label entities")
     func createMetadataEntities() async throws {
         let store = InMemoryGoodDiveStore()

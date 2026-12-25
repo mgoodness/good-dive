@@ -151,6 +151,7 @@ struct ImportViewModelTests {
         #expect(model.environmentState == .bluetoothOff)
         #expect(model.phase == .idle)
         #expect(model.canStartImport == false)
+        #expect(model.scanGuidance == nil)
 
         model.startImport()
         await model.waitForImportCompletion()
@@ -163,6 +164,20 @@ struct ImportViewModelTests {
         await model.refreshEnvironment()
         #expect(model.environmentState == .ready)
         #expect(model.canStartImport)
+    }
+
+    @Test("Idle ready state shows scan guidance with the connect timeout, not failure wording")
+    func idleScanGuidance() async {
+        let session = ScriptedImportSession(environment: .ready)
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        let guidance = model.scanGuidance
+        #expect(guidance != nil)
+        #expect(guidance?.contains("Wake") == true)
+        #expect(guidance?.contains("Bluetooth") == true)
+        #expect(guidance?.contains("20 s") == true)
+        #expect(guidance?.contains("Computer not found") == false)
     }
 
     @Test("Connect timeout reports bounded guidance and Retry starts a fresh pass")
@@ -180,9 +195,9 @@ struct ImportViewModelTests {
 
         #expect(model.phase == .failed(.connectionTimeout))
         #expect(model.failureMessage == ImportFailure.connectionTimeout.message)
-        #expect(model.timeoutGuidance.contains("Computer not found or out of range"))
-        #expect(model.timeoutGuidance.contains("wake it and start Bluetooth"))
-        #expect(model.timeoutGuidance.contains("20 s"))
+        #expect(model.failureMessage?.contains("Computer not found or out of range") == true)
+        #expect(model.failureMessage?.contains("wake it and start Bluetooth") == true)
+        #expect(model.scanGuidance == nil)
         #expect(await session.runCount == 1)
         #expect(model.lastSummary == nil)
 
@@ -191,6 +206,39 @@ struct ImportViewModelTests {
         #expect(await session.runCount == 2)
         #expect(model.phase == .completed(summary: summary, wasCancelled: false))
         #expect(model.lastSummary == summary)
+        #expect(model.scanGuidance == nil)
+    }
+
+    @Test("Scan guidance is hidden while running and after cancelled completion")
+    func scanGuidanceHiddenWhileRunningAndAfterCancel() async {
+        let identity = SourceRecordIdentity(
+            computerSerial: DiveComputerSerial("00000000"),
+            fingerprint: PNFFingerprint(rawValue: 0x0102_0304)
+        )
+        let events: [ImportProgressEvent] = [
+            .manifestLoaded(diveCount: 2),
+            .diveStarted(index: 1, total: 2, identity: identity),
+        ]
+        let summary = ImportSummary(imported: 1)
+        let session = ScriptedImportSession(steps: [
+            .progressThenWait(
+                events: events,
+                cancelledResult: ImportResult(summary: summary, wasCancelled: true)
+            ),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+        #expect(model.scanGuidance != nil)
+
+        model.startImport()
+        await session.waitUntilPaused()
+        #expect(model.isRunning)
+        #expect(model.scanGuidance == nil)
+
+        model.cancelImport()
+        await model.waitForImportCompletion()
+        #expect(model.phase == .completed(summary: summary, wasCancelled: true))
+        #expect(model.scanGuidance == nil)
     }
 
     @Test("Progress drives per-dive state and skipped failures while session continues")

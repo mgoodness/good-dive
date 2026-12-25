@@ -109,6 +109,34 @@ struct AppShellViewModelTests {
         #expect(model.settings.defaultPlanningSCR == nil)
     }
 
+    @Test("Default cylinder edits persist and mark an explicit choice")
+    func defaultCylinderEditsPersist() async throws {
+        let store = InMemoryGoodDiveStore()
+        let model = AppShellViewModel(store: store)
+        await model.load()
+        #expect(model.settings.defaultCylinder == .fallback)
+        #expect(model.settings.hasExplicitDefaultCylinder == false)
+
+        let cylinder = DefaultCylinder(preset: .hp100, count: .doubles)
+        await model.setDefaultCylinder(cylinder)
+
+        #expect(model.settings.defaultCylinder == cylinder)
+        #expect(model.settings.hasExplicitDefaultCylinder == true)
+        #expect(try await store.settings()?.defaultCylinder == cylinder)
+        #expect(try await store.settings()?.hasExplicitDefaultCylinder == true)
+
+        // Choosing the 12 L single fallback is still an explicit choice.
+        await model.setDefaultCylinder(.fallback)
+        #expect(model.settings.defaultCylinder == .fallback)
+        #expect(model.settings.hasExplicitDefaultCylinder == true)
+
+        // Clearing returns to the legacy/unset unit-default behaviour.
+        await model.clearExplicitDefaultCylinder()
+        #expect(model.settings.defaultCylinder == .fallback)
+        #expect(model.settings.hasExplicitDefaultCylinder == false)
+        #expect(try await store.settings()?.hasExplicitDefaultCylinder == false)
+    }
+
     @Test("Changing display units never rewrites stored body mass (ADR-0009)")
     func unitChangeDoesNotRewriteBodyMass() async throws {
         let store = InMemoryGoodDiveStore()

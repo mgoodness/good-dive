@@ -58,10 +58,22 @@ final class GasPlanViewModel {
     /// Creates the view model. Passing `unitSystem` pins the plan immediately;
     /// the screen creates an unpinned model and calls `pin(unitSystem:planningSCR:)`
     /// once the persisted display preference has loaded.
-    init(unitSystem: UnitSystem? = nil, planningSCR: Decimal? = nil) {
+    ///
+    /// `defaultCylinder` is the user's explicitly chosen default (nil when the
+    /// setting was never explicitly picked), so legacy installs keep the
+    /// unit-based default option.
+    init(
+        unitSystem: UnitSystem? = nil,
+        planningSCR: Decimal? = nil,
+        defaultCylinder: DefaultCylinder? = nil
+    ) {
         let resolvedUnit = unitSystem ?? .metric
         let catalog = GasPlanCylinderCatalog.options(for: resolvedUnit)
-        let defaultID = GasPlanCylinderCatalog.defaultOptionID(for: resolvedUnit)
+        let defaultID = GasPlanCylinderCatalog.initialOptionID(
+            for: resolvedUnit,
+            options: catalog,
+            defaultCylinder: defaultCylinder
+        )
         let option = catalog.first { $0.id == defaultID } ?? catalog[0]
         let generated = GasPlanViewModel.generateTable(
             option: option,
@@ -85,6 +97,7 @@ final class GasPlanViewModel {
     func pin(
         unitSystem: UnitSystem,
         planningSCR: Decimal?,
+        defaultCylinder: DefaultCylinder? = nil,
         recentDiveEntries: [RecentDiveSCR] = []
     ) {
         guard !isPinned else { return }
@@ -94,7 +107,11 @@ final class GasPlanViewModel {
         self.recentDiveEntries = recentDiveEntries
         let catalog = GasPlanCylinderCatalog.options(for: unitSystem)
         options = catalog
-        let defaultID = GasPlanCylinderCatalog.defaultOptionID(for: unitSystem)
+        let defaultID = GasPlanCylinderCatalog.initialOptionID(
+            for: unitSystem,
+            options: catalog,
+            defaultCylinder: defaultCylinder
+        )
         selectedOptionID = defaultID
         printSelection = [defaultID]
         applyPlanningSCRSelection()

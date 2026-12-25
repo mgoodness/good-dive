@@ -156,7 +156,8 @@ public final class EquipmentWeightsViewModel {
     ) -> EquipmentConfigurationFormModel {
         EquipmentConfigurationFormModel(
             configuration: configuration,
-            unitSystem: settings.displayUnitSystem
+            unitSystem: settings.displayUnitSystem,
+            defaultCylinder: settings.defaultCylinder
         )
     }
 

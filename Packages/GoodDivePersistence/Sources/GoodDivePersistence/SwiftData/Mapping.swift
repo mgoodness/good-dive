@@ -2,6 +2,12 @@
 import Foundation
 import GoodDiveDomain
 
+/// Current additive schema version stamped on every root record.
+///
+/// Optional/defaulted fields added after v1 decode absent as their default and
+/// keep this version (ADR-0011); bump it with a new `VersionedSchema` and
+/// `SchemaMigrationPlan` stage only for breaking changes older clients cannot
+/// safely ignore.
 let goodDiveCurrentSchemaVersion = 1
 let goodDiveSettingsRecordID = UUID(uuidString: "00000000-0000-0000-0000-0000000005E7")!
 
@@ -442,6 +448,9 @@ extension AppSettingsEntity {
         bodyMassData = settings.bodyMass.map { encodeJSON($0) }
         defaultPlanningSCRData = settings.defaultPlanningSCR.map { encodeJSON($0) }
         teamSize = settings.teamSize
+        defaultCylinderPresetRaw = settings.defaultCylinder.preset.rawValue
+        defaultCylinderCountRaw = settings.defaultCylinder.count.rawValue
+        defaultCylinderExplicit = settings.hasExplicitDefaultCylinder
         schemaVersion = goodDiveCurrentSchemaVersion
     }
 
@@ -450,7 +459,12 @@ extension AppSettingsEntity {
             displayUnitSystem: UnitSystem(rawValue: displayUnitSystemRaw) ?? .metric,
             bodyMass: decodeJSON(EnteredMass.self, from: bodyMassData),
             defaultPlanningSCR: decodeJSON(SCR.self, from: defaultPlanningSCRData),
-            teamSize: teamSize
+            teamSize: teamSize,
+            defaultCylinder: DefaultCylinder(
+                preset: CylinderPreset(rawValue: defaultCylinderPresetRaw) ?? .twelveLitre,
+                count: CylinderCount(rawValue: defaultCylinderCountRaw) ?? .single
+            ),
+            hasExplicitDefaultCylinder: defaultCylinderExplicit
         )
     }
 }

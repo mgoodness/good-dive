@@ -187,3 +187,10 @@ struct DiveGasSupplyDraft: Hashable, Sendable, Identifiable {
     var ratedPressureText: String
     var count: CylinderCount
 }
+
+extension GasSupply {
+    /// User-facing name of this Gas supply's Cylinder.
+    var cylinderDisplayName: String {
+        cylinderSet.cylinder.name
+    }
+}

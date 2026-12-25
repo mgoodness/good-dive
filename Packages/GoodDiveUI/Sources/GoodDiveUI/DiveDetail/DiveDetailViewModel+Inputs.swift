@@ -2,6 +2,16 @@ import Foundation
 import GoodDiveDomain
 import Observation
 
+/// Outcome of comparing one logbook Override input with its draft baseline.
+enum OverrideResolution {
+    /// The entered value failed strict parsing/validation.
+    case invalid
+    /// The text matches the baseline; keep the stored Override unchanged.
+    case unchanged
+    /// Apply this value; `nil` removes the Override and reverts to derived.
+    case set(OverrideValue?)
+}
+
 extension DiveDetailViewModel {
     // MARK: SCR / pressure Overrides (SPEC §4.3, §5.2)
 
@@ -19,90 +29,147 @@ extension DiveDetailViewModel {
             .value
     }
 
+    /// Resolves the Override fields from a logbook draft against the draft's
+    /// baseline (what `logbookDraft` would show for the current dive).
+    ///
+    /// Prefilled-derived-vs-Override UX: the duration and average depth fields
+    /// show an existing Override if one exists, otherwise the dive's current
+    /// derived value. Saving compares the submitted text with that baseline:
+    /// unchanged text keeps an existing Override's canonical value exactly
+    /// (display rounding never rewrites canonical fixed-point storage), clearing
+    /// a field removes its Override and reverts to the derived value, and a
+    /// changed non-empty value creates or updates a user-entered Override.
+    /// Pressure and SCR fields are blank unless an Override exists and follow
+    /// the same unchanged/cleared/changed rules.
     func desiredSCROverrides(
         from draft: DiveLogbookDraft,
         targetID: UUID
-    ) -> [OverrideFieldKey: OverrideValue?]? {
-        let unitSystem = dive?.unitSystem ?? displayUnitSystem
+    ) -> [OverrideFieldKey: OverrideResolution]? {
+        let baseline = logbookDraft
 
         func trimmed(_ text: String) -> String {
-            text.trimmingCharacters(in: .whitespacesAndNewlines)
+            DiveLogbookValidation.trimmed(text)
         }
 
-        func positiveDecimal(_ text: String) -> Decimal? {
-            let value = trimmed(text).replacingOccurrences(of: ",", with: ".")
-            guard let decimal = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")),
-                  decimal > 0
+        func resolve(
+            text draftText: String,
+            baseline baselineText: String,
+            existing: OverrideValue?,
+            derived: OverrideValue?,
+            invalidMessage: String,
+            parse: (String) -> OverrideValue?
+        ) -> OverrideResolution {
+            let text = trimmed(draftText)
+            if text == trimmed(baselineText) {
+                return .unchanged
+            }
+            if text.isEmpty {
+                return .set(nil)
+            }
+            guard let value = parse(text) else {
+                errorMessage = invalidMessage
+                return .invalid
+            }
+            // Re-entering the derived value in another spelling (e.g. "600"
+            // for "10:00", or "10.0" for "10") is not a real change.
+            if existing == nil, let derived, value == derived {
+                return .set(nil)
+            }
+            return .set(value)
+        }
+
+        func parsePressure(_ text: String) -> OverrideValue? {
+            guard let decimal = DiveLogbookValidation.parsePositiveDecimal(text) else {
+                return nil
+            }
+            return .pressure(
+                UnitConversion.pressure(decimal, in: displayUnitSystem.pressureUnit)
+            )
+        }
+
+        func parseDuration(_ text: String) -> OverrideValue? {
+            guard let seconds = DiveLogbookValidation.parseDurationSeconds(text), seconds > 0
             else { return nil }
-            return decimal
+            return .duration(DeviceDuration(seconds: seconds))
         }
 
-        let startText = trimmed(draft.startPressureText)
-        let startValue: OverrideValue?
-        if startText.isEmpty {
-            startValue = nil
-        } else {
-            guard let decimal = positiveDecimal(startText) else {
-                errorMessage = "Start pressure must be a positive number"
+        func parseDepth(_ text: String) -> OverrideValue? {
+            guard let decimal = DiveLogbookValidation.parsePositiveDecimal(text) else {
                 return nil
             }
-            startValue = .pressure(
-                UnitConversion.pressure(decimal, in: displayUnitSystem.pressureUnit)
-            )
-        }
-
-        let endText = trimmed(draft.endPressureText)
-        let endValue: OverrideValue?
-        if endText.isEmpty {
-            endValue = nil
-        } else {
-            guard let decimal = positiveDecimal(endText) else {
-                errorMessage = "End pressure must be a positive number"
-                return nil
-            }
-            endValue = .pressure(
-                UnitConversion.pressure(decimal, in: displayUnitSystem.pressureUnit)
-            )
-        }
-
-        let durationText = trimmed(draft.durationText)
-        let durationValue: OverrideValue?
-        if durationText.isEmpty {
-            durationValue = nil
-        } else {
-            guard let seconds = Self.parseDurationSeconds(durationText), seconds > 0 else {
-                errorMessage = "Duration must be mm:ss or seconds"
-                return nil
-            }
-            durationValue = .duration(DeviceDuration(seconds: seconds))
-        }
-
-        let depthText = trimmed(draft.averageDepthText)
-        let depthValue: OverrideValue?
-        if depthText.isEmpty {
-            depthValue = nil
-        } else {
-            guard let decimal = positiveDecimal(depthText) else {
-                errorMessage = "Average depth must be a positive number"
-                return nil
-            }
-            depthValue = .depth(
+            return .depth(
                 UnitConversion.depth(decimal, in: displayUnitSystem.depthUnit)
             )
         }
 
-        let scrText = trimmed(draft.scrOverrideText)
-        let scrValue: OverrideValue?
-        if scrText.isEmpty {
-            scrValue = nil
-        } else {
-            guard let decimal = positiveDecimal(scrText) else {
-                errorMessage = "SCR must be a positive number"
+        func parseSCR(_ text: String) -> OverrideValue? {
+            guard let decimal = DiveLogbookValidation.parsePositiveDecimal(text) else {
                 return nil
             }
-            _ = unitSystem
-            scrValue = .number(decimal)
+            return .number(decimal)
         }
+
+        func isInvalid(_ resolution: OverrideResolution) -> Bool {
+            if case .invalid = resolution { return true }
+            return false
+        }
+
+        let derivedDurationValue: OverrideValue? = derivedDuration.flatMap { duration in
+            duration.seconds > 0 ? .duration(duration) : nil
+        }
+        let derivedAverageDepthValue: OverrideValue? = derivedAverageDepth.map {
+            .depth($0)
+        }
+
+        let startValue = resolve(
+            text: draft.startPressureText,
+            baseline: baseline.startPressureText,
+            existing: latestOverrideValue(.startPressure, targetID: targetID),
+            derived: nil,
+            invalidMessage: DiveLogbookEditorValidationIssue.invalidStartPressure.message,
+            parse: parsePressure
+        )
+        guard !isInvalid(startValue) else { return nil }
+
+        let endValue = resolve(
+            text: draft.endPressureText,
+            baseline: baseline.endPressureText,
+            existing: latestOverrideValue(.endPressure, targetID: targetID),
+            derived: nil,
+            invalidMessage: DiveLogbookEditorValidationIssue.invalidEndPressure.message,
+            parse: parsePressure
+        )
+        guard !isInvalid(endValue) else { return nil }
+
+        let durationValue = resolve(
+            text: draft.durationText,
+            baseline: baseline.durationText,
+            existing: latestOverrideValue(.duration, targetID: targetID),
+            derived: derivedDurationValue,
+            invalidMessage: DiveLogbookEditorValidationIssue.invalidDuration.message,
+            parse: parseDuration
+        )
+        guard !isInvalid(durationValue) else { return nil }
+
+        let depthValue = resolve(
+            text: draft.averageDepthText,
+            baseline: baseline.averageDepthText,
+            existing: latestOverrideValue(.averageDepth, targetID: targetID),
+            derived: derivedAverageDepthValue,
+            invalidMessage: DiveLogbookEditorValidationIssue.invalidAverageDepth.message,
+            parse: parseDepth
+        )
+        guard !isInvalid(depthValue) else { return nil }
+
+        let scrValue = resolve(
+            text: draft.scrOverrideText,
+            baseline: baseline.scrOverrideText,
+            existing: latestOverrideValue(.scr, targetID: targetID),
+            derived: nil,
+            invalidMessage: DiveLogbookEditorValidationIssue.invalidSCR.message,
+            parse: parseSCR
+        )
+        guard !isInvalid(scrValue) else { return nil }
 
         return [
             .startPressure: startValue,
@@ -114,12 +181,19 @@ extension DiveDetailViewModel {
     }
 
     func applySCROverrides(
-        _ desired: [OverrideFieldKey: OverrideValue?],
+        _ desired: [OverrideFieldKey: OverrideResolution],
         targetID: UUID
     ) async throws {
         let existing = try await store.overrides(targetID: targetID)
         for key in OverrideFieldKey.allCases {
-            guard let desiredValue = desired[key] else { continue }
+            guard let resolution = desired[key] else { continue }
+            let desiredValue: OverrideValue?
+            switch resolution {
+            case .invalid, .unchanged:
+                continue
+            case .set(let value):
+                desiredValue = value
+            }
             let matching = existing.filter { key.aliases.contains($0.fieldKey) }
             let currentValue = matching.last?.value
             if let desiredValue {
@@ -156,11 +230,13 @@ extension DiveDetailViewModel {
             id: supply.id,
             name: cylinder.name,
             preset: cylinder.preset,
-            waterCapacityText: Self.format(
-                UnitConversion.value(of: cylinder.waterCapacity, in: displayUnitSystem.volumeUnit)
+            waterCapacityText: DiveDisplayFormat.volumeValue(
+                cylinder.waterCapacity,
+                in: displayUnitSystem
             ),
-            ratedPressureText: Self.format(
-                UnitConversion.value(of: cylinder.ratedPressure, in: displayUnitSystem.pressureUnit)
+            ratedPressureText: DiveDisplayFormat.pressureValue(
+                cylinder.ratedPressure,
+                in: displayUnitSystem
             ),
             count: supply.cylinderSet.count
         )
@@ -168,25 +244,20 @@ extension DiveDetailViewModel {
 
     /// Updates an imported/manual Gas supply's Cylinder water capacity and
     /// rated pressure (and derived tank factor/preset) so Dive SCR is usable.
+    ///
+    /// Prefilled-display-vs-canonical UX: the draft shows display-rounded
+    /// volume/pressure values. Saving compares each submitted text with the
+    /// baseline draft; unchanged text preserves the stored canonical
+    /// capacity/pressure exactly so display rounding never drifts storage or
+    /// flips a published preset to `.custom`. Changed text parses strictly and
+    /// converts to canonical. This mirrors the logbook Override baseline rules.
     @discardableResult
     func saveGasSupply(_ draft: DiveGasSupplyDraft) async -> Bool {
-        let capacityText = draft.waterCapacityText
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: ".")
-        let pressureText = draft.ratedPressureText
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: ".")
-        guard let capacityValue = Decimal(
-            string: capacityText,
-            locale: Locale(identifier: "en_US_POSIX")
-        ), capacityValue > 0 else {
+        guard let capacityValue = StrictDecimal.parsePositiveInput(draft.waterCapacityText) else {
             errorMessage = "Cylinder water capacity must be a positive number"
             return false
         }
-        guard let pressureValue = Decimal(
-            string: pressureText,
-            locale: Locale(identifier: "en_US_POSIX")
-        ), pressureValue > 0 else {
+        guard let pressureValue = StrictDecimal.parsePositiveInput(draft.ratedPressureText) else {
             errorMessage = "Cylinder rated pressure must be a positive number"
             return false
         }
@@ -195,8 +266,18 @@ extension DiveDetailViewModel {
                 errorMessage = "Gas supply not found"
                 return false
             }
-            let waterCapacity = UnitConversion.volume(capacityValue, in: displayUnitSystem.volumeUnit)
-            let ratedPressure = UnitConversion.pressure(pressureValue, in: displayUnitSystem.pressureUnit)
+            let baseline = gasSupplyDraft(for: supply)
+            let capacityUnchanged = DiveLogbookValidation.trimmed(draft.waterCapacityText)
+                == DiveLogbookValidation.trimmed(baseline.waterCapacityText)
+            let pressureUnchanged = DiveLogbookValidation.trimmed(draft.ratedPressureText)
+                == DiveLogbookValidation.trimmed(baseline.ratedPressureText)
+            let existingCylinder = supply.cylinderSet.cylinder
+            let waterCapacity = capacityUnchanged
+                ? existingCylinder.waterCapacity
+                : UnitConversion.volume(capacityValue, in: displayUnitSystem.volumeUnit)
+            let ratedPressure = pressureUnchanged
+                ? existingCylinder.ratedPressure
+                : UnitConversion.pressure(pressureValue, in: displayUnitSystem.pressureUnit)
             let descriptor = CylinderPresetCatalog.cylinder(for: draft.preset)
             let matchesPreset = draft.preset != .custom
                 && abs(waterCapacity.millilitres - descriptor.waterCapacity.millilitres)
@@ -206,8 +287,8 @@ extension DiveDetailViewModel {
             let base = matchesPreset ? descriptor : nil
             let trimmedName = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let cylinder = Cylinder(
-                id: supply.cylinderSet.cylinder.id,
-                name: trimmedName.isEmpty ? supply.cylinderSet.cylinder.name : trimmedName,
+                id: existingCylinder.id,
+                name: trimmedName.isEmpty ? existingCylinder.name : trimmedName,
                 waterCapacity: waterCapacity,
                 ratedPressure: ratedPressure,
                 nominalGasVolume: base?.nominalGasVolume,
@@ -227,10 +308,52 @@ extension DiveDetailViewModel {
         }
     }
 
-    /// Adds a manual primary Gas supply (for manually created dives without a
-    /// computer record) using a published cylinder preset.
+    /// Label for the empty Gas supply action, naming the configured default.
+    var addGasSupplyTitle: String {
+        let name = CylinderPresetCatalog.label(
+            preset: defaultCylinder.preset,
+            count: defaultCylinder.count,
+            unitSystem: displayUnitSystem
+        )
+        return "Add \(name) gas supply"
+    }
+
+    /// Deletes a Gas supply from this dive, then reloads the dive and derived
+    /// values. Source records, samples and Overrides stay untouched (ADR-0003,
+    /// ADR-0005); the store removes PressureGap rows that belong to it and
+    /// promotes the earliest remaining supply when a primary was deleted.
     @discardableResult
-    func addGasSupply(preset: CylinderPreset = .twelveLitre) async -> UUID? {
+    func deleteGasSupply(id: UUID) async -> Bool {
+        do {
+            guard try await store.gasSupply(id: id) != nil else {
+                errorMessage = "Gas supply not found"
+                return false
+            }
+            try await store.deleteGasSupply(id: id)
+            errorMessage = nil
+            statusMessage = "Gas supply deleted"
+            await reload()
+            return true
+        } catch {
+            await reload()
+            errorMessage = "Could not delete gas supply: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    /// Adds a manual primary Gas supply configured from the default Cylinder.
+    @discardableResult
+    func addGasSupply() async -> UUID? {
+        await addGasSupply(preset: defaultCylinder.preset, count: defaultCylinder.count)
+    }
+
+    /// Adds a manual primary Gas supply (for manually created dives without a
+    /// computer record) using a published cylinder preset and count.
+    @discardableResult
+    func addGasSupply(
+        preset: CylinderPreset,
+        count: CylinderCount = .single
+    ) async -> UUID? {
         guard let dive else {
             errorMessage = "Dive not found"
             return nil
@@ -238,7 +361,11 @@ extension DiveDetailViewModel {
         do {
             let timestamp = now()
             let supplyID = UUID()
-            let cylinderSet = CylinderPresetCatalog.cylinderSet(preset: preset, label: nil)
+            let cylinderSet = CylinderPresetCatalog.cylinderSet(
+                preset: preset,
+                count: count,
+                label: nil
+            )
             let supply = GasSupply(
                 id: supplyID,
                 diveID: dive.id,

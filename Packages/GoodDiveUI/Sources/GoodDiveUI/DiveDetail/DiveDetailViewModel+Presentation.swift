@@ -105,10 +105,10 @@ extension DiveDetailViewModel {
             },
             temperatureRangeText: temperatureRangeText,
             surfaceIntervalText: surfaceInterval.map { DiveDisplayFormat.duration($0.duration) },
-            gasSupplyStartPressureText: summary.gasSupplyStartPressure.map {
+            gasSupplyStartPressureText: gasSupplies.isEmpty ? nil : summary.gasSupplyStartPressure.map {
                 DiveDisplayFormat.pressure($0, in: displayUnitSystem)
             },
-            gasSupplyEndPressureText: summary.gasSupplyEndPressure.map {
+            gasSupplyEndPressureText: gasSupplies.isEmpty ? nil : summary.gasSupplyEndPressure.map {
                 DiveDisplayFormat.pressure($0, in: displayUnitSystem)
             },
             scr: scrPresentation,
@@ -225,22 +225,6 @@ extension DiveDetailViewModel {
         guard let value else { return nil }
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
-    }
-
-    static func parseDurationSeconds(_ text: String) -> Int? {
-        let parts = text.split(separator: ":", omittingEmptySubsequences: false)
-        if parts.count == 1 {
-            return Int(parts[0])
-        }
-        let numbers = parts.compactMap { Int($0) }
-        guard numbers.count == parts.count else { return nil }
-        if parts.count == 2 {
-            return numbers[0] * 60 + numbers[1]
-        }
-        if parts.count == 3 {
-            return numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
-        }
-        return nil
     }
 
     static func format(_ value: Decimal) -> String {

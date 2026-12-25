@@ -1,5 +1,10 @@
 import Foundation
 import GoodDiveDomain
+@testable import GoodDiveUI
+#if os(macOS)
+import AppKit
+import SwiftUI
+#endif
 
 let diveUITestReference = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -17,6 +22,26 @@ func diveUITestCalendar() -> Calendar {
 func diveUITestLocale() -> Locale {
     Locale(identifier: "en_US_POSIX")
 }
+
+func diveUITestGasSupplyDraft() -> DiveGasSupplyDraft {
+    DiveGasSupplyDraft(
+        id: UUID(),
+        name: "12 L",
+        preset: .twelveLitre,
+        waterCapacityText: "12",
+        ratedPressureText: "200",
+        count: .single
+    )
+}
+
+#if os(macOS)
+@MainActor
+func dialogHost<Content: View>(_ dialog: Content) -> NSSize {
+    let hosting = NSHostingView(rootView: dialog)
+    hosting.layoutSubtreeIfNeeded()
+    return hosting.fittingSize
+}
+#endif
 
 func diveUITestDate(
     _ year: Int,

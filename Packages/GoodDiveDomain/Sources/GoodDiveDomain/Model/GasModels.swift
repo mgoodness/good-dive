@@ -120,6 +120,22 @@ public enum CylinderCount: Int, Codable, Sendable, CaseIterable {
     public var cylinderCount: Int { rawValue }
 }
 
+/// User-selected default Cylinder for new Gas supplies, Gas plan picks and
+/// Equipment configurations: a published preset plus a single/doubles count
+/// (SPEC §2.2); defaults to a 12 L single so existing installs are unchanged.
+public struct DefaultCylinder: Hashable, Sendable, Codable {
+    public var preset: CylinderPreset
+    public var count: CylinderCount
+
+    /// Current behaviour: a 12 L single cylinder.
+    public static let fallback = DefaultCylinder(preset: .twelveLitre, count: .single)
+
+    public init(preset: CylinderPreset = .twelveLitre, count: CylinderCount = .single) {
+        self.preset = preset
+        self.count = count
+    }
+}
+
 /// A Cylinder and its count (single/doubles) together with valve/manifold
 /// configuration — the unit of gas capacity and cylinder-assembly
 /// buoyancy/weight (GLOSSARY: Cylinder set).
