@@ -153,6 +153,24 @@ public enum CylinderPresetCatalog {
         )
     }
 
+    /// The cylinder's nominal gas volume at rated pressure: the stored value
+    /// when present, otherwise the ideal-gas volume derived from water capacity
+    /// and rated pressure (water capacity × rated pressure). Nil when a
+    /// custom cylinder has non-positive water capacity or rated pressure.
+    public static func resolvedNominalGasVolume(for cylinder: Cylinder) -> Volume? {
+        if let nominal = cylinder.nominalGasVolume {
+            return nominal
+        }
+        guard cylinder.waterCapacity.millilitres > 0,
+            cylinder.ratedPressure.millibars > 0
+        else {
+            return nil
+        }
+        let waterLitres = Decimal(cylinder.waterCapacity.millilitres) / Decimal(1_000)
+        let ratedBar = Decimal(cylinder.ratedPressure.millibars) / Decimal(1_000)
+        return UnitConversion.volume(waterLitres * ratedBar, in: .litres)
+    }
+
     /// The stored GUE rounded tank factor when GUE publishes one, otherwise
     /// the factor derived from rated ft³ ÷ rated psi × 100, rounded to the
     /// hundredths grid of `GUETankFactor`.
@@ -196,7 +214,8 @@ public enum CylinderPresetCatalog {
 
     private enum VolumeSuffix {
         case none
-        case metricOnly
+        /// Water capacity in litres for metric; nominal gas volume in ft³ for imperial.
+        case unitVolume
         case alwaysLitres
     }
 
@@ -214,27 +233,27 @@ public enum CylinderPresetCatalog {
         case .al80:
             return PresetNaming(
                 singleName: "AL80", doublesName: "D80",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitVolume, doublesSuffix: .unitVolume
             )
         case .al100:
             return PresetNaming(
                 singleName: "AL100", doublesName: "DAL100",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitVolume, doublesSuffix: .unitVolume
             )
         case .hp100:
             return PresetNaming(
                 singleName: "HP100", doublesName: "DHP100",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitVolume, doublesSuffix: .unitVolume
             )
         case .lp85:
             return PresetNaming(
                 singleName: "LP85", doublesName: "DLP85",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitVolume, doublesSuffix: .unitVolume
             )
         case .lp104:
             return PresetNaming(
                 singleName: "LP104", doublesName: "DLP104",
-                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+                singleSuffix: .unitVolume, doublesSuffix: .unitVolume
             )
         case .elevenLitre:
             return PresetNaming(
@@ -259,9 +278,9 @@ public enum CylinderPresetCatalog {
         }
     }
 
-    /// Picker title for a bare Cylinder preset (single, no metric volume suffix).
+    /// Picker title for a bare Cylinder preset (single, no volume suffix).
     public static func presetTitle(_ preset: CylinderPreset) -> String {
-        label(preset: preset, count: .single, unitSystem: .imperial)
+        naming(for: preset).singleName
     }
 
     /// Consistent display label for a Cylinder preset plus single/doubles count.
@@ -278,9 +297,13 @@ public enum CylinderPresetCatalog {
             return name
         case .alwaysLitres:
             return "\(name) (\(litreText(for: preset, count: count)) L)"
-        case .metricOnly:
-            guard unitSystem == .metric else { return name }
-            return "\(name) (\(litreText(for: preset, count: count)) L)"
+        case .unitVolume:
+            switch unitSystem {
+            case .metric:
+                return "\(name) (\(litreText(for: preset, count: count)) L)"
+            case .imperial:
+                return "\(name) (\(gasVolumeText(for: preset, count: count)) ft³)"
+            }
         }
     }
 
@@ -291,5 +314,16 @@ public enum CylinderPresetCatalog {
         var rounded = Decimal()
         NSDecimalRound(&rounded, &source, 1, .plain)
         return NSDecimalNumber(decimal: rounded).stringValue
+    }
+
+    private static func gasVolumeText(for preset: CylinderPreset, count: CylinderCount) -> String {
+        let nominal = cylinder(for: preset).nominalGasVolume ?? Volume(millilitres: 0)
+        let totalMillilitres = nominal.millilitres * Int64(count.cylinderCount)
+        let cubicFeet = UnitConversion.displayVolume(
+            Volume(millilitres: totalMillilitres),
+            in: .cubicFeet,
+            roundingIncrement: Decimal(1)
+        )
+        return NSDecimalNumber(decimal: cubicFeet).stringValue
     }
 }

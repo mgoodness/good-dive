@@ -25,7 +25,7 @@ struct GasPlanViewModelTests {
         let model = GasPlanViewModel(unitSystem: .imperial)
 
         #expect(model.unitSystem == .imperial)
-        #expect(model.selectedPickerLabel == "AL80 · 3000 psi")
+        #expect(model.selectedPickerLabel == "AL80 (80 ft³) · 3000 psi")
         #expect(model.presentation.meta.contains("SCR 0.75 ft³/min"))
         #expect(model.presentation.rows[9].turnPressureThirds == "2600")
     }

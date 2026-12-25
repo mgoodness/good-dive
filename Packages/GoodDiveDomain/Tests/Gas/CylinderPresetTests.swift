@@ -46,6 +46,90 @@ struct CylinderPresetTests {
         #expect(custom.gueTankFactor == nil)
     }
 
+    @Test("every published preset matches its audited manufacturer values and GUE tank factor")
+    func presetAudit() {
+        let psi: (Int) -> Pressure = { UnitConversion.pressure(Decimal($0), in: .psi) }
+        let bar: (Int) -> Pressure = { UnitConversion.pressure(Decimal($0), in: .bar) }
+        let cubicFeet: (Int) -> Volume = { UnitConversion.volume(Decimal($0), in: .cubicFeet) }
+        let litres: (Int64) -> Volume = { Volume(millilitres: $0 * 1_000) }
+
+        let expected: [(CylinderPreset, Int64, Pressure, Volume, GUETankFactor?)] = [
+            (.al80, 11_100, psi(3_000), cubicFeet(80), GUETankFactor(hundredths: 250)),
+            (.al100, 13_200, psi(3_300), cubicFeet(100), nil),
+            (.hp100, 12_900, psi(3_442), cubicFeet(100), GUETankFactor(hundredths: 300)),
+            (.lp85, 13_200, psi(2_640), cubicFeet(85), nil),
+            (.lp104, 14_600, psi(2_640), cubicFeet(104), GUETankFactor(hundredths: 400)),
+            (.elevenLitre, 11_000, bar(200), litres(2_200), nil),
+            (.twelveLitre, 12_000, bar(200), litres(2_400), nil),
+            (.fifteenLitre, 15_000, bar(200), litres(3_000), nil),
+        ]
+
+        for (preset, waterMillilitres, ratedPressure, nominalVolume, storedFactor) in expected {
+            let cylinder = CylinderPresetCatalog.cylinder(for: preset)
+            #expect(cylinder.waterCapacity.millilitres == waterMillilitres)
+            #expect(cylinder.ratedPressure == ratedPressure)
+            #expect(cylinder.nominalGasVolume == nominalVolume)
+            #expect(cylinder.gueTankFactor == storedFactor)
+        }
+
+        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .al80)) == GUETankFactor(hundredths: 250))
+        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .al100)) == GUETankFactor(hundredths: 303))
+        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .hp100)) == GUETankFactor(hundredths: 300))
+        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .lp85)) == GUETankFactor(hundredths: 322))
+        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .lp104)) == GUETankFactor(hundredths: 400))
+
+        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .al80, count: .single)).hundredths == 250)
+        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .al80, count: .doubles)).hundredths == 500)
+        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .single)).hundredths == 300)
+        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .doubles)).hundredths == 600)
+        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .lp104, count: .single)).hundredths == 400)
+        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .lp104, count: .doubles)).hundredths == 800)
+    }
+
+    @Test("nominal gas volume resolves stored preset values and derives custom cylinders at rated pressure")
+    func resolvedNominalGasVolume() {
+        for preset in CylinderPresetCatalog.presetOrder {
+            let cylinder = CylinderPresetCatalog.cylinder(for: preset)
+            #expect(
+                CylinderPresetCatalog.resolvedNominalGasVolume(for: cylinder)
+                    == cylinder.nominalGasVolume
+            )
+        }
+
+        let custom = Cylinder(
+            name: "Custom AL80",
+            waterCapacity: Volume(millilitres: 11_100),
+            ratedPressure: UnitConversion.pressure(Decimal(3_000), in: .psi),
+            nominalGasVolume: nil,
+            preset: .custom
+        )
+        let resolved = CylinderPresetCatalog.resolvedNominalGasVolume(for: custom)
+        #expect(resolved != nil)
+        if let resolved {
+            #expect(
+                UnitConversion.displayVolume(
+                    resolved,
+                    in: .cubicFeet,
+                    roundingIncrement: Decimal(1)
+                ) == Decimal(81)
+            )
+        }
+
+        let emptyWater = Cylinder(
+            name: "Empty",
+            waterCapacity: Volume(millilitres: 0),
+            ratedPressure: UnitConversion.pressure(Decimal(200), in: .bar)
+        )
+        #expect(CylinderPresetCatalog.resolvedNominalGasVolume(for: emptyWater) == nil)
+
+        let emptyPressure = Cylinder(
+            name: "No pressure",
+            waterCapacity: Volume(millilitres: 12_000),
+            ratedPressure: Pressure(millibars: 0)
+        )
+        #expect(CylinderPresetCatalog.resolvedNominalGasVolume(for: emptyPressure) == nil)
+    }
+
     @Test("GUE published tank factors are stored rounded; others derive from rated ft³ ÷ rated psi × 100")
     func tankFactors() {
         let al80 = CylinderPresetCatalog.cylinder(for: .al80)
@@ -112,8 +196,12 @@ struct CylinderPresetTests {
     func presetDisplayLabels() {
         #expect(CylinderPresetCatalog.label(preset: .twelveLitre, count: .single, unitSystem: .metric) == "12 L")
         #expect(CylinderPresetCatalog.label(preset: .twelveLitre, count: .doubles, unitSystem: .metric) == "D12 (24 L)")
-        #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .imperial) == "AL80")
-        #expect(CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .imperial) == "DHP100")
+        #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .imperial) == "AL80 (80 ft³)")
+        #expect(CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .imperial) == "DHP100 (200 ft³)")
+        #expect(CylinderPresetCatalog.label(preset: .hp100, count: .single, unitSystem: .imperial) == "HP100 (100 ft³)")
+        #expect(CylinderPresetCatalog.label(preset: .lp85, count: .single, unitSystem: .imperial) == "LP85 (85 ft³)")
+        #expect(CylinderPresetCatalog.label(preset: .lp104, count: .single, unitSystem: .imperial) == "LP104 (104 ft³)")
+        #expect(CylinderPresetCatalog.label(preset: .al100, count: .single, unitSystem: .imperial) == "AL100 (100 ft³)")
         #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .metric) == "AL80 (11.1 L)")
         #expect(CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .metric) == "DHP100 (25.8 L)")
         #expect(CylinderPresetCatalog.label(preset: .elevenLitre, count: .doubles, unitSystem: .imperial) == "D11 (22 L)")

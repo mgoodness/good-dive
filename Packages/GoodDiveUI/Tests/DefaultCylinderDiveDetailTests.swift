@@ -114,6 +114,6 @@ struct DefaultCylinderDiveDetailTests {
             defaultCylinder: DefaultCylinder(preset: .al80, count: .doubles)
         )
         await imperial.reload()
-        #expect(imperial.addGasSupplyTitle == "Add D80 gas supply")
+        #expect(imperial.addGasSupplyTitle == "Add D80 (160 ft³) gas supply")
     }
 }

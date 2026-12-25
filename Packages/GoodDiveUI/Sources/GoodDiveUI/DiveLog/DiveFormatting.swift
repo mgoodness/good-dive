@@ -106,6 +106,33 @@ enum DiveDisplayFormat {
         "\(volumeValue(volume, in: unitSystem)) \(unitSystem.volumeUnit.symbol)"
     }
 
+    /// Tank volume as the user expects to read it: water capacity in litres
+    /// for metric, nominal gas volume in cubic feet for imperial (never the
+    /// converted water capacity; ADR-0009).
+    static func tankVolume(_ cylinder: Cylinder, in unitSystem: UnitSystem) -> String {
+        switch unitSystem {
+        case .metric:
+            return volume(cylinder.waterCapacity, in: .metric)
+        case .imperial:
+            guard let nominal = CylinderPresetCatalog.resolvedNominalGasVolume(for: cylinder) else {
+                return "—"
+            }
+            let value = UnitConversion.displayVolume(
+                nominal,
+                in: .cubicFeet,
+                roundingIncrement: Decimal(1)
+            )
+            return "\(formatted(value, maxFractionDigits: 0)) \(VolumeUnit.cubicFeet.symbol)"
+        }
+    }
+
+    /// Gas supply summary line: tank volume, rated pressure and cylinder count.
+    static func gasSupplySubtitle(_ cylinderSet: CylinderSet, in unitSystem: UnitSystem) -> String {
+        let cylinder = cylinderSet.cylinder
+        let count = cylinderSet.count == .doubles ? "Doubles" : "Single"
+        return "\(tankVolume(cylinder, in: unitSystem)) · \(pressure(cylinder.ratedPressure, in: unitSystem)) · \(count)"
+    }
+
     static func temperature(_ temperature: Temperature, in unitSystem: UnitSystem) -> String {
         let value = UnitConversion.displayTemperature(
             temperature,
