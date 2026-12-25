@@ -7,6 +7,92 @@ struct ProfileDepthPoint: Hashable, Sendable {
     let depth: Depth
 }
 
+/// One labelled tick on the profile's elapsed-time axis.
+struct ProfileTimeTick: Identifiable, Hashable, Sendable {
+    let elapsedMilliseconds: Int64
+    let label: String
+
+    var id: Int64 { elapsedMilliseconds }
+}
+
+/// One labelled tick on the depth axis, positioned by canonical depth and
+/// labelled in the display unit system.
+struct ProfileDepthTick: Identifiable, Hashable, Sendable {
+    let depth: Depth
+    let label: String
+
+    var id: Int64 { depth.millimetres }
+}
+
+/// One labelled tick on the gas-supply pressure axis, positioned by canonical
+/// pressure and labelled in the display unit system.
+struct ProfilePressureTick: Identifiable, Hashable, Sendable {
+    let pressure: Pressure
+    let label: String
+
+    var id: Int64 { pressure.millibars }
+}
+
+/// The trimmed profile domain shared by the plotted curves and their axes.
+struct ProfileChartDomain: Hashable, Sendable {
+    let startMilliseconds: Int64
+    let endMilliseconds: Int64
+    let maxDepth: Depth
+
+    var durationMilliseconds: Int64 {
+        Swift.max(endMilliseconds - startMilliseconds, 0)
+    }
+
+    /// Maps a horizontal fraction (`0...1`) of the plot to elapsed time.
+    func elapsedMilliseconds(atFraction fraction: Double) -> Int64 {
+        let clamped = min(max(fraction, 0), 1)
+        return Int64((clamped * Double(durationMilliseconds)).rounded())
+    }
+}
+
+/// The depth, event time, and optional pressure at a pointer position on the
+/// depth profile. Depth uses linear interpolation between adjacent plotted
+/// samples (the drawn curve). Pressure interpolates only within one contiguous
+/// segment and is `nil` inside a Pressure gap or outside pressure coverage, so
+/// a gap is never bridged.
+struct ProfileReadout: Hashable, Sendable {
+    let elapsedMilliseconds: Int64
+    let depth: Depth
+    let pressure: Pressure?
+
+    var timeText: String {
+        DiveDisplayFormat.duration(seconds: Int(Swift.max(0, elapsedMilliseconds) / 1_000))
+    }
+
+    func depthText(in unitSystem: UnitSystem) -> String {
+        DiveDisplayFormat.depth(depth, in: unitSystem)
+    }
+
+    func pressureText(in unitSystem: UnitSystem) -> String? {
+        pressure.map { DiveDisplayFormat.pressure($0, in: unitSystem) }
+    }
+
+    func readoutText(in unitSystem: UnitSystem) -> String {
+        var parts = [timeText, depthText(in: unitSystem)]
+        if let pressureText = pressureText(in: unitSystem) {
+            parts.append(pressureText)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// VoiceOver announcement alongside the visual cursor and readout.
+    func accessibleText(in unitSystem: UnitSystem) -> String {
+        var parts = [
+            "Time \(timeText)",
+            "Depth \(depthText(in: unitSystem))",
+        ]
+        if let pressureText = pressureText(in: unitSystem) {
+            parts.append("Pressure \(pressureText)")
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
 /// One valid gas-supply pressure reading plotted on the pressure profile.
 struct ProfilePressurePoint: Hashable, Sendable {
     let timeMilliseconds: Int64
@@ -53,6 +139,14 @@ struct PressureSeriesPresentation: Hashable, Sendable {
     var isEmpty: Bool {
         !hasPressureData && gaps.isEmpty
     }
+
+    /// Canonical pressure range across all contiguous segments, or `nil` when
+    /// there are no pressure readings.
+    var pressureRange: ClosedRange<Int64>? {
+        let values = segments.flatMap { $0 }.map(\.pressure.millibars)
+        guard let low = values.min(), let high = values.max() else { return nil }
+        return low...high
+    }
 }
 
 /// Presentation model for the dive detail profile chart (SPEC §2.1).
@@ -64,6 +158,23 @@ struct DiveProfilePresentation: Hashable, Sendable {
 
     var hasDepthData: Bool {
         !depthPoints.isEmpty
+    }
+
+    /// The trimmed profile domain shared by the plotted curves and their axes.
+    var chartDomain: ProfileChartDomain? {
+        guard let first = depthPoints.first?.timeMilliseconds,
+              let last = depthPoints.last?.timeMilliseconds,
+              let deepest = depthPoints.map(\.depth).max(by: {
+                  $0.millimetres < $1.millimetres
+              })
+        else {
+            return nil
+        }
+        return ProfileChartDomain(
+            startMilliseconds: first,
+            endMilliseconds: last,
+            maxDepth: deepest
+        )
     }
 
     /// Builds the profile from the resolved sample stream and stored Pressure
@@ -294,5 +405,277 @@ struct DiveProfilePresentation: Hashable, Sendable {
             segments: segments,
             gaps: gaps
         )
+    }
+}
+
+
+// MARK: - Pointer readout
+
+extension DiveProfilePresentation {
+    /// Resolves an elapsed time position to the depth, time, and optional
+    /// pressure under the pointer. The elapsed time is clamped to the trimmed
+    /// profile domain; returns `nil` when the profile has no depth samples.
+    func readout(atElapsedMilliseconds elapsedMilliseconds: Int64) -> ProfileReadout? {
+        guard let domain = chartDomain else { return nil }
+        let elapsed = min(Swift.max(elapsedMilliseconds, 0), domain.durationMilliseconds)
+        let target = domain.startMilliseconds + elapsed
+        return ProfileReadout(
+            elapsedMilliseconds: elapsed,
+            depth: depthReadout(atAbsoluteMilliseconds: target),
+            pressure: pressureReadout(atAbsoluteMilliseconds: target)
+        )
+    }
+
+    private func depthReadout(atAbsoluteMilliseconds target: Int64) -> Depth {
+        guard let first = depthPoints.first else { return Depth(millimetres: 0) }
+        if target <= first.timeMilliseconds { return first.depth }
+        guard let last = depthPoints.last else { return first.depth }
+        if target >= last.timeMilliseconds { return last.depth }
+        for index in 1..<depthPoints.count {
+            let previous = depthPoints[index - 1]
+            let current = depthPoints[index]
+            guard target <= current.timeMilliseconds else { continue }
+            let millimetres = Self.interpolate(
+                startTime: previous.timeMilliseconds,
+                endTime: current.timeMilliseconds,
+                startValue: previous.depth.millimetres,
+                endValue: current.depth.millimetres,
+                at: target
+            )
+            return Depth(millimetres: millimetres)
+        }
+        return last.depth
+    }
+
+    private func pressureReadout(atAbsoluteMilliseconds target: Int64) -> Pressure? {
+        for segment in pressure.segments {
+            guard let first = segment.first, let last = segment.last else { continue }
+            guard target >= first.timeMilliseconds, target <= last.timeMilliseconds else {
+                continue
+            }
+            if let exact = segment.first(where: { $0.timeMilliseconds == target }) {
+                return exact.pressure
+            }
+            for index in 1..<segment.count {
+                let previous = segment[index - 1]
+                let current = segment[index]
+                guard target >= previous.timeMilliseconds,
+                      target <= current.timeMilliseconds
+                else {
+                    continue
+                }
+                let millibars = Self.interpolate(
+                    startTime: previous.timeMilliseconds,
+                    endTime: current.timeMilliseconds,
+                    startValue: previous.pressure.millibars,
+                    endValue: current.pressure.millibars,
+                    at: target
+                )
+                return Pressure(millibars: millibars)
+            }
+        }
+        return nil
+    }
+
+    private static func interpolate(
+        startTime: Int64,
+        endTime: Int64,
+        startValue: Int64,
+        endValue: Int64,
+        at target: Int64
+    ) -> Int64 {
+        guard endTime > startTime else { return startValue }
+        let clamped = min(Swift.max(target, startTime), endTime)
+        if clamped == startTime { return startValue }
+        if clamped == endTime { return endValue }
+        let fraction = Decimal(clamped - startTime) / Decimal(endTime - startTime)
+        let value = Decimal(startValue)
+            + (Decimal(endValue) - Decimal(startValue)) * fraction
+        var source = value
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &source, 0, .plain)
+        return NSDecimalNumber(decimal: rounded).int64Value
+    }
+}
+
+// MARK: - Axis ticks
+
+extension DiveProfilePresentation {
+    /// Labelled elapsed-time ticks for the trimmed profile duration. Tick
+    /// density stays readable at iPad mini widths (at most five labels).
+    func timeAxisTicks(maxIntervals: Int = 4) -> [ProfileTimeTick] {
+        guard let domain = chartDomain, domain.durationMilliseconds > 0 else {
+            return []
+        }
+        let durationSeconds = Swift.max(domain.durationMilliseconds / 1_000, 1)
+        let stepSeconds = Self.niceStep(
+            for: Decimal(durationSeconds),
+            candidates: Self.timeStepCandidates,
+            maxIntervals: Swift.max(maxIntervals, 1)
+        )
+        let stepMilliseconds = NSDecimalNumber(decimal: stepSeconds).int64Value * 1_000
+        var ticks: [ProfileTimeTick] = []
+        var elapsed: Int64 = 0
+        while elapsed <= domain.durationMilliseconds {
+            ticks.append(
+                ProfileTimeTick(
+                    elapsedMilliseconds: elapsed,
+                    label: DiveDisplayFormat.duration(seconds: Int(elapsed / 1_000))
+                )
+            )
+            if elapsed == domain.durationMilliseconds {
+                break
+            }
+            elapsed += stepMilliseconds
+        }
+        return ticks
+    }
+
+    /// Labelled depth ticks from 0 at the surface line to the profile's deepest
+    /// plotted point, converted for display only (ADR-0009).
+    func depthAxisTicks(
+        unitSystem: UnitSystem,
+        maxIntervals: Int = 4
+    ) -> [ProfileDepthTick] {
+        guard let domain = chartDomain else { return [] }
+        let surface = Depth(millimetres: 0)
+        let maxValue = UnitConversion.value(of: domain.maxDepth, in: unitSystem.depthUnit)
+        guard maxValue > 0 else {
+            return [
+                ProfileDepthTick(
+                    depth: surface,
+                    label: DiveDisplayFormat.depth(surface, in: unitSystem)
+                ),
+            ]
+        }
+        let step = Self.niceStep(
+            for: maxValue,
+            candidates: Self.depthStepCandidates(unitSystem),
+            maxIntervals: Swift.max(maxIntervals, 1)
+        )
+        var ticks: [ProfileDepthTick] = []
+        var multiple: Int64 = 0
+        while true {
+            let value = step * Decimal(multiple)
+            if value > maxValue { break }
+            let depth = UnitConversion.depth(value, in: unitSystem.depthUnit)
+            ticks.append(
+                ProfileDepthTick(
+                    depth: depth,
+                    label: DiveDisplayFormat.depth(depth, in: unitSystem)
+                )
+            )
+            multiple += 1
+        }
+        return ticks
+    }
+
+    /// Labelled gas-supply pressure ticks inside the plotted pressure range,
+    /// converted for display only.
+    func pressureAxisTicks(
+        unitSystem: UnitSystem,
+        maxIntervals: Int = 5
+    ) -> [ProfilePressureTick] {
+        guard let range = pressure.pressureRange else { return [] }
+        let low = Pressure(millibars: range.lowerBound)
+        let high = Pressure(millibars: range.upperBound)
+        if range.lowerBound == range.upperBound {
+            return [
+                ProfilePressureTick(
+                    pressure: low,
+                    label: DiveDisplayFormat.pressure(low, in: unitSystem)
+                ),
+            ]
+        }
+        let lowValue = UnitConversion.value(of: low, in: unitSystem.pressureUnit)
+        let highValue = UnitConversion.value(of: high, in: unitSystem.pressureUnit)
+        let span = highValue - lowValue
+        let step = Self.niceStep(
+            for: span,
+            candidates: Self.pressureStepCandidates(unitSystem),
+            maxIntervals: Swift.max(maxIntervals, 1)
+        )
+        var quotient = lowValue / step
+        var firstMultiple = Decimal()
+        NSDecimalRound(&firstMultiple, &quotient, 0, .up)
+        var ticks: [ProfilePressureTick] = []
+        var multiple = firstMultiple
+        while true {
+            let value = step * multiple
+            if value > highValue { break }
+            let pressure = UnitConversion.pressure(value, in: unitSystem.pressureUnit)
+            ticks.append(
+                ProfilePressureTick(
+                    pressure: pressure,
+                    label: DiveDisplayFormat.pressure(pressure, in: unitSystem)
+                )
+            )
+            multiple += 1
+        }
+        if ticks.isEmpty {
+            return [
+                ProfilePressureTick(
+                    pressure: low,
+                    label: DiveDisplayFormat.pressure(low, in: unitSystem)
+                ),
+                ProfilePressureTick(
+                    pressure: high,
+                    label: DiveDisplayFormat.pressure(high, in: unitSystem)
+                ),
+            ]
+        }
+        return ticks
+    }
+
+    private static func niceStep(
+        for extent: Decimal,
+        candidates: [Decimal],
+        maxIntervals: Int
+    ) -> Decimal {
+        let limit = Decimal(maxIntervals)
+        for candidate in candidates where candidate > 0 {
+            if extent <= candidate * limit {
+                return candidate
+            }
+        }
+        return candidates.last ?? Decimal(1)
+    }
+
+    private static let timeStepCandidates: [Decimal] = [
+        1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 300, 600, 900, 1_200, 1_800,
+        3_600, 7_200, 10_800, 21_600, 43_200, 86_400, 172_800, 604_800,
+    ]
+
+    private static func depthStepCandidates(_ unitSystem: UnitSystem) -> [Decimal] {
+        switch unitSystem {
+        case .metric:
+            [
+                Decimal(string: "0.1")!,
+                Decimal(string: "0.2")!,
+                Decimal(string: "0.5")!,
+                1, 2, Decimal(string: "2.5")!, 5, 10, 20, 25, 50, 100, 200, 250,
+                500, 1_000, 2_000, 2_500, 5_000, 10_000, 20_000, 25_000, 50_000,
+            ]
+        case .imperial:
+            [
+                1, 2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000,
+                20_000, 50_000,
+            ]
+        }
+    }
+
+    private static func pressureStepCandidates(_ unitSystem: UnitSystem) -> [Decimal] {
+        switch unitSystem {
+        case .metric:
+            [
+                Decimal(string: "0.1")!,
+                Decimal(string: "0.2")!,
+                Decimal(string: "0.5")!,
+                1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1_000, 2_000, 2_500,
+                5_000,
+            ]
+        case .imperial:
+            [1, 2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000]
+        }
     }
 }
