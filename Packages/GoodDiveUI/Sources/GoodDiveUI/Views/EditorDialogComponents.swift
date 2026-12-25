@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 
 /// Shared sizing constants for modal editor dialogs.
 public enum EditorDialogMetrics {
@@ -6,6 +7,36 @@ public enum EditorDialogMetrics {
     public static let minimumWidth: CGFloat = 420
     /// Slightly wider preferred width so grouped forms breathe on macOS.
     public static let idealWidth: CGFloat = 460
+}
+
+/// Tracks save-in-flight and inline error state for an editor dialog so a
+/// failed save keeps the sheet open with its message visible.
+@MainActor
+@Observable
+public final class EditorDialogSaveState {
+    public var isSaving: Bool = false
+    public var errorMessage: String?
+
+    public init() {}
+
+    /// Runs the save operation, returning `true` on success. On failure the
+    /// returned error message is retained for inline display and the dialog
+    /// stays open.
+    public func save(_ operation: () async -> String?) async -> Bool {
+        guard !isSaving else { return false }
+        isSaving = true
+        defer { isSaving = false }
+        if let message = await operation() {
+            errorMessage = message
+            return false
+        }
+        errorMessage = nil
+        return true
+    }
+
+    public func clearError() {
+        errorMessage = nil
+    }
 }
 
 /// Shared scaffold for modal add/edit dialogs on macOS and iOS (SPEC §6.2).
@@ -128,38 +159,46 @@ public struct EditorDialogField<Field: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            switch layout {
-            case .row:
-                LabeledContent {
-                    field
-                        .accessibilityLabel(label)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } label: {
-                    Text(label)
-                }
-            case .stacked:
+        switch layout {
+        case .row:
+            LabeledContent {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(label)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
                     field
+                        .labelsHidden()
                         .accessibilityLabel(label)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    fieldAnnotations
                 }
+            } label: {
+                Text(label)
             }
-            if let hint, !hint.isEmpty {
-                Text(hint)
-                    .font(.caption)
+        case .stacked:
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                field
+                    .labelsHidden()
+                    .accessibilityLabel(label)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                fieldAnnotations
             }
-            if let validationMessage, !validationMessage.isEmpty {
-                Text(validationMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        }
+    }
+
+    @ViewBuilder
+    private var fieldAnnotations: some View {
+        if let hint, !hint.isEmpty {
+            Text(hint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let validationMessage, !validationMessage.isEmpty {
+            Text(validationMessage)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -6,9 +6,7 @@ import GoodDiveDomain
 /// or delete them with propagation to dives.
 struct MetadataManagementSection: View {
     @State private var model: MetadataManagementViewModel
-    @State private var siteTarget: SiteEditorTarget?
-    @State private var teammateTarget: TeammateEditorTarget?
-    @State private var labelTarget: LabelEditorTarget?
+    @State private var editorTarget: MetadataEditorTarget?
 
     init(store: any GoodDiveStore) {
         _model = State(initialValue: MetadataManagementViewModel(store: store))
@@ -32,62 +30,89 @@ struct MetadataManagementSection: View {
             }
         }
         .task { await model.load() }
-        .sheet(item: $siteTarget) { target in
-            SiteEditorSheet(target: target) { name, location, coordinates in
-                Task {
-                    if target.site == nil {
-                        _ = await model.createSite(
-                            name: name,
-                            location: location,
-                            coordinates: coordinates
-                        )
-                    } else if var site = target.site {
-                        site.name = name
-                        site.location = location
-                        site.coordinates = coordinates
-                        _ = await model.updateSite(site)
-                    }
+        .sheet(item: $editorTarget) { target in
+            switch target.entity {
+            case .site(let site):
+                SiteEditorSheet(site: site) { values in
+                    await saveSite(site: site, values: values)
                 }
-            }
-        }
-        .sheet(item: $teammateTarget) { target in
-            TeammateEditorSheet(target: target) { name, notes in
-                Task {
-                    if target.teammate == nil {
-                        _ = await model.createTeammate(name: name, notes: notes)
-                    } else if var teammate = target.teammate {
-                        teammate.name = name
-                        teammate.notes = notes
-                        _ = await model.updateTeammate(teammate)
-                    }
+            case .teammate(let teammate):
+                TeammateEditorSheet(teammate: teammate) { values in
+                    await saveTeammate(teammate: teammate, values: values)
                 }
-            }
-        }
-        .sheet(item: $labelTarget) { target in
-            LabelEditorSheet(target: target) { name in
-                Task {
-                    if let label = target.label {
-                        _ = await model.renameLabel(id: label.id, to: name)
-                    } else {
-                        _ = await model.createLabel(name: name)
-                    }
+            case .label(let label):
+                LabelEditorSheet(label: label) { values in
+                    await saveLabel(label: label, values: values)
                 }
             }
         }
     }
 
+    // MARK: Saving
+
+    private func saveSite(site: DiveSite?, values: SiteEditorValues) async -> String? {
+        let succeeded: Bool
+        if let site {
+            var updated = site
+            updated.name = values.name
+            updated.location = values.location
+            updated.coordinates = values.coordinates
+            succeeded = await model.updateSite(updated)
+        } else {
+            succeeded = await model.createSite(
+                name: values.name,
+                location: values.location,
+                coordinates: values.coordinates
+            )
+        }
+        return succeeded ? nil : (model.errorMessage ?? "Could not save dive site.")
+    }
+
+    private func saveTeammate(teammate: Teammate?, values: TeammateEditorValues) async -> String? {
+        let succeeded: Bool
+        if let teammate {
+            var updated = teammate
+            updated.name = values.name
+            updated.notes = values.notes
+            succeeded = await model.updateTeammate(updated)
+        } else {
+            succeeded = await model.createTeammate(
+                name: values.name,
+                notes: values.notes
+            )
+        }
+        return succeeded ? nil : (model.errorMessage ?? "Could not save teammate.")
+    }
+
+    private func saveLabel(
+        label: GoodDiveDomain.Label?,
+        values: LabelEditorValues
+    ) async -> String? {
+        let succeeded: Bool
+        if let label {
+            succeeded = await model.renameLabel(id: label.id, to: values.name)
+        } else {
+            succeeded = await model.createLabel(name: values.name)
+        }
+        return succeeded ? nil : (model.errorMessage ?? "Could not save label.")
+    }
+
+    // MARK: Lists
+
     private var siteList: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Dive sites")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Add site") {
-                    siteTarget = SiteEditorTarget(site: nil)
+                Button {
+                    editorTarget = MetadataEditorTarget(entity: .site(nil))
+                } label: {
+                    Label("Add site", systemImage: "plus")
                 }
-                .buttonStyle(.borderless)
-                .font(.caption)
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Add dive site")
             }
             ForEach(model.sites) { site in
                 HStack {
@@ -106,9 +131,10 @@ struct MetadataManagementSection: View {
                     }
                     Spacer()
                     Button("Edit") {
-                        siteTarget = SiteEditorTarget(site: site)
+                        editorTarget = MetadataEditorTarget(entity: .site(site))
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityLabel("Edit \(site.name)")
                     Button(role: .destructive) {
                         Task { await model.deleteSite(id: site.id) }
                     } label: {
@@ -122,17 +148,19 @@ struct MetadataManagementSection: View {
     }
 
     private var teammateList: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Teammates")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Add teammate") {
-                    teammateTarget = TeammateEditorTarget(teammate: nil)
+                Button {
+                    editorTarget = MetadataEditorTarget(entity: .teammate(nil))
+                } label: {
+                    Label("Add teammate", systemImage: "plus")
                 }
-                .buttonStyle(.borderless)
-                .font(.caption)
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Add teammate")
             }
             ForEach(model.teammates) { teammate in
                 HStack {
@@ -146,9 +174,10 @@ struct MetadataManagementSection: View {
                     }
                     Spacer()
                     Button("Edit") {
-                        teammateTarget = TeammateEditorTarget(teammate: teammate)
+                        editorTarget = MetadataEditorTarget(entity: .teammate(teammate))
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityLabel("Edit \(teammate.name)")
                     Button(role: .destructive) {
                         Task { await model.deleteTeammate(id: teammate.id) }
                     } label: {
@@ -162,26 +191,29 @@ struct MetadataManagementSection: View {
     }
 
     private var labelList: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Labels")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Add label") {
-                    labelTarget = LabelEditorTarget(label: nil)
+                Button {
+                    editorTarget = MetadataEditorTarget(entity: .label(nil))
+                } label: {
+                    Label("Add label", systemImage: "plus")
                 }
-                .buttonStyle(.borderless)
-                .font(.caption)
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Add label")
             }
             ForEach(model.labels) { label in
                 HStack {
                     Text(label.name)
                     Spacer()
                     Button("Edit") {
-                        labelTarget = LabelEditorTarget(label: label)
+                        editorTarget = MetadataEditorTarget(entity: .label(label))
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityLabel("Edit \(label.name)")
                     Button(role: .destructive) {
                         Task { await model.deleteLabel(id: label.id) }
                     } label: {
@@ -195,153 +227,262 @@ struct MetadataManagementSection: View {
     }
 }
 
-private struct SiteEditorTarget: Identifiable {
+private struct MetadataEditorTarget: Identifiable {
     let id = UUID()
+    let entity: Entity
+
+    enum Entity {
+        case site(DiveSite?)
+        case teammate(Teammate?)
+        case label(GoodDiveDomain.Label?)
+    }
+}
+
+/// Add/edit sheet for a **Dive site** (GLOSSARY: Dive site; SPEC §2.4).
+struct SiteEditorSheet: View {
     let site: DiveSite?
-}
+    let onSave: (SiteEditorValues) async -> String?
 
-private struct TeammateEditorTarget: Identifiable {
-    let id = UUID()
-    let teammate: Teammate?
-}
-
-private struct LabelEditorTarget: Identifiable {
-    let id = UUID()
-    let label: GoodDiveDomain.Label?
-}
-
-private struct SiteEditorSheet: View {
-    let target: SiteEditorTarget
-    let onSave: (String, String?, GeoCoordinates?) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var location: String
-    @State private var latitude: String
-    @State private var longitude: String
+    @State private var form: SiteEditorFormModel
+    @State private var saveState = EditorDialogSaveState()
+    @State private var didInteractWithName = false
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case name
+        case location
+        case latitude
+        case longitude
+    }
+
+    init(site: DiveSite?, onSave: @escaping (SiteEditorValues) async -> String?) {
+        self.site = site
+        self.onSave = onSave
+        _form = State(initialValue: SiteEditorFormModel(site: site))
+    }
+
+    var body: some View {
+        @Bindable var form = form
+        EditorDialogSheet(
+            title: site == nil ? "New dive site" : "Edit dive site",
+            isSaveDisabled: !form.canSave,
+            isSaving: saveState.isSaving,
+            errorMessage: saveState.errorMessage,
+            onCancel: { dismiss() },
+            onSave: {
+                Task { await save() }
+            }
+        ) {
+            Section("Identity") {
+                EditorDialogField(
+                    "Name",
+                    validationMessage: didInteractWithName ? form.nameValidationMessage : nil
+                ) {
+                    TextField("Name", text: $form.name, prompt: Text("Required"))
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .name)
+                        .onChange(of: form.name) { _, _ in
+                            didInteractWithName = true
+                            saveState.clearError()
+                        }
+                }
+                EditorDialogField("Location", hint: "Optional") {
+                    TextField("Location", text: $form.location, prompt: Text("Harbour, cove, or city"))
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .location)
+                        .onChange(of: form.location) { _, _ in saveState.clearError() }
+                }
+            }
+            Section("Coordinates") {
+                HStack(alignment: .top, spacing: 12) {
+                    EditorDialogField(
+                        "Latitude",
+                        layout: .stacked,
+                        hint: "Decimal degrees, -90 to 90",
+                        validationMessage: form.latitudeValidationMessage
+                    ) {
+                        TextField("Latitude", text: $form.latitudeText, prompt: Text("36.6094"))
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.leading)
+                            .focused($focusedField, equals: .latitude)
+                            .onChange(of: form.latitudeText) { _, _ in saveState.clearError() }
+                    }
+                    EditorDialogField(
+                        "Longitude",
+                        layout: .stacked,
+                        hint: "Decimal degrees, -180 to 180",
+                        validationMessage: form.longitudeValidationMessage
+                    ) {
+                        TextField("Longitude", text: $form.longitudeText, prompt: Text("-121.883"))
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.leading)
+                            .focused($focusedField, equals: .longitude)
+                            .onChange(of: form.longitudeText) { _, _ in saveState.clearError() }
+                    }
+                }
+                if let message = form.coordinatesValidationMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .defaultFocus($focusedField, .name)
+    }
+
+    private func save() async {
+        guard let values = form.makeValues() else { return }
+        let saved = await saveState.save {
+            await onSave(values)
+        }
+        if saved {
+            dismiss()
+        }
+    }
+}
+
+/// Add/edit sheet for a **Teammate** (GLOSSARY: Teammate; SPEC §2.4).
+struct TeammateEditorSheet: View {
+    let teammate: Teammate?
+    let onSave: (TeammateEditorValues) async -> String?
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var form: TeammateEditorFormModel
+    @State private var saveState = EditorDialogSaveState()
+    @State private var didInteractWithName = false
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case name
+        case notes
+    }
+
+    init(teammate: Teammate?, onSave: @escaping (TeammateEditorValues) async -> String?) {
+        self.teammate = teammate
+        self.onSave = onSave
+        _form = State(initialValue: TeammateEditorFormModel(teammate: teammate))
+    }
+
+    var body: some View {
+        @Bindable var form = form
+        EditorDialogSheet(
+            title: teammate == nil ? "New teammate" : "Edit teammate",
+            isSaveDisabled: !form.canSave,
+            isSaving: saveState.isSaving,
+            errorMessage: saveState.errorMessage,
+            onCancel: { dismiss() },
+            onSave: {
+                Task { await save() }
+            }
+        ) {
+            Section("Teammate") {
+                EditorDialogField(
+                    "Name",
+                    validationMessage: didInteractWithName ? form.nameValidationMessage : nil
+                ) {
+                    TextField("Name", text: $form.name, prompt: Text("Required"))
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .name)
+                        .onChange(of: form.name) { _, _ in
+                            didInteractWithName = true
+                            saveState.clearError()
+                        }
+                }
+                EditorDialogField("Notes", hint: "Optional") {
+                    TextField(
+                        "Notes",
+                        text: $form.notes,
+                        prompt: Text("Certification, gear, or other notes"),
+                        axis: .vertical
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2...5)
+                    .focused($focusedField, equals: .notes)
+                    .onChange(of: form.notes) { _, _ in saveState.clearError() }
+                }
+            }
+        }
+        .defaultFocus($focusedField, .name)
+    }
+
+    private func save() async {
+        guard let values = form.makeValues() else { return }
+        let saved = await saveState.save {
+            await onSave(values)
+        }
+        if saved {
+            dismiss()
+        }
+    }
+}
+
+/// Add/rename sheet for a **Label** (GLOSSARY: Label; SPEC §2.4).
+struct LabelEditorSheet: View {
+    let label: GoodDiveDomain.Label?
+    let onSave: (LabelEditorValues) async -> String?
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var form: LabelEditorFormModel
+    @State private var saveState = EditorDialogSaveState()
+    @State private var didInteractWithName = false
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case name
+    }
 
     init(
-        target: SiteEditorTarget,
-        onSave: @escaping (String, String?, GeoCoordinates?) -> Void
+        label: GoodDiveDomain.Label?,
+        onSave: @escaping (LabelEditorValues) async -> String?
     ) {
-        self.target = target
+        self.label = label
         self.onSave = onSave
-        _name = State(initialValue: target.site?.name ?? "")
-        _location = State(initialValue: target.site?.location ?? "")
-        _latitude = State(initialValue: target.site?.coordinates.map { "\($0.latitude)" } ?? "")
-        _longitude = State(initialValue: target.site?.coordinates.map { "\($0.longitude)" } ?? "")
+        _form = State(initialValue: LabelEditorFormModel(label: label))
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                TextField("Location (optional)", text: $location)
-                TextField("Latitude (optional)", text: $latitude)
-                TextField("Longitude (optional)", text: $longitude)
+        @Bindable var form = form
+        EditorDialogSheet(
+            title: label == nil ? "New label" : "Rename label",
+            isSaveDisabled: !form.canSave,
+            isSaving: saveState.isSaving,
+            errorMessage: saveState.errorMessage,
+            onCancel: { dismiss() },
+            onSave: {
+                Task { await save() }
             }
-            .navigationTitle(target.site == nil ? "New dive site" : "Edit dive site")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let coordinates: GeoCoordinates?
-                        if let lat = Decimal(string: latitude.trimmingCharacters(in: .whitespaces)),
-                           let lon = Decimal(string: longitude.trimmingCharacters(in: .whitespaces))
-                        {
-                            coordinates = GeoCoordinates(latitude: lat, longitude: lon)
-                        } else {
-                            coordinates = nil
+        ) {
+            Section("Label") {
+                EditorDialogField(
+                    "Name",
+                    validationMessage: didInteractWithName ? form.nameValidationMessage : nil
+                ) {
+                    TextField("Name", text: $form.name, prompt: Text("Required"))
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
+                        .focused($focusedField, equals: .name)
+                        .onChange(of: form.name) { _, _ in
+                            didInteractWithName = true
+                            saveState.clearError()
                         }
-                        onSave(
-                            name,
-                            location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : location,
-                            coordinates
-                        )
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .frame(minWidth: 340, minHeight: 240)
-    }
-}
-
-private struct TeammateEditorSheet: View {
-    let target: TeammateEditorTarget
-    let onSave: (String, String?) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var notes: String
-
-    init(target: TeammateEditorTarget, onSave: @escaping (String, String?) -> Void) {
-        self.target = target
-        self.onSave = onSave
-        _name = State(initialValue: target.teammate?.name ?? "")
-        _notes = State(initialValue: target.teammate?.notes ?? "")
+        .defaultFocus($focusedField, .name)
     }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                TextField("Notes (optional)", text: $notes, axis: .vertical)
-                    .lineLimit(2...5)
-            }
-            .navigationTitle(target.teammate == nil ? "New teammate" : "Edit teammate")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(
-                            name,
-                            notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes
-                        )
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
+    private func save() async {
+        guard let values = form.makeValues() else { return }
+        let saved = await saveState.save {
+            await onSave(values)
         }
-        .frame(minWidth: 340, minHeight: 220)
-    }
-}
-
-private struct LabelEditorSheet: View {
-    let target: LabelEditorTarget
-    let onSave: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-
-    init(target: LabelEditorTarget, onSave: @escaping (String) -> Void) {
-        self.target = target
-        self.onSave = onSave
-        _name = State(initialValue: target.label?.name ?? "")
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-            }
-            .navigationTitle(target.label == nil ? "New label" : "Rename label")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(name)
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
+        if saved {
+            dismiss()
         }
-        .frame(minWidth: 320, minHeight: 160)
     }
 }
