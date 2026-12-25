@@ -22,16 +22,26 @@ each section:
 
 ## 0. Prerequisites
 
-- [ ] Paid Apple Developer Program membership and a build signed with the
-      iCloud/CloudKit entitlement for the production container.
+- [ ] Paid Apple Developer Program membership, the iCloud container
+      `iCloud.com.gooddive.GoodDive` registered for the bundle ID, and a build
+      signed with the iCloud/CloudKit entitlement for the production
+      container. CloudKit is opt-in: point the app target's
+      `CODE_SIGN_ENTITLEMENTS` at `App/GoodDive-CloudKit.entitlements`
+      (project-relative value `GoodDive-CloudKit.entitlements`). The default
+      `App/GoodDive/GoodDive.entitlements` intentionally carries only sandbox +
+      Bluetooth so local free-Personal-Team and "Sign to Run Locally" builds
+      work without CloudKit.
 
 > **Unsigned / ad-hoc builds:** an unsigned, ad-hoc, or "Sign to Run Locally"
-> build has no iCloud entitlement embedded. The app probes
-> `com.apple.developer.icloud-services` at launch and automatically uses the
-> local on-disk SwiftData store with the local-only sync chip, without
-> constructing a `CKContainer`. CloudKit sync (and this checklist) requires a
-> real build signed with a development team whose provisioning profile
-> includes the CloudKit entitlement, plus a deployed CloudKit container.
+> build has no iCloud entitlement embedded. An ad-hoc signed app must not
+> carry the CloudKit entitlement at all — macOS rejects it at launch (amfid
+> `AppleMobileFileIntegrityError` -424, "adhoc signed but contains restricted
+> entitlements"). The app probes `com.apple.developer.icloud-services` at
+> launch and automatically uses the local on-disk SwiftData store with the
+> local-only sync chip, without constructing a `CKContainer`. CloudKit sync
+> (and this checklist) requires a real build signed with a paid development
+> team whose provisioning profile includes the CloudKit entitlements, plus a
+> deployed CloudKit container.
 >
 > The local-only and CloudKit configurations share the same on-disk store URL
 > (`Application Support/GoodDive/GoodDive.store`), so dives logged in an

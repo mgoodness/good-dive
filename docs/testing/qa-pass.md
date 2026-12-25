@@ -198,7 +198,10 @@ Decisions and fixes applied:
 - **Bluetooth permissions:** App target declares
   `NSBluetoothAlwaysUsageDescription` for iOS/iPadOS/macOS and ships a macOS
   entitlements file with `com.apple.security.app-sandbox` +
-  `com.apple.security.device.bluetooth`.
+  `com.apple.security.device.bluetooth`; CloudKit keys live in a separate
+  opt-in `App/GoodDive-CloudKit.entitlements` so free-Personal-Team and ad-hoc
+  local builds still launch (ad-hoc signing rejects restricted iCloud
+  entitlements).
 - **Manual dives and overrides:** Dive log has a New dive path; dive detail
   logbook editor saves SCR/pressure Overrides with provenance.
 - **Log-derived Planning SCR:** Gas plan screen surfaces recent valid dives

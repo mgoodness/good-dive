@@ -26,7 +26,7 @@ The **v1 specification is implemented** on `main` (all build tickets resolved; s
 - For the coverage gates: **Python 3** (CI's Linux Swift container installs it)
 - A **Shearwater Peregrine TX** for real imports; everything else works offline with no hardware
 
-CloudKit sync needs a paid Apple Developer Program team and a deployed production schema; the app remains fully functional offline or signed out of iCloud, with a subtle sync-status chip. Unsigned, ad-hoc and "Sign to Run Locally" builds (no iCloud entitlement in the process) automatically use the local on-disk SwiftData store and show the local-only chip without touching CloudKit; local and CloudKit configurations share the same store URL, so data logged local-only is picked up by a later signed build.
+Local builds need no Apple Developer Program membership: the default entitlements carry only sandbox + Bluetooth, so a free Personal Team or "Sign to Run Locally" (ad-hoc) works out of the box. CloudKit sync is opt-in and needs a paid Apple Developer Program team, the separate `App/GoodDive-CloudKit.entitlements` file (see [Building and running](#building-and-running)), and a deployed production schema; the app remains fully functional offline or signed out of iCloud, with a subtle sync-status chip. Any build whose running process lacks the CloudKit entitlement (unsigned, ad-hoc, "Sign to Run Locally", free Personal Team, or tests) automatically uses the local on-disk SwiftData store and shows the local-only chip without touching CloudKit; local and CloudKit configurations share the same store URL, so data logged local-only is picked up by a later signed build.
 
 ## Repository layout
 
@@ -65,7 +65,11 @@ xcodebuild -project App/GoodDive.xcodeproj -scheme GoodDive \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-Bluetooth requires `NSBluetoothAlwaysUsageDescription` (iOS/iPadOS and macOS); macOS sandboxed builds also carry `com.apple.security.device.bluetooth` (see `App/GoodDive/GoodDive.entitlements`). The entitlements file also declares `com.apple.developer.icloud-services` (`CloudKit`) and the private container `iCloud.com.gooddive.GoodDive`; a signed build needs a development team whose provisioning profile grants those entitlements. The app checks for them at runtime and falls back to the local store when they are absent (see [`docs/testing/cloudkit-manual.md`](docs/testing/cloudkit-manual.md)).
+Bluetooth requires `NSBluetoothAlwaysUsageDescription` (iOS/iPadOS and macOS). macOS sandboxed builds use `App/GoodDive/GoodDive.entitlements` by default, which carries only `com.apple.security.app-sandbox` and `com.apple.security.device.bluetooth` — no iCloud keys. Local builds therefore run with a free Personal Team or "Sign to Run Locally" (ad-hoc) without a paid team, provisioning profile, or signing complaints.
+
+CloudKit sync is an explicit opt-in for paid Apple Developer Program teams. Switch the app target's `CODE_SIGN_ENTITLEMENTS` to `App/GoodDive-CloudKit.entitlements` (as the project-relative value `GoodDive-CloudKit.entitlements`), which adds `com.apple.developer.icloud-services` (`CloudKit`) and `com.apple.developer.icloud-container-identifiers` (`iCloud.com.gooddive.GoodDive`) on top of sandbox + Bluetooth. That file lives next to the project rather than inside the synchronized `App/GoodDive/` folder, so it is never bundled as an app resource. Register the iCloud container `iCloud.com.gooddive.GoodDive` for the bundle ID and sign with a paid team whose provisioning profile grants those entitlements.
+
+Do not ad-hoc sign or use "Sign to Run Locally" with the CloudKit entitlement file: macOS rejects an ad-hoc signed app carrying restricted CloudKit entitlements at launch (amfid `AppleMobileFileIntegrityError` -424), so it never starts. The app probes for the CloudKit entitlement at runtime and automatically uses the local store whenever the running process lacks it (see [`docs/testing/cloudkit-manual.md`](docs/testing/cloudkit-manual.md)).
 
 ## Testing
 
