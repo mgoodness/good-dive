@@ -110,15 +110,28 @@ enum DiveDisplayFormat {
     /// for metric, nominal gas volume in cubic feet for imperial (never the
     /// converted water capacity; ADR-0009).
     static func tankVolume(_ cylinder: Cylinder, in unitSystem: UnitSystem) -> String {
+        tankVolume(cylinder, count: .single, in: unitSystem)
+    }
+
+    /// Tank volume for a single or doubles cylinder set; doubles double the
+    /// single-cylinder volume before display rounding.
+    static func tankVolume(
+        _ cylinder: Cylinder,
+        count: CylinderCount,
+        in unitSystem: UnitSystem
+    ) -> String {
+        let multiplier = Int64(count.cylinderCount)
         switch unitSystem {
         case .metric:
-            return volume(cylinder.waterCapacity, in: .metric)
+            let total = Volume(millilitres: cylinder.waterCapacity.millilitres * multiplier)
+            return volume(total, in: .metric)
         case .imperial:
             guard let nominal = CylinderPresetCatalog.resolvedNominalGasVolume(for: cylinder) else {
                 return "—"
             }
+            let total = Volume(millilitres: nominal.millilitres * multiplier)
             let value = UnitConversion.displayVolume(
-                nominal,
+                total,
                 in: .cubicFeet,
                 roundingIncrement: Decimal(1)
             )

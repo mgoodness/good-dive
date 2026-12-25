@@ -192,6 +192,20 @@ struct CylinderPresetTests {
         #expect(volume == Volume(millilitres: 4_800_000))
     }
 
+    @Test("base names omit the volume suffix used in full display labels")
+    func presetBaseNames() {
+        #expect(CylinderPresetCatalog.baseName(preset: .twelveLitre, count: .single) == "12 L")
+        #expect(CylinderPresetCatalog.baseName(preset: .twelveLitre, count: .doubles) == "D12")
+        #expect(CylinderPresetCatalog.baseName(preset: .elevenLitre, count: .doubles) == "D11")
+        #expect(CylinderPresetCatalog.baseName(preset: .fifteenLitre, count: .doubles) == "D15")
+        #expect(CylinderPresetCatalog.baseName(preset: .al80, count: .single) == "AL80")
+        #expect(CylinderPresetCatalog.baseName(preset: .al80, count: .doubles) == "D80")
+        #expect(CylinderPresetCatalog.baseName(preset: .hp100, count: .single) == "HP100")
+        #expect(CylinderPresetCatalog.baseName(preset: .hp100, count: .doubles) == "DHP100")
+        #expect(CylinderPresetCatalog.baseName(preset: .lp85, count: .doubles) == "DLP85")
+        #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .imperial) == "AL80 (80 ft³)")
+    }
+
     @Test("preset display labels combine preset names, counts and unit suffixes from one table")
     func presetDisplayLabels() {
         #expect(CylinderPresetCatalog.label(preset: .twelveLitre, count: .single, unitSystem: .metric) == "12 L")

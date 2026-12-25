@@ -47,6 +47,26 @@ enum GasPlanFormatting {
         case .imperial: "Imperial"
         }
     }
+
+    /// Gas plan selector label: `<Name> · <volume>@<pressure>` where the name
+    /// omits any volume parenthetical and the volume follows the tank-volume
+    /// display convention (metric water capacity in litres, imperial nominal
+    /// gas volume in cubic feet; doubles double the volume).
+    static func cylinderSetSelectorLabel(
+        preset: CylinderPreset,
+        count: CylinderCount,
+        unitSystem: UnitSystem,
+        pressureNative: Decimal
+    ) -> String {
+        let name = CylinderPresetCatalog.baseName(preset: preset, count: count)
+        let volume = DiveDisplayFormat.tankVolume(
+            CylinderPresetCatalog.cylinder(for: preset),
+            count: count,
+            in: unitSystem
+        )
+        let pressure = "\(wholeNumberText(pressureNative)) \(pressureSymbol(for: unitSystem))"
+        return "\(name) · \(volume)@\(pressure)"
+    }
 }
 
 /// One selectable cylinder set on the Gas plan screen and in the print dialog.
@@ -70,14 +90,37 @@ struct GasPlanCylinderOption: Identifiable, Hashable, Sendable {
         GasPlanFormatting.pressureSymbol(for: unitSystem)
     }
 
-    /// Rated fill shown in the picker and print checklist, e.g. `200 bar`.
+    /// Bare Name portion of the selector label, e.g. `D12` or `AL80`.
+    var selectorName: String {
+        CylinderPresetCatalog.baseName(preset: preset, count: count)
+    }
+
+    /// Unit-appropriate tank volume for the selector label: metric water
+    /// capacity in litres, imperial nominal gas volume in cubic feet, doubled
+    /// for doubles (ADR-0009).
+    var selectorVolumeText: String {
+        DiveDisplayFormat.tankVolume(cylinderSet.cylinder, count: count, in: unitSystem)
+    }
+
+    /// Rated fill shown in the print checklist, e.g. `200 bar`.
     var ratedFillText: String {
         "\(GasPlanFormatting.wholeNumberText(ratedFillNative)) \(pressureSymbol)"
     }
 
-    /// Single-select picker label, e.g. `D12 (24 L) · 200 bar`.
+    /// Single-select picker label, e.g. `D12 · 24 L@200 bar`.
     var pickerLabel: String {
-        "\(name) · \(ratedFillText)"
+        GasPlanFormatting.cylinderSetSelectorLabel(
+            preset: preset,
+            count: count,
+            unitSystem: unitSystem,
+            pressureNative: ratedFillNative
+        )
+    }
+
+    /// Readable VoiceOver form of the picker label including name, volume and
+    /// rated pressure.
+    var accessibilityLabel: String {
+        "\(selectorName), \(selectorVolumeText), \(ratedFillText)"
     }
 }
 

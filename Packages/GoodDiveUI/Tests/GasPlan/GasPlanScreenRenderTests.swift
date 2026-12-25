@@ -27,12 +27,17 @@ struct GasPlanScreenRenderTests {
         return PDFDocument(data: data as Data)?.string ?? ""
     }
 
-    @Test("cylinder-set picker row shows the selector label without a separate rated fill caption")
+    @Test("cylinder-set picker row shows the Name · volume@pressure selector label without a separate rated fill caption")
     func pickerRowOmitsRatedFillCaption() {
+        let expected: [UnitSystem: String] = [
+            .metric: "D12 · 24 L@200 bar",
+            .imperial: "AL80 · 80 ft³@3000 psi",
+        ]
         for unitSystem in UnitSystem.allCases {
             let model = GasPlanViewModel(unitSystem: unitSystem)
             let row = GasPlanCylinderPickerRow(model: model)
             let text = renderedText(row, size: CGSize(width: 1000, height: 120))
+            #expect(model.selectedOption.pickerLabel == expected[unitSystem])
             #expect(text.contains(model.selectedOption.pickerLabel))
             #expect(!text.contains("rated fill"))
         }
