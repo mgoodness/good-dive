@@ -62,6 +62,13 @@ public final class ImportViewModel {
         "\(ImportFailure.connectTimeoutGuidance) (attempt times out ~\(ImportFailure.connectTimeoutSeconds) s)"
     }
 
+    /// State-aware guidance shown beside the scan action only when idle and
+    /// ready; hidden while running, after completion and after failures (#47).
+    public var scanGuidance: String? {
+        guard phase == .idle, environmentState == .ready else { return nil }
+        return "Wake the computer and start Bluetooth before scanning — the connect attempt times out after ~\(ImportFailure.connectTimeoutSeconds) s"
+    }
+
     /// Recovery action label for the current precondition state.
     public var recoveryActionTitle: String? {
         switch environmentState.recoveryAction {
