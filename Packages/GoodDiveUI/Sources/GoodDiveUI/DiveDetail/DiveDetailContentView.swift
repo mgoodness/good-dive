@@ -13,6 +13,7 @@ struct DiveDetailContentView: View {
     @State private var gasSupplyEditingDraft: DiveGasSupplyDraft?
 
     private let displayUnitSystem: UnitSystem
+    private let defaultCylinder: DefaultCylinder
     private let onBack: () -> Void
     private let onOpenDive: (UUID) -> Void
 
@@ -21,6 +22,7 @@ struct DiveDetailContentView: View {
         editingService: DiveEditingService?,
         diveID: UUID,
         displayUnitSystem: UnitSystem,
+        defaultCylinder: DefaultCylinder = .fallback,
         onBack: @escaping () -> Void,
         onOpenDive: @escaping (UUID) -> Void
     ) {
@@ -29,10 +31,12 @@ struct DiveDetailContentView: View {
                 store: store,
                 editingService: editingService ?? DiveEditingService(store: store),
                 diveID: diveID,
-                displayUnitSystem: displayUnitSystem
+                displayUnitSystem: displayUnitSystem,
+                defaultCylinder: defaultCylinder
             )
         )
         self.displayUnitSystem = displayUnitSystem
+        self.defaultCylinder = defaultCylinder
         self.onBack = onBack
         self.onOpenDive = onOpenDive
     }
@@ -81,6 +85,9 @@ struct DiveDetailContentView: View {
         .onChange(of: displayUnitSystem) { _, newValue in
             model.displayUnitSystem = newValue
             Task { await model.reload() }
+        }
+        .onChange(of: defaultCylinder) { _, newValue in
+            model.defaultCylinder = newValue
         }
         .sheet(isPresented: $showLogbookEditor) {
             DiveLogbookEditorView(model: model)
@@ -363,8 +370,8 @@ struct DiveDetailContentView: View {
                 Text("No gas supply on this dive")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Button("Add 12 L gas supply") {
-                    Task { _ = await model.addGasSupply(preset: .twelveLitre) }
+                Button(model.addGasSupplyTitle) {
+                    Task { _ = await model.addGasSupply() }
                 }
                 .buttonStyle(.bordered)
             } else {

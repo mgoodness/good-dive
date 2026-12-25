@@ -248,6 +248,8 @@ final class AppSettingsEntity {
     var bodyMassData: Data?
     var defaultPlanningSCRData: Data?
     var teamSize: Int = 2
+    var defaultCylinderPresetRaw: String = CylinderPreset.twelveLitre.rawValue
+    var defaultCylinderCountRaw: Int = CylinderCount.single.rawValue
     var schemaVersion: Int = 1
 
     init() {}

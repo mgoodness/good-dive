@@ -442,6 +442,8 @@ extension AppSettingsEntity {
         bodyMassData = settings.bodyMass.map { encodeJSON($0) }
         defaultPlanningSCRData = settings.defaultPlanningSCR.map { encodeJSON($0) }
         teamSize = settings.teamSize
+        defaultCylinderPresetRaw = settings.defaultCylinder.preset.rawValue
+        defaultCylinderCountRaw = settings.defaultCylinder.count.rawValue
         schemaVersion = goodDiveCurrentSchemaVersion
     }
 
@@ -450,7 +452,11 @@ extension AppSettingsEntity {
             displayUnitSystem: UnitSystem(rawValue: displayUnitSystemRaw) ?? .metric,
             bodyMass: decodeJSON(EnteredMass.self, from: bodyMassData),
             defaultPlanningSCR: decodeJSON(SCR.self, from: defaultPlanningSCRData),
-            teamSize: teamSize
+            teamSize: teamSize,
+            defaultCylinder: DefaultCylinder(
+                preset: CylinderPreset(rawValue: defaultCylinderPresetRaw) ?? .twelveLitre,
+                count: CylinderCount(rawValue: defaultCylinderCountRaw) ?? .single
+            )
         )
     }
 }

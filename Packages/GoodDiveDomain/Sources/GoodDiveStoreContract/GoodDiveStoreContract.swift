@@ -598,7 +598,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             displayUnitSystem: .imperial,
             bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
             defaultPlanningSCR: SCR(value: Decimal(string: "0.75")!, unitSystem: .imperial),
-            teamSize: 3
+            teamSize: 3,
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
         )
         try await store.saveSettings(settings)
         #expect(try await store.settings() == settings)
@@ -606,6 +607,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         var updated = settings
         updated.displayUnitSystem = .metric
         updated.teamSize = 2
+        updated.defaultCylinder = DefaultCylinder(preset: .al80, count: .single)
         try await store.saveSettings(updated)
         #expect(try await store.settings() == updated)
     }

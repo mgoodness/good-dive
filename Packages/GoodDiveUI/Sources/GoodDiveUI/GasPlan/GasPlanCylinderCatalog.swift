@@ -88,65 +88,95 @@ enum GasPlanCylinderCatalog {
     private struct Definition {
         let preset: CylinderPreset
         let count: CylinderCount
-        let name: String
     }
 
     private static let metricDefinitions: [Definition] = [
-        Definition(preset: .elevenLitre, count: .single, name: "11 L"),
-        Definition(preset: .twelveLitre, count: .single, name: "12 L"),
-        Definition(preset: .twelveLitre, count: .doubles, name: "D12 (24 L)"),
-        Definition(preset: .fifteenLitre, count: .single, name: "15 L"),
-        Definition(preset: .fifteenLitre, count: .doubles, name: "D15 (30 L)"),
-        Definition(preset: .al80, count: .single, name: "AL80 (11.1 L)"),
-        Definition(preset: .al80, count: .doubles, name: "D80 (22.2 L)"),
-        Definition(preset: .hp100, count: .single, name: "HP100 (12.9 L)"),
-        Definition(preset: .hp100, count: .doubles, name: "DHP100 (25.8 L)"),
-        Definition(preset: .lp104, count: .single, name: "LP104 (14.6 L)"),
-        Definition(preset: .lp104, count: .doubles, name: "DLP104 (29.2 L)"),
+        Definition(preset: .elevenLitre, count: .single),
+        Definition(preset: .twelveLitre, count: .single),
+        Definition(preset: .twelveLitre, count: .doubles),
+        Definition(preset: .fifteenLitre, count: .single),
+        Definition(preset: .fifteenLitre, count: .doubles),
+        Definition(preset: .al80, count: .single),
+        Definition(preset: .al80, count: .doubles),
+        Definition(preset: .hp100, count: .single),
+        Definition(preset: .hp100, count: .doubles),
+        Definition(preset: .lp104, count: .single),
+        Definition(preset: .lp104, count: .doubles),
     ]
 
     private static let imperialDefinitions: [Definition] = [
-        Definition(preset: .al80, count: .single, name: "AL80"),
-        Definition(preset: .al80, count: .doubles, name: "D80"),
-        Definition(preset: .hp100, count: .single, name: "HP100"),
-        Definition(preset: .hp100, count: .doubles, name: "DHP100"),
-        Definition(preset: .lp85, count: .single, name: "LP85"),
-        Definition(preset: .lp85, count: .doubles, name: "DLP85"),
-        Definition(preset: .lp104, count: .single, name: "LP104"),
-        Definition(preset: .lp104, count: .doubles, name: "DLP104"),
-        Definition(preset: .al100, count: .single, name: "AL100"),
-        Definition(preset: .al100, count: .doubles, name: "DAL100"),
+        Definition(preset: .al80, count: .single),
+        Definition(preset: .al80, count: .doubles),
+        Definition(preset: .hp100, count: .single),
+        Definition(preset: .hp100, count: .doubles),
+        Definition(preset: .lp85, count: .single),
+        Definition(preset: .lp85, count: .doubles),
+        Definition(preset: .lp104, count: .single),
+        Definition(preset: .lp104, count: .doubles),
+        Definition(preset: .al100, count: .single),
+        Definition(preset: .al100, count: .doubles),
     ]
 
     static func options(for unitSystem: UnitSystem) -> [GasPlanCylinderOption] {
         let definitions = unitSystem == .metric ? metricDefinitions : imperialDefinitions
         return definitions.map { definition in
-            let id = "\(definition.preset.rawValue)-\(definition.count.rawValue)"
+            let id = optionID(
+                preset: definition.preset,
+                count: definition.count
+            )
+            let name = CylinderSetNaming.label(
+                preset: definition.preset,
+                count: definition.count,
+                unitSystem: unitSystem
+            )
             let cylinderSet = CylinderPresetCatalog.cylinderSet(
                 preset: definition.preset,
                 count: definition.count,
-                label: definition.name
+                label: name
             )
             let table = PlanningTableGenerator.generate(
                 cylinderSet: cylinderSet,
                 unitSystem: unitSystem,
-                label: definition.name
+                label: name
             )
             return GasPlanCylinderOption(
                 id: id,
                 preset: definition.preset,
                 count: definition.count,
-                name: definition.name,
+                name: name,
                 unitSystem: unitSystem,
                 ratedFillNative: table.ratedFillNative
             )
         }
     }
 
+    static func optionID(preset: CylinderPreset, count: CylinderCount) -> String {
+        "\(preset.rawValue)-\(count.rawValue)"
+    }
+
     static func defaultOptionID(for unitSystem: UnitSystem) -> String {
         switch unitSystem {
-        case .metric: "\(CylinderPreset.twelveLitre.rawValue)-\(CylinderCount.doubles.rawValue)"
-        case .imperial: "\(CylinderPreset.al80.rawValue)-\(CylinderCount.single.rawValue)"
+        case .metric: optionID(preset: .twelveLitre, count: .doubles)
+        case .imperial: optionID(preset: .al80, count: .single)
         }
+    }
+
+    /// The configured default cylinder's option ID when the unit system's
+    /// catalog offers it; otherwise the existing unit-based default.
+    static func initialOptionID(
+        for unitSystem: UnitSystem,
+        defaultCylinder: DefaultCylinder?
+    ) -> String {
+        guard let defaultCylinder else {
+            return defaultOptionID(for: unitSystem)
+        }
+        let candidate = optionID(
+            preset: defaultCylinder.preset,
+            count: defaultCylinder.count
+        )
+        if options(for: unitSystem).contains(where: { $0.id == candidate }) {
+            return candidate
+        }
+        return defaultOptionID(for: unitSystem)
     }
 }
