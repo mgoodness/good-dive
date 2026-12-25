@@ -17,7 +17,7 @@ struct ProfilePresentationTests {
         ]
         let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
 
-        #expect(profile.depthPoints.count == 7)
+        #expect(profile.depthPoints.count == 6)
         #expect(profile.pressure.segments.count == 2)
         #expect(
             profile.pressure.segments.map { segment in
@@ -76,9 +76,27 @@ struct ProfilePresentationTests {
 
         #expect(
             profile.depthPoints.map(\.timeMilliseconds)
-                == [10_000, 10_000, 20_000, 30_000]
+                == [0, 10_000, 20_000, 30_000]
         )
         #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 5_000, 10_000, 8_000])
+        #expect(profile.durationMilliseconds == 30_000)
+    }
+
+    @Test("Leading anchor uses the sample cadence, not wall-zero")
+    func leadingAnchorUsesSampleCadence() {
+        let samples: [DiveSample] = [
+            diveUITestSample(30, depthMetres: 5, pressure: 200),
+            diveUITestSample(40, depthMetres: 10, pressure: 190),
+            diveUITestSample(50, depthMetres: 8, pressure: 180),
+        ]
+        let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
+
+        #expect(
+            profile.depthPoints.map(\.timeMilliseconds)
+                == [20_000, 30_000, 40_000, 50_000]
+        )
+        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 5_000, 10_000, 8_000])
+        #expect(profile.durationMilliseconds == 30_000)
     }
 
     @Test("First sample already at depth 0 is not duplicated")
@@ -94,7 +112,7 @@ struct ProfilePresentationTests {
         #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000, 8_000])
     }
 
-    @Test("Trailing surface tail is trimmed from depth, duration, max depth and pressure")
+    @Test("Trailing surface tail closes at the surfacing instant and trims the rest")
     func trailingSurfaceTailTrimmed() {
         let samples: [DiveSample] = [
             diveUITestSample(0, depthMetres: 0, pressure: 200),
@@ -109,10 +127,13 @@ struct ProfilePresentationTests {
 
         #expect(
             profile.depthPoints.map(\.timeMilliseconds)
-                == [0, 10_000, 20_000, 30_000]
+                == [0, 10_000, 20_000, 30_000, 40_000]
         )
-        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 5_000, 15_000, 10_000])
-        #expect(profile.durationMilliseconds == 30_000)
+        #expect(
+            profile.depthPoints.map(\.depth.millimetres)
+                == [0, 5_000, 15_000, 10_000, 0]
+        )
+        #expect(profile.durationMilliseconds == 40_000)
         #expect(profile.maxDepth == Depth(millimetres: 15_000))
         #expect(
             profile.pressure.segments.map { segment in
@@ -182,18 +203,20 @@ struct ProfilePresentationTests {
         #expect(gap.endSampleIndex == 2)
         #expect(gap.startMilliseconds == 20_000)
         #expect(gap.endMilliseconds == 20_000)
+        #expect(profile.depthPoints.map(\.timeMilliseconds) == [0, 10_000, 20_000, 30_000])
+        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000, 10_000, 0])
     }
 
-    @Test("Single in-water sample keeps its anchor and zero duration")
+    @Test("Single in-water sample anchors at the surface one interval earlier")
     func singleInWaterSample() {
         let samples: [DiveSample] = [
             diveUITestSample(10, depthMetres: 10, pressure: 200),
         ]
         let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
 
-        #expect(profile.depthPoints.map(\.timeMilliseconds) == [10_000, 10_000])
+        #expect(profile.depthPoints.map(\.timeMilliseconds) == [0, 10_000])
         #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000])
-        #expect(profile.durationMilliseconds == 0)
+        #expect(profile.durationMilliseconds == 10_000)
         #expect(profile.maxDepth == Depth(millimetres: 10_000))
         #expect(profile.pressure.segments.count == 1)
         #expect(profile.pressure.segments[0].map(\.pressure.millibars) == [200_000])
@@ -228,7 +251,7 @@ struct ProfilePresentationTests {
         #expect(surfaced.pressure.gaps.isEmpty)
     }
 
-    @Test("Dive starting and ending at the surface keeps the leading 0 and drops the trailing 0")
+    @Test("Dive starting and ending at the surface closes at surfacing and drops the rest of the tail")
     func startsAndEndsAtSurface() {
         let samples: [DiveSample] = [
             diveUITestSample(0, depthMetres: 0, pressure: 200),
@@ -238,11 +261,46 @@ struct ProfilePresentationTests {
         ]
         let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
 
-        #expect(profile.depthPoints.map(\.timeMilliseconds) == [0, 10_000])
-        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000])
-        #expect(profile.durationMilliseconds == 10_000)
+        #expect(profile.depthPoints.map(\.timeMilliseconds) == [0, 10_000, 20_000])
+        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000, 0])
+        #expect(profile.durationMilliseconds == 20_000)
         #expect(profile.maxDepth == Depth(millimetres: 10_000))
         #expect(profile.pressure.segments.map { $0.map(\.pressure.millibars) } == [[200_000, 190_000]])
+    }
+
+    @Test("First surface sample at the 0.75 m threshold still closes at depth 0")
+    func surfacingAtThresholdClosesAtSurface() {
+        let samples: [DiveSample] = [
+            diveUITestSample(0, depthMetres: 0, pressure: 200),
+            diveUITestSample(10, depthMetres: 10, pressure: 190),
+            diveUITestSample(20, depthMetres: 0.75, pressure: 180),
+            diveUITestSample(30, depthMetres: 0.75, pressure: 175),
+        ]
+        let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
+
+        #expect(profile.depthPoints.map(\.timeMilliseconds) == [0, 10_000, 20_000])
+        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000, 0])
+        #expect(profile.durationMilliseconds == 20_000)
+        #expect(profile.pressure.segments.map { $0.map(\.pressure.millibars) } == [[200_000, 190_000]])
+    }
+
+    @Test("Stream ending in water does not fabricate a surfacing anchor")
+    func endsInWaterNoSurfacingAnchor() {
+        let samples: [DiveSample] = [
+            diveUITestSample(0, depthMetres: 0, pressure: 200),
+            diveUITestSample(10, depthMetres: 10, pressure: 190),
+            diveUITestSample(20, depthMetres: 8, pressure: 180),
+        ]
+        let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
+
+        #expect(profile.depthPoints.map(\.timeMilliseconds) == [0, 10_000, 20_000])
+        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000, 8_000])
+        #expect(profile.durationMilliseconds == 20_000)
+        #expect(
+            profile.pressure.segments.map { segment in
+                segment.map(\.timeMilliseconds)
+            } == [[0, 10_000, 20_000]]
+        )
     }
 
     @Test("Mid-dive surface intervals and their gaps stay in the chart")
@@ -262,13 +320,13 @@ struct ProfilePresentationTests {
 
         #expect(
             profile.depthPoints.map(\.timeMilliseconds)
-                == [0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000]
+                == [0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000, 70_000]
         )
         #expect(
             profile.depthPoints.map(\.depth.millimetres)
-                == [0, 5_000, 10_000, 0, 0, 8_000, 6_000]
+                == [0, 5_000, 10_000, 0, 0, 8_000, 6_000, 0]
         )
-        #expect(profile.durationMilliseconds == 60_000)
+        #expect(profile.durationMilliseconds == 70_000)
         #expect(profile.maxDepth == Depth(millimetres: 10_000))
         #expect(
             profile.pressure.segments.map { segment in
@@ -296,8 +354,8 @@ struct ProfilePresentationTests {
         ]
         let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
 
-        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000])
-        #expect(profile.durationMilliseconds == 10_000)
+        #expect(profile.depthPoints.map(\.depth.millimetres) == [0, 10_000, 0])
+        #expect(profile.durationMilliseconds == 20_000)
         #expect(profile.maxDepth == Depth(millimetres: 10_000))
         #expect(profile.pressure.segments.isEmpty)
         #expect(profile.pressure.gaps.isEmpty)
