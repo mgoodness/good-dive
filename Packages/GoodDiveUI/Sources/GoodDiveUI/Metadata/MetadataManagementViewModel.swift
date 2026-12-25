@@ -142,8 +142,31 @@ final class MetadataManagementViewModel {
             statusMessage = "Metadata updated"
             return true
         } catch {
-            errorMessage = "\(failurePrefix): \(error.localizedDescription)"
+            errorMessage = "\(failurePrefix): \(Self.userFacingMessage(for: error))"
             return false
+        }
+    }
+
+    /// Turns metadata validation failures into copy suitable for showing inside
+    /// the editor dialog, instead of Foundation's opaque enum description.
+    static func userFacingMessage(for error: Error) -> String {
+        guard let validationError = error as? MetadataValidationError else {
+            return error.localizedDescription
+        }
+        switch validationError {
+        case .emptyName:
+            return "Name is required."
+        case .duplicateLabelName(let name):
+            return "A label named “\(name)” already exists."
+        case .notFound(let entity, _):
+            switch entity {
+            case .diveSite:
+                return "This dive site no longer exists."
+            case .teammate:
+                return "This teammate no longer exists."
+            case .label:
+                return "This label no longer exists."
+            }
         }
     }
 }
