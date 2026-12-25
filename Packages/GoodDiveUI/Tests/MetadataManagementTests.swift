@@ -69,4 +69,40 @@ struct MetadataManagementTests {
         #expect(unlinked.teammateIDs.isEmpty)
         #expect(unlinked.labelIDs.isEmpty)
     }
+
+    @Test("Duplicate label names fail case-insensitively with a user-facing message")
+    func duplicateLabelError() async throws {
+        let store = InMemoryGoodDiveStore()
+        let model = MetadataManagementViewModel(store: store)
+        await model.load()
+
+        #expect(await model.createLabel(name: "Deep"))
+        #expect(await model.createLabel(name: "deep") == false)
+        #expect(model.errorMessage == "Could not create label: A label named “deep” already exists.")
+        #expect(model.labels.map(\.name) == ["Deep"])
+
+        #expect(await model.createLabel(name: "Reef"))
+        let reef = try #require(model.labels.first { $0.name == "Reef" })
+        #expect(await model.renameLabel(id: reef.id, to: "DEEP") == false)
+        #expect(model.errorMessage == "Could not rename label: A label named “DEEP” already exists.")
+        #expect(model.labels.first { $0.id == reef.id }?.name == "Reef")
+    }
+
+    @Test("Metadata validation failures surface friendly messages")
+    func validationErrorMessages() async throws {
+        let store = InMemoryGoodDiveStore()
+        let model = MetadataManagementViewModel(store: store)
+        await model.load()
+
+        #expect(await model.createSite(name: "   ") == false)
+        #expect(model.errorMessage == "Could not create dive site: Name is required.")
+        #expect(await model.createTeammate(name: "\n") == false)
+        #expect(model.errorMessage == "Could not create teammate: Name is required.")
+        #expect(await model.createLabel(name: "  ") == false)
+        #expect(model.errorMessage == "Could not create label: Name is required.")
+
+        let missingID = UUID()
+        #expect(await model.renameSite(id: missingID, to: "Nowhere") == false)
+        #expect(model.errorMessage == "Could not rename dive site: This dive site no longer exists.")
+    }
 }
