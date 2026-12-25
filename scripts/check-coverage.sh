@@ -4,7 +4,8 @@
 # Works locally and in both CI runners (Linux Swift container and macOS):
 # `swift test --enable-code-coverage` writes the coverage JSON under
 # `.build/**/codecov/<Package>.json`; we locate the newest one directly so the
-# suite is never executed twice. No third-party tooling required.
+# suite is never executed twice. Requires python3 (the Linux CI job installs
+# it; no third-party Python packages are needed).
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then

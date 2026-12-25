@@ -19,6 +19,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install coverage gate prerequisites
+        # The swift image ships no python3, and scripts/check-coverage.sh uses it
+        # to locate the coverage JSON and enforce the gates.
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends python3
+
       - name: Test GoodDiveDomain with coverage gates
         run: bash scripts/check-coverage.sh GoodDiveDomain
 
