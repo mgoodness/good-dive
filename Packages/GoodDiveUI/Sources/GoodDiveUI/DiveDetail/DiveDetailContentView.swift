@@ -15,6 +15,7 @@ struct DiveDetailContentView: View {
 
     private let displayUnitSystem: UnitSystem
     private let defaultCylinder: DefaultCylinder
+    private let hasExplicitDefaultCylinder: Bool
     private let onBack: () -> Void
     private let onOpenDive: (UUID) -> Void
 
@@ -24,6 +25,7 @@ struct DiveDetailContentView: View {
         diveID: UUID,
         displayUnitSystem: UnitSystem,
         defaultCylinder: DefaultCylinder = .fallback,
+        hasExplicitDefaultCylinder: Bool = true,
         onBack: @escaping () -> Void,
         onOpenDive: @escaping (UUID) -> Void
     ) {
@@ -33,11 +35,13 @@ struct DiveDetailContentView: View {
                 editingService: editingService ?? DiveEditingService(store: store),
                 diveID: diveID,
                 displayUnitSystem: displayUnitSystem,
-                defaultCylinder: defaultCylinder
+                defaultCylinder: defaultCylinder,
+                hasExplicitDefaultCylinder: hasExplicitDefaultCylinder
             )
         )
         self.displayUnitSystem = displayUnitSystem
         self.defaultCylinder = defaultCylinder
+        self.hasExplicitDefaultCylinder = hasExplicitDefaultCylinder
         self.onBack = onBack
         self.onOpenDive = onOpenDive
     }
@@ -90,6 +94,9 @@ struct DiveDetailContentView: View {
         .onChange(of: defaultCylinder) { _, newValue in
             model.defaultCylinder = newValue
         }
+        .onChange(of: hasExplicitDefaultCylinder) { _, newValue in
+            model.hasExplicitDefaultCylinder = newValue
+        }
         .sheet(isPresented: $showLogbookEditor) {
             DiveLogbookEditorView(model: model)
         }
@@ -116,6 +123,16 @@ struct DiveDetailContentView: View {
         }
         .sheet(item: $gasSupplyEditingDraft) { draft in
             DiveGasSupplyEditorSheet(model: model, draft: draft)
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { model.isGasSupplyChooserPresented },
+                set: { presented in
+                    if !presented { model.cancelGasSupplyChooser() }
+                }
+            )
+        ) {
+            DiveGasSupplyChooserSheet(model: model)
         }
         .confirmationDialog(
             "Delete gas supply?",
@@ -393,9 +410,10 @@ struct DiveDetailContentView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Button(model.addGasSupplyTitle) {
-                    Task { _ = await model.addGasSupply() }
+                    model.presentGasSupplyChooser()
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("add-gas-supply")
             } else {
                 ForEach(model.gasSupplies) { supply in
                     let cylinder = supply.cylinderSet.cylinder

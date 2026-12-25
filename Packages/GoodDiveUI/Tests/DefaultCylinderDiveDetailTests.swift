@@ -10,7 +10,8 @@ struct DefaultCylinderDiveDetailTests {
         store: any GoodDiveStore,
         diveID: UUID,
         displayUnitSystem: UnitSystem = .metric,
-        defaultCylinder: DefaultCylinder = .fallback
+        defaultCylinder: DefaultCylinder = .fallback,
+        hasExplicitDefaultCylinder: Bool = true
     ) -> DiveDetailViewModel {
         DiveDetailViewModel(
             store: store,
@@ -18,13 +19,14 @@ struct DefaultCylinderDiveDetailTests {
             diveID: diveID,
             displayUnitSystem: displayUnitSystem,
             defaultCylinder: defaultCylinder,
+            hasExplicitDefaultCylinder: hasExplicitDefaultCylinder,
             calendar: diveUITestCalendar(),
             timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
     }
 
-    @Test("empty dive adds the configured default cylinder set and labels the action with it")
+    @Test("empty dive adds the configured default cylinder set and uses a generic add trigger")
     func addsConfiguredDefaultCylinder() async throws {
         let store = InMemoryGoodDiveStore()
         let diveID = UUID()
@@ -47,7 +49,7 @@ struct DefaultCylinderDiveDetailTests {
         )
         await model.reload()
         #expect(model.gasSupplies.isEmpty)
-        #expect(model.addGasSupplyTitle == "Add D12 (24 L) gas supply")
+        #expect(model.addGasSupplyTitle == "Add gas supply")
 
         let supplyID = try #require(await model.addGasSupply())
         let supply = try #require(try await store.gasSupply(id: supplyID))
@@ -82,7 +84,7 @@ struct DefaultCylinderDiveDetailTests {
             defaultCylinder: shell.settings.defaultCylinder
         )
         await model.reload()
-        #expect(model.addGasSupplyTitle == "Add DHP100 (25.8 L) gas supply")
+        #expect(model.addGasSupplyTitle == "Add gas supply")
 
         let supplyID = try #require(await model.addGasSupply())
         let supply = try #require(try await store.gasSupply(id: supplyID))
@@ -90,7 +92,7 @@ struct DefaultCylinderDiveDetailTests {
         #expect(supply.cylinderSet.count == .doubles)
     }
 
-    @Test("fallback default is 12 L single and labels follow the display unit system")
+    @Test("fallback default is 12 L single and chooser labels follow the display unit system")
     func defaultLabels() async throws {
         let store = InMemoryGoodDiveStore()
         let diveID = UUID()
@@ -105,7 +107,12 @@ struct DefaultCylinderDiveDetailTests {
 
         let metric = makeModel(store: store, diveID: diveID)
         await metric.reload()
-        #expect(metric.addGasSupplyTitle == "Add 12 L gas supply")
+        metric.presentGasSupplyChooser()
+        #expect(metric.gasSupplyChooserSelection == DefaultCylinder(preset: .twelveLitre, count: .single))
+        #expect(
+            metric.gasSupplyChooserOptions.map { $0.displayLabel(unitSystem: metric.displayUnitSystem) }
+                .contains("D12 (24 L)")
+        )
 
         let imperial = makeModel(
             store: store,
@@ -114,6 +121,171 @@ struct DefaultCylinderDiveDetailTests {
             defaultCylinder: DefaultCylinder(preset: .al80, count: .doubles)
         )
         await imperial.reload()
-        #expect(imperial.addGasSupplyTitle == "Add D80 gas supply")
+        imperial.presentGasSupplyChooser()
+        #expect(imperial.gasSupplyChooserSelection == DefaultCylinder(preset: .al80, count: .doubles))
+        let labels = imperial.gasSupplyChooserOptions.map {
+            $0.displayLabel(unitSystem: imperial.displayUnitSystem)
+        }
+        #expect(labels.contains("D80"))
+        #expect(labels.contains("HP100"))
+    }
+
+    @Test("chooser lists every published preset as single and doubles and preselects the configured default")
+    func chooserOptionsAndDefaultSelection() async throws {
+        let store = InMemoryGoodDiveStore()
+        let diveID = UUID()
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                identityKind: .manual,
+                createdAt: diveUITestReference,
+                name: "Manual dive"
+            )
+        )
+        let model = makeModel(
+            store: store,
+            diveID: diveID,
+            displayUnitSystem: .metric,
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
+        )
+        await model.reload()
+        let expectedOptions = CylinderPresetCatalog.presetOrder.flatMap { preset in
+            CylinderCount.allCases.map { DefaultCylinder(preset: preset, count: $0) }
+        }
+        #expect(model.gasSupplyChooserOptions == expectedOptions)
+        #expect(model.gasSupplyChooserOptions.contains(DefaultCylinder(preset: .custom, count: .single)) == false)
+        #expect(model.gasSupplyChooserOptions.count == 16)
+
+        model.presentGasSupplyChooser()
+        #expect(model.isGasSupplyChooserPresented)
+        #expect(model.gasSupplyChooserSelection == DefaultCylinder(preset: .hp100, count: .doubles))
+
+        model.cancelGasSupplyChooser()
+        #expect(model.isGasSupplyChooserPresented == false)
+        #expect(model.gasSupplies.isEmpty)
+    }
+
+    @Test("an explicit 12 L single default and the legacy fallback both preselect 12 L single")
+    func chooserExplicitVersusLegacyFallback() async throws {
+        let store = InMemoryGoodDiveStore()
+        let diveID = UUID()
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                identityKind: .manual,
+                createdAt: diveUITestReference,
+                name: "Manual dive"
+            )
+        )
+        let explicit = makeModel(
+            store: store,
+            diveID: diveID,
+            defaultCylinder: .fallback,
+            hasExplicitDefaultCylinder: true
+        )
+        await explicit.reload()
+        explicit.presentGasSupplyChooser()
+        #expect(explicit.gasSupplyChooserSelection == DefaultCylinder(preset: .twelveLitre, count: .single))
+
+        let legacy = makeModel(
+            store: store,
+            diveID: diveID,
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+            hasExplicitDefaultCylinder: false
+        )
+        await legacy.reload()
+        legacy.presentGasSupplyChooser()
+        #expect(legacy.gasSupplyChooserSelection == DefaultCylinder(preset: .twelveLitre, count: .single))
+    }
+
+    @Test("confirming the chooser adds the selected preset and count")
+    func confirmsSelectedPresetAndCount() async throws {
+        let store = InMemoryGoodDiveStore()
+        let diveID = UUID()
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                identityKind: .manual,
+                createdAt: diveUITestReference,
+                name: "Manual dive"
+            )
+        )
+        let model = makeModel(
+            store: store,
+            diveID: diveID,
+            displayUnitSystem: .metric,
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .single)
+        )
+        await model.reload()
+        model.presentGasSupplyChooser()
+        model.gasSupplyChooserSelection = DefaultCylinder(preset: .lp104, count: .doubles)
+
+        let supplyID = try #require(await model.confirmGasSupplyChooser())
+        #expect(model.isGasSupplyChooserPresented == false)
+        let supply = try #require(try await store.gasSupply(id: supplyID))
+        #expect(supply.diveID == diveID)
+        #expect(supply.role == .primary)
+        #expect(supply.cylinderSet.cylinder.preset == .lp104)
+        #expect(supply.cylinderSet.count == .doubles)
+        #expect(supply.cylinderSet.valveConfiguration == ValveConfiguration(connection: .din))
+        #expect(supply.gasMix == GasMix(oxygenPercent: 21, heliumPercent: 0, preset: .air))
+        #expect(model.gasSupplies.map(\.id) == [supplyID])
+    }
+
+    @Test("cancelling or confirming without an open chooser adds no Gas supply")
+    func cancelAndNoChooserAddNothing() async throws {
+        let store = InMemoryGoodDiveStore()
+        let diveID = UUID()
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                identityKind: .manual,
+                createdAt: diveUITestReference,
+                name: "Manual dive"
+            )
+        )
+        let model = makeModel(store: store, diveID: diveID)
+        await model.reload()
+
+        #expect(await model.confirmGasSupplyChooser() == nil)
+        #expect(try await store.gasSupplies(diveID: diveID).isEmpty)
+        #expect(model.gasSupplies.isEmpty)
+
+        model.presentGasSupplyChooser()
+        model.gasSupplyChooserSelection = DefaultCylinder(preset: .al80, count: .doubles)
+        model.cancelGasSupplyChooser()
+        #expect(model.isGasSupplyChooserPresented == false)
+        #expect(await model.confirmGasSupplyChooser() == nil)
+        #expect(try await store.gasSupplies(diveID: diveID).isEmpty)
+        #expect(model.gasSupplies.isEmpty)
+        #expect(model.errorMessage == nil)
+    }
+
+    @Test("a store failure confirming the chooser leaves the empty state with an error")
+    func confirmStoreFailureLeavesEmptyState() async throws {
+        let inner = InMemoryGoodDiveStore()
+        let diveID = UUID()
+        try await inner.saveDive(
+            Dive(
+                id: diveID,
+                identityKind: .manual,
+                createdAt: diveUITestReference,
+                name: "Manual dive"
+            )
+        )
+        let model = makeModel(
+            store: FailingSaveGasSupplyStore(inner: inner),
+            diveID: diveID
+        )
+        await model.reload()
+        model.presentGasSupplyChooser()
+        model.gasSupplyChooserSelection = DefaultCylinder(preset: .al80, count: .single)
+
+        let supplyID = await model.confirmGasSupplyChooser()
+        #expect(supplyID == nil)
+        #expect(model.gasSupplies.isEmpty)
+        #expect(model.isGasSupplyChooserPresented)
+        #expect(try await inner.gasSupplies(diveID: diveID).isEmpty)
+        #expect(model.errorMessage == "Could not add gas supply: Storage unavailable")
     }
 }
