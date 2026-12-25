@@ -88,6 +88,24 @@ enum DiveDisplayFormat {
         "\(pressureValue(pressure, in: unitSystem)) \(unitSystem.pressureUnit.symbol)"
     }
 
+    /// Numeric volume display value (no unit) rounded to the display increment:
+    /// 0.1 L metric or 0.01 ft³ imperial, matching cylinder capacity precision.
+    static func volumeValue(_ volume: Volume, in unitSystem: UnitSystem) -> String {
+        let increment = unitSystem == .metric
+            ? Decimal(string: "0.1")!
+            : Decimal(string: "0.01")!
+        let value = UnitConversion.displayVolume(
+            volume,
+            in: unitSystem.volumeUnit,
+            roundingIncrement: increment
+        )
+        return formatted(value, maxFractionDigits: 2)
+    }
+
+    static func volume(_ volume: Volume, in unitSystem: UnitSystem) -> String {
+        "\(volumeValue(volume, in: unitSystem)) \(unitSystem.volumeUnit.symbol)"
+    }
+
     static func temperature(_ temperature: Temperature, in unitSystem: UnitSystem) -> String {
         let value = UnitConversion.displayTemperature(
             temperature,

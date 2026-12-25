@@ -329,10 +329,8 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
             context.insert(model)
         }
 
-        // Gas supplies, transmitters and Pressure gaps are seeded only on the
-        // first commit for a source identity. After that they are user-managed
-        // (cylinder edits, deletions, primary promotion), so re-import must not
-        // overwrite them or resurrect a user-deleted supply (SPEC §2.1, §2.2).
+        // Seed Gas supplies, Transmitters and Pressure gaps only on the first
+        // commit for a source identity (see GoodDiveStore seed policy).
         if !existingRecord {
             for supply in bundle.gasSupplies {
                 try upsertGasSupply(supply, in: context)
@@ -412,10 +410,30 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deleteGasSupply(id: UUID) async throws {
         let context = makeContext()
+        let allSupplies = try fetchAll(GasSupplyEntity.self, in: context)
+        let deleted = allSupplies.first { $0.id == id }?.toDomain()
         // Remove Pressure gaps explicitly so both stores share the same
         // no-dangling-reference semantics even on a schema without cascade.
         try deleteAll(PressureGapEntity.self, in: context) { $0.gasSupplyID == id }
         try deleteAll(GasSupplyEntity.self, in: context) { $0.id == id }
+        if let deleted, deleted.role == .primary {
+            let remaining = allSupplies
+                .filter { $0.id != id && $0.diveID == deleted.diveID }
+                .map { $0.toDomain() }
+                .sorted { lhs, rhs in
+                    if lhs.createdAt != rhs.createdAt {
+                        return lhs.createdAt < rhs.createdAt
+                    }
+                    return lhs.id.uuidString < rhs.id.uuidString
+                }
+            if !remaining.contains(where: { $0.role == .primary }),
+                var promoted = remaining.first,
+                let model = allSupplies.first(where: { $0.id == promoted.id })
+            {
+                promoted.role = .primary
+                model.roleRaw = promoted.role.rawValue
+            }
+        }
         try context.save()
     }
 

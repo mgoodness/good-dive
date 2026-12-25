@@ -73,6 +73,10 @@ _Avoid_: Tank
 A **Cylinder** and its count — a single or a doubles set — together with its valve/manifold configuration, as a unit of gas capacity and cylinder-assembly buoyancy/weight.
 _Avoid_: Twinset, doubles (as the type name)
 
+**Default cylinder**:
+The **Cylinder** preset and single/doubles count the diver explicitly configures in Settings for new **Gas supplies**, new **Equipment configurations**, and the **Gas plan** picker. Until explicitly chosen, new Gas supplies and Equipment configurations use the 12 L single fallback while the Gas plan keeps its unit-based default (metric D12 (24 L), imperial AL80).
+_Avoid_: Preferred tank, usual cylinder
+
 **Gas mix**:
 A breathing-gas composition given as O₂/He percentages, optionally carrying a named preset such as NX32.
 _Avoid_: Gas (when meaning composition)

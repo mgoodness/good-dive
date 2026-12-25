@@ -191,4 +191,105 @@ public enum CylinderPresetCatalog {
     public static func fillPressure(for cylinderSet: CylinderSet) -> Pressure {
         cylinderSet.cylinder.ratedPressure
     }
+
+    // MARK: Display naming
+
+    private enum VolumeSuffix {
+        case none
+        case metricOnly
+        case alwaysLitres
+    }
+
+    private struct PresetNaming {
+        let singleName: String
+        let doublesName: String
+        let singleSuffix: VolumeSuffix
+        let doublesSuffix: VolumeSuffix
+    }
+
+    /// Single source for Cylinder preset display naming across Settings, Dive
+    /// detail and the Gas plan catalog. Adding a preset edits one table.
+    private static func naming(for preset: CylinderPreset) -> PresetNaming {
+        switch preset {
+        case .al80:
+            return PresetNaming(
+                singleName: "AL80", doublesName: "D80",
+                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+            )
+        case .al100:
+            return PresetNaming(
+                singleName: "AL100", doublesName: "DAL100",
+                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+            )
+        case .hp100:
+            return PresetNaming(
+                singleName: "HP100", doublesName: "DHP100",
+                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+            )
+        case .lp85:
+            return PresetNaming(
+                singleName: "LP85", doublesName: "DLP85",
+                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+            )
+        case .lp104:
+            return PresetNaming(
+                singleName: "LP104", doublesName: "DLP104",
+                singleSuffix: .metricOnly, doublesSuffix: .metricOnly
+            )
+        case .elevenLitre:
+            return PresetNaming(
+                singleName: "11 L", doublesName: "D11",
+                singleSuffix: .none, doublesSuffix: .alwaysLitres
+            )
+        case .twelveLitre:
+            return PresetNaming(
+                singleName: "12 L", doublesName: "D12",
+                singleSuffix: .none, doublesSuffix: .alwaysLitres
+            )
+        case .fifteenLitre:
+            return PresetNaming(
+                singleName: "15 L", doublesName: "D15",
+                singleSuffix: .none, doublesSuffix: .alwaysLitres
+            )
+        case .custom:
+            return PresetNaming(
+                singleName: "Custom", doublesName: "2× Custom",
+                singleSuffix: .none, doublesSuffix: .none
+            )
+        }
+    }
+
+    /// Picker title for a bare Cylinder preset (single, no metric volume suffix).
+    public static func presetTitle(_ preset: CylinderPreset) -> String {
+        label(preset: preset, count: .single, unitSystem: .imperial)
+    }
+
+    /// Consistent display label for a Cylinder preset plus single/doubles count.
+    public static func label(
+        preset: CylinderPreset,
+        count: CylinderCount,
+        unitSystem: UnitSystem
+    ) -> String {
+        let naming = naming(for: preset)
+        let name = count == .doubles ? naming.doublesName : naming.singleName
+        let suffix = count == .doubles ? naming.doublesSuffix : naming.singleSuffix
+        switch suffix {
+        case .none:
+            return name
+        case .alwaysLitres:
+            return "\(name) (\(litreText(for: preset, count: count)) L)"
+        case .metricOnly:
+            guard unitSystem == .metric else { return name }
+            return "\(name) (\(litreText(for: preset, count: count)) L)"
+        }
+    }
+
+    private static func litreText(for preset: CylinderPreset, count: CylinderCount) -> String {
+        let totalMillilitres = cylinder(for: preset).waterCapacity.millilitres
+            * Int64(count.cylinderCount)
+        var source = Decimal(totalMillilitres) / Decimal(1_000)
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &source, 1, .plain)
+        return NSDecimalNumber(decimal: rounded).stringValue
+    }
 }

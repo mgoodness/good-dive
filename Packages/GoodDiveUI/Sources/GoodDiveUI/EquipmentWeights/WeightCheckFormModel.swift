@@ -190,22 +190,16 @@ public final class WeightCheckFormModel {
             gasStateChoice = .empty
         case let .pressure(pressure):
             gasStateChoice = .pressure
-            pressureText = Self.format(
-                UnitConversion.value(of: pressure, in: unitSystem.pressureUnit)
-            )
+            pressureText = DiveDisplayFormat.pressureValue(pressure, in: unitSystem)
         }
         switch check.outcome {
         case let .neutral(stopDepth, reserveGas):
             outcomeChoice = .neutral
             if let stopDepth {
-                stopDepthText = Self.format(
-                    UnitConversion.value(of: stopDepth, in: unitSystem.depthUnit)
-                )
+                stopDepthText = DiveDisplayFormat.depthValue(stopDepth, in: unitSystem)
             }
             if let reserveGas {
-                reserveGasText = Self.format(
-                    UnitConversion.value(of: reserveGas, in: unitSystem.pressureUnit)
-                )
+                reserveGasText = DiveDisplayFormat.pressureValue(reserveGas, in: unitSystem)
             }
         case let .overweighted(amount):
             outcomeChoice = .overweighted
@@ -496,17 +490,16 @@ public final class WeightCheckFormModel {
     }
 
     private func parseDecimal(_ text: String) -> Decimal? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
-        return Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX"))
-    }
-
-    private static func format(_ value: Decimal) -> String {
-        NSDecimalNumber(decimal: value).stringValue
+        StrictDecimal.parseInput(text)
     }
 
     private static func formatMassInput(_ mass: Mass, unitSystem: UnitSystem) -> String {
-        format(UnitConversion.value(of: mass, in: unitSystem.massUnit))
+        let increment = Decimal(string: "0.1")!
+        let value = UnitConversion.displayMass(
+            mass,
+            in: unitSystem.massUnit,
+            roundingIncrement: increment
+        )
+        return DiveDisplayFormat.formatted(value, maxFractionDigits: 1)
     }
 }

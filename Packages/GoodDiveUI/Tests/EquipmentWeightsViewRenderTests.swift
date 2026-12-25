@@ -111,17 +111,10 @@ struct EquipmentWeightsViewRenderTests {
         let model = EquipmentWeightsViewModel(store: store)
         await model.load()
 
-        let newSheet = NSHostingView(
-            rootView: EquipmentConfigurationEditorSheet(model: model, editing: nil)
+        let newSize = dialogHost(EquipmentConfigurationEditorSheet(model: model, editing: nil))
+        let editSize = dialogHost(
+            EquipmentConfigurationEditorSheet(model: model, editing: configuration)
         )
-        newSheet.layoutSubtreeIfNeeded()
-        let newSize = newSheet.fittingSize
-
-        let editSheet = NSHostingView(
-            rootView: EquipmentConfigurationEditorSheet(model: model, editing: configuration)
-        )
-        editSheet.layoutSubtreeIfNeeded()
-        let editSize = editSheet.fittingSize
 
         let minimumWidth = EquipmentConfigurationEditorSheet.dialogMinimumWidth
         #expect(minimumWidth >= 460 && minimumWidth <= 520)

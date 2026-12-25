@@ -59,6 +59,69 @@ struct DiveDetailReviewFixTests {
         #expect(model.derived.scr.valueText == "30.0 L/min")
     }
 
+    @Test("Imperial gas-supply draft is display-rounded and an unchanged save preserves the canonical HP100 cylinder")
+    func imperialGasSupplyRoundTripUnchanged() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "HP100 dive", startTime: diveUITestReference)
+        try await store.saveDive(dive)
+        let cylinderSet = CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .single)
+        let descriptor = cylinderSet.cylinder
+        let supply = GasSupply(
+            id: UUID(),
+            diveID: dive.id,
+            role: .primary,
+            gasMix: GasMix(oxygenPercent: 21, heliumPercent: 0, preset: .air),
+            cylinderSet: cylinderSet,
+            createdAt: diveUITestReference
+        )
+        try await store.saveGasSupply(supply)
+
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            displayUnitSystem: .imperial,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+        let loaded = try #require(model.primaryGasSupply)
+        let draft = model.gasSupplyDraft(for: loaded)
+        #expect(draft.waterCapacityText == "0.46")
+        #expect(draft.ratedPressureText == "3442")
+        #expect(draft.preset == .hp100)
+
+        #expect(await model.saveGasSupply(draft))
+        let unchanged = try #require(try await store.gasSupply(id: supply.id))
+        let unchangedCylinder = unchanged.cylinderSet.cylinder
+        #expect(unchangedCylinder.waterCapacity == descriptor.waterCapacity)
+        #expect(unchangedCylinder.waterCapacity.millilitres == 12_900)
+        #expect(unchangedCylinder.ratedPressure == descriptor.ratedPressure)
+        #expect(unchangedCylinder.preset == .hp100)
+        #expect(unchangedCylinder.nominalGasVolume == descriptor.nominalGasVolume)
+        #expect(unchangedCylinder.gueTankFactor == descriptor.gueTankFactor)
+
+        var edited = model.gasSupplyDraft(for: unchanged)
+        edited.waterCapacityText = "0.50"
+        edited.ratedPressureText = "3000"
+        #expect(await model.saveGasSupply(edited))
+        let updated = try #require(try await store.gasSupply(id: supply.id))
+        let updatedCylinder = updated.cylinderSet.cylinder
+        #expect(
+            updatedCylinder.waterCapacity
+                == UnitConversion.volume(Decimal(string: "0.50")!, in: .cubicFeet)
+        )
+        #expect(
+            updatedCylinder.ratedPressure
+                == UnitConversion.pressure(Decimal(3000), in: .psi)
+        )
+        #expect(updatedCylinder.preset == .custom)
+        #expect(updatedCylinder.nominalGasVolume == nil)
+        #expect(updatedCylinder.gueTankFactor == nil)
+    }
+
     @Test("Pre-dive lookup prefill follows the linked check then the dive configuration and water type")
     func preDiveLookupPrefill() async throws {
         let store = InMemoryGoodDiveStore()

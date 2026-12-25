@@ -135,7 +135,7 @@ struct DiveDetailContentView: View {
             }
         } message: {
             if let supply = pendingGasSupplyDeletion {
-                Text("Delete “\(supply.cylinderSet.cylinder.name)”? The source record and its readings are kept.")
+                Text("Delete “\(supply.cylinderDisplayName)”? The source record and its readings are kept.")
             }
         }
         .alert(
@@ -399,20 +399,20 @@ struct DiveDetailContentView: View {
             } else {
                 ForEach(model.gasSupplies) { supply in
                     let cylinder = supply.cylinderSet.cylinder
-                    let capacity = UnitConversion.value(
-                        of: cylinder.waterCapacity,
-                        in: model.displayUnitSystem.volumeUnit
+                    let capacityText = DiveDisplayFormat.volumeValue(
+                        cylinder.waterCapacity,
+                        in: model.displayUnitSystem
                     )
-                    let rated = UnitConversion.value(
-                        of: cylinder.ratedPressure,
-                        in: model.displayUnitSystem.pressureUnit
+                    let ratedText = DiveDisplayFormat.pressureValue(
+                        cylinder.ratedPressure,
+                        in: model.displayUnitSystem
                     )
                     HStack(alignment: .top, spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(cylinder.name)
+                            Text(supply.cylinderDisplayName)
                                 .font(.callout.weight(.semibold))
                             Text(
-                                "\(DiveDisplayFormat.formatted(capacity, maxFractionDigits: 1)) \(model.displayUnitSystem.volumeUnit.symbol) · \(DiveDisplayFormat.formatted(rated, maxFractionDigits: 0)) \(model.displayUnitSystem.pressureUnit.symbol) · \(supply.cylinderSet.count == .doubles ? "Doubles" : "Single")"
+                                "\(capacityText) \(model.displayUnitSystem.volumeUnit.symbol) · \(ratedText) \(model.displayUnitSystem.pressureUnit.symbol) · \(supply.cylinderSet.count == .doubles ? "Doubles" : "Single")"
                             )
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -434,7 +434,7 @@ struct DiveDetailContentView: View {
                                 Image(systemName: "trash")
                             }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Delete \(cylinder.name)")
+                            .accessibilityLabel("Delete \(supply.cylinderDisplayName)")
                         }
                     }
                 }

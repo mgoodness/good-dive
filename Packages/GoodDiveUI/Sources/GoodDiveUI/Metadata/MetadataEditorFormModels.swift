@@ -3,7 +3,7 @@ import GoodDiveDomain
 import Observation
 
 /// Validation failures shared by the metadata add/edit dialogs (SPEC §2.4).
-public enum MetadataEditorValidationIssue: String, Hashable, Sendable, CaseIterable {
+public enum MetadataEditorValidationIssue: String, Hashable, Sendable {
     case missingName
     case incompleteCoordinates
     case invalidLatitude
@@ -26,6 +26,28 @@ public enum MetadataEditorValidationIssue: String, Hashable, Sendable, CaseItera
         case .longitudeOutOfRange:
             return "Longitude must be between -180 and 180."
         }
+    }
+}
+
+/// Shared required-name state composed by the Dive site, Teammate and Label
+/// editor forms (SPEC §2.4).
+struct NamedEntityFormFields: Equatable {
+    var name: String = ""
+
+    var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var validationIssues: [MetadataEditorValidationIssue] {
+        trimmedName.isEmpty ? [.missingName] : []
+    }
+
+    var isValid: Bool {
+        validationIssues.isEmpty
+    }
+
+    var nameValidationMessage: String? {
+        trimmedName.isEmpty ? MetadataEditorValidationIssue.missingName.message : nil
     }
 }
 
@@ -53,27 +75,29 @@ public struct LabelEditorValues: Equatable, Sendable {
 @MainActor
 @Observable
 public final class SiteEditorFormModel {
-    public var name: String
+    private var named = NamedEntityFormFields()
     public var location: String
     public var latitudeText: String
     public var longitudeText: String
 
+    public var name: String {
+        get { named.name }
+        set { named.name = newValue }
+    }
+
     public init(site: DiveSite? = nil) {
-        name = site?.name ?? ""
         location = site?.location ?? ""
         latitudeText = site?.coordinates.map { "\($0.latitude)" } ?? ""
         longitudeText = site?.coordinates.map { "\($0.longitude)" } ?? ""
+        named.name = site?.name ?? ""
     }
 
     public var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+        named.trimmedName
     }
 
     public var validationIssues: [MetadataEditorValidationIssue] {
-        var issues: [MetadataEditorValidationIssue] = []
-        if trimmedName.isEmpty {
-            issues.append(.missingName)
-        }
+        var issues = named.validationIssues
 
         let latitude = latitudeText.trimmingCharacters(in: .whitespacesAndNewlines)
         let longitude = longitudeText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -106,14 +130,8 @@ public final class SiteEditorFormModel {
         validationIssues.isEmpty
     }
 
-    /// Save is enabled only when the required name is present and any entered
-    /// coordinates are complete and valid.
-    public var canSave: Bool {
-        isValid
-    }
-
     public var nameValidationMessage: String? {
-        trimmedName.isEmpty ? MetadataEditorValidationIssue.missingName.message : nil
+        named.nameValidationMessage
     }
 
     public var latitudeValidationMessage: String? {
@@ -175,11 +193,7 @@ public final class SiteEditorFormModel {
     /// Strict decimal-degrees parser: rejects partial parses such as
     /// `"36.6abc"` that `Decimal(string:)` would otherwise accept.
     static func parseCoordinate(_ text: String) -> Decimal? {
-        let pattern = #"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$"#
-        guard text.range(of: pattern, options: .regularExpression) != nil else {
-            return nil
-        }
-        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+        StrictDecimal.parse(text)
     }
 }
 
@@ -188,32 +202,33 @@ public final class SiteEditorFormModel {
 @MainActor
 @Observable
 public final class TeammateEditorFormModel {
-    public var name: String
+    private var named = NamedEntityFormFields()
     public var notes: String
 
+    public var name: String {
+        get { named.name }
+        set { named.name = newValue }
+    }
+
     public init(teammate: Teammate? = nil) {
-        name = teammate?.name ?? ""
         notes = teammate?.notes ?? ""
+        named.name = teammate?.name ?? ""
     }
 
     public var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+        named.trimmedName
     }
 
     public var validationIssues: [MetadataEditorValidationIssue] {
-        trimmedName.isEmpty ? [.missingName] : []
+        named.validationIssues
     }
 
     public var isValid: Bool {
-        validationIssues.isEmpty
-    }
-
-    public var canSave: Bool {
-        isValid
+        named.isValid
     }
 
     public var nameValidationMessage: String? {
-        trimmedName.isEmpty ? MetadataEditorValidationIssue.missingName.message : nil
+        named.nameValidationMessage
     }
 
     /// Trimmed, validated values; nil while the required name is blank.
@@ -232,30 +247,31 @@ public final class TeammateEditorFormModel {
 @MainActor
 @Observable
 public final class LabelEditorFormModel {
-    public var name: String
+    private var named = NamedEntityFormFields()
+
+    public var name: String {
+        get { named.name }
+        set { named.name = newValue }
+    }
 
     public init(label: Label? = nil) {
-        name = label?.name ?? ""
+        named.name = label?.name ?? ""
     }
 
     public var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+        named.trimmedName
     }
 
     public var validationIssues: [MetadataEditorValidationIssue] {
-        trimmedName.isEmpty ? [.missingName] : []
+        named.validationIssues
     }
 
     public var isValid: Bool {
-        validationIssues.isEmpty
-    }
-
-    public var canSave: Bool {
-        isValid
+        named.isValid
     }
 
     public var nameValidationMessage: String? {
-        trimmedName.isEmpty ? MetadataEditorValidationIssue.missingName.message : nil
+        named.nameValidationMessage
     }
 
     /// Trimmed, validated values; nil while the required name is blank.

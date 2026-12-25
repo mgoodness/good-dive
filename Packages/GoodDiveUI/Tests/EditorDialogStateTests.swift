@@ -8,7 +8,7 @@ struct EditorDialogStateTests {
     func successfulSave() async {
         let state = EditorDialogSaveState()
         state.errorMessage = "Previous failure"
-        let saved = await state.save { nil }
+        let saved = await state.save { .saved }
         #expect(saved)
         #expect(state.errorMessage == nil)
         #expect(!state.isSaving)
@@ -17,7 +17,9 @@ struct EditorDialogStateTests {
     @Test("Failed save keeps the error for inline display and reports failure")
     func failedSave() async {
         let state = EditorDialogSaveState()
-        let saved = await state.save { "A label named “Deep” already exists." }
+        let saved = await state.save {
+            .failed(message: "A label named “Deep” already exists.")
+        }
         #expect(!saved)
         #expect(state.errorMessage == "A label named “Deep” already exists.")
         #expect(!state.isSaving)
@@ -25,8 +27,33 @@ struct EditorDialogStateTests {
         state.clearError()
         #expect(state.errorMessage == nil)
 
-        let retried = await state.save { nil }
+        let retried = await state.save { .saved }
         #expect(retried)
         #expect(state.errorMessage == nil)
+    }
+
+    @Test("Input validation adapter skips saving nil input and maps Bool failures to the named outcome")
+    func inputAdapter() async {
+        let state = EditorDialogSaveState()
+        var calls = 0
+        let skipped = await state.save(
+            input: { nil as String? },
+            operation: { _ in EditorDialogSaveOutcome.saved }
+        )
+        #expect(!skipped)
+        #expect(calls == 0)
+
+        let failed = await state.save(
+            input: { "draft" },
+            fallbackMessage: "Fallback",
+            operation: { _ in
+                calls += 1
+                return false
+            },
+            errorMessage: { "Specific" }
+        )
+        #expect(!failed)
+        #expect(calls == 1)
+        #expect(state.errorMessage == "Specific")
     }
 }

@@ -367,7 +367,8 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
         defaultPlanningSCR: SCR(value: Decimal(string: "0.75")!, unitSystem: .imperial),
         teamSize: 3,
-        defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
+        defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+        hasExplicitDefaultCylinder: true
     )
 
     return FullArchiveFixture(

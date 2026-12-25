@@ -164,10 +164,23 @@ public final class AppShellViewModel {
         }
     }
 
+    /// Marks the default Cylinder as explicitly chosen, even when the user
+    /// picks 12 L single, so the Gas plan honours it from then on.
     public func setDefaultCylinder(_ defaultCylinder: DefaultCylinder) async {
         await mutateSettings { current in
             var updated = current
             updated.defaultCylinder = defaultCylinder
+            updated.hasExplicitDefaultCylinder = true
+            return updated
+        }
+    }
+
+    /// Returns the default Cylinder to the legacy/unset unit-default behaviour.
+    public func clearExplicitDefaultCylinder() async {
+        await mutateSettings { current in
+            var updated = current
+            updated.defaultCylinder = .fallback
+            updated.hasExplicitDefaultCylinder = false
             return updated
         }
     }

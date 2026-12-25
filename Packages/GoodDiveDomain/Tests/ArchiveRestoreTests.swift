@@ -586,7 +586,8 @@ struct ArchiveRestoreTests {
             AppSettings(
                 displayUnitSystem: .imperial,
                 teamSize: 3,
-                defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
+                defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+                hasExplicitDefaultCylinder: true
             )
         )
         let data = try await ArchiveExporter().export(
@@ -602,7 +603,9 @@ struct ArchiveRestoreTests {
         )
         var settings = try #require(object["settings"] as? [String: Any])
         #expect(settings["defaultCylinder"] != nil)
+        #expect(settings["hasExplicitDefaultCylinder"] != nil)
         settings.removeValue(forKey: "defaultCylinder")
+        settings.removeValue(forKey: "hasExplicitDefaultCylinder")
         object["settings"] = settings
         let legacySettings = try JSONSerialization.data(
             withJSONObject: object,
@@ -622,6 +625,7 @@ struct ArchiveRestoreTests {
         }
         let restored = try #require(try await target.settings())
         #expect(restored.defaultCylinder == DefaultCylinder(preset: .twelveLitre, count: .single))
+        #expect(restored.hasExplicitDefaultCylinder == false)
         #expect(restored.displayUnitSystem == .imperial)
         #expect(restored.teamSize == 3)
     }

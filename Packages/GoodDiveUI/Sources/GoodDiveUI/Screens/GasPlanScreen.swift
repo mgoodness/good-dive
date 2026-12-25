@@ -93,7 +93,9 @@ public struct GasPlanScreen: View {
             model.pin(
                 unitSystem: shell.settings.displayUnitSystem,
                 planningSCR: pinnedPlanningSCR,
-                defaultCylinder: shell.settings.defaultCylinder,
+                defaultCylinder: shell.settings.hasExplicitDefaultCylinder
+                    ? shell.settings.defaultCylinder
+                    : nil,
                 recentDiveEntries: recentEntries
             )
         }

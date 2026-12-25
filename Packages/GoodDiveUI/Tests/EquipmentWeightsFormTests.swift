@@ -126,6 +126,39 @@ struct EquipmentConfigurationFormTests {
         #expect(form.isValid)
     }
 
+    @Test("Imperial cylinder fields show display-rounded values and preserve canonical HP100 preset on save")
+    func imperialCylinderPreservesCanonical() throws {
+        let descriptor = CylinderPresetCatalog.cylinder(for: .hp100)
+        let existing = EquipmentConfiguration(
+            id: UUID(),
+            createdAt: Date(timeIntervalSince1970: 1_000),
+            name: "HP100 kit",
+            cylinderSet: CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .single)
+        )
+        let form = EquipmentConfigurationFormModel(
+            configuration: existing,
+            unitSystem: .imperial
+        )
+        #expect(form.waterCapacityText == "0.46")
+        #expect(form.ratedPressureText == "3442")
+        form.name = "HP100 kit edited"
+        let saved = try #require(form.makeConfiguration())
+        let cylinder = try #require(saved.cylinderSet?.cylinder)
+        #expect(cylinder.waterCapacity == descriptor.waterCapacity)
+        #expect(cylinder.ratedPressure == descriptor.ratedPressure)
+        #expect(cylinder.preset == .hp100)
+        #expect(cylinder.gueTankFactor == descriptor.gueTankFactor)
+
+        let newForm = EquipmentConfigurationFormModel(unitSystem: .imperial)
+        newForm.name = "New HP100"
+        newForm.applyCylinderPreset(.hp100)
+        #expect(newForm.waterCapacityText == "0.46")
+        #expect(newForm.ratedPressureText == "3442")
+        let newSaved = try #require(newForm.makeConfiguration())
+        #expect(newSaved.cylinderSet?.cylinder.waterCapacity == descriptor.waterCapacity)
+        #expect(newSaved.cylinderSet?.cylinder.preset == .hp100)
+    }
+
     @Test("Editing an existing configuration keeps its identity")
     func editingPreservesIdentity() async throws {
         let store = InMemoryGoodDiveStore()

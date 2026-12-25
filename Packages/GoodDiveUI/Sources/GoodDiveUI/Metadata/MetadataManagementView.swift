@@ -50,7 +50,10 @@ struct MetadataManagementSection: View {
 
     // MARK: Saving
 
-    private func saveSite(site: DiveSite?, values: SiteEditorValues) async -> String? {
+    private func saveSite(
+        site: DiveSite?,
+        values: SiteEditorValues
+    ) async -> EditorDialogSaveOutcome {
         let succeeded: Bool
         if let site {
             var updated = site
@@ -65,10 +68,15 @@ struct MetadataManagementSection: View {
                 coordinates: values.coordinates
             )
         }
-        return succeeded ? nil : (model.errorMessage ?? "Could not save dive site.")
+        return succeeded
+            ? .saved
+            : .failed(message: model.errorMessage ?? "Could not save dive site.")
     }
 
-    private func saveTeammate(teammate: Teammate?, values: TeammateEditorValues) async -> String? {
+    private func saveTeammate(
+        teammate: Teammate?,
+        values: TeammateEditorValues
+    ) async -> EditorDialogSaveOutcome {
         let succeeded: Bool
         if let teammate {
             var updated = teammate
@@ -81,20 +89,24 @@ struct MetadataManagementSection: View {
                 notes: values.notes
             )
         }
-        return succeeded ? nil : (model.errorMessage ?? "Could not save teammate.")
+        return succeeded
+            ? .saved
+            : .failed(message: model.errorMessage ?? "Could not save teammate.")
     }
 
     private func saveLabel(
         label: GoodDiveDomain.Label?,
         values: LabelEditorValues
-    ) async -> String? {
+    ) async -> EditorDialogSaveOutcome {
         let succeeded: Bool
         if let label {
             succeeded = await model.renameLabel(id: label.id, to: values.name)
         } else {
             succeeded = await model.createLabel(name: values.name)
         }
-        return succeeded ? nil : (model.errorMessage ?? "Could not save label.")
+        return succeeded
+            ? .saved
+            : .failed(message: model.errorMessage ?? "Could not save label.")
     }
 
     // MARK: Lists
@@ -241,7 +253,7 @@ private struct MetadataEditorTarget: Identifiable {
 /// Add/edit sheet for a **Dive site** (GLOSSARY: Dive site; SPEC §2.4).
 struct SiteEditorSheet: View {
     let site: DiveSite?
-    let onSave: (SiteEditorValues) async -> String?
+    let onSave: @MainActor @Sendable (SiteEditorValues) async -> EditorDialogSaveOutcome
 
     @Environment(\.dismiss) private var dismiss
     @State private var form: SiteEditorFormModel
@@ -256,7 +268,10 @@ struct SiteEditorSheet: View {
         case longitude
     }
 
-    init(site: DiveSite?, onSave: @escaping (SiteEditorValues) async -> String?) {
+    init(
+        site: DiveSite?,
+        onSave: @escaping @MainActor @Sendable (SiteEditorValues) async -> EditorDialogSaveOutcome
+    ) {
         self.site = site
         self.onSave = onSave
         _form = State(initialValue: SiteEditorFormModel(site: site))
@@ -266,7 +281,7 @@ struct SiteEditorSheet: View {
         @Bindable var form = form
         EditorDialogSheet(
             title: site == nil ? "New dive site" : "Edit dive site",
-            isSaveDisabled: !form.canSave,
+            isSaveDisabled: !form.isValid,
             isSaving: saveState.isSaving,
             errorMessage: saveState.errorMessage,
             onCancel: { dismiss() },
@@ -334,20 +349,18 @@ struct SiteEditorSheet: View {
     }
 
     private func save() async {
-        guard let values = form.makeValues() else { return }
-        let saved = await saveState.save {
-            await onSave(values)
-        }
-        if saved {
-            dismiss()
-        }
+        await saveState.saveAndDismiss(
+            input: form.makeValues,
+            operation: onSave,
+            dismiss: { dismiss() }
+        )
     }
 }
 
 /// Add/edit sheet for a **Teammate** (GLOSSARY: Teammate; SPEC §2.4).
 struct TeammateEditorSheet: View {
     let teammate: Teammate?
-    let onSave: (TeammateEditorValues) async -> String?
+    let onSave: @MainActor @Sendable (TeammateEditorValues) async -> EditorDialogSaveOutcome
 
     @Environment(\.dismiss) private var dismiss
     @State private var form: TeammateEditorFormModel
@@ -360,7 +373,10 @@ struct TeammateEditorSheet: View {
         case notes
     }
 
-    init(teammate: Teammate?, onSave: @escaping (TeammateEditorValues) async -> String?) {
+    init(
+        teammate: Teammate?,
+        onSave: @escaping @MainActor @Sendable (TeammateEditorValues) async -> EditorDialogSaveOutcome
+    ) {
         self.teammate = teammate
         self.onSave = onSave
         _form = State(initialValue: TeammateEditorFormModel(teammate: teammate))
@@ -370,7 +386,7 @@ struct TeammateEditorSheet: View {
         @Bindable var form = form
         EditorDialogSheet(
             title: teammate == nil ? "New teammate" : "Edit teammate",
-            isSaveDisabled: !form.canSave,
+            isSaveDisabled: !form.isValid,
             isSaving: saveState.isSaving,
             errorMessage: saveState.errorMessage,
             onCancel: { dismiss() },
@@ -411,20 +427,18 @@ struct TeammateEditorSheet: View {
     }
 
     private func save() async {
-        guard let values = form.makeValues() else { return }
-        let saved = await saveState.save {
-            await onSave(values)
-        }
-        if saved {
-            dismiss()
-        }
+        await saveState.saveAndDismiss(
+            input: form.makeValues,
+            operation: onSave,
+            dismiss: { dismiss() }
+        )
     }
 }
 
 /// Add/rename sheet for a **Label** (GLOSSARY: Label; SPEC §2.4).
 struct LabelEditorSheet: View {
     let label: GoodDiveDomain.Label?
-    let onSave: (LabelEditorValues) async -> String?
+    let onSave: @MainActor @Sendable (LabelEditorValues) async -> EditorDialogSaveOutcome
 
     @Environment(\.dismiss) private var dismiss
     @State private var form: LabelEditorFormModel
@@ -438,7 +452,7 @@ struct LabelEditorSheet: View {
 
     init(
         label: GoodDiveDomain.Label?,
-        onSave: @escaping (LabelEditorValues) async -> String?
+        onSave: @escaping @MainActor @Sendable (LabelEditorValues) async -> EditorDialogSaveOutcome
     ) {
         self.label = label
         self.onSave = onSave
@@ -449,7 +463,7 @@ struct LabelEditorSheet: View {
         @Bindable var form = form
         EditorDialogSheet(
             title: label == nil ? "New label" : "Rename label",
-            isSaveDisabled: !form.canSave,
+            isSaveDisabled: !form.isValid,
             isSaving: saveState.isSaving,
             errorMessage: saveState.errorMessage,
             onCancel: { dismiss() },
@@ -477,12 +491,10 @@ struct LabelEditorSheet: View {
     }
 
     private func save() async {
-        guard let values = form.makeValues() else { return }
-        let saved = await saveState.save {
-            await onSave(values)
-        }
-        if saved {
-            dismiss()
-        }
+        await saveState.saveAndDismiss(
+            input: form.makeValues,
+            operation: onSave,
+            dismiss: { dismiss() }
+        )
     }
 }

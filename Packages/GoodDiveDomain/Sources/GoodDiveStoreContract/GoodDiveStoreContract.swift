@@ -480,6 +480,56 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.sampleChunks(sourceRecordID: recordID).map(\.payload) == [Data([0xEE])])
     }
 
+    /// Deleting a primary Gas supply promotes the earliest remaining supply on
+    /// the same dive when none other is primary; non-primary deletes leave the
+    /// primary unchanged.
+    public func deleteGasSupplyPromotesEarliestRemainingPrimary() async throws {
+        let store = try await makeStore()
+        let diveID = Self.uuid("B1")
+
+        func supply(id: UUID, role: GasSupplyRole, createdAt: Date) -> GasSupply {
+            GasSupply(
+                id: id,
+                diveID: diveID,
+                sourceRecordID: nil,
+                role: role,
+                gasMix: GasMix(oxygenPercent: Decimal(21), heliumPercent: Decimal(0), preset: .air),
+                cylinderSet: Self.makeCylinderSet(),
+                createdAt: createdAt
+            )
+        }
+
+        let earlierStage = supply(
+            id: Self.uuid("B2"),
+            role: .stage,
+            createdAt: Self.date(0)
+        )
+        let primary = supply(
+            id: Self.uuid("B3"),
+            role: .primary,
+            createdAt: Self.date(10)
+        )
+        let laterStage = supply(
+            id: Self.uuid("B4"),
+            role: .stage,
+            createdAt: Self.date(20)
+        )
+        for item in [laterStage, primary, earlierStage] {
+            try await store.saveGasSupply(item)
+        }
+
+        try await store.deleteGasSupply(id: laterStage.id)
+        #expect(try await store.gasSupply(id: primary.id)?.role == .primary)
+        #expect(try await store.gasSupply(id: earlierStage.id)?.role == .stage)
+
+        try await store.deleteGasSupply(id: primary.id)
+        #expect(try await store.gasSupply(id: primary.id) == nil)
+        #expect(try await store.gasSupply(id: earlierStage.id)?.role == .primary)
+
+        try await store.deleteGasSupply(id: earlierStage.id)
+        #expect(try await store.gasSupplies(diveID: diveID).isEmpty)
+    }
+
     /// Split/merge derivation records persist and delete by derived dive ID.
     public func derivationRecordsCRUD() async throws {
         let store = try await makeStore()
@@ -633,7 +683,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
             defaultPlanningSCR: SCR(value: Decimal(string: "0.75")!, unitSystem: .imperial),
             teamSize: 3,
-            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles)
+            defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
+            hasExplicitDefaultCylinder: true
         )
         try await store.saveSettings(settings)
         #expect(try await store.settings() == settings)
@@ -642,6 +693,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         updated.displayUnitSystem = .metric
         updated.teamSize = 2
         updated.defaultCylinder = DefaultCylinder(preset: .al80, count: .single)
+        updated.hasExplicitDefaultCylinder = false
         try await store.saveSettings(updated)
         #expect(try await store.settings() == updated)
     }

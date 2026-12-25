@@ -13,7 +13,6 @@ struct DiveLogbookEditorFormTests {
         let form = DiveLogbookEditorFormModel(draft: draft)
         #expect(form.validationIssues.isEmpty)
         #expect(form.isValid)
-        #expect(form.canSave)
         #expect(form.makeDraft() == draft)
         #expect(form.startPressureValidationMessage == nil)
         #expect(form.endPressureValidationMessage == nil)
@@ -51,7 +50,6 @@ struct DiveLogbookEditorFormTests {
         #expect(form.averageDepthValidationMessage == "Average depth must be a positive number")
         #expect(form.scrOverrideValidationMessage == "SCR must be a positive number")
         #expect(!form.isValid)
-        #expect(!form.canSave)
         #expect(form.makeDraft() == nil)
     }
 
@@ -68,7 +66,6 @@ struct DiveLogbookEditorFormTests {
         let form = DiveLogbookEditorFormModel(draft: draft)
 
         #expect(form.isValid)
-        #expect(form.canSave)
         #expect(form.makeDraft() == draft)
 
         draft.durationText = "754"

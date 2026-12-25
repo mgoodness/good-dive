@@ -3,6 +3,10 @@ import Foundation
 import SwiftData
 
 /// Versioned SwiftData schema v1 (SPEC §3; ADR-0008, ADR-0011).
+///
+/// Additive optional/defaulted attributes stay on v1 until a breaking change
+/// requires a new `VersionedSchema` and migration stage; CloudKit evolution is
+/// additive only.
 public enum GoodDiveSchemaV1: VersionedSchema {
     public static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
 

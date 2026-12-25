@@ -4,7 +4,7 @@ import Observation
 
 /// Validation failures for the Gas supply cylinder editor dialog
 /// (SPEC §2.2, §5.2).
-enum GasSupplyEditorValidationIssue: String, Hashable, Sendable, CaseIterable {
+enum GasSupplyEditorValidationIssue: String, Hashable, Sendable {
     case missingWaterCapacity
     case invalidWaterCapacity
     case nonPositiveWaterCapacity
@@ -67,10 +67,6 @@ final class GasSupplyEditorFormModel {
         validationIssues.isEmpty
     }
 
-    var canSave: Bool {
-        isValid
-    }
-
     var waterCapacityValidationMessage: String? {
         capacityIssue?.message
     }
@@ -120,10 +116,7 @@ final class GasSupplyEditorFormModel {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ",", with: ".")
         guard !normalized.isEmpty else { return missing }
-        let pattern = #"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$"#
-        guard normalized.range(of: pattern, options: .regularExpression) != nil,
-            let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX"))
-        else {
+        guard let value = StrictDecimal.parse(normalized) else {
             return invalid
         }
         return value > 0 ? nil : nonPositive
