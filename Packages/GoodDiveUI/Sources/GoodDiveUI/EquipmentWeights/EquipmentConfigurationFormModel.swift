@@ -194,6 +194,42 @@ public final class EquipmentConfigurationFormModel {
         validationIssues.isEmpty
     }
 
+    // MARK: - Inline validation messages
+
+    public var nameValidationMessage: String? {
+        trimmedName.isEmpty ? EquipmentConfigurationFormIssue.missingName.message : nil
+    }
+
+    public var cylinderNameValidationMessage: String? {
+        guard includesCylinderSet, trimmedCylinderName.isEmpty else { return nil }
+        return EquipmentConfigurationFormIssue.missingCylinderName.message
+    }
+
+    public var waterCapacityValidationMessage: String? {
+        guard includesCylinderSet, parsedPositiveDecimal(waterCapacityText) == nil else { return nil }
+        return EquipmentConfigurationFormIssue.invalidCylinderCapacity.message
+    }
+
+    public var ratedPressureValidationMessage: String? {
+        guard includesCylinderSet, parsedPositiveDecimal(ratedPressureText) == nil else { return nil }
+        return EquipmentConfigurationFormIssue.invalidCylinderPressure.message
+    }
+
+    public var wetsuitThicknessValidationMessage: String? {
+        guard includesExposureSuit, suitKind == .wetsuit,
+            parsedPositiveInt(wetsuitThicknessText) == nil
+        else { return nil }
+        return EquipmentConfigurationFormIssue.missingWetsuitThickness.message
+    }
+
+    public var undergarmentThicknessValidationMessage: String? {
+        guard includesExposureSuit, suitKind == .drysuit,
+            !trimmedUndergarmentThickness.isEmpty,
+            parsedPositiveInt(undergarmentThicknessText) == nil
+        else { return nil }
+        return EquipmentConfigurationFormIssue.invalidUndergarmentThickness.message
+    }
+
     /// Builds the domain value; nil when validation fails.
     public func makeConfiguration() -> EquipmentConfiguration? {
         guard validationIssues.isEmpty else { return nil }

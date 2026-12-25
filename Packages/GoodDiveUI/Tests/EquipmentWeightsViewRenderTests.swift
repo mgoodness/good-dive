@@ -77,5 +77,60 @@ struct EquipmentWeightsViewRenderTests {
         lookup.layoutSubtreeIfNeeded()
         #expect(lookup.fittingSize.width >= 0)
     }
+
+    @Test("New and edit configuration sheets render with shared dialog proportions")
+    func rendersConfigurationEditorSheets() async throws {
+        let store = InMemoryGoodDiveStore()
+        try await store.saveSettings(AppSettings(displayUnitSystem: .metric))
+        let configuration = EquipmentConfiguration(
+            createdAt: Date(timeIntervalSince1970: 0),
+            name: "D12 · Drysuit · Steel plate",
+            cylinderSet: CylinderSet(
+                cylinder: Cylinder(
+                    name: "12 L",
+                    waterCapacity: Volume(millilitres: 12_000),
+                    ratedPressure: Pressure(millibars: 200_000),
+                    preset: .twelveLitre
+                ),
+                count: .doubles,
+                valveConfiguration: ValveConfiguration(connection: .din, hasIsolationManifold: true)
+            ),
+            exposureSuit: ExposureSuit(
+                kind: .drysuit,
+                undergarment: Undergarment(name: "Thermal", thicknessMillimetres: 400)
+            ),
+            rig: Rig(
+                name: "Halcyon DIR",
+                backplateMaterial: .stainlessSteel,
+                wing: "Eclipse 30",
+                harness: "DIR harness"
+            ),
+            accessories: [Accessory(name: "Halcyon Explorer 9", category: .canisterLight)]
+        )
+        try await store.saveEquipmentConfiguration(configuration)
+        let model = EquipmentWeightsViewModel(store: store)
+        await model.load()
+
+        let newSheet = NSHostingView(
+            rootView: EquipmentConfigurationEditorSheet(model: model, editing: nil)
+        )
+        newSheet.layoutSubtreeIfNeeded()
+        let newSize = newSheet.fittingSize
+
+        let editSheet = NSHostingView(
+            rootView: EquipmentConfigurationEditorSheet(model: model, editing: configuration)
+        )
+        editSheet.layoutSubtreeIfNeeded()
+        let editSize = editSheet.fittingSize
+
+        let minimumWidth = EquipmentConfigurationEditorSheet.dialogMinimumWidth
+        #expect(minimumWidth >= 460 && minimumWidth <= 520)
+        #expect(newSize.width >= minimumWidth)
+        #expect(editSize.width >= minimumWidth)
+        #expect(newSize.height > 0)
+        #expect(editSize.height > 0)
+        #expect(newSize.height < 900)
+        #expect(editSize.height < 900)
+    }
 }
 #endif
