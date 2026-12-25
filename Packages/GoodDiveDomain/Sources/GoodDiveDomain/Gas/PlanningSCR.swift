@@ -11,29 +11,28 @@ public struct RecentDiveSCR: Hashable, Sendable {
     public let diveID: UUID
     public let occurredAt: Date
     public let scr: SCR
-    public let pressureWindow: DeviceDuration
+    /// Effective duration used to calculate the SCR (including a duration
+    /// Override); nil when a direct SCR Override has no duration input.
+    public let duration: DeviceDuration?
     public let unitSystem: UnitSystem
     public let cylinderSetID: UUID?
-    public let isManuallyIncluded: Bool
     public let isExcluded: Bool
 
     public init(
         diveID: UUID,
         occurredAt: Date,
         scr: SCR,
-        pressureWindow: DeviceDuration,
+        duration: DeviceDuration? = nil,
         unitSystem: UnitSystem,
         cylinderSetID: UUID? = nil,
-        isManuallyIncluded: Bool = false,
         isExcluded: Bool = false
     ) {
         self.diveID = diveID
         self.occurredAt = occurredAt
         self.scr = scr
-        self.pressureWindow = pressureWindow
+        self.duration = duration
         self.unitSystem = unitSystem
         self.cylinderSetID = cylinderSetID
-        self.isManuallyIncluded = isManuallyIncluded
         self.isExcluded = isExcluded
     }
 }
@@ -67,10 +66,10 @@ public enum PlanningSCRBuilder {
         )
     }
 
-    /// Aggregates the most recent qualifying valid dives in the plan's pinned
-    /// unit system. Missing a minimum-gas filter and cylinder-set matching,
-    /// the last 10 qualifying dives are taken and aggregated (75th percentile
-    /// by default). An Override replaces the aggregate (SPEC §5.2).
+    /// Aggregates the most recent valid dives in the plan's pinned unit
+    /// system, excluding only dives the user explicitly excluded. Last 10
+    /// qualifying dives are aggregated (75th percentile by default). An
+    /// Override replaces the aggregate (SPEC §5.2).
     public static func recentDiveAggregate(
         entries: [RecentDiveSCR],
         unitSystem: UnitSystem,
@@ -88,9 +87,6 @@ public enum PlanningSCRBuilder {
             )
         }
 
-        let constants = GUEConstants.forUnitSystem(unitSystem)
-        let minimumWindow = constants.recentDiveMinimumWindowSeconds
-
         let sameSystem = entries.filter { $0.unitSystem == unitSystem }
         let sorted = sameSystem.sorted { lhs, rhs in
             if lhs.occurredAt == rhs.occurredAt {
@@ -102,9 +98,7 @@ public enum PlanningSCRBuilder {
         var qualifying: [RecentDiveSCR] = []
         var excludedIDs: [UUID] = []
         for entry in sorted {
-            let qualifiesByWindow = entry.pressureWindow.seconds >= minimumWindow
-                || entry.isManuallyIncluded
-            if entry.isExcluded || !qualifiesByWindow {
+            if entry.isExcluded {
                 excludedIDs.append(entry.diveID)
             } else {
                 qualifying.append(entry)

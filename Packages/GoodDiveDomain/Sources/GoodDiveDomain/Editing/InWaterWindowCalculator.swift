@@ -24,9 +24,6 @@ public struct DerivedDiveSummary: Hashable, Sendable {
     public let scrResult: SCRResult
     /// Device closing-record duration retained for secondary display.
     public let deviceDuration: DeviceDuration?
-    /// Elapsed time between the first and last valid pressure readings in the
-    /// in-water window, used by log-derived Planning SCR pool filtering.
-    public let pressureWindow: DeviceDuration
 
     /// `true` when the device duration differs from the canonical in-water duration.
     public var deviceDurationDiffers: Bool {
@@ -45,8 +42,7 @@ public struct DerivedDiveSummary: Hashable, Sendable {
         gasSupplyStartPressure: Pressure?,
         gasSupplyEndPressure: Pressure?,
         scrResult: SCRResult,
-        deviceDuration: DeviceDuration?,
-        pressureWindow: DeviceDuration = DeviceDuration(seconds: 0)
+        deviceDuration: DeviceDuration?
     ) {
         self.inWaterWindow = inWaterWindow
         self.duration = duration
@@ -59,7 +55,6 @@ public struct DerivedDiveSummary: Hashable, Sendable {
         self.gasSupplyEndPressure = gasSupplyEndPressure
         self.scrResult = scrResult
         self.deviceDuration = deviceDuration
-        self.pressureWindow = pressureWindow
     }
 }
 
@@ -151,23 +146,6 @@ public enum InWaterWindowCalculator {
             }
         }
 
-        let pressureTimes: [Int64] = indices.compactMap { index in
-            let sample = samples[index]
-            guard sample.gasSupplyPressures.contains(where: { tank in
-                tank.tankSlot == primaryTankSlot && {
-                    if case .pressure = tank.reading { return true }
-                    return false
-                }()
-            }) else { return nil }
-            return sample.timeMilliseconds
-        }
-        let pressureWindow: DeviceDuration
-        if let first = pressureTimes.first, let last = pressureTimes.last, last >= first {
-            pressureWindow = DeviceDuration(seconds: Int((last - first) / 1_000))
-        } else {
-            pressureWindow = DeviceDuration(seconds: 0)
-        }
-
         let scrResult = SCRCalculator.calculate(
             DiveSCRInputs(
                 diveID: diveID,
@@ -194,8 +172,7 @@ public enum InWaterWindowCalculator {
             gasSupplyStartPressure: pressures.first,
             gasSupplyEndPressure: pressures.last,
             scrResult: scrResult,
-            deviceDuration: deviceDuration,
-            pressureWindow: pressureWindow
+            deviceDuration: deviceDuration
         )
     }
 

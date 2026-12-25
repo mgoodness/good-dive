@@ -15,7 +15,6 @@ public struct GUEConstants: Hashable, Sendable {
     public let turnPressureRoundingStep: Decimal
     public let volumeRoundingStep: Decimal
     public let consumptionRoundingStep: Decimal
-    public let recentDiveMinimumWindowSeconds: Int
 
     public static let metric = GUEConstants(
         unitSystem: .metric,
@@ -27,8 +26,7 @@ public struct GUEConstants: Hashable, Sendable {
         minimumGasRoundingStep: Decimal(10),
         turnPressureRoundingStep: Decimal(10),
         volumeRoundingStep: Decimal(10),
-        consumptionRoundingStep: Decimal(1),
-        recentDiveMinimumWindowSeconds: 300
+        consumptionRoundingStep: Decimal(1)
     )
 
     public static let imperial = GUEConstants(
@@ -41,8 +39,7 @@ public struct GUEConstants: Hashable, Sendable {
         minimumGasRoundingStep: Decimal(100),
         turnPressureRoundingStep: Decimal(100),
         volumeRoundingStep: Decimal(1),
-        consumptionRoundingStep: Decimal(50),
-        recentDiveMinimumWindowSeconds: 300
+        consumptionRoundingStep: Decimal(50)
     )
 
     public static func forUnitSystem(_ unitSystem: UnitSystem) -> GUEConstants {

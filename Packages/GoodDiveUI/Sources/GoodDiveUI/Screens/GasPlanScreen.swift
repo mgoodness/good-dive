@@ -151,15 +151,14 @@ private struct GasPlanScreenContent: View {
                         ForEach(model.recentDiveRows) { row in
                             HStack(spacing: 8) {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text("\(row.scrText) · \(row.windowText)")
-                                        .font(.caption)
                                     Text(
-                                        row.isShortWindow
-                                            ? "Short pressure window — include manually"
-                                            : WeightPresentationFormatting.date(row.occurredAt)
+                                        row.durationText.map { "\(row.scrText) · \($0)" }
+                                            ?? row.scrText
                                     )
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .font(.caption)
+                                    Text(WeightPresentationFormatting.date(row.occurredAt))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if row.isContributing {

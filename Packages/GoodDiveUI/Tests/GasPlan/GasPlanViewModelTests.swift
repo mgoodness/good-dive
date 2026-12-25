@@ -281,13 +281,13 @@ struct GasPlanViewModelTests {
     private func recentEntry(
         _ index: Int,
         scr: Decimal,
-        windowSeconds: Int = 600
+        durationSeconds: Int? = 600
     ) -> RecentDiveSCR {
         RecentDiveSCR(
             diveID: UUID(uuidString: String(format: "%08x-0000-4000-8000-000000000000", index))!,
             occurredAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
             scr: SCR(value: scr, unitSystem: .metric),
-            pressureWindow: DeviceDuration(seconds: windowSeconds),
+            duration: durationSeconds.map { DeviceDuration(seconds: $0) },
             unitSystem: .metric
         )
     }
@@ -299,7 +299,7 @@ struct GasPlanViewModelTests {
             recentEntry(2, scr: 12),
             recentEntry(3, scr: 14),
             recentEntry(4, scr: 16),
-            recentEntry(5, scr: 99, windowSeconds: 120),
+            recentEntry(5, scr: 20, durationSeconds: 120),
         ]
         let shortID = entries[4].diveID
         let model = GasPlanViewModel()
@@ -307,29 +307,28 @@ struct GasPlanViewModelTests {
         model.setUseLogDerivedSCR(true)
 
         #expect(model.planningSCROriginText == "Log-derived · 75th percentile")
-        #expect(model.planningSCR == Decimal(string: "14.5")!)
-        #expect(model.planningSCRAggregateCountText == "4 contributing dives")
+        #expect(model.planningSCR == 16)
+        #expect(model.planningSCRAggregateCountText == "5 contributing dives")
         #expect(model.recentDiveRows.count == 5)
-        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isContributing == false)
-        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isShortWindow == true)
+        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isContributing == true)
+        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.durationText == "2:00")
 
         model.setAggregationMethod(.mean)
-        #expect(model.planningSCR == 13)
+        #expect(model.planningSCR == Decimal(string: "14.4")!)
         #expect(model.planningSCROriginText == "Log-derived · Mean")
         model.setAggregationMethod(.median)
-        #expect(model.planningSCR == 13)
+        #expect(model.planningSCR == 14)
         #expect(model.planningSCROriginText == "Log-derived · Median")
+
+        model.setDiveIncluded(shortID, isIncluded: false)
+        #expect(model.planningSCRAggregateCountText == "4 contributing dives")
+        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isExcluded == true)
+        model.setAggregationMethod(.mean)
+        #expect(model.planningSCR == 13)
 
         model.setDiveIncluded(shortID, isIncluded: true)
         #expect(model.planningSCRAggregateCountText == "5 contributing dives")
-        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isManuallyIncluded == true)
-        #expect(model.planningSCR != 13)
-
-        model.setAggregationMethod(.mean)
-        let excludedID = entries[3].diveID
-        model.setDiveIncluded(excludedID, isIncluded: false)
-        #expect(model.planningSCRAggregateCountText == "4 contributing dives")
-        #expect(model.recentDiveRows.first { $0.diveID == excludedID }?.isExcluded == true)
+        #expect(model.recentDiveRows.first { $0.diveID == shortID }?.isExcluded == false)
     }
 
     @Test("Planning SCR override replaces log-derived SCR and travels with the plan and prints")
@@ -353,7 +352,108 @@ struct GasPlanViewModelTests {
         #expect(model.planningSCR == Decimal(string: "11.5")!)
     }
 
-    @Test("recent dive loader collects valid Dive SCRs with their pressure windows")
+    @Test("manual-pressure dive with an assigned cylinder set contributes without manual include")
+    func manualPressureDiveContributes() async throws {
+        let store = InMemoryGoodDiveStore()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let dive = Dive(
+            id: UUID(),
+            identityKind: .manual,
+            sourceRecordIDs: [],
+            createdAt: start,
+            startTime: start,
+            unitSystem: .metric,
+            waterType: .fresh,
+            name: "Manual pressure dive"
+        )
+        try await store.saveDive(dive)
+        let supply = GasSupply(
+            diveID: dive.id,
+            role: .primary,
+            gasMix: GasMixCatalog.mix(for: .nx32) ?? GasMix(oxygenPercent: 32, heliumPercent: 0),
+            cylinderSet: CylinderSet(
+                cylinder: CylinderPresetCatalog.cylinder(for: .twelveLitre),
+                count: .single,
+                valveConfiguration: ValveConfiguration(connection: .din)
+            ),
+            createdAt: start
+        )
+        try await store.saveGasSupply(supply)
+        let overrides: [(OverrideFieldKey, OverrideValue)] = [
+            (.startPressure, .pressure(UnitConversion.pressure(Decimal(200), in: .bar))),
+            (.endPressure, .pressure(UnitConversion.pressure(Decimal(150), in: .bar))),
+            (.duration, .duration(DeviceDuration(seconds: 600))),
+            (.averageDepth, .depth(UnitConversion.depth(Decimal(10), in: .metres))),
+        ]
+        for (key, value) in overrides {
+            try await store.saveOverride(
+                Override(
+                    targetID: dive.id,
+                    fieldKey: key.rawValue,
+                    value: value,
+                    source: .userEntered,
+                    recordedAt: start
+                )
+            )
+        }
+
+        let entries = try await GasPlanRecentDiveLoader.load(
+            store: store,
+            editingService: DiveEditingService(store: store)
+        )
+        #expect(entries.count == 1)
+        #expect(entries[0].scr.value == Decimal(30))
+        #expect(entries[0].duration == DeviceDuration(seconds: 600))
+
+        let model = GasPlanViewModel()
+        model.pin(unitSystem: .metric, planningSCR: nil, recentDiveEntries: entries)
+        model.setUseLogDerivedSCR(true)
+        #expect(model.planningSCRAggregateCountText == "1 contributing dive")
+        #expect(model.recentDiveRows.first?.isContributing == true)
+        #expect(model.recentDiveRows.first?.durationText == "10:00")
+    }
+
+    @Test("direct SCR Override dive is eligible for the pool")
+    func directSCROverrideDiveContributes() async throws {
+        let store = InMemoryGoodDiveStore()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let dive = Dive(
+            id: UUID(),
+            identityKind: .manual,
+            sourceRecordIDs: [],
+            createdAt: start,
+            startTime: start,
+            unitSystem: .metric,
+            waterType: .fresh,
+            name: "Direct SCR override"
+        )
+        try await store.saveDive(dive)
+        try await store.saveOverride(
+            Override(
+                targetID: dive.id,
+                fieldKey: OverrideFieldKey.scr.rawValue,
+                value: .number(Decimal(string: "17.5")!),
+                source: .userEntered,
+                recordedAt: start
+            )
+        )
+
+        let entries = try await GasPlanRecentDiveLoader.load(
+            store: store,
+            editingService: DiveEditingService(store: store)
+        )
+        #expect(entries.count == 1)
+        #expect(entries[0].scr.value == Decimal(string: "17.5")!)
+
+        let model = GasPlanViewModel()
+        model.pin(unitSystem: .metric, planningSCR: nil, recentDiveEntries: entries)
+        model.setUseLogDerivedSCR(true)
+        #expect(model.planningSCRAggregateCountText == "1 contributing dive")
+        #expect(model.recentDiveRows.first?.isContributing == true)
+        #expect(model.recentDiveRows.first?.durationText == nil)
+    }
+
+    @Test("recent dive loader collects valid Dive SCRs with their effective durations")
     func recentDiveLoader() async throws {
         let store = InMemoryGoodDiveStore()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -370,7 +470,7 @@ struct GasPlanViewModelTests {
         let entries = try await GasPlanRecentDiveLoader.load(store: store, editingService: service)
         #expect(entries.count == 1)
         #expect(entries[0].diveID == imported.diveID)
-        #expect(entries[0].pressureWindow == DeviceDuration(seconds: 600))
+        #expect(entries[0].duration == DeviceDuration(seconds: 600))
         #expect(entries[0].scr.value == 30)
     }
 }

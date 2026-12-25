@@ -8,19 +8,17 @@ struct RecentDiveAggregationTests {
         _ index: Int,
         scr: Decimal,
         unitSystem: UnitSystem = .metric,
-        windowSeconds: Int = 1_800,
+        durationSeconds: Int? = 1_800,
         cylinderSetID: UUID? = nil,
-        manuallyIncluded: Bool = false,
         excluded: Bool = false
     ) -> RecentDiveSCR {
         RecentDiveSCR(
             diveID: UUID(uuidString: String(format: "%08x-0000-4000-8000-000000000000", index))!,
             occurredAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
             scr: SCR(value: scr, unitSystem: unitSystem),
-            pressureWindow: DeviceDuration(seconds: windowSeconds),
+            duration: durationSeconds.map { DeviceDuration(seconds: $0) },
             unitSystem: unitSystem,
             cylinderSetID: cylinderSetID ?? UUID(uuidString: String(format: "%08x-1111-4111-8111-111111111111", index))!,
-            isManuallyIncluded: manuallyIncluded,
             isExcluded: excluded
         )
     }
@@ -87,18 +85,17 @@ struct RecentDiveAggregationTests {
         #expect(percentile.planningSCR.scr.value == Decimal(string: "18.75")!)
     }
 
-    @Test("per-dive include/exclude and the 5-minute pool window are respected")
-    func includeExcludeAndShortWindow() {
+    @Test("per-dive exclusion is the only pool filter, regardless of duration")
+    func includeExcludeAndShortDurations() {
         var entries: [RecentDiveSCR] = []
-        // Newest dive is explicitly excluded; the next is a short dive not
-        // manually included; then 10 normal dives; then one manually included
-        // short dive.
+        // Newest dive is explicitly excluded; the next has a short duration;
+        // then 10 normal dives; then the newest with no duration at all.
         entries.append(entry(20, scr: Decimal(99), excluded: true))
-        entries.append(entry(19, scr: Decimal(98), windowSeconds: 120))
+        entries.append(entry(19, scr: Decimal(98), durationSeconds: 120))
         for index in 1...10 {
             entries.append(entry(index, scr: Decimal(10 + index)))
         }
-        entries.append(entry(21, scr: Decimal(55), windowSeconds: 120, manuallyIncluded: true))
+        entries.append(entry(21, scr: Decimal(17), durationSeconds: nil))
 
         let result = PlanningSCRBuilder.recentDiveAggregate(
             entries: entries,
@@ -107,11 +104,11 @@ struct RecentDiveAggregationTests {
         #expect(result.contributingDiveIDs.count == 10)
         #expect(result.contributingDiveIDs.first == entries[12].diveID)
         #expect(!result.contributingDiveIDs.contains(entries[0].diveID))
-        #expect(!result.contributingDiveIDs.contains(entries[1].diveID))
-        #expect(result.excludedDiveIDs.contains(entries[0].diveID))
-        #expect(result.excludedDiveIDs.contains(entries[1].diveID))
-        // Values are 55, 20, 19, 18, 17, 16, 15, 14, 13, 12 -> sorted
-        // 12...20,55. 75th percentile position 6.75 between 18 and 19 -> 18.75.
+        #expect(result.contributingDiveIDs.contains(entries[1].diveID))
+        #expect(result.excludedDiveIDs == [entries[0].diveID])
+        // Last 10 values are 17, 98, 20, 19, 18, 17, 16, 15, 14, 13 -> sorted
+        // 13, 14, 15, 16, 17, 17, 18, 19, 20, 98. 75th percentile position
+        // 6.75 between 18 and 19 -> 18.75.
         #expect(result.planningSCR.scr.value == Decimal(string: "18.75")!)
     }
 
@@ -176,14 +173,14 @@ struct RecentDiveAggregationTests {
             diveID: UUID(uuidString: "00000002-0000-4000-8000-000000000000")!,
             occurredAt: sameDate,
             scr: SCR(value: Decimal(20), unitSystem: .metric),
-            pressureWindow: DeviceDuration(seconds: 600),
+            duration: DeviceDuration(seconds: 600),
             unitSystem: .metric
         )
         let second = RecentDiveSCR(
             diveID: UUID(uuidString: "00000001-0000-4000-8000-000000000000")!,
             occurredAt: sameDate,
             scr: SCR(value: Decimal(10), unitSystem: .metric),
-            pressureWindow: DeviceDuration(seconds: 600),
+            duration: DeviceDuration(seconds: 600),
             unitSystem: .metric
         )
         let tied = PlanningSCRBuilder.recentDiveAggregate(entries: [first, second], unitSystem: .metric)

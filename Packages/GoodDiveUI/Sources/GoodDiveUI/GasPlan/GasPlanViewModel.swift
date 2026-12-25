@@ -7,10 +7,8 @@ struct PlanningSCRDiveRow: Identifiable, Hashable, Sendable {
     let diveID: UUID
     let occurredAt: Date
     let scrText: String
-    let windowText: String
-    let isShortWindow: Bool
+    let durationText: String?
     let isExcluded: Bool
-    let isManuallyIncluded: Bool
     let isContributing: Bool
 
     var id: UUID { diveID }
@@ -36,7 +34,6 @@ final class GasPlanViewModel {
     private(set) var aggregationMethod: PlanningSCRAggregationMethod = .percentile75
     private(set) var recentDiveEntries: [RecentDiveSCR] = []
     private(set) var aggregationResult: PlanningSCRAggregationResult?
-    private(set) var manuallyIncludedDiveIDs: Set<UUID> = []
     private(set) var excludedDiveIDs: Set<UUID> = []
     private(set) var options: [GasPlanCylinderOption]
     private(set) var selectedOptionID: String
@@ -184,16 +181,11 @@ final class GasPlanViewModel {
     }
 
     func setDiveIncluded(_ diveID: UUID, isIncluded: Bool) {
-        guard let entry = recentDiveEntries.first(where: { $0.diveID == diveID }) else { return }
+        guard recentDiveEntries.contains(where: { $0.diveID == diveID }) else { return }
         if isIncluded {
             excludedDiveIDs.remove(diveID)
-            let minimum = GUEConstants.forUnitSystem(unitSystem).recentDiveMinimumWindowSeconds
-            if entry.pressureWindow.seconds < minimum {
-                manuallyIncludedDiveIDs.insert(diveID)
-            }
         } else {
             excludedDiveIDs.insert(diveID)
-            manuallyIncludedDiveIDs.remove(diveID)
         }
         applyPlanningSCRSelection()
     }
@@ -252,7 +244,6 @@ final class GasPlanViewModel {
     /// Recent valid dives in the plan's unit system, newest first, with their
     /// per-dive include/exclude and contributing state visible.
     var recentDiveRows: [PlanningSCRDiveRow] {
-        let minimum = GUEConstants.forUnitSystem(unitSystem).recentDiveMinimumWindowSeconds
         let contributing = Set(aggregationResult?.contributingDiveIDs ?? [])
         return recentDiveEntries
             .filter { $0.unitSystem == unitSystem }
@@ -264,18 +255,14 @@ final class GasPlanViewModel {
             }
             .map { entry in
                 let excluded = excludedDiveIDs.contains(entry.diveID)
-                let manual = manuallyIncludedDiveIDs.contains(entry.diveID)
-                let minutes = max(0, entry.pressureWindow.seconds) / 60
-                let seconds = max(0, entry.pressureWindow.seconds) % 60
-                let windowText = String(format: "%d:%02d", minutes, seconds)
                 return PlanningSCRDiveRow(
                     diveID: entry.diveID,
                     occurredAt: entry.occurredAt,
                     scrText: "\(entry.scr.displayString) \(entry.unitSystem.scrUnitSymbol)",
-                    windowText: windowText,
-                    isShortWindow: entry.pressureWindow.seconds < minimum,
+                    durationText: entry.duration.map {
+                        DiveDisplayFormat.duration(seconds: $0.seconds)
+                    },
                     isExcluded: excluded,
-                    isManuallyIncluded: manual,
                     isContributing: contributing.contains(entry.diveID)
                 )
             }
@@ -315,10 +302,9 @@ final class GasPlanViewModel {
                 diveID: entry.diveID,
                 occurredAt: entry.occurredAt,
                 scr: entry.scr,
-                pressureWindow: entry.pressureWindow,
+                duration: entry.duration,
                 unitSystem: entry.unitSystem,
                 cylinderSetID: entry.cylinderSetID,
-                isManuallyIncluded: manuallyIncludedDiveIDs.contains(entry.diveID),
                 isExcluded: excludedDiveIDs.contains(entry.diveID)
             )
         }
@@ -461,7 +447,7 @@ enum GasPlanRecentDiveLoader {
                     diveID: dive.id,
                     occurredAt: dive.startTime ?? dive.createdAt,
                     scr: scr,
-                    pressureWindow: summary.pressureWindow,
+                    duration: summary.scrResult.duration,
                     unitSystem: scr.unitSystem
                 )
             )
