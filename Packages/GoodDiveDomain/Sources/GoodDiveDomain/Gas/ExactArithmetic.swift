@@ -108,8 +108,18 @@ struct Rational: Hashable, Comparable, Sendable {
         return Rational(shifted.floor()) * step
     }
 
+    /// Fraction digits kept when importing a `Decimal`. Derived values such as
+    /// SCR are non-terminating quotients with ~38 significant digits; imported
+    /// whole, their ~10^38 denominators overflow `Int128` on the first
+    /// add or compare. Twelve places is exact for every GUE constant and far
+    /// finer than any displayed value.
+    static let decimalFractionDigits = 12
+
     init(decimal value: Decimal) {
-        let string = NSDecimalNumber(decimal: value).stringValue
+        var source = value
+        var bounded = Decimal()
+        NSDecimalRound(&bounded, &source, Self.decimalFractionDigits, .plain)
+        let string = NSDecimalNumber(decimal: bounded).stringValue
         self = Self.parse(string)
     }
 

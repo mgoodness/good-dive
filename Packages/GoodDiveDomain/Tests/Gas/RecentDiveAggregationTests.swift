@@ -323,4 +323,17 @@ struct RecentDiveAggregationTests {
         // C = 38 L/min; A = 2.5; T = 11 -> 1045 L / 24 = 43.54 bar -> 50 bar.
         #expect(evaluation.minimumGas.pressureNative == 50)
     }
+
+    @Test("full-precision SCRs (non-terminating quotients) aggregate without overflowing", arguments: PlanningSCRAggregationMethod.allCases)
+    func fullPrecisionSCRsAggregate(method: PlanningSCRAggregationMethod) throws {
+        // Dive SCRs are Decimal quotients carrying ~38 significant digits.
+        let third = Decimal(20) / Decimal(3)
+        let seventh = Decimal(50) / Decimal(7)
+        let ninth = Decimal(1) / Decimal(9)
+        let entries = [third, seventh, ninth, Decimal(string: "0.5")!].enumerated().map { entry($0.offset, scr: $0.element) }
+
+        let result = PlanningSCRBuilder.recentDiveAggregate(entries: entries, unitSystem: .metric, method: method)
+        let value = try #require(result.aggregateValue?.value)
+        #expect(value >= ninth && value <= seventh)
+    }
 }
