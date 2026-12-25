@@ -6,6 +6,11 @@
 # `.build/**/codecov/<Package>.json`; we locate the newest one directly so the
 # suite is never executed twice. Requires python3 (the Linux CI job installs
 # it; no third-party Python packages are needed).
+#
+# Warnings-as-errors is enforced here with `-Xswiftc -warnings-as-errors`
+# instead of `.treatAllWarnings(as: .error)` in the package manifests: Xcode's
+# app-target build adds `-suppress-warnings` to local package dependency
+# targets, which conflicts with the manifest-emitted `-warnings-as-errors`.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -18,7 +23,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 package_path="$repo_root/Packages/$package"
 
 echo "::group::coverage ${package}"
-swift test --package-path "$package_path" --enable-code-coverage
+swift test --package-path "$package_path" --enable-code-coverage \
+    -Xswiftc -warnings-as-errors
 coverage_json="$(python3 - "$package_path" "$package" <<'PY'
 import pathlib
 import sys

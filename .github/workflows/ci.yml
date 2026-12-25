@@ -45,6 +45,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # check-coverage.sh enforces warnings-as-errors via -Xswiftc
+      # -warnings-as-errors; the package manifests avoid .treatAllWarnings so
+      # Xcode's app-target build (which adds -suppress-warnings to package
+      # dependency targets) does not hit conflicting Swift options.
       - name: Test GoodDiveDomain with coverage gates
         run: bash scripts/check-coverage.sh GoodDiveDomain
 
