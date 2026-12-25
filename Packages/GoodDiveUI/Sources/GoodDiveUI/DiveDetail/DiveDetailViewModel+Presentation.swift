@@ -105,10 +105,10 @@ extension DiveDetailViewModel {
             },
             temperatureRangeText: temperatureRangeText,
             surfaceIntervalText: surfaceInterval.map { DiveDisplayFormat.duration($0.duration) },
-            gasSupplyStartPressureText: summary.gasSupplyStartPressure.map {
+            gasSupplyStartPressureText: gasSupplies.isEmpty ? nil : summary.gasSupplyStartPressure.map {
                 DiveDisplayFormat.pressure($0, in: displayUnitSystem)
             },
-            gasSupplyEndPressureText: summary.gasSupplyEndPressure.map {
+            gasSupplyEndPressureText: gasSupplies.isEmpty ? nil : summary.gasSupplyEndPressure.map {
                 DiveDisplayFormat.pressure($0, in: displayUnitSystem)
             },
             scr: scrPresentation,

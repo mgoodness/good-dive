@@ -1,0 +1,134 @@
+import Foundation
+import GoodDiveDomain
+
+struct SimulatedStoreFailure: Error, LocalizedError {
+    var errorDescription: String? { "Storage unavailable" }
+}
+
+/// Test double forwarding every store call except `deleteGasSupply`, which
+/// always fails, to verify view-model deletion error handling.
+struct FailingDeleteGasSupplyStore: GoodDiveStore {
+    let inner: InMemoryGoodDiveStore
+
+    init(inner: InMemoryGoodDiveStore) {
+        self.inner = inner
+    }
+
+    func saveDive(_ dive: Dive) async throws { try await inner.saveDive(dive) }
+    func dive(id: UUID) async throws -> Dive? { try await inner.dive(id: id) }
+    func dives(matching query: DiveQuery) async throws -> [Dive] { try await inner.dives(matching: query) }
+    func deleteDive(id: UUID) async throws { try await inner.deleteDive(id: id) }
+
+    func saveSourceRecord(_ record: SourceRecord) async throws { try await inner.saveSourceRecord(record) }
+    func sourceRecord(id: UUID) async throws -> SourceRecord? { try await inner.sourceRecord(id: id) }
+    func allSourceRecords() async throws -> [SourceRecord] { try await inner.allSourceRecords() }
+    func deleteSourceRecord(id: UUID) async throws { try await inner.deleteSourceRecord(id: id) }
+    func saveSampleChunk(_ chunk: SampleChunk) async throws { try await inner.saveSampleChunk(chunk) }
+    func sampleChunks(sourceRecordID: UUID) async throws -> [SampleChunk] {
+        try await inner.sampleChunks(sourceRecordID: sourceRecordID)
+    }
+    func deleteSampleChunk(id: UUID) async throws { try await inner.deleteSampleChunk(id: id) }
+    func deleteSampleChunks(sourceRecordID: UUID) async throws {
+        try await inner.deleteSampleChunks(sourceRecordID: sourceRecordID)
+    }
+    func upsertImportedBundle(_ bundle: SourceRecordBundle) async throws -> SourceRecordUpsertOutcome {
+        try await inner.upsertImportedBundle(bundle)
+    }
+
+    func saveGasSupply(_ supply: GasSupply) async throws { try await inner.saveGasSupply(supply) }
+    func gasSupply(id: UUID) async throws -> GasSupply? { try await inner.gasSupply(id: id) }
+    func gasSupplies(diveID: UUID) async throws -> [GasSupply] {
+        try await inner.gasSupplies(diveID: diveID)
+    }
+    func allGasSupplies() async throws -> [GasSupply] { try await inner.allGasSupplies() }
+    func deleteGasSupply(id: UUID) async throws { throw SimulatedStoreFailure() }
+
+    func saveTransmitter(_ transmitter: Transmitter) async throws {
+        try await inner.saveTransmitter(transmitter)
+    }
+    func transmitter(id: UUID) async throws -> Transmitter? { try await inner.transmitter(id: id) }
+    func allTransmitters() async throws -> [Transmitter] { try await inner.allTransmitters() }
+    func deleteTransmitter(id: UUID) async throws { try await inner.deleteTransmitter(id: id) }
+    func savePressureGap(_ gap: PressureGap) async throws { try await inner.savePressureGap(gap) }
+    func pressureGap(id: UUID) async throws -> PressureGap? { try await inner.pressureGap(id: id) }
+    func pressureGaps(gasSupplyID: UUID) async throws -> [PressureGap] {
+        try await inner.pressureGaps(gasSupplyID: gasSupplyID)
+    }
+    func allPressureGaps() async throws -> [PressureGap] { try await inner.allPressureGaps() }
+    func deletePressureGap(id: UUID) async throws { try await inner.deletePressureGap(id: id) }
+
+    func saveDiveDerivation(_ record: DiveDerivationRecord) async throws {
+        try await inner.saveDiveDerivation(record)
+    }
+    func diveDerivation(id: UUID) async throws -> DiveDerivationRecord? {
+        try await inner.diveDerivation(id: id)
+    }
+    func allDiveDerivations() async throws -> [DiveDerivationRecord] {
+        try await inner.allDiveDerivations()
+    }
+    func deleteDiveDerivation(id: UUID) async throws { try await inner.deleteDiveDerivation(id: id) }
+
+    func saveEquipmentConfiguration(_ configuration: EquipmentConfiguration) async throws {
+        try await inner.saveEquipmentConfiguration(configuration)
+    }
+    func equipmentConfiguration(id: UUID) async throws -> EquipmentConfiguration? {
+        try await inner.equipmentConfiguration(id: id)
+    }
+    func allEquipmentConfigurations() async throws -> [EquipmentConfiguration] {
+        try await inner.allEquipmentConfigurations()
+    }
+    func deleteEquipmentConfiguration(id: UUID) async throws {
+        try await inner.deleteEquipmentConfiguration(id: id)
+    }
+
+    func saveWeightCheck(_ check: WeightCheck) async throws { try await inner.saveWeightCheck(check) }
+    func weightCheck(id: UUID) async throws -> WeightCheck? { try await inner.weightCheck(id: id) }
+    func weightCheck(forDiveID diveID: UUID) async throws -> WeightCheck? {
+        try await inner.weightCheck(forDiveID: diveID)
+    }
+    func allWeightChecks() async throws -> [WeightCheck] { try await inner.allWeightChecks() }
+    func deleteWeightCheck(id: UUID) async throws { try await inner.deleteWeightCheck(id: id) }
+
+    func saveDiveSite(_ site: DiveSite) async throws { try await inner.saveDiveSite(site) }
+    func diveSite(id: UUID) async throws -> DiveSite? { try await inner.diveSite(id: id) }
+    func allDiveSites() async throws -> [DiveSite] { try await inner.allDiveSites() }
+    func deleteDiveSite(id: UUID) async throws { try await inner.deleteDiveSite(id: id) }
+    func saveTeammate(_ teammate: Teammate) async throws { try await inner.saveTeammate(teammate) }
+    func teammate(id: UUID) async throws -> Teammate? { try await inner.teammate(id: id) }
+    func allTeammates() async throws -> [Teammate] { try await inner.allTeammates() }
+    func deleteTeammate(id: UUID) async throws { try await inner.deleteTeammate(id: id) }
+    func saveLabel(_ label: Label) async throws { try await inner.saveLabel(label) }
+    func label(id: UUID) async throws -> Label? { try await inner.label(id: id) }
+    func allLabels() async throws -> [Label] { try await inner.allLabels() }
+    func deleteLabel(id: UUID) async throws { try await inner.deleteLabel(id: id) }
+
+    func saveOverride(_ override: Override) async throws { try await inner.saveOverride(override) }
+    func override(id: UUID) async throws -> Override? { try await inner.override(id: id) }
+    func overrides(targetID: UUID) async throws -> [Override] {
+        try await inner.overrides(targetID: targetID)
+    }
+    func allOverrides() async throws -> [Override] { try await inner.allOverrides() }
+    func deleteOverride(id: UUID) async throws { try await inner.deleteOverride(id: id) }
+
+    func saveAlias(_ alias: IdentityAlias) async throws { try await inner.saveAlias(alias) }
+    func alias(sourceIdentity: UUID) async throws -> IdentityAlias? {
+        try await inner.alias(sourceIdentity: sourceIdentity)
+    }
+    func allAliases() async throws -> [IdentityAlias] { try await inner.allAliases() }
+    func deleteAlias(sourceIdentity: UUID) async throws {
+        try await inner.deleteAlias(sourceIdentity: sourceIdentity)
+    }
+    func saveTombstone(_ tombstone: DiveTombstone) async throws {
+        try await inner.saveTombstone(tombstone)
+    }
+    func tombstone(absorbedDiveID: UUID) async throws -> DiveTombstone? {
+        try await inner.tombstone(absorbedDiveID: absorbedDiveID)
+    }
+    func allTombstones() async throws -> [DiveTombstone] { try await inner.allTombstones() }
+    func deleteTombstone(absorbedDiveID: UUID) async throws {
+        try await inner.deleteTombstone(absorbedDiveID: absorbedDiveID)
+    }
+
+    func saveSettings(_ settings: AppSettings) async throws { try await inner.saveSettings(settings) }
+    func settings() async throws -> AppSettings? { try await inner.settings() }
+}

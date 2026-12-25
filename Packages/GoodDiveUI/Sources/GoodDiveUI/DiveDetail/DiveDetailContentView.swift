@@ -11,6 +11,7 @@ struct DiveDetailContentView: View {
     @State private var showPreDiveLookup = false
     @State private var showWeightCheckEditor = false
     @State private var gasSupplyEditingDraft: DiveGasSupplyDraft?
+    @State private var pendingGasSupplyDeletion: GasSupply?
 
     private let displayUnitSystem: UnitSystem
     private let onBack: () -> Void
@@ -108,6 +109,27 @@ struct DiveDetailContentView: View {
         }
         .sheet(item: $gasSupplyEditingDraft) { draft in
             DiveGasSupplyEditorSheet(model: model, draft: draft)
+        }
+        .confirmationDialog(
+            "Delete gas supply?",
+            isPresented: Binding(
+                get: { pendingGasSupplyDeletion != nil },
+                set: { if !$0 { pendingGasSupplyDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                guard let supply = pendingGasSupplyDeletion else { return }
+                pendingGasSupplyDeletion = nil
+                Task { _ = await model.deleteGasSupply(id: supply.id) }
+            }
+            Button("Cancel", role: .cancel) {
+                pendingGasSupplyDeletion = nil
+            }
+        } message: {
+            if let supply = pendingGasSupplyDeletion {
+                Text("Delete “\(supply.cylinderSet.cylinder.name)”? The source record and its readings are kept.")
+            }
         }
         .alert(
             "Discard edits?",
@@ -394,10 +416,19 @@ struct DiveDetailContentView: View {
                             }
                         }
                         Spacer()
-                        Button("Edit cylinder") {
-                            gasSupplyEditingDraft = model.gasSupplyDraft(for: supply)
+                        HStack(spacing: 6) {
+                            Button("Edit cylinder") {
+                                gasSupplyEditingDraft = model.gasSupplyDraft(for: supply)
+                            }
+                            .buttonStyle(.bordered)
+                            Button(role: .destructive) {
+                                pendingGasSupplyDeletion = supply
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Delete \(cylinder.name)")
                         }
-                        .buttonStyle(.bordered)
                     }
                 }
             }
