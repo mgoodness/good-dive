@@ -232,7 +232,9 @@ struct GasPlanCylinderPickerRow: View {
                 )
             ) {
                 ForEach(model.options) { option in
-                    Text(option.pickerLabel).tag(option.id)
+                    Text(option.pickerLabel)
+                        .accessibilityLabel(option.accessibilityLabel)
+                        .tag(option.id)
                 }
             }
             .pickerStyle(.menu)

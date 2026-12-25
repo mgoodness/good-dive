@@ -283,6 +283,17 @@ public enum CylinderPresetCatalog {
         naming(for: preset).singleName
     }
 
+    /// Bare preset name for a single or doubles set, without any volume
+    /// parenthetical. Used where the volume is shown separately (for example
+    /// the Gas plan selector label).
+    public static func baseName(
+        preset: CylinderPreset,
+        count: CylinderCount
+    ) -> String {
+        let naming = naming(for: preset)
+        return count == .doubles ? naming.doublesName : naming.singleName
+    }
+
     /// Consistent display label for a Cylinder preset plus single/doubles count.
     public static func label(
         preset: CylinderPreset,
@@ -290,7 +301,7 @@ public enum CylinderPresetCatalog {
         unitSystem: UnitSystem
     ) -> String {
         let naming = naming(for: preset)
-        let name = count == .doubles ? naming.doublesName : naming.singleName
+        let name = baseName(preset: preset, count: count)
         let suffix = count == .doubles ? naming.doublesSuffix : naming.singleSuffix
         switch suffix {
         case .none:
