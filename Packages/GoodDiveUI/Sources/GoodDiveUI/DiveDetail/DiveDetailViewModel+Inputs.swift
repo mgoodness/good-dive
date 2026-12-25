@@ -19,11 +19,23 @@ extension DiveDetailViewModel {
             .value
     }
 
+    /// Resolves the Override fields from a logbook draft against the draft's
+    /// baseline (what `logbookDraft` would show for the current dive).
+    ///
+    /// Prefilled-derived-vs-Override UX: the duration and average depth fields
+    /// show an existing Override if one exists, otherwise the dive's current
+    /// derived value. Saving compares the submitted text with that baseline:
+    /// unchanged text keeps an existing Override's canonical value exactly
+    /// (display rounding never rewrites canonical fixed-point storage), clearing
+    /// a field removes its Override and reverts to the derived value, and a
+    /// changed non-empty value creates or updates a user-entered Override.
+    /// Pressure and SCR fields are blank unless an Override exists and follow
+    /// the same unchanged/cleared/changed rules.
     func desiredSCROverrides(
         from draft: DiveLogbookDraft,
         targetID: UUID
     ) -> [OverrideFieldKey: OverrideValue?]? {
-        let unitSystem = dive?.unitSystem ?? displayUnitSystem
+        let baseline = logbookDraft
 
         func trimmed(_ text: String) -> String {
             text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -37,72 +49,109 @@ extension DiveDetailViewModel {
             return decimal
         }
 
-        let startText = trimmed(draft.startPressureText)
-        let startValue: OverrideValue?
-        if startText.isEmpty {
-            startValue = nil
-        } else {
-            guard let decimal = positiveDecimal(startText) else {
-                errorMessage = "Start pressure must be a positive number"
+        // Outer `nil` means validation failed; inner `nil` means no Override.
+        func resolve(
+            text draftText: String,
+            baseline baselineText: String,
+            existing: OverrideValue?,
+            derived: OverrideValue?,
+            invalidMessage: String,
+            parse: (String) -> OverrideValue?
+        ) -> OverrideValue?? {
+            let text = trimmed(draftText)
+            if text == trimmed(baselineText) {
+                return .some(existing)
+            }
+            if text.isEmpty {
+                return .some(nil)
+            }
+            guard let value = parse(text) else {
+                errorMessage = invalidMessage
                 return nil
             }
-            startValue = .pressure(
+            // Re-entering the derived value in another spelling (e.g. "600"
+            // for "10:00", or "10.0" for "10") is not a real change.
+            if existing == nil, let derived, value == derived {
+                return .some(nil)
+            }
+            return .some(value)
+        }
+
+        func parsePressure(_ text: String) -> OverrideValue? {
+            guard let decimal = positiveDecimal(text) else { return nil }
+            return .pressure(
                 UnitConversion.pressure(decimal, in: displayUnitSystem.pressureUnit)
             )
         }
 
-        let endText = trimmed(draft.endPressureText)
-        let endValue: OverrideValue?
-        if endText.isEmpty {
-            endValue = nil
-        } else {
-            guard let decimal = positiveDecimal(endText) else {
-                errorMessage = "End pressure must be a positive number"
-                return nil
-            }
-            endValue = .pressure(
-                UnitConversion.pressure(decimal, in: displayUnitSystem.pressureUnit)
-            )
+        func parseDuration(_ text: String) -> OverrideValue? {
+            guard let seconds = Self.parseDurationSeconds(text), seconds > 0 else { return nil }
+            return .duration(DeviceDuration(seconds: seconds))
         }
 
-        let durationText = trimmed(draft.durationText)
-        let durationValue: OverrideValue?
-        if durationText.isEmpty {
-            durationValue = nil
-        } else {
-            guard let seconds = Self.parseDurationSeconds(durationText), seconds > 0 else {
-                errorMessage = "Duration must be mm:ss or seconds"
-                return nil
-            }
-            durationValue = .duration(DeviceDuration(seconds: seconds))
-        }
-
-        let depthText = trimmed(draft.averageDepthText)
-        let depthValue: OverrideValue?
-        if depthText.isEmpty {
-            depthValue = nil
-        } else {
-            guard let decimal = positiveDecimal(depthText) else {
-                errorMessage = "Average depth must be a positive number"
-                return nil
-            }
-            depthValue = .depth(
+        func parseDepth(_ text: String) -> OverrideValue? {
+            guard let decimal = positiveDecimal(text) else { return nil }
+            return .depth(
                 UnitConversion.depth(decimal, in: displayUnitSystem.depthUnit)
             )
         }
 
-        let scrText = trimmed(draft.scrOverrideText)
-        let scrValue: OverrideValue?
-        if scrText.isEmpty {
-            scrValue = nil
-        } else {
-            guard let decimal = positiveDecimal(scrText) else {
-                errorMessage = "SCR must be a positive number"
-                return nil
-            }
-            _ = unitSystem
-            scrValue = .number(decimal)
+        func parseSCR(_ text: String) -> OverrideValue? {
+            guard let decimal = positiveDecimal(text) else { return nil }
+            return .number(decimal)
         }
+
+        let derivedDurationValue: OverrideValue? = derivedDuration.flatMap { duration in
+            duration.seconds > 0 ? .duration(duration) : nil
+        }
+        let derivedAverageDepthValue: OverrideValue? = derivedAverageDepth.map {
+            .depth($0)
+        }
+
+        guard let startValue = resolve(
+            text: draft.startPressureText,
+            baseline: baseline.startPressureText,
+            existing: latestOverrideValue(.startPressure, targetID: targetID),
+            derived: nil,
+            invalidMessage: "Start pressure must be a positive number",
+            parse: parsePressure
+        ) else { return nil }
+
+        guard let endValue = resolve(
+            text: draft.endPressureText,
+            baseline: baseline.endPressureText,
+            existing: latestOverrideValue(.endPressure, targetID: targetID),
+            derived: nil,
+            invalidMessage: "End pressure must be a positive number",
+            parse: parsePressure
+        ) else { return nil }
+
+        guard let durationValue = resolve(
+            text: draft.durationText,
+            baseline: baseline.durationText,
+            existing: latestOverrideValue(.duration, targetID: targetID),
+            derived: derivedDurationValue,
+            invalidMessage: "Duration must be mm:ss or seconds",
+            parse: parseDuration
+        ) else { return nil }
+
+        guard let depthValue = resolve(
+            text: draft.averageDepthText,
+            baseline: baseline.averageDepthText,
+            existing: latestOverrideValue(.averageDepth, targetID: targetID),
+            derived: derivedAverageDepthValue,
+            invalidMessage: "Average depth must be a positive number",
+            parse: parseDepth
+        ) else { return nil }
+
+        guard let scrValue = resolve(
+            text: draft.scrOverrideText,
+            baseline: baseline.scrOverrideText,
+            existing: latestOverrideValue(.scr, targetID: targetID),
+            derived: nil,
+            invalidMessage: "SCR must be a positive number",
+            parse: parseSCR
+        ) else { return nil }
 
         return [
             .startPressure: startValue,
