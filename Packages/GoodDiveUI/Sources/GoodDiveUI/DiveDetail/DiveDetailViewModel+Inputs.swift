@@ -237,6 +237,37 @@ extension DiveDetailViewModel {
         return "Add \(name) gas supply"
     }
 
+    /// Deletes a Gas supply from this dive, then reloads the dive and derived
+    /// values. Source records, samples and Overrides stay untouched (ADR-0003,
+    /// ADR-0005); the store also removes PressureGap rows that belong to it.
+    @discardableResult
+    func deleteGasSupply(id: UUID) async -> Bool {
+        do {
+            guard let supply = try await store.gasSupply(id: id) else {
+                errorMessage = "Gas supply not found"
+                return false
+            }
+            try await store.deleteGasSupply(id: id)
+            let remaining = try await store.gasSupplies(diveID: supply.diveID ?? diveID)
+                .filter { $0.id != id }
+            if supply.role == .primary,
+               !remaining.contains(where: { $0.role == .primary }),
+               var promoted = remaining.first
+            {
+                promoted.role = .primary
+                try await store.saveGasSupply(promoted)
+            }
+            errorMessage = nil
+            statusMessage = "Gas supply deleted"
+            await reload()
+            return true
+        } catch {
+            await reload()
+            errorMessage = "Could not delete gas supply: \(error.localizedDescription)"
+            return false
+        }
+    }
+
     /// Adds a manual primary Gas supply configured from the default Cylinder.
     @discardableResult
     func addGasSupply() async -> UUID? {

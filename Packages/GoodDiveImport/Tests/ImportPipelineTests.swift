@@ -515,6 +515,32 @@ struct ImportPipelineTests {
         #expect(try await store.dives().count == 1)
     }
 
+    @Test func reimportDoesNotResurrectDeletedGasSupply() async throws {
+        let fixture = try FixtureLoader.syntheticFixture(id: "ai-sentinels")
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+
+        let first = try await pipeline.importDive(pnfData: fixture.data, serial: "00000000")
+        #expect(first.disposition == .imported)
+        let suppliesBefore = try await store.gasSupplies(diveID: first.recordID)
+        let deleted = try #require(suppliesBefore.first)
+        try await store.deleteGasSupply(id: deleted.id)
+        #expect(try await store.gasSupply(id: deleted.id) == nil)
+        #expect(try await store.pressureGaps(gasSupplyID: deleted.id).isEmpty)
+
+        let second = try await pipeline.importDive(pnfData: fixture.data, serial: "00000000")
+        #expect(second.disposition == .refreshed)
+        #expect(try await store.gasSupply(id: deleted.id) == nil)
+        #expect(
+            try await store.gasSupplies(diveID: first.recordID).map(\.id)
+                == suppliesBefore.dropFirst().map(\.id)
+        )
+        #expect(try await store.pressureGaps(gasSupplyID: deleted.id).isEmpty)
+        // The immutable source record and its samples still refresh untouched.
+        #expect(try await store.sourceRecord(id: first.recordID) != nil)
+        #expect(try await store.sampleChunks(sourceRecordID: first.recordID).isEmpty == false)
+    }
+
     @Test func newerLogversionParsesTolerantlyWithNonBlockingFirmwareWarning() async throws {
         var unknownRecord = PNFTest.record(0xA0)
         unknownRecord[1] = 0x55
