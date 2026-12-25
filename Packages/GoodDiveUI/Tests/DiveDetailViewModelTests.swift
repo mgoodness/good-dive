@@ -182,8 +182,10 @@ struct DiveDetailViewModelTests {
         #expect(record.readOnlyNote == "Imported data is read-only")
         #expect(imported.overrides.contains { $0.fieldLabel == "End pressure" })
 
-        #expect(try diveDetailContent(model).profile.depthPoints.count == 3)
-        #expect(try diveDetailContent(model).profile.depthPoints.first?.depth.millimetres == 0)
+        #expect(try diveDetailContent(model).profile.depthPoints.count == 2)
+        #expect(try diveDetailContent(model).profile.depthPoints.first?.timeMilliseconds == 0)
+        #expect(try diveDetailContent(model).profile.depthPoints.first?.depth.millimetres == 10_000)
+        #expect(try diveDetailContent(model).profile.durationMilliseconds == 600_000)
         #expect(try diveDetailContent(model).profile.pressure.segments.count == 1)
         #expect(try diveDetailContent(model).profile.pressure.segments[0].count == 2)
     }
@@ -225,15 +227,23 @@ struct DiveDetailViewModelTests {
 
         #expect(
             try diveDetailContent(model).profile.depthPoints.map(\.timeMilliseconds)
-                == [10_000, 10_000, 70_000, 130_000]
+                == [0, 10_000, 70_000, 130_000, 190_000]
         )
-        #expect(try diveDetailContent(model).profile.depthPoints.map(\.depth.millimetres) == [0, 5_000, 10_000, 12_000])
-        #expect(try diveDetailContent(model).profile.durationMilliseconds == 120_000)
+        #expect(
+            try diveDetailContent(model).profile.depthPoints.map(\.depth.millimetres)
+                == [0, 5_000, 10_000, 12_000, 0]
+        )
+        #expect(try diveDetailContent(model).profile.durationMilliseconds == 190_000)
         #expect(try diveDetailContent(model).profile.maxDepth == Depth(millimetres: 12_000))
         #expect(
             try diveDetailContent(model).profile.pressure.segments.map { segment in
                 segment.map(\.pressure.millibars)
             } == [[200_000, 190_000, 180_000]]
+        )
+        #expect(
+            try diveDetailContent(model).profile.pressure.segments.map { segment in
+                segment.map(\.timeMilliseconds)
+            } == [[10_000, 70_000, 130_000]]
         )
 
         // Derived values and secondary device duration are unchanged.

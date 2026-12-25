@@ -55,7 +55,7 @@ struct PressureSeriesPresentation: Hashable, Sendable {
     }
 }
 
-/// Presentation model for the dive detail profile chart (SPEC §2.4).
+/// Presentation model for the dive detail profile chart (SPEC §2.1).
 struct DiveProfilePresentation: Hashable, Sendable {
     let depthPoints: [ProfileDepthPoint]
     let pressure: PressureSeriesPresentation
@@ -105,22 +105,37 @@ struct DiveProfilePresentation: Hashable, Sendable {
         var depthPoints = retainedSamples.map {
             ProfileDepthPoint(timeMilliseconds: $0.timeMilliseconds, depth: $0.depth)
         }
-        if let first = retainedSamples.first, first.depth.millimetres > 0 {
+        if let first = retainedSamples.first,
+           let start = leadingAnchorTime(samples: samples, first: first)
+        {
             depthPoints.insert(
-                ProfileDepthPoint(timeMilliseconds: first.timeMilliseconds, depth: Depth(millimetres: 0)),
+                ProfileDepthPoint(timeMilliseconds: start, depth: Depth(millimetres: 0)),
                 at: 0
             )
         }
+        if samples.indices.contains(lastInWaterIndex + 1),
+           let lastPoint = depthPoints.last
+        {
+            let surfacing = samples[lastInWaterIndex + 1]
+            if surfacing.timeMilliseconds > lastPoint.timeMilliseconds {
+                depthPoints.append(
+                    ProfileDepthPoint(
+                        timeMilliseconds: surfacing.timeMilliseconds,
+                        depth: Depth(millimetres: 0)
+                    )
+                )
+            }
+        }
         let durationMilliseconds: Int64
-        if let first = retainedSamples.first?.timeMilliseconds,
-           let last = retainedSamples.last?.timeMilliseconds,
+        if let first = depthPoints.first?.timeMilliseconds,
+           let last = depthPoints.last?.timeMilliseconds,
            last > first
         {
             durationMilliseconds = last - first
         } else {
             durationMilliseconds = 0
         }
-        let maxDepth = retainedSamples.map(\.depth).max {
+        let maxDepth = depthPoints.map(\.depth).max {
             $0.millimetres < $1.millimetres
         }
 
@@ -135,6 +150,28 @@ struct DiveProfilePresentation: Hashable, Sendable {
             durationMilliseconds: durationMilliseconds,
             maxDepth: maxDepth
         )
+    }
+
+    /// The leading depth-0 anchor sits one sample interval before the first
+    /// logged sample so the descent spans real time (the dive starts at `t = 0`
+    /// for a stream whose first sample is at the interval). When the first
+    /// sample is already at depth 0, or no earlier point can be derived, no
+    /// duplicate anchor is added.
+    private static func leadingAnchorTime(
+        samples: [DiveSample],
+        first: DiveSample
+    ) -> Int64? {
+        guard first.depth.millimetres > 0 else { return nil }
+        let interval: Int64
+        if samples.count >= 2 {
+            let delta = samples[1].timeMilliseconds - samples[0].timeMilliseconds
+            interval = delta > 0 ? delta : max(first.timeMilliseconds, 0)
+        } else {
+            interval = max(first.timeMilliseconds, 0)
+        }
+        let start = max(first.timeMilliseconds - interval, 0)
+        guard start < first.timeMilliseconds else { return nil }
+        return start
     }
 
     private static func buildPressureSeries(
