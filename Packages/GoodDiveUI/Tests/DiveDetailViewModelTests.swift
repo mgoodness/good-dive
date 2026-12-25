@@ -182,9 +182,68 @@ struct DiveDetailViewModelTests {
         #expect(record.readOnlyNote == "Imported data is read-only")
         #expect(imported.overrides.contains { $0.fieldLabel == "End pressure" })
 
-        #expect(model.profile.depthPoints.count == 2)
+        #expect(model.profile.depthPoints.count == 3)
+        #expect(model.profile.depthPoints.first?.depth.millimetres == 0)
         #expect(model.profile.pressure.segments.count == 1)
         #expect(model.profile.pressure.segments[0].count == 2)
+    }
+
+    @Test("Detail profile trims and anchors without mutating resolved samples or derived values")
+    func profileTrimsPresentationOnly() async throws {
+        let store = InMemoryGoodDiveStore()
+        let start = diveUITestDate(2026, 2, 1, 10, 0)
+        let samples: [DiveSample] = [
+            diveUITestSample(10, depthMetres: 5, pressure: 200, temperatureCelsius: 18),
+            diveUITestSample(70, depthMetres: 10, pressure: 190, temperatureCelsius: 18),
+            diveUITestSample(130, depthMetres: 12, pressure: 180, temperatureCelsius: 18),
+            diveUITestSample(190, depthMetres: 0, pressure: 175, temperatureCelsius: 18),
+            diveUITestSample(250, depthMetres: 0, pressure: 170, temperatureCelsius: 18),
+        ]
+        let imported = try diveUITestBundle(
+            fingerprint: 0x2062,
+            start: start,
+            samples: samples,
+            deviceDuration: 300,
+            deviceMaxDepthMetres: 12
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+
+        let service = DiveEditingService(store: store)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: service,
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        // Resolved source samples stay full-length; trimming is presentation only.
+        #expect(try await service.samples(for: imported.diveID) == samples)
+
+        #expect(
+            model.profile.depthPoints.map(\.timeMilliseconds)
+                == [10_000, 10_000, 70_000, 130_000]
+        )
+        #expect(model.profile.depthPoints.map(\.depth.millimetres) == [0, 5_000, 10_000, 12_000])
+        #expect(model.profile.durationMilliseconds == 120_000)
+        #expect(model.profile.maxDepth == Depth(millimetres: 12_000))
+        #expect(
+            model.profile.pressure.segments.map { segment in
+                segment.map(\.pressure.millibars)
+            } == [[200_000, 190_000, 180_000]]
+        )
+
+        // Derived values and secondary device duration are unchanged.
+        #expect(model.derived.inWaterDurationText == "2:00")
+        #expect(model.derived.deviceDurationText == "5:00")
+        #expect(model.derived.deviceDurationDiffers == true)
+        #expect(model.derived.gasSupplyStartPressureText == "200 bar")
+        #expect(model.derived.gasSupplyEndPressureText == "180 bar")
+        #expect(model.derived.meanTemperatureText == "18 °C")
+        #expect(model.importedData?.records.first?.deviceDurationText == "5:00")
     }
     @Test("Manual dive without gas supply reports SCR unavailable reasons and no imported data")
     func unavailableSCRAndManualDive() async throws {

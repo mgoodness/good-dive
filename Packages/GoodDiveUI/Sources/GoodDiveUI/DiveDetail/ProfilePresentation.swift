@@ -74,29 +74,59 @@ struct DiveProfilePresentation: Hashable, Sendable {
         storedGaps: [PressureGap],
         tankSlot: TankSlot? = nil
     ) -> DiveProfilePresentation {
-        let depthPoints = samples.map {
+        let resolvedSlot = tankSlot
+            ?? samples.first(where: { !$0.gasSupplyPressures.isEmpty })?.gasSupplyPressures.first?.tankSlot
+            ?? .t1
+
+        let window = InWaterWindowCalculator.window(for: samples)
+        guard let lastInWaterIndex = window.segments.last?.endSampleIndex,
+              samples.indices.contains(lastInWaterIndex)
+        else {
+            return DiveProfilePresentation(
+                depthPoints: [],
+                pressure: PressureSeriesPresentation(
+                    tankSlot: resolvedSlot,
+                    segments: [],
+                    gaps: []
+                ),
+                durationMilliseconds: 0,
+                maxDepth: nil
+            )
+        }
+
+        let retainedSamples = Array(samples[0...lastInWaterIndex])
+        let retainedGaps = storedGaps.compactMap { gap -> PressureGap? in
+            guard gap.startSampleIndex <= lastInWaterIndex else { return nil }
+            var clamped = gap
+            clamped.endSampleIndex = min(gap.endSampleIndex, lastInWaterIndex)
+            return clamped
+        }
+
+        var depthPoints = retainedSamples.map {
             ProfileDepthPoint(timeMilliseconds: $0.timeMilliseconds, depth: $0.depth)
         }
+        if let first = retainedSamples.first, first.depth.millimetres > 0 {
+            depthPoints.insert(
+                ProfileDepthPoint(timeMilliseconds: first.timeMilliseconds, depth: Depth(millimetres: 0)),
+                at: 0
+            )
+        }
         let durationMilliseconds: Int64
-        if let first = samples.first?.timeMilliseconds,
-           let last = samples.last?.timeMilliseconds,
+        if let first = retainedSamples.first?.timeMilliseconds,
+           let last = retainedSamples.last?.timeMilliseconds,
            last > first
         {
             durationMilliseconds = last - first
         } else {
             durationMilliseconds = 0
         }
-        let maxDepth = samples.map(\.depth).max {
+        let maxDepth = retainedSamples.map(\.depth).max {
             $0.millimetres < $1.millimetres
         }
 
-        let resolvedSlot = tankSlot
-            ?? samples.first(where: { !$0.gasSupplyPressures.isEmpty })?.gasSupplyPressures.first?.tankSlot
-            ?? .t1
-
         let pressure = buildPressureSeries(
-            samples: samples,
-            storedGaps: storedGaps,
+            samples: retainedSamples,
+            storedGaps: retainedGaps,
             tankSlot: resolvedSlot
         )
         return DiveProfilePresentation(
