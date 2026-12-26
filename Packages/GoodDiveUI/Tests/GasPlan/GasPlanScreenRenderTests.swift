@@ -11,22 +11,11 @@ import SwiftUI
 @Suite("Gas plan screen render")
 @MainActor
 struct GasPlanScreenRenderTests {
-    private func renderedText<V: View>(_ view: V, size: CGSize) -> String {
-        let renderer = ImageRenderer(content: view)
-        let data = NSMutableData()
-        var mediaBox = CGRect(origin: .zero, size: size)
-        guard let consumer = CGDataConsumer(data: data as CFMutableData),
-              let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
-        else { return "" }
-        renderer.render { _, render in
-            context.beginPDFPage(nil)
-            render(context)
-            context.endPDFPage()
-            context.closePDF()
-        }
-        return PDFDocument(data: data as Data)?.string ?? ""
-    }
-
+    // The menu-style Picker is backed by an AppKit control. `ImageRenderer`
+    // draws it on newer macOS but omits it on the macos-26 CI runner, so its
+    // selected label is asserted on the view model that feeds it, and the PDF
+    // render is used for what SwiftUI draws itself (the caption and the
+    // absence of a rated fill caption).
     @Test("cylinder-set picker row shows the Name · volume@pressure selector label without a separate rated fill caption")
     func pickerRowOmitsRatedFillCaption() {
         let expected: [UnitSystem: String] = [
@@ -36,9 +25,10 @@ struct GasPlanScreenRenderTests {
         for unitSystem in UnitSystem.allCases {
             let model = GasPlanViewModel(unitSystem: unitSystem)
             let row = GasPlanCylinderPickerRow(model: model)
-            let text = renderedText(row, size: CGSize(width: 1000, height: 120))
+            let text = renderedPDFText(row, size: CGSize(width: 1000, height: 120))
             #expect(model.selectedOption.pickerLabel == expected[unitSystem])
-            #expect(text.contains(model.selectedOption.pickerLabel))
+            #expect(model.options.contains { $0.pickerLabel == model.selectedOption.pickerLabel })
+            #expect(text.contains("Cylinder set"))
             #expect(!text.contains("rated fill"))
         }
     }
