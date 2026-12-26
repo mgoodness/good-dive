@@ -13,6 +13,10 @@ struct GoodDiveApp: App {
     init() {
         let resolved = GoodDiveAppStore.make()
         self.store = resolved.store
+        // Post-v1 (UI hidden, #69): one-shot purge of stored Weight checks.
+        // Remove with `WeightCheckPurge` when the feature returns.
+        let purgeStore = resolved.store
+        Task { try? await WeightCheckPurge.runOnce(on: purgeStore) }
         self.reconcileObserver = ReconcileObserver(store: resolved.store)
         let monitor = CloudKitSyncMonitor(
             cloudKitEnabled: resolved.usesCloudKit,

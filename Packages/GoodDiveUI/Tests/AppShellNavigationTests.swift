@@ -3,7 +3,7 @@ import Testing
 
 @Suite("App shell navigation")
 struct AppShellNavigationTests {
-    @Test("Variant A exposes five in-order sections, four primary plus Settings")
+    @Test("Equipment & weights is hidden from v1: three primary sections plus Settings")
     func sectionInventory() {
         #expect(AppSection.allCases == [
             .diveLog,
@@ -14,10 +14,16 @@ struct AppShellNavigationTests {
         ])
         #expect(AppSection.primarySections == [
             .diveLog,
-            .equipmentAndWeights,
             .gasPlan,
             .importDives,
         ])
+        #expect(AppSection.visibleSections == [
+            .diveLog,
+            .gasPlan,
+            .importDives,
+            .settings,
+        ])
+        #expect(!AppSection.equipmentAndWeights.isPrimary)
         #expect(AppSection.diveLog.title == "Dive log")
         #expect(AppSection.equipmentAndWeights.title == "Equipment & weights")
         #expect(AppSection.gasPlan.title == "Gas plan")

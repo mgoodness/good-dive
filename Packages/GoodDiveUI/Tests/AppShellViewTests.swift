@@ -97,7 +97,6 @@ struct AppShellViewTests {
         let screens: [AnyView] = [
             AnyView(DiveLogScreen()),
             AnyView(DiveDetailScreen(diveID: UUID())),
-            AnyView(EquipmentAndWeightsScreen()),
             AnyView(GasPlanScreen()),
             AnyView(ImportScreen()),
             AnyView(SettingsScreen()),
@@ -110,11 +109,10 @@ struct AppShellViewTests {
         }
     }
 
-    @Test("Tab bar includes the four primary sections plus Settings")
+    @Test("Tab bar includes the three primary sections plus Settings, without Equipment & weights")
     func tabBarSections() {
         #expect(AppSection.tabBarSections == [
             .diveLog,
-            .equipmentAndWeights,
             .gasPlan,
             .importDives,
             .settings,
