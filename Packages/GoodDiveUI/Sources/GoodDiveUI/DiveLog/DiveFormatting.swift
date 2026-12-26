@@ -153,6 +153,21 @@ enum DiveDisplayFormat {
         return "\(formatted(value, maxFractionDigits: 1)) \(unit)"
     }
 
+    /// Weight carried is shown at 0.1 precision (not the 1 lb / 0.5 kg
+    /// recommendation rounding), so what the diver entered reads back.
+    static func weightCarried(_ mass: Mass, in unitSystem: UnitSystem) -> String {
+        "\(weightCarriedValue(mass, in: unitSystem)) \(unitSystem.massUnit.symbol)"
+    }
+
+    static func weightCarriedValue(_ mass: Mass, in unitSystem: UnitSystem) -> String {
+        let value = UnitConversion.displayMass(
+            mass,
+            in: unitSystem.massUnit,
+            roundingIncrement: Decimal(string: "0.1")!
+        )
+        return formatted(value, maxFractionDigits: 1)
+    }
+
     static func scr(_ scr: SCR) -> String {
         let unit = scr.unitSystem.scrUnitSymbol
         return "\(scr.displayString) \(unit)"

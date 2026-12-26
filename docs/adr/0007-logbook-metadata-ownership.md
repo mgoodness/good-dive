@@ -1,6 +1,6 @@
 # Logbook metadata is Good Dive-owned
 
-Logbook fields (notes, site, teammates, conditions, entry, labels) are created and owned in Good Dive — BLE import carries only the computer's own data (timestamps, dive number, profile, gas, water type), so there is no vendor logbook to seed or overwrite. Measured and computer fields stay locked to the source per ADR-0003. **Dive site**, **Teammate**, and **Label** are reusable entities (rename once, updates every dive); **Entry** is a closed enum (Shore / Boat / Other), not an entity, because it has no per-item attributes.
+Logbook fields (notes, site, teammates, conditions, entry, labels, **Weight carried**) are created and owned in Good Dive — BLE import carries only the computer's own data (timestamps, dive number, profile, gas, water type), so there is no vendor logbook to seed or overwrite. Measured and computer fields stay locked to the source per ADR-0003. **Dive site**, **Teammate**, and **Label** are reusable entities (rename once, updates every dive); **Entry** is a closed enum (Shore / Boat / Other), not an entity, because it has no per-item attributes.
 
 **Considered Options**
 

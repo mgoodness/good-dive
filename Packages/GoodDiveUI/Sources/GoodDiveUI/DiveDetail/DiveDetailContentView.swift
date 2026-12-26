@@ -317,6 +317,19 @@ struct DiveDetailContentView: View {
             fieldRow("Notes", logbook.notes ?? "—")
             fieldRow("Conditions", conditionsText(logbook))
             fieldRow("Entry", logbook.entryText ?? "—")
+            fieldRow(
+                "Weight carried",
+                logbook.weightCarriedText ?? "—",
+                detail: logbook.weightCarriedDetailText,
+                detailColor: .secondary
+            )
+            fieldRow(
+                "Water type",
+                logbook.waterTypeText ?? "—",
+                detail: logbook.waterTypeIsOverridden
+                    ? "Override · imported \(logbook.importedWaterTypeText ?? "not recorded") preserved on source record"
+                    : nil
+            )
             fieldRow("Equipment", logbook.equipmentName ?? "—")
         }
     }

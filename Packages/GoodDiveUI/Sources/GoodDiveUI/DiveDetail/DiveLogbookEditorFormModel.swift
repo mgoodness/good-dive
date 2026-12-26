@@ -38,11 +38,41 @@ final class DiveLogbookEditorFormModel {
         if scrOverrideValidationMessage != nil {
             issues.append(.invalidSCR)
         }
+        if let issue = weightCarriedIssue {
+            issues.append(issue)
+        }
         return issues
     }
 
     var isValid: Bool {
         validationIssues.isEmpty
+    }
+
+    private var weightCarriedIssue: DiveLogbookEditorValidationIssue? {
+        if case let .invalid(issue) = DiveLogbookValidation.weightCarried(from: draft) {
+            return issue
+        }
+        return nil
+    }
+
+    /// Inline message for the total field (missing or malformed total).
+    var weightCarriedTotalValidationMessage: String? {
+        switch weightCarriedIssue {
+        case .invalidWeightCarriedTotal?, .weightCarriedTotalRequired?:
+            return weightCarriedIssue?.message
+        default:
+            return nil
+        }
+    }
+
+    /// Inline message for the buckets (malformed bucket or sum mismatch).
+    var weightCarriedDistributionValidationMessage: String? {
+        switch weightCarriedIssue {
+        case .invalidWeightCarriedBucket?, .weightCarriedDistributionMismatch?:
+            return weightCarriedIssue?.message
+        default:
+            return nil
+        }
     }
 
     var diveNumberValidationMessage: String? {
