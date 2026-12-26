@@ -276,7 +276,7 @@ struct DiveLogbookEditorView: View {
                 hint: "Optional",
                 validationMessage: form.weightCarriedTotalValidationMessage
             ) {
-                weightField("Total weight carried", text: $form.draft.weightCarriedTotal, focus: .weightCarriedTotal, symbol: symbol)
+                weightField("Total weight carried", text: $form.draft.weightCarried.total, focus: .weightCarriedTotal, symbol: symbol)
             }
             EditorDialogField(
                 "Distribution",
@@ -284,14 +284,14 @@ struct DiveLogbookEditorView: View {
                 validationMessage: form.weightCarriedDistributionValidationMessage
             ) {
                 VStack(spacing: 6) {
-                    weightField("Ditchable", text: $form.draft.weightCarriedDitchable, focus: .weightCarriedDitchable, symbol: symbol)
-                    weightField("Backplate / P-weight", text: $form.draft.weightCarriedBackplate, focus: .weightCarriedBackplate, symbol: symbol)
-                    weightField("Trim pockets", text: $form.draft.weightCarriedTrimPockets, focus: .weightCarriedTrimPockets, symbol: symbol)
-                    weightField("Ankle / other", text: $form.draft.weightCarriedAnkleOther, focus: .weightCarriedAnkleOther, symbol: symbol)
+                    weightField("Ditchable", text: $form.draft.weightCarried.ditchable, focus: .weightCarriedDitchable, symbol: symbol)
+                    weightField("Backplate / P-weight", text: $form.draft.weightCarried.backplate, focus: .weightCarriedBackplate, symbol: symbol)
+                    weightField("Trim pockets", text: $form.draft.weightCarried.trimPockets, focus: .weightCarriedTrimPockets, symbol: symbol)
+                    weightField("Ankle / other", text: $form.draft.weightCarried.ankleOther, focus: .weightCarriedAnkleOther, symbol: symbol)
                 }
             }
             EditorDialogField("Weight note", hint: "Optional") {
-                TextField("Weight note", text: $form.draft.weightCarriedNote, prompt: Text("Steel plate, 2 mm suit…"))
+                TextField("Weight note", text: $form.draft.weightCarried.note, prompt: Text("Steel plate, 2 mm suit…"))
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     .focused($focusedField, equals: .weightCarriedNote)

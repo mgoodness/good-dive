@@ -54,8 +54,8 @@ struct DiveDetailWeightCarriedTests {
         await model.reload()
 
         let draft = model.logbookDraft
-        #expect(draft.weightCarriedTotal.isEmpty)
-        #expect(draft.weightCarriedNote.isEmpty)
+        #expect(draft.weightCarried.total.isEmpty)
+        #expect(draft.weightCarried.note.isEmpty)
         #expect(draft.waterTypeOverride == nil)
         #expect(try diveDetailContent(model).logbook.weightCarriedText == nil)
 
@@ -73,12 +73,12 @@ struct DiveDetailWeightCarriedTests {
         await model.reload()
 
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "8.5"
-        draft.weightCarriedDitchable = "4"
-        draft.weightCarriedBackplate = "2.5"
-        draft.weightCarriedTrimPockets = "1.5"
-        draft.weightCarriedAnkleOther = "0.5"
-        draft.weightCarriedNote = "  Steel plate  "
+        draft.weightCarried.total = "8.5"
+        draft.weightCarried.ditchable = "4"
+        draft.weightCarried.backplate = "2.5"
+        draft.weightCarried.trimPockets = "1.5"
+        draft.weightCarried.ankleOther = "0.5"
+        draft.weightCarried.note = "  Steel plate  "
         #expect(await model.saveLogbook(draft))
 
         let persisted = try #require(try await store.dive(id: dive.id)?.weightCarried)
@@ -96,7 +96,7 @@ struct DiveDetailWeightCarriedTests {
         #expect(logbook.weightCarriedDetailText?.contains("Steel plate") == true)
 
         // The reopened draft round-trips without drift.
-        #expect(model.logbookDraft.weightCarriedTotal == "8.5")
+        #expect(model.logbookDraft.weightCarried.total == "8.5")
         #expect(await model.saveLogbook(model.logbookDraft))
         #expect(try await store.dive(id: dive.id)?.logbookRevision == 1)
     }
@@ -109,12 +109,12 @@ struct DiveDetailWeightCarriedTests {
         await model.reload()
 
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "6"
+        draft.weightCarried.total = "6"
         #expect(await model.saveLogbook(draft))
         #expect(try await store.dive(id: dive.id)?.weightCarried == WeightCarried(total: Mass(grams: 6_000)))
 
         draft = model.logbookDraft
-        draft.weightCarriedTotal = ""
+        draft.weightCarried.total = ""
         #expect(await model.saveLogbook(draft))
         #expect(try await store.dive(id: dive.id)?.weightCarried == nil)
     }
@@ -127,7 +127,7 @@ struct DiveDetailWeightCarriedTests {
         await model.reload()
 
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "18.7"
+        draft.weightCarried.total = "18.7"
         #expect(await model.saveLogbook(draft))
         let stored = try #require(try await store.dive(id: dive.id)?.weightCarried)
         #expect(stored.total == UnitConversion.mass(Decimal(string: "18.7")!, in: .pounds))
@@ -147,25 +147,25 @@ struct DiveDetailWeightCarriedTests {
         await model.reload()
 
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "8"
-        draft.weightCarriedDitchable = "4"
-        draft.weightCarriedBackplate = "2"
+        draft.weightCarried.total = "8"
+        draft.weightCarried.ditchable = "4"
+        draft.weightCarried.backplate = "2"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Weight buckets must add up to the total weight carried")
 
         draft = model.logbookDraft
-        draft.weightCarriedTotal = "heavy"
+        draft.weightCarried.total = "heavy"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Weight carried must be a positive number")
 
         draft = model.logbookDraft
-        draft.weightCarriedTotal = "8"
-        draft.weightCarriedDitchable = "-1"
+        draft.weightCarried.total = "8"
+        draft.weightCarried.ditchable = "-1"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Weight buckets must be zero or positive numbers")
 
         draft = model.logbookDraft
-        draft.weightCarriedNote = "Only a note"
+        draft.weightCarried.note = "Only a note"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Enter the total weight carried")
 
@@ -176,8 +176,8 @@ struct DiveDetailWeightCarriedTests {
     @Test("Form validation surfaces inline weight messages and blocks saving")
     func formValidation() {
         var draft = DiveLogbookDraft()
-        draft.weightCarriedTotal = "8"
-        draft.weightCarriedDitchable = "4"
+        draft.weightCarried.total = "8"
+        draft.weightCarried.ditchable = "4"
         let form = DiveLogbookEditorFormModel(draft: draft)
         #expect(form.validationIssues == [.weightCarriedDistributionMismatch])
         #expect(form.weightCarriedDistributionValidationMessage
@@ -185,10 +185,10 @@ struct DiveDetailWeightCarriedTests {
         #expect(form.weightCarriedTotalValidationMessage == nil)
         #expect(form.makeDraft() == nil)
 
-        draft.weightCarriedDitchable = "8"
+        draft.weightCarried.ditchable = "8"
         #expect(DiveLogbookEditorFormModel(draft: draft).isValid)
 
-        draft.weightCarriedTotal = "0"
+        draft.weightCarried.total = "0"
         #expect(DiveLogbookEditorFormModel(draft: draft).validationIssues == [.invalidWeightCarriedTotal])
     }
 
@@ -202,12 +202,12 @@ struct DiveDetailWeightCarriedTests {
         await model.reload()
 
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "99"
+        draft.weightCarried.total = "99"
         draft.waterTypeOverride = .salt
         _ = draft // dismissed without saving
         await model.reload()
         #expect(try await store.dive(id: dive.id) == dive)
-        #expect(model.logbookDraft.weightCarriedTotal == "7")
+        #expect(model.logbookDraft.weightCarried.total == "7")
     }
 
     @Test("Failure: a store failure is reported and the Dive is unchanged")
@@ -218,7 +218,7 @@ struct DiveDetailWeightCarriedTests {
         await model.reload()
 
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "8"
+        draft.weightCarried.total = "8"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Could not save logbook: Storage unavailable")
         #expect(try await inner.dive(id: dive.id)?.weightCarried == nil)
@@ -239,7 +239,7 @@ struct DiveDetailWeightCarriedTests {
 
         // Saving without touching the picker creates no Override.
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "9"
+        draft.weightCarried.total = "9"
         #expect(await model.saveLogbook(draft))
         #expect(try await store.dive(id: diveID)?.waterType == .en13319)
     }

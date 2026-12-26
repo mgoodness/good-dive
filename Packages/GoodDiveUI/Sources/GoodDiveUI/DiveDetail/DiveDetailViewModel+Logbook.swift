@@ -41,18 +41,7 @@ extension DiveDetailViewModel {
         draft.equipmentConfigurationID = dive.equipmentConfigurationID
         draft.weightCheckID = dive.weightCheckID
         draft.inputUnitSystem = displayUnitSystem
-        draft.weightCarriedBaseline = dive.weightCarried
-        if let carried = dive.weightCarried {
-            let unit = displayUnitSystem
-            draft.weightCarriedTotal = DiveDisplayFormat.weightCarriedValue(carried.total, in: unit)
-            draft.weightCarriedNote = carried.note ?? ""
-            if let distribution = carried.distribution {
-                draft.weightCarriedDitchable = DiveDisplayFormat.weightCarriedValue(distribution.ditchable, in: unit)
-                draft.weightCarriedBackplate = DiveDisplayFormat.weightCarriedValue(distribution.backplate, in: unit)
-                draft.weightCarriedTrimPockets = DiveDisplayFormat.weightCarriedValue(distribution.trimPockets, in: unit)
-                draft.weightCarriedAnkleOther = DiveDisplayFormat.weightCarriedValue(distribution.ankleOther, in: unit)
-            }
-        }
+        draft.weightCarried = WeightCarriedDraft(prefilling: dive.weightCarried, in: displayUnitSystem)
         if dive.waterType != importedWaterType {
             draft.waterTypeOverride = dive.waterType
         }

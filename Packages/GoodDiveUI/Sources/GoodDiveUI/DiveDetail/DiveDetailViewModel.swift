@@ -271,11 +271,7 @@ final class DiveDetailViewModel {
             }
 
             // Logbook fields.
-            let loadedImportedWaterType = sourceRecords
-                .compactMap(\.densityKilogramsPerCubicMetre)
-                .lazy
-                .compactMap { WaterType(densityKilogramsPerCubicMetre: $0) }
-                .first
+            let loadedImportedWaterType = WaterTypeOverride.imported(from: sourceRecords)
             let sourceDiveNumber = sourceRecords.compactMap(\.diveNumber).first
             let diveNumberOverridden: Bool
             if let sourceDiveNumber, let diveNumber = loaded.diveNumber {
@@ -305,11 +301,14 @@ final class DiveDetailViewModel {
                     DiveDisplayFormat.weightCarried($0.total, in: displayUnitSystem)
                 },
                 weightCarriedDetailText: loaded.weightCarried.flatMap {
-                    presentWeightCarriedDetail($0)
+                    DiveDisplayFormat.weightCarriedDetail($0, in: displayUnitSystem)
                 },
                 waterTypeText: loaded.waterType.map(DiveDisplayFormat.waterType),
-                waterTypeIsOverridden: !sourceRecords.isEmpty
-                    && loaded.waterType != loadedImportedWaterType,
+                waterTypeIsOverridden: WaterTypeOverride.isOverridden(
+                    current: loaded.waterType,
+                    imported: loadedImportedWaterType,
+                    hasSourceRecords: !sourceRecords.isEmpty
+                ),
                 importedWaterTypeText: loadedImportedWaterType.map(DiveDisplayFormat.waterType)
             )
 

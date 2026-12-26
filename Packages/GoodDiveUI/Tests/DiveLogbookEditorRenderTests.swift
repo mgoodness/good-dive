@@ -105,8 +105,8 @@ struct DiveLogbookEditorRenderTests {
     @Test("An invalid Weight carried draft disables Save through the form model")
     func invalidWeightCarriedBlocksSave() async throws {
         var draft = DiveLogbookDraft()
-        draft.weightCarriedTotal = "8"
-        draft.weightCarriedDitchable = "1"
+        draft.weightCarried.total = "8"
+        draft.weightCarried.ditchable = "1"
         let form = DiveLogbookEditorFormModel(draft: draft)
         #expect(!form.isValid)
         #expect(form.weightCarriedDistributionValidationMessage != nil)
@@ -161,10 +161,10 @@ struct DiveLogbookEditorRenderTests {
         let (first, model) = try await renderEditor(dive: dive)
         // Edit the form model, then dismiss without saving.
         var form = DiveLogbookEditorFormModel(draft: model.logbookDraft)
-        form.draft.weightCarriedTotal = "99"
+        form.draft.weightCarried.total = "99"
         #expect(form.draft != model.logbookDraft)
         await model.reload()
-        #expect(model.logbookDraft.weightCarriedTotal == "7")
+        #expect(model.logbookDraft.weightCarried.total == "7")
         let second = NSHostingView(rootView: DiveLogbookEditorView(model: model))
         second.layoutSubtreeIfNeeded()
         #expect(second.fittingSize == first.fittingSize)
@@ -186,10 +186,10 @@ struct DiveLogbookEditorRenderTests {
         await model.reload()
 
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "8"
+        draft.weightCarried.total = "8"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Could not save logbook: Storage unavailable")
-        #expect(model.logbookDraft.weightCarriedTotal.isEmpty)
+        #expect(model.logbookDraft.weightCarried.total.isEmpty)
 
         let after = NSHostingView(rootView: DiveLogbookEditorView(model: model))
         after.layoutSubtreeIfNeeded()
@@ -237,8 +237,8 @@ struct DiveLogbookEditorRenderTests {
 
         // An invalid Weight carried entry beside the override still blocks Save.
         var draft = model.logbookDraft
-        draft.weightCarriedTotal = "8"
-        draft.weightCarriedDitchable = "1"
+        draft.weightCarried.total = "8"
+        draft.weightCarried.ditchable = "1"
         #expect(!DiveLogbookEditorFormModel(draft: draft).isValid)
     }
 }

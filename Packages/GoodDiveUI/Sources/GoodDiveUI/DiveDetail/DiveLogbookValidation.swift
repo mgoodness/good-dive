@@ -134,32 +134,24 @@ extension DiveLogbookValidation {
 
     static func weightCarried(from draft: DiveLogbookDraft) -> WeightCarriedResult {
         let unit = draft.inputUnitSystem
-        let bucketTexts = [
-            draft.weightCarriedDitchable,
-            draft.weightCarriedBackplate,
-            draft.weightCarriedTrimPockets,
-            draft.weightCarriedAnkleOther,
-        ]
-        let note = trimmed(draft.weightCarriedNote)
-        let totalText = trimmed(draft.weightCarriedTotal)
-        let anyBucket = bucketTexts.contains { !trimmed($0).isEmpty }
+        let carried = draft.weightCarried
+        let buckets = carried.buckets
+        let note = trimmed(carried.note)
+        let totalText = trimmed(carried.total)
+        let anyBucket = buckets.contains { !trimmed($0.text).isEmpty }
 
         if totalText.isEmpty {
             return anyBucket || !note.isEmpty ? .invalid(.weightCarriedTotalRequired) : .none
         }
-        guard let total = mass(totalText, unit: unit, baseline: draft.weightCarriedBaseline?.total, positive: true)
+        guard let total = mass(totalText, unit: unit, baseline: carried.baseline?.total, positive: true)
         else {
             return .invalid(.invalidWeightCarriedTotal)
         }
 
         var distribution: WeightDistribution?
         if anyBucket {
-            let baselines = draft.weightCarriedBaseline?.distribution
-            let baselineMasses = [
-                baselines?.ditchable, baselines?.backplate, baselines?.trimPockets, baselines?.ankleOther,
-            ]
             var masses: [Mass] = []
-            for (text, baseline) in zip(bucketTexts, baselineMasses) {
+            for (text, baseline) in buckets {
                 if trimmed(text).isEmpty {
                     masses.append(Mass(grams: 0))
                 } else if let value = mass(text, unit: unit, baseline: baseline, positive: false) {

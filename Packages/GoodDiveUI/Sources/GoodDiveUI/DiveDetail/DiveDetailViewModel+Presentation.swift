@@ -158,27 +158,6 @@ extension DiveDetailViewModel {
         )
     }
 
-    func presentWeightCarriedDetail(_ carried: WeightCarried) -> String? {
-        var parts: [String] = []
-        if let distribution = carried.distribution {
-            let buckets: [(String, Mass)] = [
-                ("Ditchable", distribution.ditchable),
-                ("Backplate", distribution.backplate),
-                ("Trim", distribution.trimPockets),
-                ("Ankle/other", distribution.ankleOther),
-            ]
-            parts.append(
-                buckets
-                    .map { "\($0.0) \(DiveDisplayFormat.weightCarried($0.1, in: displayUnitSystem))" }
-                    .joined(separator: " · ")
-            )
-        }
-        if let note = nonBlank(carried.note) {
-            parts.append(note)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " — ")
-    }
-
     func presentEquipment(
         _ configuration: EquipmentConfiguration
     ) -> EquipmentSummaryPresentation {
