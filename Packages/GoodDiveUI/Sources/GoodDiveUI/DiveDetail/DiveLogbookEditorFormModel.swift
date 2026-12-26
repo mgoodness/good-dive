@@ -15,6 +15,10 @@ final class DiveLogbookEditorFormModel {
         self.draft = draft
     }
 
+    var temperatureUnitSymbol: String {
+        draft.inputUnitSystem.temperatureUnit.symbol
+    }
+
     var validationIssues: [DiveLogbookEditorValidationIssue] {
         var issues: [DiveLogbookEditorValidationIssue] = []
         if diveNumberValidationMessage != nil {

@@ -11,12 +11,12 @@ public enum Entry: String, Codable, Sendable, CaseIterable {
 public struct DiveConditions: Hashable, Sendable, Codable {
     public var weather: String?
     public var visibility: String?
-    public var airTemperature: EnteredTemperature?
+    public var airTemperature: Temperature?
 
     public init(
         weather: String? = nil,
         visibility: String? = nil,
-        airTemperature: EnteredTemperature? = nil
+        airTemperature: Temperature? = nil
     ) {
         self.weather = weather
         self.visibility = visibility

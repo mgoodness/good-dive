@@ -283,8 +283,8 @@ final class DiveDetailViewModel {
             } else {
                 diveNumberOverridden = false
             }
-            let airTemperatureText = loaded.conditions.airTemperature.map { entered in
-                DiveDisplayFormat.temperature(entered.canonical, in: displayUnitSystem)
+            let airTemperatureText = loaded.conditions.airTemperature.map { temperature in
+                DiveDisplayFormat.temperature(temperature, in: displayUnitSystem)
             }
             let loadedLogbook = LogbookPresentation(
                 name: nonBlank(loaded.name),

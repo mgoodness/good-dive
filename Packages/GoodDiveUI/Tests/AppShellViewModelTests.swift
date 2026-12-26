@@ -51,7 +51,7 @@ struct AppShellViewModelTests {
         let store = InMemoryGoodDiveStore()
         let persisted = AppSettings(
             displayUnitSystem: .imperial,
-            bodyMass: EnteredMass(value: 190, unit: .pounds),
+            bodyMass: UnitConversion.mass(190, in: .pounds),
             defaultPlanningSCR: SCR(value: Decimal(string: "0.8")!, unitSystem: .imperial),
             teamSize: 3
         )
@@ -167,7 +167,7 @@ struct AppShellViewModelTests {
         #expect(model.settings.displayUnitSystem == .imperial)
         #expect(try await store.settings()?.displayUnitSystem == .imperial)
 
-        let mass = EnteredMass(value: 190, unit: .pounds)
+        let mass = UnitConversion.mass(190, in: .pounds)
         await model.setBodyMass(mass)
         #expect(model.settings.bodyMass == mass)
         #expect(try await store.settings()?.bodyMass == mass)
@@ -224,15 +224,14 @@ struct AppShellViewModelTests {
         let model = AppShellViewModel(store: store)
         await model.load()
 
-        await model.setBodyMass(EnteredMass(value: 190, unit: .pounds))
+        await model.setBodyMass(UnitConversion.mass(190, in: .pounds))
         let stored = try #require(try await store.settings()?.bodyMass)
 
         await model.setDisplayUnitSystem(.metric)
         let after = try #require(try await store.settings()?.bodyMass)
 
         #expect(after == stored)
-        #expect(after.unit == .pounds)
-        #expect(after.canonical == stored.canonical)
+        #expect(after == Mass(grams: 86_183))
     }
 
     @Test("Sync status updates and remains informational only (offline-first)")

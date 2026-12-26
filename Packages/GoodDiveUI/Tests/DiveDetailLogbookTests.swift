@@ -61,7 +61,6 @@ struct DiveDetailLogbookTests {
         draft.weather = "Cloudy"
         draft.visibility = "15 m"
         draft.airTemperature = "25"
-        draft.airTemperatureUnit = .celsius
         draft.entry = .shore
         draft.equipmentConfigurationID = config.id
         draft.teammateIDs.insert(teammate.id)
@@ -76,7 +75,7 @@ struct DiveDetailLogbookTests {
         #expect(persisted.notes == "Updated notes")
         #expect(persisted.conditions.weather == "Cloudy")
         #expect(persisted.conditions.visibility == "15 m")
-        #expect(persisted.conditions.airTemperature?.value == 25)
+        #expect(persisted.conditions.airTemperature == Temperature(centidegreesCelsius: 2_500))
         #expect(persisted.entry == .shore)
         #expect(persisted.equipmentConfigurationID == config.id)
         #expect(persisted.logbookRevision == 3)
@@ -104,6 +103,50 @@ struct DiveDetailLogbookTests {
         let badTemperature = await model.saveLogbook(invalid)
         #expect(badTemperature == false)
         #expect(model.errorMessage != nil)
+    }
+
+    @Test("Air temperature follows the Display unit for input and output and stores canonical only",
+          arguments: [(UnitSystem.metric, "25", "25 °C"), (UnitSystem.imperial, "77", "77 °F")])
+    func airTemperatureFollowsDisplayUnit(
+        system: UnitSystem,
+        input: String,
+        expectedText: String
+    ) async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5501,
+            start: diveUITestReference,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: system,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.airTemperature = input
+        #expect(await model.saveLogbook(draft) == true)
+
+        let persisted = try #require(try await store.dive(id: imported.diveID))
+        #expect(persisted.conditions.airTemperature == Temperature(centidegreesCelsius: 2_500))
+        #expect(try diveDetailContent(model).logbook.airTemperatureText == expectedText)
+        #expect(model.logbookDraft.airTemperature == input)
+
+        // Switching the preference converts the display; the stored value stays.
+        let other: UnitSystem = system == .metric ? .imperial : .metric
+        model.displayUnitSystem = other
+        let after = try #require(try await store.dive(id: imported.diveID))
+        #expect(after.conditions.airTemperature == Temperature(centidegreesCelsius: 2_500))
+        let relabelled = other == .metric ? "25" : "77"
+        #expect(model.logbookDraft.airTemperature == relabelled)
     }
 
     @Test("Imperial pressure overrides round-trip through the logbook draft without canonical drift")

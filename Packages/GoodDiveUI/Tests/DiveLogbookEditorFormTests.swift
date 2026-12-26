@@ -106,7 +106,6 @@ struct DiveLogbookEditorFormTests {
         draft.weather = "Sunny"
         draft.visibility = "20 m"
         draft.airTemperature = "24"
-        draft.airTemperatureUnit = .fahrenheit
         draft.entry = .boat
         draft.equipmentConfigurationID = equipmentID
         draft.weightCheckID = weightCheckID
@@ -121,5 +120,14 @@ struct DiveLogbookEditorFormTests {
         let result = form.makeDraft()
         draft.name = "Edited"
         #expect(result == draft)
+    }
+
+    @Test("Air temperature unit label follows the draft's Display unit")
+    func temperatureUnitSymbolFollowsDisplayUnit() {
+        var draft = DiveLogbookDraft()
+        draft.inputUnitSystem = .metric
+        #expect(DiveLogbookEditorFormModel(draft: draft).temperatureUnitSymbol == "°C")
+        draft.inputUnitSystem = .imperial
+        #expect(DiveLogbookEditorFormModel(draft: draft).temperatureUnitSymbol == "°F")
     }
 }

@@ -190,31 +190,6 @@ struct UnitConversionTests {
         #expect(canonical == Depth(millimetres: 30_500))
     }
 
-    @Test("user-entered values keep the entered unit, value and canonical equivalent")
-    func enteredValuesPreserveEnteredUnitAndCanonical() {
-        let enteredDepth = EnteredDepth(value: decimal("30.5"), unit: .metres)
-        #expect(enteredDepth.value == decimal("30.5"))
-        #expect(enteredDepth.unit == .metres)
-        #expect(enteredDepth.canonical == Depth(millimetres: 30_500))
-
-        let enteredPressure = EnteredPressure(value: Decimal(3_000), unit: .psi)
-        #expect(enteredPressure.value == Decimal(3_000))
-        #expect(enteredPressure.unit == .psi)
-        #expect(enteredPressure.canonical == Pressure(millibars: 206_843))
-
-        let enteredTemperature = EnteredTemperature(value: decimal("98.6"), unit: .fahrenheit)
-        #expect(enteredTemperature.unit == .fahrenheit)
-        #expect(enteredTemperature.canonical == Temperature(centidegreesCelsius: 3_700))
-
-        let enteredVolume = EnteredVolume(value: Decimal(12), unit: .litres)
-        #expect(enteredVolume.unit == .litres)
-        #expect(enteredVolume.canonical == Volume(millilitres: 12_000))
-
-        let enteredMass = EnteredMass(value: Decimal(12), unit: .kilograms)
-        #expect(enteredMass.unit == .kilograms)
-        #expect(enteredMass.canonical == Mass(grams: 12_000))
-    }
-
     @Test("GUE per-unit-system constants never derive from conversion")
     func gueConstantsAreNotConversions() {
         // GUE publishes 40 bar (metric Minimum Gas floor) and 500 psi (imperial

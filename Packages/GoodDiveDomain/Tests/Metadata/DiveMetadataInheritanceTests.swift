@@ -81,7 +81,7 @@ struct DiveMetadataInheritanceTests {
             conditions: DiveConditions(
                 weather: "Sunny",
                 visibility: "Poor",
-                airTemperature: EnteredTemperature(value: Decimal(70), unit: .fahrenheit)
+                airTemperature: UnitConversion.temperature(Decimal(70), in: .fahrenheit)
             ),
             entry: .boat,
             equipmentConfigurationID: config,
@@ -96,7 +96,7 @@ struct DiveMetadataInheritanceTests {
         #expect(metadata.notes == "Earliest notes")
         #expect(metadata.conditions.weather == "Sunny")
         #expect(metadata.conditions.visibility == "Good")
-        #expect(metadata.conditions.airTemperature?.value == Decimal(70))
+        #expect(metadata.conditions.airTemperature == UnitConversion.temperature(Decimal(70), in: .fahrenheit))
         #expect(metadata.entry == .boat)
         #expect(metadata.equipmentConfigurationID == config)
         #expect(metadata.weightCheckID == weightCheck)

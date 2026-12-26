@@ -133,7 +133,7 @@ extension DiveLogbookValidation {
     }
 
     static func weightCarried(from draft: DiveLogbookDraft) -> WeightCarriedResult {
-        let unit = draft.weightCarriedUnitSystem
+        let unit = draft.inputUnitSystem
         let bucketTexts = [
             draft.weightCarriedDitchable,
             draft.weightCarriedBackplate,

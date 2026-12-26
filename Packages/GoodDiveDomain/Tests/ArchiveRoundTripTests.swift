@@ -287,7 +287,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         conditions: DiveConditions(
             weather: "Sunny",
             visibility: "15 m",
-            airTemperature: EnteredTemperature(value: Decimal(18), unit: .celsius)
+            airTemperature: UnitConversion.temperature(Decimal(18), in: .celsius)
         ),
         entry: .boat,
         equipmentConfigurationID: configID,
@@ -367,7 +367,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
     )
     let settings = AppSettings(
         displayUnitSystem: .imperial,
-        bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
+        bodyMass: UnitConversion.mass(Decimal(180), in: .pounds),
         defaultPlanningSCR: SCR(value: Decimal(string: "0.75")!, unitSystem: .imperial),
         teamSize: 3,
         defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),

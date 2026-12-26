@@ -12,7 +12,7 @@ struct DefaultCylinderSettingsTests {
         let store = try SwiftDataGoodDiveStore.inMemory()
         let settings = AppSettings(
             displayUnitSystem: .imperial,
-            bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
+            bodyMass: UnitConversion.mass(Decimal(180), in: .pounds),
             teamSize: 2,
             defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
             hasExplicitDefaultCylinder: true
@@ -34,6 +34,15 @@ struct DefaultCylinderSettingsTests {
         #expect(settings.defaultCylinder == DefaultCylinder(preset: .twelveLitre, count: .single))
         #expect(settings.defaultCylinder == .fallback)
         #expect(settings.hasExplicitDefaultCylinder == false)
+    }
+
+    @Test("rows written in the old entered-unit shape still load their canonical value")
+    func legacyEnteredShapeRows() {
+        let settingsRow = AppSettingsEntity()
+        settingsRow.bodyMassData = Data(
+            #"{"value":180,"unit":"pounds","canonical":{"grams":81647}}"#.utf8
+        )
+        #expect(settingsRow.toDomain().bodyMass == Mass(grams: 81_647))
     }
 }
 #endif

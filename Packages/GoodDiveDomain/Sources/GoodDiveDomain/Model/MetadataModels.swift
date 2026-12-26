@@ -75,8 +75,8 @@ public struct Label: Identifiable, Hashable, Sendable, Codable {
 /// default Planning SCR, team size and the default Cylinder for new Gas
 /// supplies (SPEC §6.2 Settings).
 ///
-/// Body mass keeps its entered unit and canonical grams (ADR-0009); changing
-/// display units never rewrites it. Older persisted archives that predate the
+/// Body mass is stored as canonical grams (ADR-0009); changing display units
+/// never rewrites it. Older persisted archives that predate the
 /// default Cylinder decode it as the 12 L single fallback.
 ///
 /// `hasExplicitDefaultCylinder` distinguishes a legacy/unset default (12 L
@@ -86,7 +86,7 @@ public struct Label: Identifiable, Hashable, Sendable, Codable {
 /// `false` so existing installs stay unchanged until an explicit pick.
 public struct AppSettings: Hashable, Sendable, Codable {
     public var displayUnitSystem: UnitSystem
-    public var bodyMass: EnteredMass?
+    public var bodyMass: Mass?
     public var defaultPlanningSCR: SCR?
     public var teamSize: Int
     public var defaultCylinder: DefaultCylinder
@@ -94,7 +94,7 @@ public struct AppSettings: Hashable, Sendable, Codable {
 
     public init(
         displayUnitSystem: UnitSystem = .metric,
-        bodyMass: EnteredMass? = nil,
+        bodyMass: Mass? = nil,
         defaultPlanningSCR: SCR? = nil,
         teamSize: Int = 2,
         defaultCylinder: DefaultCylinder = .fallback,
@@ -123,7 +123,7 @@ public struct AppSettings: Hashable, Sendable, Codable {
             UnitSystem.self,
             forKey: .displayUnitSystem
         ) ?? .metric
-        bodyMass = try container.decodeIfPresent(EnteredMass.self, forKey: .bodyMass)
+        bodyMass = try container.decodeIfPresent(Mass.self, forKey: .bodyMass)
         defaultPlanningSCR = try container.decodeIfPresent(SCR.self, forKey: .defaultPlanningSCR)
         teamSize = try container.decodeIfPresent(Int.self, forKey: .teamSize) ?? 2
         defaultCylinder = try container.decodeIfPresent(

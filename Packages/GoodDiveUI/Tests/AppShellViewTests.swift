@@ -36,16 +36,16 @@ struct AppShellViewTests {
         let model = AppShellViewModel(store: store)
         await model.load()
 
-        await model.setBodyMass(EnteredMass(value: 190, unit: .pounds))
+        await model.setBodyMass(UnitConversion.mass(190, in: .pounds))
         #expect(Decimal(string: model.bodyMassDisplayText) == Decimal(string: "86.2"))
 
         await model.setDisplayUnitSystem(.imperial)
         #expect(Decimal(string: model.bodyMassDisplayText) == Decimal(190))
-        #expect(try await store.settings()?.bodyMass?.unit == .pounds)
+        #expect(try await store.settings()?.bodyMass == Mass(grams: 86_183))
 
         await model.setDisplayUnitSystem(.metric)
         #expect(Decimal(string: model.bodyMassDisplayText) == Decimal(string: "86.2"))
-        #expect(try await store.settings()?.bodyMass?.unit == .pounds)
+        #expect(try await store.settings()?.bodyMass == Mass(grams: 86_183))
 
         await model.setBodyMass(nil)
         #expect(model.bodyMassDisplayText.isEmpty)

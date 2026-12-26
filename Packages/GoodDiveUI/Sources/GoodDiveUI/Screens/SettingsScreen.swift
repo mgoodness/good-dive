@@ -246,7 +246,7 @@ public struct SettingsScreen: View {
         }
         guard let value = Decimal(string: trimmed) else { return }
         let unit = shell.settings.displayUnitSystem.massUnit
-        Task { await shell.setBodyMass(EnteredMass(value: value, unit: unit)) }
+        Task { await shell.setBodyMass(UnitConversion.mass(value, in: unit)) }
     }
 
     private func updatePlanningSCR(_ text: String) {

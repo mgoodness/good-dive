@@ -62,7 +62,7 @@ struct DiveDetailViewModelTests {
         dive.conditions = DiveConditions(
             weather: "Sunny",
             visibility: "20 m",
-            airTemperature: EnteredTemperature(value: 24, unit: .celsius)
+            airTemperature: Temperature(centidegreesCelsius: 2_400)
         )
         dive.entry = .boat
         dive.equipmentConfigurationID = config.id

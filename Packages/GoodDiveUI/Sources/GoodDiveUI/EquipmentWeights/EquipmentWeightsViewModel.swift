@@ -153,7 +153,7 @@ public final class EquipmentWeightsViewModel {
             let options = WeightingOptions(
                 displayUnitSystem: settings.displayUnitSystem,
                 gasMix: gasMix,
-                bodyMass: settings.bodyMass?.canonical,
+                bodyMass: settings.bodyMass,
                 dryGearMass: dryGearMass,
                 reservePressure: WeightingConstants.defaultReservePressure,
                 componentOffsets: componentOffsets,

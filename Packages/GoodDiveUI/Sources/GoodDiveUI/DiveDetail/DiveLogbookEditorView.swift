@@ -252,18 +252,8 @@ struct DiveLogbookEditorView: View {
                     .keyboardType(.numbersAndPunctuation)
                     #endif
                     .focused($focusedField, equals: .airTemperature)
-                    Picker("Air temperature unit", selection: $form.draft.airTemperatureUnit) {
-                        Text("°C").tag(TemperatureUnit.celsius)
-                        Text("°F").tag(TemperatureUnit.fahrenheit)
-                    }
-                    .labelsHidden()
-                    #if os(macOS)
-                    .pickerStyle(.menu)
-                    #else
-                    .pickerStyle(.segmented)
-                    #endif
-                    .fixedSize()
-                    .accessibilityLabel("Air temperature unit")
+                    Text(form.temperatureUnitSymbol)
+                        .foregroundStyle(.secondary)
                 }
             }
             EditorDialogField("Entry") {

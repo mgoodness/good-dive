@@ -34,6 +34,24 @@ public struct Temperature: CanonicalQuantity {
     public init(centidegreesCelsius: Int64) {
         self.centidegreesCelsius = centidegreesCelsius
     }
+
+    private enum CodingKeys: String, CodingKey { case centidegreesCelsius, canonical }
+
+    /// Decodes the canonical shape, or an older entered-unit shape
+    /// (`value`, `unit`, `canonical`), reading `canonical` and ignoring the rest.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let legacy = try container.decodeIfPresent(Temperature.self, forKey: .canonical) {
+            self = legacy
+        } else {
+            centidegreesCelsius = try container.decode(Int64.self, forKey: .centidegreesCelsius)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(centidegreesCelsius, forKey: .centidegreesCelsius)
+    }
 }
 
 /// A volume stored as fixed-point millilitres.
@@ -51,5 +69,23 @@ public struct Mass: CanonicalQuantity {
 
     public init(grams: Int64) {
         self.grams = grams
+    }
+
+    private enum CodingKeys: String, CodingKey { case grams, canonical }
+
+    /// Decodes the canonical shape, or an older entered-unit shape
+    /// (`value`, `unit`, `canonical`), reading `canonical` and ignoring the rest.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let legacy = try container.decodeIfPresent(Mass.self, forKey: .canonical) {
+            self = legacy
+        } else {
+            grams = try container.decode(Int64.self, forKey: .grams)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(grams, forKey: .grams)
     }
 }

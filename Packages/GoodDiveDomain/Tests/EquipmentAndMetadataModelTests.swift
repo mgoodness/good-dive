@@ -186,12 +186,12 @@ struct EquipmentAndMetadataModelTests {
     func appSettingsRetainProfileValues() throws {
         let settings = AppSettings(
             displayUnitSystem: .imperial,
-            bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
+            bodyMass: UnitConversion.mass(Decimal(180), in: .pounds),
             defaultPlanningSCR: SCR(value: Decimal(string: "0.75")!, unitSystem: .imperial),
             teamSize: 2
         )
         #expect(settings.displayUnitSystem == .imperial)
-        #expect(settings.bodyMass?.unit == .pounds)
+        #expect(settings.bodyMass == Mass(grams: 81_647))
         #expect(settings.defaultPlanningSCR?.unitSystem == .imperial)
         #expect(settings.teamSize == 2)
         #expect(try roundTrip(settings) == settings)

@@ -28,14 +28,19 @@ extension DiveDetailViewModel {
         draft.weather = dive.conditions.weather ?? ""
         draft.visibility = dive.conditions.visibility ?? ""
         draft.airTemperature = dive.conditions.airTemperature.map {
-            DiveDisplayFormat.formatted($0.value, maxFractionDigits: 2)
+            DiveDisplayFormat.formatted(
+                UnitConversion.displayTemperature(
+                    $0,
+                    in: displayUnitSystem.temperatureUnit,
+                    roundingIncrement: Decimal(string: "0.01")!
+                ),
+                maxFractionDigits: 2
+            )
         } ?? ""
-        draft.airTemperatureUnit = dive.conditions.airTemperature?.unit
-            ?? displayUnitSystem.temperatureUnit
         draft.entry = dive.entry
         draft.equipmentConfigurationID = dive.equipmentConfigurationID
         draft.weightCheckID = dive.weightCheckID
-        draft.weightCarriedUnitSystem = displayUnitSystem
+        draft.inputUnitSystem = displayUnitSystem
         draft.weightCarriedBaseline = dive.weightCarried
         if let carried = dive.weightCarried {
             let unit = displayUnitSystem
@@ -95,7 +100,7 @@ extension DiveDetailViewModel {
             return false
         }
         let parsedTemperature = DiveLogbookValidation.parseAirTemperature(draft.airTemperature).map {
-            EnteredTemperature(value: $0, unit: draft.airTemperatureUnit)
+            UnitConversion.temperature($0, in: draft.inputUnitSystem.temperatureUnit)
         }
 
         let parsedWeightCarried: WeightCarried?

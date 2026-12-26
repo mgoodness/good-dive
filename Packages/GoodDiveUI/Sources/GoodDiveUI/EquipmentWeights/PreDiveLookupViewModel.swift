@@ -118,7 +118,7 @@ public final class PreDiveLookupViewModel {
             let options = WeightingOptions(
                 displayUnitSystem: settings.displayUnitSystem,
                 gasMix: GasMix(oxygenPercent: Decimal(21), heliumPercent: Decimal(0), preset: .air),
-                bodyMass: settings.bodyMass?.canonical,
+                bodyMass: settings.bodyMass,
                 reservePressure: WeightingConstants.defaultReservePressure,
                 overrides: overrides,
                 configurations: configurations

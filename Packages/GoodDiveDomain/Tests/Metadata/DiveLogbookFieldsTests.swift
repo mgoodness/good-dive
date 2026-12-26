@@ -40,7 +40,7 @@ struct DiveLogbookFieldsTests {
         #expect(dive.equipmentConfigurationID == nil)
         #expect(dive.weightCheckID == nil)
 
-        let air = EnteredTemperature(value: Decimal(68), unit: .fahrenheit)
+        let air = UnitConversion.temperature(Decimal(68), in: .fahrenheit)
         dive.name = "Morning wall"
         dive.diveNumber = 42
         dive.notes = "Current pushed us off the wall"
@@ -63,9 +63,7 @@ struct DiveLogbookFieldsTests {
         #expect(stored?.notes == "Current pushed us off the wall")
         #expect(stored?.conditions.weather == "Sunny")
         #expect(stored?.conditions.visibility == "20 m")
-        #expect(stored?.conditions.airTemperature?.value == Decimal(68))
-        #expect(stored?.conditions.airTemperature?.unit == .fahrenheit)
-        #expect(stored?.conditions.airTemperature?.canonical == Temperature(centidegreesCelsius: 2_000))
+        #expect(stored?.conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))
         #expect(stored?.entry == .boat)
         #expect(stored?.diveSiteID == site.id)
         #expect(stored?.teammateIDs == [teammate.id])

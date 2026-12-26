@@ -695,7 +695,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let store = try await makeStore()
         let settings = AppSettings(
             displayUnitSystem: .imperial,
-            bodyMass: EnteredMass(value: Decimal(180), unit: .pounds),
+            bodyMass: UnitConversion.mass(Decimal(180), in: .pounds),
             defaultPlanningSCR: SCR(value: Decimal(string: "0.75")!, unitSystem: .imperial),
             teamSize: 3,
             defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),

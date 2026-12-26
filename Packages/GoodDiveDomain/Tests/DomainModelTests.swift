@@ -104,7 +104,7 @@ struct DomainModelTests {
             conditions: DiveConditions(
                 weather: "Sunny",
                 visibility: "20 m",
-                airTemperature: EnteredTemperature(value: Decimal(78), unit: .fahrenheit)
+                airTemperature: UnitConversion.temperature(Decimal(78), in: .fahrenheit)
             ),
             entry: .boat,
             equipmentConfigurationID: configurationID,
@@ -115,7 +115,7 @@ struct DomainModelTests {
         #expect(dive.sourceRecordIDs == [sourceID])
         #expect(dive.entry == .boat)
         #expect(dive.waterType == .salt)
-        #expect(dive.conditions.airTemperature?.unit == .fahrenheit)
+        #expect(dive.conditions.airTemperature == UnitConversion.temperature(Decimal(78), in: .fahrenheit))
         #expect(dive.diveSiteID == siteID)
         #expect(dive.teammateIDs == [teammateID])
         #expect(dive.labelIDs == [labelID])

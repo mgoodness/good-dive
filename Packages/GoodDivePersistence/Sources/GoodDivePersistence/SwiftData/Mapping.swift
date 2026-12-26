@@ -105,7 +105,7 @@ extension DiveRecord {
             conditions: DiveConditions(
                 weather: conditionsWeather,
                 visibility: conditionsVisibility,
-                airTemperature: decodeJSON(EnteredTemperature.self, from: conditionsAirTemperatureData)
+                airTemperature: decodeJSON(Temperature.self, from: conditionsAirTemperatureData)
             ),
             entry: entryRaw.flatMap(Entry.init(rawValue:)),
             weightCarried: decodeJSON(WeightCarried.self, from: weightCarriedData),
@@ -459,7 +459,7 @@ extension AppSettingsEntity {
     func toDomain() -> AppSettings {
         AppSettings(
             displayUnitSystem: UnitSystem(rawValue: displayUnitSystemRaw) ?? .metric,
-            bodyMass: decodeJSON(EnteredMass.self, from: bodyMassData),
+            bodyMass: decodeJSON(Mass.self, from: bodyMassData),
             defaultPlanningSCR: decodeJSON(SCR.self, from: defaultPlanningSCRData),
             teamSize: teamSize,
             defaultCylinder: DefaultCylinder(

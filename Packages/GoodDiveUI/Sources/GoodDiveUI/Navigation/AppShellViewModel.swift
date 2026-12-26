@@ -170,9 +170,9 @@ public final class AppShellViewModel {
         }
     }
 
-    /// Saves an entered body mass exactly as entered; changing display units
-    /// never rewrites it (ADR-0009).
-    public func setBodyMass(_ mass: EnteredMass?) async {
+    /// Saves a body mass as canonical grams; changing display units never
+    /// rewrites it (ADR-0009).
+    public func setBodyMass(_ mass: Mass?) async {
         await mutateSettings { current in
             var updated = current
             updated.bodyMass = mass
@@ -232,12 +232,12 @@ public final class AppShellViewModel {
     // MARK: Presentation helpers
 
     /// Body mass formatted for the current display unit preference. Changing
-    /// units converts only this displayed copy; stored value/unit stay intact.
+    /// units converts only this displayed copy; the stored canonical value stays intact.
     public var bodyMassDisplayText: String {
         guard let mass = settings.bodyMass else { return "" }
         let unit = settings.displayUnitSystem.massUnit
         let displayed = UnitConversion.displayMass(
-            mass.canonical,
+            mass,
             in: unit,
             roundingIncrement: Decimal(sign: .plus, exponent: -1, significand: 1)
         )

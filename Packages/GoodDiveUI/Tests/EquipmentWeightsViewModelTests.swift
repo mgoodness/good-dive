@@ -213,7 +213,7 @@ struct EquipmentWeightsViewModelTests {
         try await store.saveSettings(
             AppSettings(
                 displayUnitSystem: .metric,
-                bodyMass: EnteredMass(value: Decimal(80), unit: .kilograms)
+                bodyMass: Mass(grams: 80_000)
             )
         )
         let cylinderSet = CylinderSet(

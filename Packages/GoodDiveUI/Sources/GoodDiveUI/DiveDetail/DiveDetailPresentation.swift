@@ -177,18 +177,19 @@ struct DiveLogbookDraft: Hashable, Sendable {
     var weather: String = ""
     var visibility: String = ""
     var airTemperature: String = ""
-    var airTemperatureUnit: TemperatureUnit = .celsius
     var entry: Entry?
     var equipmentConfigurationID: UUID?
     var weightCheckID: UUID?
-    /// Weight carried inputs in `weightCarriedUnitSystem` (GLOSSARY: Weight carried).
+    /// Weight carried inputs in `inputUnitSystem` (GLOSSARY: Weight carried).
     var weightCarriedTotal: String = ""
     var weightCarriedDitchable: String = ""
     var weightCarriedBackplate: String = ""
     var weightCarriedTrimPockets: String = ""
     var weightCarriedAnkleOther: String = ""
     var weightCarriedNote: String = ""
-    var weightCarriedUnitSystem: UnitSystem = .metric
+    /// The Display unit the draft's unit-bearing inputs (air temperature, weight
+    /// carried) are expressed in; never stored (ADR-0009).
+    var inputUnitSystem: UnitSystem = .metric
     /// The stored value the draft was prefilled from; unchanged text keeps its
     /// canonical grams so display rounding never rewrites stored values.
     var weightCarriedBaseline: WeightCarried?
