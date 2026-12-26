@@ -44,5 +44,14 @@ struct DefaultCylinderSettingsTests {
         )
         #expect(settingsRow.toDomain().bodyMass == Mass(grams: 81_647))
     }
+
+    @Test("dive rows written in the old entered-unit shape still load their air temperature")
+    func legacyAirTemperatureRow() {
+        let diveRow = DiveRecord()
+        diveRow.conditionsAirTemperatureData = Data(
+            #"{"value":68,"unit":"fahrenheit","canonical":{"centidegreesCelsius":2000}}"#.utf8
+        )
+        #expect(diveRow.toDomain().conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))
+    }
 }
 #endif

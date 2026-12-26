@@ -90,6 +90,18 @@ struct DiveLogbookEditorRenderTests {
         }
     }
 
+    @Test("Air temperature renders in the Display unit with no unit picker, metric and imperial")
+    func rendersAirTemperatureInDisplayUnit() async throws {
+        var dive = diveUITestDive(name: "Warm", startTime: diveUITestReference)
+        dive.conditions.airTemperature = Temperature(centidegreesCelsius: 2_500)
+        for (units, text) in [(UnitSystem.metric, "25"), (.imperial, "77")] {
+            let (hosting, model) = try await renderEditor(dive: dive, units: units)
+            #expect(model.logbookDraft.airTemperature == text)
+            #expect(hosting.fittingSize.width >= 520)
+            #expect(hosting.fittingSize.height <= 720)
+        }
+    }
+
     @Test("An invalid Weight carried draft disables Save through the form model")
     func invalidWeightCarriedBlocksSave() async throws {
         var draft = DiveLogbookDraft()
