@@ -12,32 +12,11 @@ private func kg(_ grams: Int64) -> Mass { Mass(grams: grams) }
 
 @Suite("Weight carried")
 struct WeightCarriedTests {
-    @Test("a total alone is valid; buckets are optional")
-    func totalOnlyIsValid() {
+    @Test("a total alone carries no distribution or note")
+    func totalOnly() {
         let carried = WeightCarried(total: kg(8_000))
-        #expect(WeightCarriedValidator.issues(for: carried).isEmpty)
         #expect(carried.distribution == nil)
         #expect(carried.note == nil)
-    }
-
-    @Test("buckets must sum to the total")
-    func bucketsMustSumToTotal() {
-        let good = WeightCarried(
-            total: kg(8_000),
-            distribution: WeightDistribution(
-                ditchable: kg(4_000), backplate: kg(2_000), trimPockets: kg(1_500), ankleOther: kg(500)
-            )
-        )
-        #expect(WeightCarriedValidator.issues(for: good).isEmpty)
-
-        let bad = WeightCarried(
-            total: kg(8_000),
-            distribution: WeightDistribution(
-                ditchable: kg(4_000), backplate: kg(2_000), trimPockets: kg(1_000), ankleOther: kg(500)
-            )
-        )
-        #expect(WeightCarriedValidator.issues(for: bad)
-            == [.distributionMismatch(total: kg(8_000), distributed: kg(7_500))])
     }
 
     @Test("computer density maps to Fresh / EN13319 / Salt; anything else is nil")

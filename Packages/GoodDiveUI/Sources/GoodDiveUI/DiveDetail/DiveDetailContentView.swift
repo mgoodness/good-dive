@@ -336,51 +336,10 @@ struct DiveDetailContentView: View {
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
-    // MARK: Weight check (post-v1, UI hidden: SPEC §6.4; #69)
-    //
-    // Not mounted in `body`. Re-add the card, `showWeightCheckEditor` /
-    // `showPreDiveLookup` state and their sheets when the feature returns.
-
-    private func weightCheckCard(_ presentation: DiveDetailPresentation) -> some View {
-        DiveDetailCard(title: "Weight check") {
-            if let weight = presentation.weightCheckSummary {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(weight.configurationName)
-                        .font(.callout.weight(.semibold))
-                    Text(weight.dateTimeText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                fieldRow("Water type", weight.waterTypeText)
-                fieldRow("Total weight", weight.totalWeightText)
-                fieldRow("Distribution", weight.distributionText)
-                fieldRow("Gas state", weight.tankGasStateText)
-                fieldRow("Outcome", weight.outcomeText)
-                if let provenance = weight.provenanceText {
-                    fieldRow("Provenance", provenance)
-                }
-                if let notes = weight.notes {
-                    fieldRow("Notes", notes)
-                }
-            } else {
-                Text("No weight check linked")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                Button(presentation.linkedWeightCheck == nil ? "Log weight check" : "Edit weight check") {
-                    // Re-enable with the `showWeightCheckEditor` state.
-                }
-                .buttonStyle(.bordered)
-                .disabled(!model.canEditWeightCheck)
-
-                Button("Pre-dive lookup") {
-                    // Re-enable with the `showPreDiveLookup` state.
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-    }
+    // Weight check card and Pre-dive lookup: post-v1, UI hidden (SPEC §6.4; #69).
+    // Re-enable with #67: mount a card in `body` with `showWeightCheckEditor` /
+    // `showPreDiveLookup` state and their sheets. View-model support
+    // (`presentation.weightCheckSummary`, `canEditWeightCheck`) is kept.
 
     // MARK: Equipment
 

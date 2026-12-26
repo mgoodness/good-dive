@@ -16,17 +16,3 @@ public struct WeightCarried: Hashable, Sendable, Codable {
         self.note = note
     }
 }
-
-/// Validation issues for Weight carried (SPEC §2.4).
-public enum WeightCarriedValidationIssue: Hashable, Sendable {
-    case distributionMismatch(total: Mass, distributed: Mass)
-}
-
-public enum WeightCarriedValidator {
-    public static func issues(for carried: WeightCarried) -> [WeightCarriedValidationIssue] {
-        guard let distribution = carried.distribution, distribution.total != carried.total else {
-            return []
-        }
-        return [.distributionMismatch(total: carried.total, distributed: distribution.total)]
-    }
-}

@@ -75,6 +75,9 @@ struct ArchiveRoundTripTests {
         #expect(zip.entry(named: ArchiveLayoutForTests.pnfPath(for: fixture.sourceRecord.id)) == fixture.sourceRecord.rawPNF)
 
         #expect(zip.entry(named: "tables/gas-plans.json") == nil)
+        // Post-v1 (UI hidden, #69): the table stays in the format but is always empty.
+        let weightChecksEntry = try #require(zip.entry(named: "tables/weight-checks.json"))
+        #expect(try JSONDecoder().decode([WeightCheck].self, from: weightChecksEntry).isEmpty)
         #expect(zip.entry(named: "tables/dive-derivations.json") != nil)
 
         let csv = try #require(zip.entry(named: "dives.csv"))
@@ -101,7 +104,7 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.allTransmitters() == [fixture.transmitter])
         #expect(try await freshStore.allPressureGaps() == [fixture.pressureGap])
         #expect(try await freshStore.allEquipmentConfigurations() == [fixture.equipmentConfiguration])
-        #expect(try await freshStore.allWeightChecks() == [fixture.weightCheck])
+        #expect(try await freshStore.allWeightChecks().isEmpty)
         #expect(try await freshStore.allDiveSites() == [fixture.site])
         #expect(try await freshStore.allTeammates() == [fixture.teammate])
         #expect(try await freshStore.allLabels() == [fixture.label])

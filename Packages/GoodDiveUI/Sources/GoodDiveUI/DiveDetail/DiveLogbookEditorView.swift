@@ -370,14 +370,6 @@ struct DiveLogbookEditorView: View {
                     }
                 }
             }
-            EditorDialogField("Weight check") {
-                Picker("Weight check", selection: $form.draft.weightCheckID) {
-                    Text("None").tag(Optional<UUID>.none)
-                    ForEach(model.allWeightChecks) { check in
-                        Text(weightCheckLabel(check)).tag(Optional(check.id))
-                    }
-                }
-            }
         }
     }
 
@@ -519,13 +511,5 @@ struct DiveLogbookEditorView: View {
 
     private func trimmed(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func weightCheckLabel(_ check: WeightCheck) -> String {
-        let date = check.dateTime.formatted(date: .abbreviated, time: .shortened)
-        if let notes = check.notes, !notes.isEmpty {
-            return "\(date) · \(notes)"
-        }
-        return date
     }
 }

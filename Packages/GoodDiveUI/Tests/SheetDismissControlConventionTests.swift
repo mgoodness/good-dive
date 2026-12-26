@@ -12,6 +12,12 @@ import Testing
 ///      `.cancelAction`, or
 ///   3. be listed in `allowList` below with a one-line reason.
 ///
+/// The scan is name-based (`*Sheet` / `*Dialog`) because deciding whether an
+/// arbitrary `View` is presented modally needs a type-checker, not a regex.
+/// Editors that do not follow the naming (for example `DiveLogbookEditorView`)
+/// are covered by hosting `EditorDialogSheet`; `editorViewsHostEditorDialogSheet`
+/// pins that for the known cases, so add new `*EditorView` types there.
+///
 /// Why a source scan: toolbar and navigation chrome is invisible to headless
 /// `ImageRenderer` text and to a headless `NSHostingView` accessibility walk,
 /// so a render test cannot see a missing dismiss control (see f25feb9, the
@@ -46,6 +52,18 @@ struct SheetDismissControlConventionTests {
             with a reason (see SheetDismissControlConventionTests).
             """
         )
+    }
+
+    @Test("Editor views outside the *Sheet/*Dialog naming host EditorDialogSheet")
+    func editorViewsHostEditorDialogSheet() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GoodDiveUI")
+        for file in ["DiveDetail/DiveLogbookEditorView.swift"] {
+            let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            #expect(text.contains("EditorDialogSheet("), "\(file) must host its content in EditorDialogSheet")
+        }
     }
 
     @Test
