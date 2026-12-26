@@ -151,8 +151,12 @@ _Avoid_: Gear
 The water density class in which a dive or **Weight check** takes place — Fresh, EN13319, Salt, or Brackish.
 _Avoid_: Salinity (for this concept)
 
+**Weight carried**:
+The total weight a diver carried on a **Dive**, recorded as logbook metadata with optional distribution and a **Water type**; not a **Weight check**.
+_Avoid_: Ballast, weighting (for this record)
+
 **Weight check**:
-A logged observation of the weight carried in an **Equipment configuration** and **Water type**, its distribution and tank gas state, and the resulting buoyancy outcome: neutral, overweighted, or underweighted by an amount.
+A logged observation of the weight in an **Equipment configuration** and **Water type**, its distribution and tank gas state, and the resulting buoyancy outcome: neutral, overweighted, or underweighted by an amount. Separate from **Weight carried**, which records what was worn on a Dive without a buoyancy outcome.
 _Avoid_: Weight log, weight test
 
 **Anchor check**:
