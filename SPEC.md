@@ -15,7 +15,7 @@ Status: implementation-ready draft derived from the wayfinder map **Good Dive v1
 - Full sample series (depth, temperature, tank pressures, gas mixes, mode/status).
 - Dive logbook: dive name, dive number, **Dive site**, **Teammate**, **Label**, notes, conditions, **Entry**, equipment configuration and weight-check links.
 - GUE gas planning: SCR, Planning SCR, Minimum Gas (CAT), gas rules, minimum fill, team gas matching, per-cylinder-set planning tables, GUE 2021 standard-gas reference, wetnotes 3×5 notecard printing.
-- Equipment configurations and weight checks with empirical-anchor + delta weight recommendations (in-app only, no print).
+- Equipment configurations and weight checks with empirical-anchor + delta weight recommendations (in-app only, no print). **Post-v1 (UI hidden):** the Equipment & weights section and Weight checks are unreachable in v1 (#67, #69); Equipment configuration stays linkable from dive metadata and per-dive weight is recorded as Weight carried.
 - SwiftData + CloudKit sync with multi-device reconcile; canonical SI fixed-point storage; versioned export/restore archive.
 
 **Out of scope for v1**
@@ -56,6 +56,8 @@ Canonical terms and `_Avoid_` synonyms are in `GLOSSARY.md`. Entities and rules:
 - **Gas mix** — O₂%/He% with presets: **NX32**, **Triox 30/30**, **21/35** (GUE normoxic Triox), 18/45, 15/55, 12/65, air, 50% deco, O₂; arbitrary mixes allowed; EAN36 is not labelled a GUE standard. **Triox** is GUE's term for a helium-based gas with ≥ 21% O₂ and some helium.
 
 ### 2.3 Equipment and weighting
+
+> **Post-v1 (UI hidden):** Weight checks, Anchor checks and Weight recommendations have no UI in v1 (#69); their domain, persistence and tests are kept for re-enabling. A one-shot launch purge deletes stored Weight check records (not Equipment configurations); archive export writes an empty `weightChecks` table. Per-dive weight is **Weight carried** (§2.4).
 
 - **Equipment configuration** — named reusable set of components: **Cylinder set** (including valves/manifold), **Exposure suit** (wetsuit thickness; or drysuit + undergarment), **Rig** (backplate/BCD/wing/harness), **Accessory** items (optional buoyancy-affecting gear, user-extensible).
 - **Water type** — Fresh (1000 kg/m³), EN13319 (1020), Salt (1030), Brackish; lives on the dive/weight check, not the configuration. A dive's Water type is imported from the computer's density setting (1000 / 1020 / 1030 → Fresh / EN13319 / Salt; any other density → none); the diver can Override it, including to Brackish, which the computer cannot report.
@@ -175,6 +177,8 @@ Every dive and Gas plan pins the unit system it is evaluated in (default from ap
 
 ### 6.2 Navigation & layout (chosen Variant A — sidebar / tabs)
 
+> **Post-v1 (UI hidden):** the Equipment & weights sidebar item and iPhone tab, the dive-detail weight-check card and entry sheet, and Pre-dive lookup are removed from v1 navigation (#69); the text below describes the v1+ target. v1 shows Dive log · Gas plan · Import · Settings.
+
 - **macOS**: full sidebar (Dive log · Equipment & weights · Gas plan · Import · Settings) + window toolbar.
 - **iPad**: same sidebar at wide widths; **iPad mini is a first-class target**: at iPad mini widths (744 pt portrait) the sidebar collapses to a 72 pt icon rail so content keeps its width; portrait and landscape supported. Profile chart axis tick density stays readable at iPad mini width, and the depth-under-pointer readout is reachable by pointer hover or touch scrub.
 - **iPhone**: bottom tab bar for the four primary sections (Dive log, Equipment & weights, Gas plan, Import) + Settings, with pushed dive detail.
@@ -186,6 +190,8 @@ Every dive and Gas plan pins the unit system it is evaluated in (default from ap
 Primary function: **view the gas plan for the selected cylinder set** via a **drop-down/pop-up picker** (single-select, shows `D12 (24 L) · 200 bar`); the in-app table uses the **notecard layout** (multi-row stacked headers, centered values). **Print notecards** is secondary/low-emphasis: a ghost toolbar button opens a dialog with a **multi-select checkbox list** of cylinder sets, card/sheet count, and Print — **no preview in the dialog** (the UI table is the notecard layout). Pills only for passive chips/tiny fixed toggles; never a cylinder-set library or multi-select. No saved gas plans.
 
 ### 6.4 Offline guarantees
+
+> **Post-v1 (UI hidden):** the pre-dive weight lookup described below is not reachable in v1 (#69).
 
 Everything local-first: dives, equipment, checks, recommendations, gas plans, notecard printing, export archive work with no cell service or signed out of iCloud; system-scheduled sync never blocks; subtle sync-status chip in sidebar/toolbar; pre-dive weight lookup works offline (panel in Equipment & weights, also reachable from a dive's weight-check card prefilled with that dive's configuration + water type) with no-anchor / withheld / low-confidence states.
 

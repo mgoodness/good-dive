@@ -18,19 +18,23 @@ public enum AppSection: String, CaseIterable, Hashable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
-    /// The four primary sections (sidebar entry order before Settings).
+    /// The primary sections (sidebar entry order before Settings).
+    ///
+    /// Post-v1 (UI hidden, #69): `.equipmentAndWeights` stays in the enum so
+    /// its screen and code survive, but no sidebar, rail or tab entry reaches it.
     public static let primarySections: [AppSection] = [
         .diveLog,
-        .equipmentAndWeights,
         .gasPlan,
         .importDives,
     ]
 
-    /// Sections shown in the iPhone bottom tab bar: the four primary sections
+    /// Every section reachable from the sidebar or icon rail.
+    public static let visibleSections: [AppSection] = primarySections + [.settings]
+
+    /// Sections shown in the iPhone bottom tab bar: the primary sections
     /// plus Settings (SPEC §6.2).
     public static let tabBarSections: [AppSection] = [
         .diveLog,
-        .equipmentAndWeights,
         .gasPlan,
         .importDives,
         .settings,

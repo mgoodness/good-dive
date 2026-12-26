@@ -103,7 +103,7 @@ private struct SidebarView: View {
                     .padding(.bottom, 8)
             }
 
-            ForEach(AppSection.allCases) { section in
+            ForEach(AppSection.visibleSections) { section in
                 let isSelected = model.highlightedSection == section
                 Button {
                     model.select(section)

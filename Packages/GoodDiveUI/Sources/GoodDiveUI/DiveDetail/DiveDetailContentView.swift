@@ -8,8 +8,6 @@ struct DiveDetailContentView: View {
     @State private var model: DiveDetailViewModel
     @State private var showLogbookEditor = false
     @State private var showMergeSheet = false
-    @State private var showPreDiveLookup = false
-    @State private var showWeightCheckEditor = false
     @State private var gasSupplyEditingDraft: DiveGasSupplyDraft?
     @State private var pendingGasSupplyDeletion: GasSupply?
 
@@ -67,7 +65,6 @@ struct DiveDetailContentView: View {
                         }
                         profileCard(presentation)
                         logbookCard(presentation)
-                        weightCheckCard(presentation)
                         equipmentCard(presentation)
                         gasSupplyCard(presentation)
                         derivedCard(presentation)
@@ -84,12 +81,6 @@ struct DiveDetailContentView: View {
                             onOpenDive(mergedDiveID)
                         }
                     }
-                }
-                .sheet(isPresented: $showPreDiveLookup) {
-                    DiveWeightCheckLookupSheet(
-                        dive: presentation.dive,
-                        check: presentation.linkedWeightCheck
-                    )
                 }
             }
         }
@@ -112,9 +103,6 @@ struct DiveDetailContentView: View {
         }
         .sheet(isPresented: $showLogbookEditor) {
             DiveLogbookEditorView(model: model)
-        }
-        .sheet(isPresented: $showWeightCheckEditor) {
-            DiveWeightCheckEditorSheet(model: model)
         }
         .sheet(item: $gasSupplyEditingDraft) { draft in
             DiveGasSupplyEditorSheet(model: model, draft: draft)
@@ -348,7 +336,10 @@ struct DiveDetailContentView: View {
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
-    // MARK: Weight check
+    // MARK: Weight check (post-v1, UI hidden: SPEC §6.4; #69)
+    //
+    // Not mounted in `body`. Re-add the card, `showWeightCheckEditor` /
+    // `showPreDiveLookup` state and their sheets when the feature returns.
 
     private func weightCheckCard(_ presentation: DiveDetailPresentation) -> some View {
         DiveDetailCard(title: "Weight check") {
@@ -378,13 +369,13 @@ struct DiveDetailContentView: View {
             }
             HStack(spacing: 8) {
                 Button(presentation.linkedWeightCheck == nil ? "Log weight check" : "Edit weight check") {
-                    showWeightCheckEditor = true
+                    // Re-enable with the `showWeightCheckEditor` state.
                 }
                 .buttonStyle(.bordered)
                 .disabled(!model.canEditWeightCheck)
 
                 Button("Pre-dive lookup") {
-                    showPreDiveLookup = true
+                    // Re-enable with the `showPreDiveLookup` state.
                 }
                 .buttonStyle(.bordered)
             }
