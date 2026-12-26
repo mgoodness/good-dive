@@ -67,8 +67,28 @@ func dialogHost<Content: View>(_ dialog: Content) -> NSSize {
     return hosting.fittingSize
 }
 
+/// Renders `view` to a PDF and returns its extracted text.
+///
+/// `ImageRenderer` can produce an empty first frame for views that contain a
+/// `ProgressView` (observed on the macOS CI runner), so an empty result is
+/// retried with a fresh renderer before giving up.
 @MainActor
-func renderedPDFText<Content: View>(_ view: Content, size: CGSize) -> String {
+func renderedPDFText<Content: View>(
+    _ view: Content,
+    size: CGSize,
+    attempts: Int = 5
+) -> String {
+    var text = ""
+    for _ in 0..<attempts {
+        text = renderPDFTextOnce(view, size: size)
+        if !text.isEmpty { break }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+    }
+    return text
+}
+
+@MainActor
+private func renderPDFTextOnce<Content: View>(_ view: Content, size: CGSize) -> String {
     let renderer = ImageRenderer(content: view)
     let data = NSMutableData()
     var mediaBox = CGRect(origin: .zero, size: size)
