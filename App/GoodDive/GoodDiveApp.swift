@@ -2,6 +2,7 @@ import CoreData
 import GoodDiveDomain
 import GoodDivePersistence
 import GoodDiveUI
+import os
 import SwiftUI
 
 @main
@@ -16,7 +17,15 @@ struct GoodDiveApp: App {
         // Post-v1 (UI hidden, #69): one-shot purge of stored Weight checks.
         // Remove with `WeightCheckPurge` when the feature returns.
         let purgeStore = resolved.store
-        Task { try? await WeightCheckPurge.runOnce(on: purgeStore) }
+        Task {
+            do {
+                try await WeightCheckPurge.runOnce(on: purgeStore)
+            } catch {
+                // The completed flag is unset on failure, so the purge retries next launch.
+                Logger(subsystem: "com.gooddive.GoodDive", category: "WeightCheckPurge")
+                    .error("Weight check purge failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
         self.reconcileObserver = ReconcileObserver(store: resolved.store)
         let monitor = CloudKitSyncMonitor(
             cloudKitEnabled: resolved.usesCloudKit,
