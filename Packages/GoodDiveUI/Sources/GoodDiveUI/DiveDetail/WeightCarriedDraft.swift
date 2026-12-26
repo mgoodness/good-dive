@@ -42,28 +42,3 @@ struct WeightCarriedDraft: Hashable, Sendable {
         ]
     }
 }
-
-extension DiveDisplayFormat {
-    /// Distribution and note line under the Weight carried total, or nil when
-    /// there is neither.
-    static func weightCarriedDetail(_ carried: WeightCarried, in unitSystem: UnitSystem) -> String? {
-        var parts: [String] = []
-        if let distribution = carried.distribution {
-            let buckets: [(name: String, mass: Mass)] = [
-                ("Ditchable", distribution.ditchable),
-                ("Backplate", distribution.backplate),
-                ("Trim", distribution.trimPockets),
-                ("Ankle/other", distribution.ankleOther),
-            ]
-            parts.append(
-                buckets
-                    .map { "\($0.name) \(weightCarried($0.mass, in: unitSystem))" }
-                    .joined(separator: " · ")
-            )
-        }
-        if let note = carried.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
-            parts.append(note)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " — ")
-    }
-}

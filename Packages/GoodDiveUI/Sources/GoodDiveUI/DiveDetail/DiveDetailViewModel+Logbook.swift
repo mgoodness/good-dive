@@ -42,9 +42,7 @@ extension DiveDetailViewModel {
         draft.weightCheckID = dive.weightCheckID
         draft.inputUnitSystem = displayUnitSystem
         draft.weightCarried = WeightCarriedDraft(prefilling: dive.weightCarried, in: displayUnitSystem)
-        if dive.waterType != importedWaterType {
-            draft.waterTypeOverride = dive.waterType
-        }
+        draft.waterTypeOverride = WaterTypeOverride.draftOverride(current: dive.waterType, imported: importedWaterType)
         if case let .pressure(value)? = latestOverrideValue(.startPressure, targetID: dive.id) {
             draft.startPressureText = DiveDisplayFormat.pressureValue(value, in: displayUnitSystem)
         }
@@ -127,7 +125,7 @@ extension DiveDetailViewModel {
         updated.equipmentConfigurationID = draft.equipmentConfigurationID
         updated.weightCheckID = draft.weightCheckID
         updated.weightCarried = parsedWeightCarried
-        updated.waterType = draft.waterTypeOverride ?? importedWaterType
+        updated.waterType = WaterTypeOverride.resolved(override: draft.waterTypeOverride, imported: importedWaterType)
 
         do {
             if updated != current {

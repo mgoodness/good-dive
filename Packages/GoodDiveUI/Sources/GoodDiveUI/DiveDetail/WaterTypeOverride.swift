@@ -15,4 +15,14 @@ enum WaterTypeOverride {
     static func isOverridden(current: WaterType?, imported: WaterType?, hasSourceRecords: Bool) -> Bool {
         hasSourceRecords && current != imported
     }
+
+    /// The draft's override: set only when the stored Water type differs from the imported one.
+    static func draftOverride(current: WaterType?, imported: WaterType?) -> WaterType? {
+        current != imported ? current : nil
+    }
+
+    /// The Water type to save: the diver's override, else the imported value.
+    static func resolved(override: WaterType?, imported: WaterType?) -> WaterType? {
+        override ?? imported
+    }
 }
