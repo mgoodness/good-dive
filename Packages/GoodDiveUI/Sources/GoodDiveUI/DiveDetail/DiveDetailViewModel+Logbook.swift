@@ -35,6 +35,22 @@ extension DiveDetailViewModel {
         draft.entry = dive.entry
         draft.equipmentConfigurationID = dive.equipmentConfigurationID
         draft.weightCheckID = dive.weightCheckID
+        draft.weightCarriedUnitSystem = displayUnitSystem
+        draft.weightCarriedBaseline = dive.weightCarried
+        if let carried = dive.weightCarried {
+            let unit = displayUnitSystem
+            draft.weightCarriedTotal = DiveDisplayFormat.weightCarriedValue(carried.total, in: unit)
+            draft.weightCarriedNote = carried.note ?? ""
+            if let distribution = carried.distribution {
+                draft.weightCarriedDitchable = DiveDisplayFormat.weightCarriedValue(distribution.ditchable, in: unit)
+                draft.weightCarriedBackplate = DiveDisplayFormat.weightCarriedValue(distribution.backplate, in: unit)
+                draft.weightCarriedTrimPockets = DiveDisplayFormat.weightCarriedValue(distribution.trimPockets, in: unit)
+                draft.weightCarriedAnkleOther = DiveDisplayFormat.weightCarriedValue(distribution.ankleOther, in: unit)
+            }
+        }
+        if dive.waterType != importedWaterType {
+            draft.waterTypeOverride = dive.waterType
+        }
         if case let .pressure(value)? = latestOverrideValue(.startPressure, targetID: dive.id) {
             draft.startPressureText = DiveDisplayFormat.pressureValue(value, in: displayUnitSystem)
         }
@@ -82,6 +98,17 @@ extension DiveDetailViewModel {
             EnteredTemperature(value: $0, unit: draft.airTemperatureUnit)
         }
 
+        let parsedWeightCarried: WeightCarried?
+        switch DiveLogbookValidation.weightCarried(from: draft) {
+        case .none:
+            parsedWeightCarried = nil
+        case let .value(carried):
+            parsedWeightCarried = carried
+        case let .invalid(issue):
+            errorMessage = issue.message
+            return false
+        }
+
         guard let desiredOverrides = desiredSCROverrides(from: draft, targetID: current.id) else {
             return false
         }
@@ -105,6 +132,8 @@ extension DiveDetailViewModel {
         updated.entry = draft.entry
         updated.equipmentConfigurationID = draft.equipmentConfigurationID
         updated.weightCheckID = draft.weightCheckID
+        updated.weightCarried = parsedWeightCarried
+        updated.waterType = draft.waterTypeOverride ?? importedWaterType
 
         do {
             if updated != current {

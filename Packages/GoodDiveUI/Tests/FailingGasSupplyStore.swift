@@ -25,6 +25,7 @@ struct FailingGasSupplyStore: GoodDiveStore {
         case save
         case delete
         case readAll
+        case saveDive
     }
 
     let inner: InMemoryGoodDiveStore
@@ -50,7 +51,10 @@ struct FailingGasSupplyStore: GoodDiveStore {
         }
     }
 
-    func saveDive(_ dive: Dive) async throws { try await inner.saveDive(dive) }
+    func saveDive(_ dive: Dive) async throws {
+        if failingOperation == .saveDive { throw SimulatedStoreFailure() }
+        try await inner.saveDive(dive)
+    }
     func dive(id: UUID) async throws -> Dive? {
         try await failReadIfNeeded()
         return try await inner.dive(id: id)

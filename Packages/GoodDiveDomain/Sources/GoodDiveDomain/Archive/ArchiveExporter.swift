@@ -28,7 +28,10 @@ public struct ArchiveExporter: Sendable {
         let pressureGaps = try await store.allPressureGaps()
         let derivations = try await store.allDiveDerivations()
         let equipmentConfigurations = try await store.allEquipmentConfigurations()
-        let weightChecks = try await store.allWeightChecks()
+        // Post-v1 (UI hidden, #69): the table stays in the format but is always
+        // written empty so stale or re-synced checks never leave the device.
+        // Write `store.allWeightChecks()` again when the feature returns.
+        let weightChecks: [WeightCheck] = []
         let diveSites = try await store.allDiveSites()
         let teammates = try await store.allTeammates()
         let labels = try await store.allLabels()

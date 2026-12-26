@@ -75,11 +75,14 @@ struct ArchiveRoundTripTests {
         #expect(zip.entry(named: ArchiveLayoutForTests.pnfPath(for: fixture.sourceRecord.id)) == fixture.sourceRecord.rawPNF)
 
         #expect(zip.entry(named: "tables/gas-plans.json") == nil)
+        // Post-v1 (UI hidden, #69): the table stays in the format but is always empty.
+        let weightChecksEntry = try #require(zip.entry(named: "tables/weight-checks.json"))
+        #expect(try JSONDecoder().decode([WeightCheck].self, from: weightChecksEntry).isEmpty)
         #expect(zip.entry(named: "tables/dive-derivations.json") != nil)
 
         let csv = try #require(zip.entry(named: "dives.csv"))
         let csvText = String(decoding: csv, as: UTF8.self)
-        #expect(csvText.hasPrefix("id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes\n"))
+        #expect(csvText.hasPrefix("id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes,weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,weight_carried_trim_pockets_kg,weight_carried_ankle_other_kg,weight_carried_note\n"))
         #expect(csvText.contains(fixture.dive.id.uuidString.lowercased()))
         #expect(csvText.contains("Garden Wall"))
         #expect(csvText.contains("Breakwater"))
@@ -101,7 +104,7 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.allTransmitters() == [fixture.transmitter])
         #expect(try await freshStore.allPressureGaps() == [fixture.pressureGap])
         #expect(try await freshStore.allEquipmentConfigurations() == [fixture.equipmentConfiguration])
-        #expect(try await freshStore.allWeightChecks() == [fixture.weightCheck])
+        #expect(try await freshStore.allWeightChecks().isEmpty)
         #expect(try await freshStore.allDiveSites() == [fixture.site])
         #expect(try await freshStore.allTeammates() == [fixture.teammate])
         #expect(try await freshStore.allLabels() == [fixture.label])
@@ -408,4 +411,43 @@ private func populate(_ store: InMemoryGoodDiveStore, with fixture: FullArchiveF
     try await store.saveAlias(fixture.alias)
     try await store.saveTombstone(fixture.tombstone)
     try await store.saveSettings(fixture.settings)
+}
+
+@Suite("Archive Weight carried")
+struct ArchiveWeightCarriedTests {
+    @Test("Weight carried round-trips through the archive and appears in the CSV summary")
+    func weightCarriedRoundTripAndCSV() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(
+            id: archiveUUID(1),
+            identityKind: .manual,
+            createdAt: archiveCreatedAt,
+            startTime: archiveStartTime,
+            waterType: .brackish,
+            weightCarried: WeightCarried(
+                total: Mass(grams: 8_500),
+                distribution: WeightDistribution(
+                    ditchable: Mass(grams: 4_000),
+                    backplate: Mass(grams: 2_500),
+                    trimPockets: Mass(grams: 1_500),
+                    ankleOther: Mass(grams: 500)
+                ),
+                note: "Steel, \"plate\""
+            )
+        )
+        let bare = Dive(id: archiveUUID(2), identityKind: .manual, createdAt: archiveCreatedAt)
+        try await store.saveDive(dive)
+        try await store.saveDive(bare)
+
+        let data = try await ArchiveExporter().export(from: store, exportedAt: archiveExportDate, appVersion: "1")
+        let zip = try ZipArchive.read(data)
+        let csv = String(decoding: try #require(zip.entry(named: "dives.csv")), as: UTF8.self)
+        #expect(csv.contains(",8.5,4,2.5,1.5,0.5,\"Steel, \"\"plate\"\"\"\n"))
+        #expect(csv.contains("\(archiveUUID(2).uuidString.lowercased()),,,,,,,,metric,,,,,,,,\n"))
+
+        let fresh = InMemoryGoodDiveStore()
+        _ = try await ArchiveRestorer().restore(data, into: fresh)
+        let restored = try await fresh.allDives().sorted { $0.id.uuidString < $1.id.uuidString }
+        #expect(restored == [dive, bare])
+    }
 }

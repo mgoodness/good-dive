@@ -90,7 +90,7 @@ enum ImportBundleMapper {
             createdAt: createdAt,
             startTime: startTime,
             unitSystem: unitSystem,
-            waterType: waterType(densityKilogramsPerCubicMetre: Int(parsed.waterDensityKgM3)),
+            waterType: WaterType(densityKilogramsPerCubicMetre: Int(parsed.waterDensityKgM3)),
             diveNumber: parsed.diveNumber
         )
 
@@ -133,15 +133,6 @@ enum ImportBundleMapper {
             )
         }
         return (bundle, warnings)
-    }
-
-    private static func waterType(densityKilogramsPerCubicMetre: Int) -> WaterType? {
-        switch densityKilogramsPerCubicMetre {
-        case 1_000: return .fresh
-        case 1_020: return .en13319
-        case 1_030: return .salt
-        default: return nil
-        }
     }
 
     private static func depth(raw: UInt16, units: PNFUnits) -> Depth {

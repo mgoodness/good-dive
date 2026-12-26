@@ -139,7 +139,7 @@ struct AppShellViewModelTests {
         let model = AppShellViewModel(store: InMemoryGoodDiveStore())
         let diveID = UUID()
 
-        model.select(.equipmentAndWeights)
+        model.select(.gasPlan)
         model.openDive(id: diveID)
 
         #expect(model.selectedSection == .diveLog)
@@ -242,8 +242,8 @@ struct AppShellViewModelTests {
         await model.load()
 
         #expect(model.selectedSection == .diveLog)
-        model.select(.equipmentAndWeights)
-        #expect(model.selectedSection == .equipmentAndWeights)
+        model.select(.gasPlan)
+        #expect(model.selectedSection == .gasPlan)
         await model.setTeamSize(3)
         #expect(model.settings.teamSize == 3)
 

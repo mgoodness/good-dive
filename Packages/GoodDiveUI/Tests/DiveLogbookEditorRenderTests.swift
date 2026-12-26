@@ -47,5 +47,187 @@ struct DiveLogbookEditorRenderTests {
         #expect(size.height > 0)
         #expect(size.height <= 720)
     }
+
+    private func renderEditor(
+        dive: Dive,
+        units: UnitSystem = .metric
+    ) async throws -> (NSHostingView<DiveLogbookEditorView>, DiveDetailViewModel) {
+        let store = InMemoryGoodDiveStore()
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            displayUnitSystem: units,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        return (hosting, model)
+    }
+
+    @Test("Weight carried section renders for empty, valid and imperial dives within the dialog bounds")
+    func rendersWeightCarriedSection() async throws {
+        let empty = diveUITestDive(name: "Empty", startTime: diveUITestReference)
+        var valid = empty
+        valid.weightCarried = WeightCarried(
+            total: Mass(grams: 8_500),
+            distribution: WeightDistribution(
+                ditchable: Mass(grams: 4_000), backplate: Mass(grams: 2_500),
+                trimPockets: Mass(grams: 1_500), ankleOther: Mass(grams: 500)
+            ),
+            note: "Steel plate"
+        )
+        valid.waterType = .brackish
+        for (dive, units) in [(empty, UnitSystem.metric), (valid, .metric), (valid, .imperial)] {
+            let (hosting, _) = try await renderEditor(dive: dive, units: units)
+            #expect(hosting.fittingSize.width >= 520)
+            #expect(hosting.fittingSize.height > 0)
+            #expect(hosting.fittingSize.height <= 720)
+        }
+    }
+
+    @Test("An invalid Weight carried draft disables Save through the form model")
+    func invalidWeightCarriedBlocksSave() async throws {
+        var draft = DiveLogbookDraft()
+        draft.weightCarriedTotal = "8"
+        draft.weightCarriedDitchable = "1"
+        let form = DiveLogbookEditorFormModel(draft: draft)
+        #expect(!form.isValid)
+        #expect(form.weightCarriedDistributionValidationMessage != nil)
+    }
+
+    @Test("Dive detail logbook card renders Weight carried and an overridden Water type")
+    func rendersDetailWeightCarriedRows() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x6804,
+            start: diveUITestReference,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)]
+        )
+        var bundle = imported.bundle
+        bundle.dive.weightCarried = WeightCarried(total: Mass(grams: 8_000), note: "Steel plate")
+        bundle.dive.waterType = .brackish
+        _ = try await store.upsertImportedBundle(bundle)
+        let host = NSHostingView(
+            rootView: DiveDetailContentView(
+                store: store,
+                editingService: nil,
+                diveID: imported.diveID,
+                displayUnitSystem: .metric,
+                onBack: {},
+                onOpenDive: { _ in }
+            )
+        )
+        host.frame = NSRect(x: 0, y: 0, width: 900, height: 1400)
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width > 0)
+        #expect(host.fittingSize.height > 0)
+
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+        let logbook = try diveDetailContent(model).logbook
+        #expect(logbook.weightCarriedText == "8 kg")
+        #expect(logbook.waterTypeIsOverridden)
+        #expect(logbook.importedWaterTypeText == "EN13319")
+    }
+
+    @Test("Cancel: an abandoned edit leaves the stored Dive and the next editor render unchanged")
+    func cancelRender() async throws {
+        var dive = diveUITestDive(name: "Cancel", startTime: diveUITestReference)
+        dive.weightCarried = WeightCarried(total: Mass(grams: 7_000))
+        let (first, model) = try await renderEditor(dive: dive)
+        // Edit the form model, then dismiss without saving.
+        var form = DiveLogbookEditorFormModel(draft: model.logbookDraft)
+        form.draft.weightCarriedTotal = "99"
+        #expect(form.draft != model.logbookDraft)
+        await model.reload()
+        #expect(model.logbookDraft.weightCarriedTotal == "7")
+        let second = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        second.layoutSubtreeIfNeeded()
+        #expect(second.fittingSize == first.fittingSize)
+    }
+
+    @Test("Failure: after a failed save the editor still renders the unchanged draft within bounds")
+    func failureRender() async throws {
+        let inner = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Fail", startTime: diveUITestReference)
+        try await inner.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: FailingGasSupplyStore(inner: inner, failing: .saveDive),
+            editingService: DiveEditingService(store: inner),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.weightCarriedTotal = "8"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage == "Could not save logbook: Storage unavailable")
+        #expect(model.logbookDraft.weightCarriedTotal.isEmpty)
+
+        let after = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        after.layoutSubtreeIfNeeded()
+        #expect(after.fittingSize.width >= 520)
+        #expect(after.fittingSize.height > 0)
+        #expect(after.fittingSize.height <= 720)
+        #expect(try await inner.dive(id: dive.id)?.weightCarried == nil)
+    }
+
+    @Test("Imported Water type: the editor starts with no Override and offers the imported value")
+    func importedWaterTypeRender() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x6805,
+            start: diveUITestReference,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+        #expect(model.importedWaterType == .en13319)
+        #expect(model.logbookDraft.waterTypeOverride == nil)
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height > 0)
+        #expect(hosting.fittingSize.height <= 720)
+    }
+
+    @Test("Override: an overridden Water type seeds the editor draft and renders within bounds")
+    func waterTypeOverrideRender() async throws {
+        var dive = diveUITestDive(name: "Override", startTime: diveUITestReference)
+        dive.waterType = .brackish
+        let (hosting, model) = try await renderEditor(dive: dive)
+        #expect(model.logbookDraft.waterTypeOverride == .brackish)
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height <= 720)
+
+        // An invalid Weight carried entry beside the override still blocks Save.
+        var draft = model.logbookDraft
+        draft.weightCarriedTotal = "8"
+        draft.weightCarriedDitchable = "1"
+        #expect(!DiveLogbookEditorFormModel(draft: draft).isValid)
+    }
 }
 #endif

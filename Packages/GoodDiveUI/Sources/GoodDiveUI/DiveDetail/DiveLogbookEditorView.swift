@@ -26,6 +26,12 @@ struct DiveLogbookEditorView: View {
         case averageDepth
         case scrOverride
         case notes
+        case weightCarriedTotal
+        case weightCarriedDitchable
+        case weightCarriedBackplate
+        case weightCarriedTrimPockets
+        case weightCarriedAnkleOther
+        case weightCarriedNote
     }
 
     private static let minimumWidth: CGFloat = 520
@@ -52,6 +58,7 @@ struct DiveLogbookEditorView: View {
             diveSection
             peopleAndLabelsSection
             conditionsAndEntrySection
+            weightCarriedSection
             linksSection
             overridesSection
             notesSection
@@ -270,6 +277,88 @@ struct DiveLogbookEditorView: View {
         }
     }
 
+    private var weightCarriedSection: some View {
+        @Bindable var form = form
+        let symbol = model.displayUnitSystem.massUnit.symbol
+        return Section {
+            EditorDialogField(
+                "Total weight carried",
+                hint: "Optional",
+                validationMessage: form.weightCarriedTotalValidationMessage
+            ) {
+                weightField("Total weight carried", text: $form.draft.weightCarriedTotal, focus: .weightCarriedTotal, symbol: symbol)
+            }
+            EditorDialogField(
+                "Distribution",
+                hint: "Optional · buckets must add up to the total",
+                validationMessage: form.weightCarriedDistributionValidationMessage
+            ) {
+                VStack(spacing: 6) {
+                    weightField("Ditchable", text: $form.draft.weightCarriedDitchable, focus: .weightCarriedDitchable, symbol: symbol)
+                    weightField("Backplate / P-weight", text: $form.draft.weightCarriedBackplate, focus: .weightCarriedBackplate, symbol: symbol)
+                    weightField("Trim pockets", text: $form.draft.weightCarriedTrimPockets, focus: .weightCarriedTrimPockets, symbol: symbol)
+                    weightField("Ankle / other", text: $form.draft.weightCarriedAnkleOther, focus: .weightCarriedAnkleOther, symbol: symbol)
+                }
+            }
+            EditorDialogField("Weight note", hint: "Optional") {
+                TextField("Weight note", text: $form.draft.weightCarriedNote, prompt: Text("Steel plate, 2 mm suit…"))
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .focused($focusedField, equals: .weightCarriedNote)
+            }
+            EditorDialogField(
+                "Water type",
+                hint: waterTypeHint
+            ) {
+                Picker("Water type", selection: $form.draft.waterTypeOverride) {
+                    Text(importedWaterTypeChoiceLabel).tag(WaterType?.none)
+                    ForEach(WaterType.allCases, id: \.self) { type in
+                        Text(DiveDisplayFormat.waterType(type)).tag(Optional(type))
+                    }
+                }
+            }
+        } header: {
+            Text("Weight carried")
+        } footer: {
+            Text("Weight carried is not a Weight check: it has no outcome or gas state.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func weightField(
+        _ title: String,
+        text: Binding<String>,
+        focus: Field,
+        symbol: String
+    ) -> some View {
+        HStack(spacing: 6) {
+            TextField(title, text: text, prompt: Text(title))
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.leading)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+                .focused($focusedField, equals: focus)
+            Text(symbol)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Imported Water type shown read-only; choosing another value is an Override.
+    private var importedWaterTypeChoiceLabel: String {
+        if let imported = model.importedWaterType {
+            return "Imported: \(DiveDisplayFormat.waterType(imported))"
+        }
+        return "Not recorded"
+    }
+
+    private var waterTypeHint: String {
+        model.importedWaterType == nil
+            ? "Computer did not report a Water type"
+            : "From the dive computer · choose another to Override"
+    }
+
     private var linksSection: some View {
         @Bindable var form = form
         return Section("Links") {
@@ -278,14 +367,6 @@ struct DiveLogbookEditorView: View {
                     Text("None").tag(Optional<UUID>.none)
                     ForEach(model.allEquipmentConfigurations) { configuration in
                         Text(configuration.name).tag(Optional(configuration.id))
-                    }
-                }
-            }
-            EditorDialogField("Weight check") {
-                Picker("Weight check", selection: $form.draft.weightCheckID) {
-                    Text("None").tag(Optional<UUID>.none)
-                    ForEach(model.allWeightChecks) { check in
-                        Text(weightCheckLabel(check)).tag(Optional(check.id))
                     }
                 }
             }
@@ -430,13 +511,5 @@ struct DiveLogbookEditorView: View {
 
     private func trimmed(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func weightCheckLabel(_ check: WeightCheck) -> String {
-        let date = check.dateTime.formatted(date: .abbreviated, time: .shortened)
-        if let notes = check.notes, !notes.isEmpty {
-            return "\(date) · \(notes)"
-        }
-        return date
     }
 }

@@ -8,8 +8,6 @@ struct DiveDetailContentView: View {
     @State private var model: DiveDetailViewModel
     @State private var showLogbookEditor = false
     @State private var showMergeSheet = false
-    @State private var showPreDiveLookup = false
-    @State private var showWeightCheckEditor = false
     @State private var gasSupplyEditingDraft: DiveGasSupplyDraft?
     @State private var pendingGasSupplyDeletion: GasSupply?
 
@@ -67,7 +65,6 @@ struct DiveDetailContentView: View {
                         }
                         profileCard(presentation)
                         logbookCard(presentation)
-                        weightCheckCard(presentation)
                         equipmentCard(presentation)
                         gasSupplyCard(presentation)
                         derivedCard(presentation)
@@ -84,12 +81,6 @@ struct DiveDetailContentView: View {
                             onOpenDive(mergedDiveID)
                         }
                     }
-                }
-                .sheet(isPresented: $showPreDiveLookup) {
-                    DiveWeightCheckLookupSheet(
-                        dive: presentation.dive,
-                        check: presentation.linkedWeightCheck
-                    )
                 }
             }
         }
@@ -112,9 +103,6 @@ struct DiveDetailContentView: View {
         }
         .sheet(isPresented: $showLogbookEditor) {
             DiveLogbookEditorView(model: model)
-        }
-        .sheet(isPresented: $showWeightCheckEditor) {
-            DiveWeightCheckEditorSheet(model: model)
         }
         .sheet(item: $gasSupplyEditingDraft) { draft in
             DiveGasSupplyEditorSheet(model: model, draft: draft)
@@ -317,6 +305,19 @@ struct DiveDetailContentView: View {
             fieldRow("Notes", logbook.notes ?? "—")
             fieldRow("Conditions", conditionsText(logbook))
             fieldRow("Entry", logbook.entryText ?? "—")
+            fieldRow(
+                "Weight carried",
+                logbook.weightCarriedText ?? "—",
+                detail: logbook.weightCarriedDetailText,
+                detailColor: .secondary
+            )
+            fieldRow(
+                "Water type",
+                logbook.waterTypeText ?? "—",
+                detail: logbook.waterTypeIsOverridden
+                    ? "Override · imported \(logbook.importedWaterTypeText ?? "not recorded") preserved on source record"
+                    : nil
+            )
             fieldRow("Equipment", logbook.equipmentName ?? "—")
         }
     }
@@ -335,48 +336,10 @@ struct DiveDetailContentView: View {
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
-    // MARK: Weight check
-
-    private func weightCheckCard(_ presentation: DiveDetailPresentation) -> some View {
-        DiveDetailCard(title: "Weight check") {
-            if let weight = presentation.weightCheckSummary {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(weight.configurationName)
-                        .font(.callout.weight(.semibold))
-                    Text(weight.dateTimeText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                fieldRow("Water type", weight.waterTypeText)
-                fieldRow("Total weight", weight.totalWeightText)
-                fieldRow("Distribution", weight.distributionText)
-                fieldRow("Gas state", weight.tankGasStateText)
-                fieldRow("Outcome", weight.outcomeText)
-                if let provenance = weight.provenanceText {
-                    fieldRow("Provenance", provenance)
-                }
-                if let notes = weight.notes {
-                    fieldRow("Notes", notes)
-                }
-            } else {
-                Text("No weight check linked")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                Button(presentation.linkedWeightCheck == nil ? "Log weight check" : "Edit weight check") {
-                    showWeightCheckEditor = true
-                }
-                .buttonStyle(.bordered)
-                .disabled(!model.canEditWeightCheck)
-
-                Button("Pre-dive lookup") {
-                    showPreDiveLookup = true
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-    }
+    // Weight check card and Pre-dive lookup: post-v1, UI hidden (SPEC §6.4; #69).
+    // Re-enable with #67: mount a card in `body` with `showWeightCheckEditor` /
+    // `showPreDiveLookup` state and their sheets. View-model support
+    // (`presentation.weightCheckSummary`, `canEditWeightCheck`) is kept.
 
     // MARK: Equipment
 
