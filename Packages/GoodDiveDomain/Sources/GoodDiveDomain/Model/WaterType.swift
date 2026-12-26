@@ -7,6 +7,18 @@ public enum WaterType: String, Codable, Sendable, CaseIterable {
     case salt
     case brackish
 
+    /// The water type a dive computer's density setting reports: 1000 / 1020 /
+    /// 1030 kg/m³ map to Fresh / EN13319 / Salt; anything else is unknown.
+    /// Brackish has no computer density, so it is only ever user-chosen.
+    public init?(densityKilogramsPerCubicMetre density: Int) {
+        switch density {
+        case 1_000: self = .fresh
+        case 1_020: self = .en13319
+        case 1_030: self = .salt
+        default: return nil
+        }
+    }
+
     /// The committed density class value in kg/m³ for the water types fixed by
     /// SPEC §2.3. Brackish has no committed numeric density: cross-water-type
     /// deltas withhold with `unknownWaterDensity` unless a documented value is

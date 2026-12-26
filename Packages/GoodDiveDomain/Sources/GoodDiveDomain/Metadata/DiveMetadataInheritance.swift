@@ -11,6 +11,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
     public var notes: String?
     public var conditions: DiveConditions
     public var entry: Entry?
+    public var weightCarried: WeightCarried?
     public var equipmentConfigurationID: UUID?
     public var weightCheckID: UUID?
 
@@ -23,6 +24,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         notes: String? = nil,
         conditions: DiveConditions = DiveConditions(),
         entry: Entry? = nil,
+        weightCarried: WeightCarried? = nil,
         equipmentConfigurationID: UUID? = nil,
         weightCheckID: UUID? = nil
     ) {
@@ -34,6 +36,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         self.notes = notes
         self.conditions = conditions
         self.entry = entry
+        self.weightCarried = weightCarried
         self.equipmentConfigurationID = equipmentConfigurationID
         self.weightCheckID = weightCheckID
     }
@@ -49,6 +52,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
             notes: dive.notes,
             conditions: dive.conditions,
             entry: dive.entry,
+            weightCarried: dive.weightCarried,
             equipmentConfigurationID: dive.equipmentConfigurationID,
             weightCheckID: dive.weightCheckID
         )
@@ -66,6 +70,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         updated.notes = notes
         updated.conditions = conditions
         updated.entry = entry
+        updated.weightCarried = weightCarried
         updated.equipmentConfigurationID = equipmentConfigurationID
         updated.weightCheckID = weightCheckID
         return updated
@@ -166,6 +171,7 @@ public enum DiveMetadataInheritance {
                 airTemperature: firstNonNil(ordered.map(\.conditions.airTemperature))
             ),
             entry: firstNonNil(ordered.map(\.entry)),
+            weightCarried: firstNonNil(ordered.map(\.weightCarried)),
             equipmentConfigurationID: firstNonNil(ordered.map(\.equipmentConfigurationID)),
             weightCheckID: firstNonNil(ordered.map(\.weightCheckID))
         )

@@ -106,6 +106,8 @@ final class DiveDetailViewModel {
     var activeOverrides: [Override] { content?.activeOverrides ?? [] }
     var gasSupplies: [GasSupply] { content?.gasSupplies ?? [] }
     var linkedWeightCheck: WeightCheck? { content?.linkedWeightCheck }
+    /// Water type the dive computer reported; nil when absent or unmappable.
+    var importedWaterType: WaterType? { content?.importedWaterType }
 
     // MARK: Action availability (loaded state only)
 
@@ -269,6 +271,11 @@ final class DiveDetailViewModel {
             }
 
             // Logbook fields.
+            let loadedImportedWaterType = sourceRecords
+                .compactMap(\.densityKilogramsPerCubicMetre)
+                .lazy
+                .compactMap { WaterType(densityKilogramsPerCubicMetre: $0) }
+                .first
             let sourceDiveNumber = sourceRecords.compactMap(\.diveNumber).first
             let diveNumberOverridden: Bool
             if let sourceDiveNumber, let diveNumber = loaded.diveNumber {
@@ -293,7 +300,17 @@ final class DiveDetailViewModel {
                 airTemperatureText: airTemperatureText,
                 entryText: loaded.entry.map(DiveDisplayFormat.entry),
                 equipmentName: loaded.equipmentConfigurationID
-                    .flatMap { configurationByID[$0]?.name }
+                    .flatMap { configurationByID[$0]?.name },
+                weightCarriedText: loaded.weightCarried.map {
+                    DiveDisplayFormat.weightCarried($0.total, in: displayUnitSystem)
+                },
+                weightCarriedDetailText: loaded.weightCarried.flatMap {
+                    presentWeightCarriedDetail($0)
+                },
+                waterTypeText: loaded.waterType.map(DiveDisplayFormat.waterType),
+                waterTypeIsOverridden: !sourceRecords.isEmpty
+                    && loaded.waterType != loadedImportedWaterType,
+                importedWaterTypeText: loadedImportedWaterType.map(DiveDisplayFormat.waterType)
             )
 
             // Imported Source records rendered read-only.
@@ -378,7 +395,8 @@ final class DiveDetailViewModel {
                 allWeightChecks: weightChecks,
                 activeOverrides: overrides,
                 gasSupplies: supplies,
-                linkedWeightCheck: linkedCheck
+                linkedWeightCheck: linkedCheck,
+                importedWaterType: loadedImportedWaterType
             )
             loadState.succeed(presentation)
             errorMessage = nil

@@ -262,6 +262,19 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         edited.labelIDs = [Self.uuid("71")]
         edited.diveSiteID = Self.uuid("72")
         edited.logbookRevision = 2
+        // Weight carried and a Water type Override are Good Dive-owned and must
+        // survive re-import (SPEC §3).
+        edited.weightCarried = WeightCarried(
+            total: Mass(grams: 8_500),
+            distribution: WeightDistribution(
+                ditchable: Mass(grams: 4_000),
+                backplate: Mass(grams: 2_500),
+                trimPockets: Mass(grams: 1_500),
+                ankleOther: Mass(grams: 500)
+            ),
+            note: "Steel plate"
+        )
+        edited.waterType = .brackish
         try await store.saveDive(edited)
         try await store.saveOverride(
             Override(
@@ -294,6 +307,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(storedDive?.labelIDs == [Self.uuid("71")])
         #expect(storedDive?.diveSiteID == Self.uuid("72"))
         #expect(storedDive?.logbookRevision == 2)
+        #expect(storedDive?.weightCarried == edited.weightCarried)
+        #expect(storedDive?.waterType == .brackish)
         #expect(storedDive?.sourceRecordIDs == [recordID])
         #expect(try await store.dives().count == 1)
         #expect(try await store.allSourceRecords().count == 1)

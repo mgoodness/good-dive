@@ -38,6 +38,8 @@ final class DiveRecord {
     var conditionsVisibility: String?
     var conditionsAirTemperatureData: Data?
     var entryRaw: String?
+    /// JSON-encoded `WeightCarried`; additive optional attribute (no schema bump).
+    var weightCarriedData: Data?
     var equipmentConfigurationID: UUID?
     var weightCheckID: UUID?
     var logbookRevision: Int = 0

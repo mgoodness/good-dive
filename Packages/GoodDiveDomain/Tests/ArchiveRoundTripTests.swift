@@ -79,7 +79,7 @@ struct ArchiveRoundTripTests {
 
         let csv = try #require(zip.entry(named: "dives.csv"))
         let csvText = String(decoding: csv, as: UTF8.self)
-        #expect(csvText.hasPrefix("id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes\n"))
+        #expect(csvText.hasPrefix("id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes,weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,weight_carried_trim_pockets_kg,weight_carried_ankle_other_kg,weight_carried_note\n"))
         #expect(csvText.contains(fixture.dive.id.uuidString.lowercased()))
         #expect(csvText.contains("Garden Wall"))
         #expect(csvText.contains("Breakwater"))
@@ -408,4 +408,43 @@ private func populate(_ store: InMemoryGoodDiveStore, with fixture: FullArchiveF
     try await store.saveAlias(fixture.alias)
     try await store.saveTombstone(fixture.tombstone)
     try await store.saveSettings(fixture.settings)
+}
+
+@Suite("Archive Weight carried")
+struct ArchiveWeightCarriedTests {
+    @Test("Weight carried round-trips through the archive and appears in the CSV summary")
+    func weightCarriedRoundTripAndCSV() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(
+            id: archiveUUID(1),
+            identityKind: .manual,
+            createdAt: archiveCreatedAt,
+            startTime: archiveStartTime,
+            waterType: .brackish,
+            weightCarried: WeightCarried(
+                total: Mass(grams: 8_500),
+                distribution: WeightDistribution(
+                    ditchable: Mass(grams: 4_000),
+                    backplate: Mass(grams: 2_500),
+                    trimPockets: Mass(grams: 1_500),
+                    ankleOther: Mass(grams: 500)
+                ),
+                note: "Steel, \"plate\""
+            )
+        )
+        let bare = Dive(id: archiveUUID(2), identityKind: .manual, createdAt: archiveCreatedAt)
+        try await store.saveDive(dive)
+        try await store.saveDive(bare)
+
+        let data = try await ArchiveExporter().export(from: store, exportedAt: archiveExportDate, appVersion: "1")
+        let zip = try ZipArchive.read(data)
+        let csv = String(decoding: try #require(zip.entry(named: "dives.csv")), as: UTF8.self)
+        #expect(csv.contains(",8.5,4,2.5,1.5,0.5,\"Steel, \"\"plate\"\"\"\n"))
+        #expect(csv.contains("\(archiveUUID(2).uuidString.lowercased()),,,,,,,,metric,,,,,,,,\n"))
+
+        let fresh = InMemoryGoodDiveStore()
+        _ = try await ArchiveRestorer().restore(data, into: fresh)
+        let restored = try await fresh.allDives().sorted { $0.id.uuidString < $1.id.uuidString }
+        #expect(restored == [dive, bare])
+    }
 }

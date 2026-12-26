@@ -31,6 +31,8 @@ struct DiveDetailPresentation {
     let activeOverrides: [Override]
     let gasSupplies: [GasSupply]
     let linkedWeightCheck: WeightCheck?
+    /// Water type the dive computer reported (density 1000/1020/1030), read-only.
+    let importedWaterType: WaterType?
 }
 
 /// Provenance row for an Override applied to a dive, source record or supply.
@@ -89,6 +91,15 @@ struct LogbookPresentation: Hashable, Sendable {
     let airTemperatureText: String?
     let entryText: String?
     let equipmentName: String?
+    /// Weight carried total in the Display unit (GLOSSARY: Weight carried).
+    let weightCarriedText: String?
+    /// Distribution buckets and note for Weight carried, when entered.
+    let weightCarriedDetailText: String?
+    /// Effective Water type: the imported value unless the diver Overrode it.
+    let waterTypeText: String?
+    let waterTypeIsOverridden: Bool
+    /// Imported Water type, shown beside an Override so the original is visible.
+    let importedWaterTypeText: String?
 }
 
 struct EquipmentSummaryPresentation: Hashable, Sendable {
@@ -170,6 +181,19 @@ struct DiveLogbookDraft: Hashable, Sendable {
     var entry: Entry?
     var equipmentConfigurationID: UUID?
     var weightCheckID: UUID?
+    /// Weight carried inputs in `weightCarriedUnitSystem` (GLOSSARY: Weight carried).
+    var weightCarriedTotal: String = ""
+    var weightCarriedDitchable: String = ""
+    var weightCarriedBackplate: String = ""
+    var weightCarriedTrimPockets: String = ""
+    var weightCarriedAnkleOther: String = ""
+    var weightCarriedNote: String = ""
+    var weightCarriedUnitSystem: UnitSystem = .metric
+    /// The stored value the draft was prefilled from; unchanged text keeps its
+    /// canonical grams so display rounding never rewrites stored values.
+    var weightCarriedBaseline: WeightCarried?
+    /// Diver-chosen Water type; nil keeps (or reverts to) the imported value.
+    var waterTypeOverride: WaterType?
     var startPressureText: String = ""
     var endPressureText: String = ""
     var durationText: String = ""

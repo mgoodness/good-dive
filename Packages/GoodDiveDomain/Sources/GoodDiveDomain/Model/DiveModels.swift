@@ -74,6 +74,8 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
     public var notes: String?
     public var conditions: DiveConditions
     public var entry: Entry?
+    /// Total weight carried on this dive (GLOSSARY: Weight carried).
+    public var weightCarried: WeightCarried?
     public var equipmentConfigurationID: UUID?
     /// A dive links at most one Weight check (SPEC §2.3).
     public var weightCheckID: UUID?
@@ -97,6 +99,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         notes: String? = nil,
         conditions: DiveConditions = DiveConditions(),
         entry: Entry? = nil,
+        weightCarried: WeightCarried? = nil,
         equipmentConfigurationID: UUID? = nil,
         weightCheckID: UUID? = nil,
         logbookRevision: Int = 0
@@ -116,6 +119,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         self.notes = notes
         self.conditions = conditions
         self.entry = entry
+        self.weightCarried = weightCarried
         self.equipmentConfigurationID = equipmentConfigurationID
         self.weightCheckID = weightCheckID
         self.logbookRevision = logbookRevision
