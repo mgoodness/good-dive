@@ -138,6 +138,29 @@ struct DiveDetailWeightCarriedTests {
         #expect(try await store.dive(id: dive.id)?.logbookRevision == 1)
     }
 
+    @Test("Imperial 16 lb split as 8 lb ditchable and 8 lb trim sums to the total")
+    func imperialSplitSumsToTotal() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = try await manualDive(store)
+        let model = makeModel(store: store, diveID: dive.id, units: .imperial)
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.weightCarried.total = "16"
+        draft.weightCarried.bucketTexts[.ditchable] = "8"
+        draft.weightCarried.bucketTexts[.trimPockets] = "8"
+
+        let form = DiveLogbookEditorFormModel(draft: draft)
+        #expect(form.weightCarriedDistributionValidationMessage == nil)
+        #expect(form.isValid)
+        #expect(await model.saveLogbook(draft))
+        let persisted = try #require(try await store.dive(id: dive.id)?.weightCarried)
+        #expect(persisted.distribution?.ditchable == UnitConversion.mass(Decimal(8), in: .pounds))
+        #expect(persisted.distribution?.trimPockets == UnitConversion.mass(Decimal(8), in: .pounds))
+        #expect(persisted.total == persisted.distribution?.total)
+        #expect(try diveDetailContent(model).logbook.weightCarriedText == "16 lb")
+    }
+
     @Test("Invalid: buckets that do not sum to the total, bad numbers and a missing total are rejected without writing")
     func invalidEntries() async throws {
         let store = InMemoryGoodDiveStore()

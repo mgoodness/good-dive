@@ -161,12 +161,19 @@ extension DiveLogbookValidation {
                 }
             }
             let built = WeightDistribution { masses[$0] ?? Mass(grams: 0) }
-            guard built.total == total else {
+            // Each entered value converts to whole grams independently, so a
+            // sum that matches in the input unit can differ by up to one gram
+            // of rounding per value and total.
+            let maximumRoundingDifference = Int64(buckets.count + 2) / 2
+            guard abs(built.total.grams - total.grams) <= maximumRoundingDifference else {
                 return .invalid(.weightCarriedDistributionMismatch)
             }
             distribution = built
         }
-        return .value(WeightCarried(total: total, distribution: distribution, note: note.isEmpty ? nil : note))
+        // Keep total equal to the canonical bucket sum when a distribution is
+        // present so the stored invariant holds despite per-value rounding.
+        let storedTotal = distribution?.total ?? total
+        return .value(WeightCarried(total: storedTotal, distribution: distribution, note: note.isEmpty ? nil : note))
     }
 
     /// Parses `text` in `unit`; text equal to the display of `baseline` keeps
