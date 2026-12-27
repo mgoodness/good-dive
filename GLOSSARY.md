@@ -159,6 +159,10 @@ _Avoid_: Ballast, weighting (for this record)
 A logged observation of the weight in an **Equipment configuration** and **Water type**, its distribution and tank gas state, and the resulting buoyancy outcome: neutral, overweighted, or underweighted by an amount. Separate from **Weight carried**, which records what was worn on a Dive without a buoyancy outcome.
 _Avoid_: Weight log, weight test
 
+**Distribution bucket**:
+One of the four places weight is placed on the diver — ditchable, backplate / P-weight, trim pockets, ankle / other — whose masses make up the distribution of a **Weight check** or **Weight carried**.
+_Avoid_: Slot, pocket (for the general concept)
+
 **Anchor check**:
 A neutral **Weight check** whose configuration and water type feed a **Weight recommendation**.
 _Avoid_: Baseline
