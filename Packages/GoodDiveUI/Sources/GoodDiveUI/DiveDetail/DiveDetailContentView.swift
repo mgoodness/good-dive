@@ -65,7 +65,7 @@ struct DiveDetailContentView: View {
                         }
                         profileCard(presentation)
                         logbookCard(presentation)
-                        equipmentCard(presentation)
+                        // Equipment configuration card: post-v1, UI hidden.
                         gasSupplyCard(presentation)
                         derivedCard(presentation)
                         if let imported = presentation.importedData {
@@ -318,7 +318,6 @@ struct DiveDetailContentView: View {
                     ? "Override · imported \(logbook.importedWaterTypeText ?? "not recorded") preserved on source record · applies to weighting; depth readings unchanged"
                     : nil
             )
-            fieldRow("Equipment", logbook.equipmentName ?? "—")
         }
     }
 
@@ -340,30 +339,6 @@ struct DiveDetailContentView: View {
     // Re-enable with #67: mount a card in `body` with `showWeightCheckEditor` /
     // `showPreDiveLookup` state and their sheets. View-model support
     // (`presentation.weightCheckSummary`, `canEditWeightCheck`) is kept.
-
-    // MARK: Equipment
-
-    private func equipmentCard(_ presentation: DiveDetailPresentation) -> some View {
-        DiveDetailCard(title: "Equipment configuration") {
-            if let equipment = presentation.equipment {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(equipment.name)
-                        .font(.callout.weight(.semibold))
-                    Text(
-                        equipment.components.isEmpty
-                            ? "No components"
-                            : equipment.components.joined(separator: " · ")
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-            } else {
-                Text("No equipment configuration linked")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
 
     // MARK: Gas supply
 

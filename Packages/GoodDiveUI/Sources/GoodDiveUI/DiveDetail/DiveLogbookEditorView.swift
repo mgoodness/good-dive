@@ -56,7 +56,7 @@ struct DiveLogbookEditorView: View {
             peopleAndLabelsSection
             conditionsAndEntrySection
             weightCarriedSection
-            linksSection
+            // Equipment configuration link: post-v1, UI hidden.
             overridesSection
             notesSection
         }
@@ -381,20 +381,6 @@ struct DiveLogbookEditorView: View {
             return "Override affects weighting only; depths unchanged"
         }
         return "Computer did not report a Water type"
-    }
-
-    private var linksSection: some View {
-        @Bindable var form = form
-        return Section("Links") {
-            EditorDialogField("Equipment configuration") {
-                Picker("Equipment configuration", selection: $form.draft.equipmentConfigurationID) {
-                    Text("None").tag(Optional<UUID>.none)
-                    ForEach(model.allEquipmentConfigurations) { configuration in
-                        Text(configuration.name).tag(Optional(configuration.id))
-                    }
-                }
-            }
-        }
     }
 
     private var overridesSection: some View {

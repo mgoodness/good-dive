@@ -14,8 +14,9 @@ struct GoodDiveApp: App {
     init() {
         let resolved = GoodDiveAppStore.make()
         self.store = resolved.store
-        // Post-v1 (UI hidden, #69): one-shot purge of stored Weight checks.
-        // Remove with `WeightCheckPurge` when the feature returns.
+        // Post-v1 (UI hidden, #69): one-shot purges of stored Weight checks and
+        // Equipment configurations. Remove each with its purge enum when the
+        // feature returns.
         let purgeStore = resolved.store
         Task {
             do {
@@ -24,6 +25,15 @@ struct GoodDiveApp: App {
                 // The completed flag is unset on failure, so the purge retries next launch.
                 Logger(subsystem: "com.gooddive.GoodDive", category: "WeightCheckPurge")
                     .error("Weight check purge failed: \(error.localizedDescription, privacy: .public)")
+            }
+            do {
+                try await EquipmentConfigurationPurge.runOnce(on: purgeStore)
+            } catch {
+                // The completed flag is unset on failure, so the purge retries next launch.
+                Logger(subsystem: "com.gooddive.GoodDive", category: "EquipmentConfigurationPurge")
+                    .error(
+                        "Equipment configuration purge failed: \(error.localizedDescription, privacy: .public)"
+                    )
             }
         }
         self.reconcileObserver = ReconcileObserver(store: resolved.store)

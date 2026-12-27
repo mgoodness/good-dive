@@ -5,9 +5,9 @@ import GoodDiveDomain
 ///
 /// Weight checks are hidden from v1 (SPEC §1, §2.3, §6.2, §6.4); this removes
 /// the stale test records through the store so CloudKit sync deletes them on
-/// other devices. It touches `WeightCheck` only, never Equipment
-/// configurations. Remove it, with its call in the app launch path, when the
-/// feature returns.
+/// other devices. It touches `WeightCheck` only; Equipment configurations
+/// have their own `EquipmentConfigurationPurge`. Remove it, with its call in
+/// the app launch path, when the feature returns.
 public enum WeightCheckPurge {
     /// UserDefaults key recording that this device has completed the purge.
     public static let completedKey = "GoodDive.weightCheckPurge.v1.completed"
