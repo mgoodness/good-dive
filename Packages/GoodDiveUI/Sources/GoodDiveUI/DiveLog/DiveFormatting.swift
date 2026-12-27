@@ -283,15 +283,9 @@ extension DiveDisplayFormat {
     static func weightCarriedDetail(_ carried: WeightCarried, in unitSystem: UnitSystem) -> String? {
         var parts: [String] = []
         if let distribution = carried.distribution {
-            let buckets: [(name: String, mass: Mass)] = [
-                ("Ditchable", distribution.ditchable),
-                ("Backplate", distribution.backplate),
-                ("Trim", distribution.trimPockets),
-                ("Ankle/other", distribution.ankleOther),
-            ]
             parts.append(
-                buckets
-                    .map { "\($0.name) \(weightCarried($0.mass, in: unitSystem))" }
+                WeightDistribution.Bucket.allCases
+                    .map { "\($0.detailLabel) \(weightCarried(distribution[$0], in: unitSystem))" }
                     .joined(separator: " · ")
             )
         }
@@ -299,5 +293,27 @@ extension DiveDisplayFormat {
             parts.append(note)
         }
         return parts.isEmpty ? nil : parts.joined(separator: " — ")
+    }
+}
+
+extension WeightDistribution.Bucket {
+    /// Short label in the Weight carried detail line.
+    var detailLabel: String {
+        switch self {
+        case .ditchable: "Ditchable"
+        case .backplate: "Backplate"
+        case .trimPockets: "Trim"
+        case .ankleOther: "Ankle/other"
+        }
+    }
+
+    /// Label of the Weight carried editor field.
+    var editorLabel: String {
+        switch self {
+        case .ditchable: "Ditchable"
+        case .backplate: "Backplate / P-weight"
+        case .trimPockets: "Trim pockets"
+        case .ankleOther: "Ankle / other"
+        }
     }
 }

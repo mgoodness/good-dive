@@ -27,10 +27,7 @@ struct DiveLogbookEditorView: View {
         case scrOverride
         case notes
         case weightCarriedTotal
-        case weightCarriedDitchable
-        case weightCarriedBackplate
-        case weightCarriedTrimPockets
-        case weightCarriedAnkleOther
+        case weightCarriedBucket(WeightDistribution.Bucket)
         case weightCarriedNote
     }
 
@@ -284,10 +281,14 @@ struct DiveLogbookEditorView: View {
                 validationMessage: form.weightCarriedDistributionValidationMessage
             ) {
                 VStack(spacing: 6) {
-                    weightField("Ditchable", text: $form.draft.weightCarried.ditchable, focus: .weightCarriedDitchable, symbol: symbol)
-                    weightField("Backplate / P-weight", text: $form.draft.weightCarried.backplate, focus: .weightCarriedBackplate, symbol: symbol)
-                    weightField("Trim pockets", text: $form.draft.weightCarried.trimPockets, focus: .weightCarriedTrimPockets, symbol: symbol)
-                    weightField("Ankle / other", text: $form.draft.weightCarried.ankleOther, focus: .weightCarriedAnkleOther, symbol: symbol)
+                    ForEach(WeightDistribution.Bucket.allCases, id: \.self) { bucket in
+                        weightField(
+                            bucket.editorLabel,
+                            text: bucketText(bucket),
+                            focus: .weightCarriedBucket(bucket),
+                            symbol: symbol
+                        )
+                    }
                 }
             }
             EditorDialogField("Weight note", hint: "Optional") {
@@ -313,6 +314,13 @@ struct DiveLogbookEditorView: View {
             Text("Weight carried is not a Weight check: it has no outcome or gas state.")
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func bucketText(_ bucket: WeightDistribution.Bucket) -> Binding<String> {
+        Binding(
+            get: { form.draft.weightCarried.bucketTexts[bucket] ?? "" },
+            set: { form.draft.weightCarried.bucketTexts[bucket] = $0 }
+        )
     }
 
     private func weightField(

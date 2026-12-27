@@ -74,10 +74,10 @@ struct DiveDetailWeightCarriedTests {
 
         var draft = model.logbookDraft
         draft.weightCarried.total = "8.5"
-        draft.weightCarried.ditchable = "4"
-        draft.weightCarried.backplate = "2.5"
-        draft.weightCarried.trimPockets = "1.5"
-        draft.weightCarried.ankleOther = "0.5"
+        draft.weightCarried.bucketTexts[.ditchable] = "4"
+        draft.weightCarried.bucketTexts[.backplate] = "2.5"
+        draft.weightCarried.bucketTexts[.trimPockets] = "1.5"
+        draft.weightCarried.bucketTexts[.ankleOther] = "0.5"
         draft.weightCarried.note = "  Steel plate  "
         #expect(await model.saveLogbook(draft))
 
@@ -148,8 +148,8 @@ struct DiveDetailWeightCarriedTests {
 
         var draft = model.logbookDraft
         draft.weightCarried.total = "8"
-        draft.weightCarried.ditchable = "4"
-        draft.weightCarried.backplate = "2"
+        draft.weightCarried.bucketTexts[.ditchable] = "4"
+        draft.weightCarried.bucketTexts[.backplate] = "2"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Weight buckets must add up to the total weight carried")
 
@@ -160,7 +160,7 @@ struct DiveDetailWeightCarriedTests {
 
         draft = model.logbookDraft
         draft.weightCarried.total = "8"
-        draft.weightCarried.ditchable = "-1"
+        draft.weightCarried.bucketTexts[.ditchable] = "-1"
         #expect(await model.saveLogbook(draft) == false)
         #expect(model.errorMessage == "Weight buckets must be zero or positive numbers")
 
@@ -177,7 +177,7 @@ struct DiveDetailWeightCarriedTests {
     func formValidation() {
         var draft = DiveLogbookDraft()
         draft.weightCarried.total = "8"
-        draft.weightCarried.ditchable = "4"
+        draft.weightCarried.bucketTexts[.ditchable] = "4"
         let form = DiveLogbookEditorFormModel(draft: draft)
         #expect(form.validationIssues == [.weightCarriedDistributionMismatch])
         #expect(form.weightCarriedDistributionValidationMessage
@@ -185,7 +185,7 @@ struct DiveDetailWeightCarriedTests {
         #expect(form.weightCarriedTotalValidationMessage == nil)
         #expect(form.makeDraft() == nil)
 
-        draft.weightCarried.ditchable = "8"
+        draft.weightCarried.bucketTexts[.ditchable] = "8"
         #expect(DiveLogbookEditorFormModel(draft: draft).isValid)
 
         draft.weightCarried.total = "0"

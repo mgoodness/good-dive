@@ -106,7 +106,7 @@ struct DiveLogbookEditorRenderTests {
     func invalidWeightCarriedBlocksSave() async throws {
         var draft = DiveLogbookDraft()
         draft.weightCarried.total = "8"
-        draft.weightCarried.ditchable = "1"
+        draft.weightCarried.bucketTexts[.ditchable] = "1"
         let form = DiveLogbookEditorFormModel(draft: draft)
         #expect(!form.isValid)
         #expect(form.weightCarriedDistributionValidationMessage != nil)
@@ -238,7 +238,7 @@ struct DiveLogbookEditorRenderTests {
         // An invalid Weight carried entry beside the override still blocks Save.
         var draft = model.logbookDraft
         draft.weightCarried.total = "8"
-        draft.weightCarried.ditchable = "1"
+        draft.weightCarried.bucketTexts[.ditchable] = "1"
         #expect(!DiveLogbookEditorFormModel(draft: draft).isValid)
     }
 }

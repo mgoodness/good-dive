@@ -150,19 +150,17 @@ extension DiveLogbookValidation {
 
         var distribution: WeightDistribution?
         if anyBucket {
-            var masses: [Mass] = []
-            for (text, baseline) in buckets {
-                if trimmed(text).isEmpty {
-                    masses.append(Mass(grams: 0))
-                } else if let value = mass(text, unit: unit, baseline: baseline, positive: false) {
-                    masses.append(value)
+            var masses: [WeightDistribution.Bucket: Mass] = [:]
+            for (bucket, entry) in zip(WeightDistribution.Bucket.allCases, buckets) {
+                if trimmed(entry.text).isEmpty {
+                    masses[bucket] = Mass(grams: 0)
+                } else if let value = mass(entry.text, unit: unit, baseline: entry.baseline, positive: false) {
+                    masses[bucket] = value
                 } else {
                     return .invalid(.invalidWeightCarriedBucket)
                 }
             }
-            let built = WeightDistribution(
-                ditchable: masses[0], backplate: masses[1], trimPockets: masses[2], ankleOther: masses[3]
-            )
+            let built = WeightDistribution { masses[$0] ?? Mass(grams: 0) }
             guard built.total == total else {
                 return .invalid(.weightCarriedDistributionMismatch)
             }

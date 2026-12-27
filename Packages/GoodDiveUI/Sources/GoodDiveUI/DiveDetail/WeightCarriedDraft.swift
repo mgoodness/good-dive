@@ -6,10 +6,8 @@ import GoodDiveDomain
 /// and its consumers in the model, not each call site separately.
 struct WeightCarriedDraft: Hashable, Sendable {
     var total: String = ""
-    var ditchable: String = ""
-    var backplate: String = ""
-    var trimPockets: String = ""
-    var ankleOther: String = ""
+    /// Input text per Distribution bucket; a missing key reads as empty.
+    var bucketTexts: [WeightDistribution.Bucket: String] = [:]
     var note: String = ""
     /// The stored value the draft was prefilled from; unchanged text keeps its
     /// canonical grams so display rounding never rewrites stored values.
@@ -24,21 +22,17 @@ struct WeightCarriedDraft: Hashable, Sendable {
         total = DiveDisplayFormat.weightCarriedValue(carried.total, in: unit)
         note = carried.note ?? ""
         if let distribution = carried.distribution {
-            ditchable = DiveDisplayFormat.weightCarriedValue(distribution.ditchable, in: unit)
-            backplate = DiveDisplayFormat.weightCarriedValue(distribution.backplate, in: unit)
-            trimPockets = DiveDisplayFormat.weightCarriedValue(distribution.trimPockets, in: unit)
-            ankleOther = DiveDisplayFormat.weightCarriedValue(distribution.ankleOther, in: unit)
+            for bucket in WeightDistribution.Bucket.allCases {
+                bucketTexts[bucket] = DiveDisplayFormat.weightCarriedValue(distribution[bucket], in: unit)
+            }
         }
     }
 
     /// Bucket texts in `WeightDistribution` order, paired with their baselines.
     var buckets: [(text: String, baseline: Mass?)] {
         let stored = baseline?.distribution
-        return [
-            (ditchable, stored?.ditchable),
-            (backplate, stored?.backplate),
-            (trimPockets, stored?.trimPockets),
-            (ankleOther, stored?.ankleOther),
-        ]
+        return WeightDistribution.Bucket.allCases.map { bucket in
+            (bucketTexts[bucket] ?? "", stored?[bucket])
+        }
     }
 }
