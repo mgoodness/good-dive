@@ -42,7 +42,7 @@ extension DiveDetailViewModel {
         summary: DerivedDiveSummary?,
         surfaceInterval: DiveSurfaceInterval?,
         overrides: [OverrideProvenancePresentation],
-        hasGasSupplies: Bool
+        hasGasSupplyPressures: Bool
     ) -> DerivedValuesPresentation {
         guard let summary else {
             return DerivedValuesPresentation(
@@ -106,10 +106,10 @@ extension DiveDetailViewModel {
             },
             temperatureRangeText: temperatureRangeText,
             surfaceIntervalText: surfaceInterval.map { DiveDisplayFormat.duration($0.duration) },
-            gasSupplyStartPressureText: hasGasSupplies
+            gasSupplyStartPressureText: hasGasSupplyPressures
                 ? summary.gasSupplyStartPressure.map { DiveDisplayFormat.pressure($0, in: displayUnitSystem) }
                 : nil,
-            gasSupplyEndPressureText: hasGasSupplies
+            gasSupplyEndPressureText: hasGasSupplyPressures
                 ? summary.gasSupplyEndPressure.map { DiveDisplayFormat.pressure($0, in: displayUnitSystem) }
                 : nil,
             scr: scrPresentation,

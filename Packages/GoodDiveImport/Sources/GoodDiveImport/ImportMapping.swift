@@ -99,7 +99,11 @@ enum ImportBundleMapper {
                 timeMilliseconds: Int64(sample.timeMilliseconds),
                 depth: depth(raw: sample.depthRaw, units: parsed.units),
                 temperature: temperature(raw: sample.temperatureRaw, units: parsed.units),
-                gasSupplyPressures: sample.pressures.compactMap(mapPressure)
+                // AI off for the whole dive means there is no pressure series;
+                // the per-sample 0xFFFF sentinels are not Pressure gaps.
+                gasSupplyPressures: parsed.aiMode == .off
+                    ? []
+                    : sample.pressures.compactMap(mapPressure)
             )
         }
 
@@ -277,12 +281,14 @@ enum ImportBundleMapper {
                 createdAt: createdAt
             )
             supplies.append(supply)
-            gaps.append(contentsOf: pressureGaps(
-                parsed: parsed,
-                tankIndex: index,
-                supplyID: supplyID,
-                recordID: recordID
-            ))
+            if parsed.aiMode != .off {
+                gaps.append(contentsOf: pressureGaps(
+                    parsed: parsed,
+                    tankIndex: index,
+                    supplyID: supplyID,
+                    recordID: recordID
+                ))
+            }
         }
         return (supplies, gaps, transmitters)
     }

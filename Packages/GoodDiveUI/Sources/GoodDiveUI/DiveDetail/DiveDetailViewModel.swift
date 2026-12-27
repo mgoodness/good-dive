@@ -212,6 +212,9 @@ final class DiveDetailViewModel {
                 samples: samples,
                 storedGaps: storedGaps
             )
+            let hasPressureSeries =
+                !storedGaps.isEmpty
+                || samples.contains { !$0.gasSupplyPressures.isEmpty }
             let surfaceIntervals = try await editingService.surfaceIntervals(calendar: calendar)
             let surfaceInterval = surfaceIntervals.first { $0.currentDiveID == loaded.id }
 
@@ -240,7 +243,7 @@ final class DiveDetailViewModel {
                 summary: summary,
                 surfaceInterval: surfaceInterval,
                 overrides: overridePresentations,
-                hasGasSupplies: !supplies.isEmpty
+                hasGasSupplyPressures: !supplies.isEmpty && hasPressureSeries
             )
 
             // Linked Weight check summary.

@@ -41,7 +41,7 @@ Packages/
                          SwiftDataGoodDiveStore
   GoodDiveUI/            shared SwiftUI app shell (Variant A navigation), screens and view models
 docs/
-  adr/                   architecture decision records 0001–0012
+  adr/                   architecture decision records 0001–0014
   testing/               CI gates, golden-snapshot workflow, manual CloudKit / Peregrine TX checklists
   agents/                issue-tracker, triage-label and domain conventions
 scripts/                 check-coverage.sh + coverage_gate.py (coverage thresholds)
@@ -112,7 +112,7 @@ All actions are pinned to full commit SHAs. The required check passes only when 
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | Product and architecture specification (domain invariants, import protocol, GUE calculations, UI, testing) |
 | [`GLOSSARY.md`](GLOSSARY.md) | Canonical terms and the synonyms to avoid |
-| [`docs/adr/`](docs/adr/) | Why the architecture and calculations are the way they are (12 ADRs) |
+| [`docs/adr/`](docs/adr/) | Why the architecture and calculations are the way they are (14 ADRs) |
 | [`docs/testing/`](docs/testing/) | Test gates, QA record, golden snapshots and manual checklists |
 | [`docs/agents/`](docs/agents/) | Issue-tracker, triage-label and domain-doc conventions for contributors/agents |
 | [`Packages/GoodDiveUI/README.md`](Packages/GoodDiveUI/README.md) | Navigation model, routes and environment seams of the shared UI package |

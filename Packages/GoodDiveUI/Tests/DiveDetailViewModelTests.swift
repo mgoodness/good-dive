@@ -254,6 +254,37 @@ struct DiveDetailViewModelTests {
         #expect(try diveDetailContent(model).derived.meanTemperatureText == "18 °C")
         #expect(try diveDetailContent(model).importedData?.records.first?.deviceDurationText == "5:00")
     }
+    @Test("AI-off dive keeps its gas supply but omits the pressure series and pressure rows")
+    func aiOffDiveHasNoPressureSeries() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x6809,
+            start: diveUITestReference,
+            samples: [
+                diveUITestSample(0, depthMetres: 0),
+                diveUITestSample(20, depthMetres: 10),
+                diveUITestSample(40, depthMetres: 0),
+            ]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: .metric,
+            calendar: diveUITestCalendar(),
+            timeZone: diveUITestUTC(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        let content = try diveDetailContent(model)
+        #expect(content.gasSupplies.count == 1)
+        #expect(content.profile.pressure.isEmpty)
+        #expect(content.derived.gasSupplyStartPressureText == nil)
+        #expect(content.derived.gasSupplyEndPressureText == nil)
+    }
+
     @Test("Manual dive without gas supply reports SCR unavailable reasons and no imported data")
     func unavailableSCRAndManualDive() async throws {
         let store = InMemoryGoodDiveStore()

@@ -342,6 +342,9 @@ struct ImportPipelineTests {
         #expect(Set(records.map(\.id)) == expectedIDs)
         #expect(try await store.dives().count == 61)
 
+        // All observed fixtures are AI-off: no imported pressure series or gaps.
+        #expect(try await store.allPressureGaps().isEmpty)
+
         let second = try await pipeline.importDives(items)
         #expect(second.summary.imported == 0)
         #expect(second.summary.refreshed == 0)
@@ -471,6 +474,31 @@ struct ImportPipelineTests {
         #expect(gapsT2.map(\.startSampleIndex) == [0, 1, 2])
         #expect(gapsT2.map(\.endSampleIndex) == [0, 1, 2])
         #expect(gapsT2.map(\.reason) == [.aiOff, .noSignal30Seconds, .unknownSentinel])
+    }
+
+    @Test func aiOffDiveImportsNoPressureSeriesOrGapsAndKeepsGasSupply() async throws {
+        let stream = PNFTest.stream(
+            PNFTest.baseOpening(logVersion: 17, units: 0, diveMode: 6, aiMode: 0)
+                + [
+                    PNFTest.sample(tank0Word: 0xFFFF, tank1Word: 0xFFFF),
+                    PNFTest.sample(tank0Word: 0xFFFF, tank1Word: 0xFFFF),
+                ]
+                + PNFTest.baseClosing()
+        )
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+
+        let outcome = try await pipeline.importDive(pnfData: stream, serial: "00000000")
+        #expect(outcome.disposition == .imported)
+
+        let chunks = try await store.sampleChunks(sourceRecordID: outcome.recordID)
+        let samples = try SampleSeriesCodec.decode(chunks)
+        #expect(samples.count == 2)
+        #expect(samples.allSatisfy { $0.gasSupplyPressures.isEmpty })
+        #expect(try await store.allPressureGaps().isEmpty)
+        let supplies = try await store.gasSupplies(diveID: outcome.recordID)
+        #expect(supplies.count == 1)
+        #expect(supplies.first?.role == .primary)
     }
 
     @Test func metricFixtureKeepsMetricUnitsAndConvertsCanonicalValues() async throws {

@@ -1,5 +1,6 @@
 import CoreData
 import GoodDiveDomain
+import GoodDiveImport
 import GoodDivePersistence
 import GoodDiveUI
 import os
@@ -33,6 +34,15 @@ struct GoodDiveApp: App {
                 Logger(subsystem: "com.gooddive.GoodDive", category: "EquipmentConfigurationPurge")
                     .error(
                         "Equipment configuration purge failed: \(error.localizedDescription, privacy: .public)"
+                    )
+            }
+            do {
+                try await AIOffPressureSeriesCleanup.runOnce(on: purgeStore)
+            } catch {
+                // The completed flag is unset on failure, so the cleanup retries next launch.
+                Logger(subsystem: "com.gooddive.GoodDive", category: "AIOffPressureSeriesCleanup")
+                    .error(
+                        "AI-off pressure cleanup failed: \(error.localizedDescription, privacy: .public)"
                     )
             }
         }

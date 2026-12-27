@@ -167,8 +167,8 @@ struct DiveProfileChartRenderTests {
         )
         #expect(text.contains("0 m"))
         #expect(text.contains("10 m"))
-        #expect(text.contains("No gas supply pressure readings"))
-        #expect(!text.contains("Gas supply pressure profile"))
+        #expect(!text.contains("Gas supply pressure"))
+        #expect(!text.contains("Pressure gaps"))
     }
 }
 #endif

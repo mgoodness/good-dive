@@ -48,7 +48,7 @@ _Avoid_: Platform, mode
 ### Imported dives
 
 **Gas supply**:
-A breathing-gas source used on a dive — a single cylinder, a doubles set, or a stage — carrying its own **Cylinder set** and pressure series.
+A breathing-gas source used on a dive — a single cylinder, a doubles set, or a stage — carrying its own **Cylinder set** and, when air integration was active, pressure series.
 _Avoid_: Tank, cylinder (when meaning the supply as a whole)
 
 **Transmitter**:
@@ -56,7 +56,7 @@ A Shearwater Swift air-integration sender, identified by its six-digit serial an
 _Avoid_: Tank, sensor
 
 **Pressure gap**:
-A break in a tank's pressure series where a **Transmitter** sent no reading — AI off, out of range, or not paired — preserved with its reason and never interpolated.
+A break in an active pressure series where a **Transmitter** was expected but sent no reading — out of range, no signal, not paired, or one **Gas supply**'s AI off while another is active — preserved with its reason and never interpolated. AI off for the whole dive has no pressure series and therefore no Pressure gap.
 _Avoid_: Pressure dropout, missing pressure
 
 **Override**:

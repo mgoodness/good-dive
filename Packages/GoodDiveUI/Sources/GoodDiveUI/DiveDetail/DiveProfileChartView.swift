@@ -53,10 +53,6 @@ struct DiveProfileChartView: View {
                         presentation: presentation,
                         unitSystem: unitSystem
                     )
-                } else if presentation.hasDepthData {
-                    Text("No gas supply pressure readings")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
                 if !presentation.pressure.gaps.isEmpty {
