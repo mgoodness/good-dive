@@ -122,12 +122,11 @@ extension DiveDetailViewModel {
         configurationName: String
     ) -> WeightCheckSummaryPresentation {
         let distribution = check.distribution
-        let distributionText = [
-            "Ditchable \(DiveDisplayFormat.weight(distribution.ditchable, in: displayUnitSystem))",
-            "Backplate \(DiveDisplayFormat.weight(distribution.backplate, in: displayUnitSystem))",
-            "Trim \(DiveDisplayFormat.weight(distribution.trimPockets, in: displayUnitSystem))",
-            "Ankle/other \(DiveDisplayFormat.weight(distribution.ankleOther, in: displayUnitSystem))",
-        ].joined(separator: " · ")
+        let distributionText = WeightDistribution.Bucket.allCases
+            .map { bucket in
+                "\(bucket.detailLabel) \(DiveDisplayFormat.weight(distribution[bucket], in: displayUnitSystem))"
+            }
+            .joined(separator: " · ")
         let provenanceText: String?
         if check.provenance == .legacyImported, !check.isConfirmed {
             provenanceText = "Legacy imported (unconfirmed)"

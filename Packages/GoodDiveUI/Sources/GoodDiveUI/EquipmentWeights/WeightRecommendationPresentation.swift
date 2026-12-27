@@ -246,15 +246,11 @@ public enum WeightPresentationFormatting {
     }
 
     public static func distributionSummary(_ distribution: WeightDistribution, in unitSystem: UnitSystem) -> String {
-        let parts = [
-            ("Ditchable", distribution.ditchable),
-            ("Plate / P-weight", distribution.backplate),
-            ("Trim pockets", distribution.trimPockets),
-            ("Ankle / other", distribution.ankleOther),
-        ]
-        return parts.map { label, value in
-            "\(label) \(mass(value, in: unitSystem, increment: 0.1))"
-        }.joined(separator: " · ")
+        WeightDistribution.Bucket.allCases
+            .map { bucket in
+                "\(bucket.weightCheckFieldLabel) \(mass(distribution[bucket], in: unitSystem, increment: 0.1))"
+            }
+            .joined(separator: " · ")
     }
 
     public static func waterType(_ waterType: WaterType) -> String {

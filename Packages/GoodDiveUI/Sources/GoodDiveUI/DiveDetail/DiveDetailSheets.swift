@@ -258,10 +258,9 @@ struct DiveWeightCheckEditorSheet: View {
                 }
                 Section("Weight & distribution") {
                     weightedField("Total weight", text: $form.totalWeightText)
-                    weightedField("Ditchable", text: $form.ditchableText)
-                    weightedField("Plate / P-weight", text: $form.backplateText)
-                    weightedField("Trim pockets", text: $form.trimPocketsText)
-                    weightedField("Ankle / other", text: $form.ankleOtherText)
+                    ForEach(WeightDistribution.Bucket.allCases, id: \.self) { bucket in
+                        weightedField(bucket.weightCheckFieldLabel, text: bucketTextBinding(bucket))
+                    }
                 }
                 Section("Gas state") {
                     Picker("Gas state", selection: $form.gasStateChoice) {
@@ -344,6 +343,13 @@ struct DiveWeightCheckEditorSheet: View {
             }
         }
         .frame(minWidth: 380, minHeight: 520)
+    }
+
+    private func bucketTextBinding(_ bucket: WeightDistribution.Bucket) -> Binding<String> {
+        Binding(
+            get: { form.bucketTexts[bucket] ?? "" },
+            set: { form.bucketTexts[bucket] = $0 }
+        )
     }
 
     private func weightedField(_ label: String, text: Binding<String>) -> some View {

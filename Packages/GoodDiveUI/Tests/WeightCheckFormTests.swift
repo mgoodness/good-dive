@@ -29,10 +29,10 @@ struct WeightCheckFormTests {
             now: Date(timeIntervalSince1970: 500)
         )
         form.totalWeightText = "14.0"
-        form.ditchableText = "4"
-        form.backplateText = "4"
-        form.trimPocketsText = "6"
-        form.ankleOtherText = "0"
+        form.bucketTexts[.ditchable] = "4"
+        form.bucketTexts[.backplate] = "4"
+        form.bucketTexts[.trimPockets] = "6"
+        form.bucketTexts[.ankleOther] = "0"
         form.gasStateChoice = .reserve
         form.outcomeChoice = .neutral
         form.notes = "Neutral at 5 m with 50 bar"
@@ -68,10 +68,10 @@ struct WeightCheckFormTests {
             existingChecks: []
         )
         form.totalWeightText = "14"
-        form.ditchableText = "4"
-        form.backplateText = "4"
-        form.trimPocketsText = "2"
-        form.ankleOtherText = "0"
+        form.bucketTexts[.ditchable] = "4"
+        form.bucketTexts[.backplate] = "4"
+        form.bucketTexts[.trimPockets] = "2"
+        form.bucketTexts[.ankleOther] = "0"
 
         let issues = form.validationIssues
         #expect(issues.contains(.distributionMismatch(
@@ -99,7 +99,7 @@ struct WeightCheckFormTests {
 
         form.configurationID = UUID()
         form.totalWeightText = "14"
-        form.ditchableText = "oops"
+        form.bucketTexts[.ditchable] = "oops"
         #expect(form.validationIssues.contains(.invalidMass(field: .ditchable)))
     }
 
@@ -113,7 +113,7 @@ struct WeightCheckFormTests {
             existingChecks: []
         )
         form.totalWeightText = "14"
-        form.ditchableText = "14"
+        form.bucketTexts[.ditchable] = "14"
         form.outcomeChoice = .overweighted
         form.outcomeAmountText = ""
 
@@ -165,7 +165,7 @@ struct WeightCheckFormTests {
             now: Date(timeIntervalSince1970: 500)
         )
         form.totalWeightText = "14"
-        form.ditchableText = "14"
+        form.bucketTexts[.ditchable] = "14"
         form.outcomeChoice = .neutral
 
         #expect(form.validationIssues.contains(.linkedDiveAlreadyHasWeightCheck(diveID: diveID)))
@@ -184,10 +184,10 @@ struct WeightCheckFormTests {
             existingChecks: []
         )
         form.totalWeightText = "30"
-        form.ditchableText = "10"
-        form.backplateText = "10"
-        form.trimPocketsText = "10"
-        form.ankleOtherText = "0"
+        form.bucketTexts[.ditchable] = "10"
+        form.bucketTexts[.backplate] = "10"
+        form.bucketTexts[.trimPockets] = "10"
+        form.bucketTexts[.ankleOther] = "0"
         form.gasStateChoice = .pressure
         form.pressureText = "500"
         form.outcomeChoice = .neutral
@@ -227,7 +227,7 @@ struct WeightCheckFormTests {
         )
         form.dateTime = explicitDate
         form.totalWeightText = "14"
-        form.ditchableText = "14"
+        form.bucketTexts[.ditchable] = "14"
         form.gasStateChoice = .reserve
         form.outcomeChoice = .neutral
         form.stopDepthText = "3"

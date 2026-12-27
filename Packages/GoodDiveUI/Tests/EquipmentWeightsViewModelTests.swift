@@ -44,10 +44,10 @@ struct EquipmentWeightsViewModelTests {
 
         let form = model.makeWeightCheckForm()
         form.totalWeightText = "14.0"
-        form.ditchableText = "4"
-        form.backplateText = "4"
-        form.trimPocketsText = "6"
-        form.ankleOtherText = "0"
+        form.bucketTexts[.ditchable] = "4"
+        form.bucketTexts[.backplate] = "4"
+        form.bucketTexts[.trimPockets] = "6"
+        form.bucketTexts[.ankleOther] = "0"
         form.outcomeChoice = .neutral
         form.gasStateChoice = .reserve
         form.dateTime = Date(timeIntervalSince1970: 300)

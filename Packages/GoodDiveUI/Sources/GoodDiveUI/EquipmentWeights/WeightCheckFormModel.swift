@@ -3,12 +3,14 @@ import GoodDiveDomain
 import Observation
 
 /// Mass fields in the weight-check entry form.
-public enum WeightCheckMassField: String, Hashable, Sendable, CaseIterable {
+public enum WeightCheckMassField: Hashable, Sendable {
     case total
-    case ditchable
-    case backplate
-    case trimPockets
-    case ankleOther
+    case bucket(WeightDistribution.Bucket)
+
+    public static let ditchable = WeightCheckMassField.bucket(.ditchable)
+    public static let backplate = WeightCheckMassField.bucket(.backplate)
+    public static let trimPockets = WeightCheckMassField.bucket(.trimPockets)
+    public static let ankleOther = WeightCheckMassField.bucket(.ankleOther)
 }
 
 /// Validation issues for the weight-check entry form (SPEC §2.3).
@@ -54,10 +56,7 @@ private extension WeightCheckMassField {
     var displayName: String {
         switch self {
         case .total: return "total weight"
-        case .ditchable: return "ditchable"
-        case .backplate: return "backplate / P-weight"
-        case .trimPockets: return "trim pockets"
-        case .ankleOther: return "ankle / other"
+        case let .bucket(bucket): return bucket.weightCheckIssueLabel
         }
     }
 }
@@ -120,10 +119,8 @@ public final class WeightCheckFormModel {
     public var configurationID: UUID?
     public var waterType: WaterType
     public var totalWeightText: String = ""
-    public var ditchableText: String = ""
-    public var backplateText: String = ""
-    public var trimPocketsText: String = ""
-    public var ankleOtherText: String = ""
+    /// Input text per Distribution bucket; a missing key reads as empty.
+    public var bucketTexts: [WeightDistribution.Bucket: String] = [:]
     public var gasStateChoice: WeightCheckGasStateChoice = .reserve
     public var pressureText: String = ""
     public var outcomeChoice: WeightCheckOutcomeChoice = .neutral
@@ -177,10 +174,12 @@ public final class WeightCheckFormModel {
         self.dateTime = check.dateTime
         self.existingChecks = existingChecks
         self.totalWeightText = Self.formatMassInput(check.totalWeight, unitSystem: unitSystem)
-        self.ditchableText = Self.formatMassInput(check.distribution.ditchable, unitSystem: unitSystem)
-        self.backplateText = Self.formatMassInput(check.distribution.backplate, unitSystem: unitSystem)
-        self.trimPocketsText = Self.formatMassInput(check.distribution.trimPockets, unitSystem: unitSystem)
-        self.ankleOtherText = Self.formatMassInput(check.distribution.ankleOther, unitSystem: unitSystem)
+        for bucket in WeightDistribution.Bucket.allCases {
+            self.bucketTexts[bucket] = Self.formatMassInput(
+                check.distribution[bucket],
+                unitSystem: unitSystem
+            )
+        }
         switch check.tankGasState {
         case .full:
             gasStateChoice = .full
@@ -233,7 +232,7 @@ public final class WeightCheckFormModel {
         unitSystem.depthUnit.symbol
     }
 
-    /// True when all four distribution buckets parse and sum to the total.
+    /// True when every distribution bucket parses and they sum to the total.
     public var distributionMatchesTotal: Bool {
         guard let total = parsedTotalMass, let distribution = parsedDistribution else {
             return false
@@ -298,17 +297,11 @@ public final class WeightCheckFormModel {
             issues.append(.invalidMass(field: .total))
         }
 
-        let bucketInputs: [(WeightCheckMassField, String)] = [
-            (.ditchable, ditchableText),
-            (.backplate, backplateText),
-            (.trimPockets, trimPocketsText),
-            (.ankleOther, ankleOtherText),
-        ]
         var allBucketsValid = true
-        for (field, text) in bucketInputs {
-            if parseBucketMass(text) == nil {
+        for bucket in WeightDistribution.Bucket.allCases {
+            if parseBucketMass(bucketTexts[bucket] ?? "") == nil {
                 allBucketsValid = false
-                issues.append(.invalidMass(field: field))
+                issues.append(.invalidMass(field: .bucket(bucket)))
             }
         }
         if allBucketsValid,
@@ -390,19 +383,14 @@ public final class WeightCheckFormModel {
     }
 
     private var parsedDistribution: WeightDistribution? {
-        guard let ditchable = parseBucketMass(ditchableText),
-            let backplate = parseBucketMass(backplateText),
-            let trimPockets = parseBucketMass(trimPocketsText),
-            let ankleOther = parseBucketMass(ankleOtherText)
-        else {
-            return nil
+        var masses: [WeightDistribution.Bucket: Mass] = [:]
+        for bucket in WeightDistribution.Bucket.allCases {
+            guard let mass = parseBucketMass(bucketTexts[bucket] ?? "") else {
+                return nil
+            }
+            masses[bucket] = mass
         }
-        return WeightDistribution(
-            ditchable: ditchable,
-            backplate: backplate,
-            trimPockets: trimPockets,
-            ankleOther: ankleOther
-        )
+        return WeightDistribution { bucket in masses[bucket] ?? Mass(grams: 0) }
     }
 
     private func parseBucketMass(_ text: String) -> Mass? {

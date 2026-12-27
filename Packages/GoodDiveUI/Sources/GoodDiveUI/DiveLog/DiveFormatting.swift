@@ -316,4 +316,24 @@ extension WeightDistribution.Bucket {
         case .ankleOther: "Ankle / other"
         }
     }
+
+    /// Label of a Weight check distribution field and summary segment.
+    var weightCheckFieldLabel: String {
+        switch self {
+        case .ditchable: "Ditchable"
+        case .backplate: "Plate / P-weight"
+        case .trimPockets: "Trim pockets"
+        case .ankleOther: "Ankle / other"
+        }
+    }
+
+    /// Bucket name in a Weight check validation message.
+    var weightCheckIssueLabel: String {
+        switch self {
+        case .ditchable: "ditchable"
+        case .backplate: "backplate / P-weight"
+        case .trimPockets: "trim pockets"
+        case .ankleOther: "ankle / other"
+        }
+    }
 }

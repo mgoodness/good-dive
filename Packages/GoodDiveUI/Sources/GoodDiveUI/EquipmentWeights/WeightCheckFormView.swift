@@ -50,22 +50,13 @@ struct WeightCheckFormSection: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Distribution buckets")
                         .font(.subheadline.weight(.semibold))
-                    massField(label: "Ditchable", text: $form.ditchableText, unit: form.massUnitSymbol)
-                    massField(
-                        label: "Plate / P-weight",
-                        text: $form.backplateText,
-                        unit: form.massUnitSymbol
-                    )
-                    massField(
-                        label: "Trim pockets",
-                        text: $form.trimPocketsText,
-                        unit: form.massUnitSymbol
-                    )
-                    massField(
-                        label: "Ankle / other",
-                        text: $form.ankleOtherText,
-                        unit: form.massUnitSymbol
-                    )
+                    ForEach(WeightDistribution.Bucket.allCases, id: \.self) { bucket in
+                        massField(
+                            label: bucket.weightCheckFieldLabel,
+                            text: bucketTextBinding(bucket),
+                            unit: form.massUnitSymbol
+                        )
+                    }
                     if let distributed = form.parsedDistributionTotal,
                         let total = form.parsedTotal,
                         distributed != total
@@ -178,6 +169,13 @@ struct WeightCheckFormSection: View {
         .onChange(of: model.selectedWaterType) { _, newValue in
             form.waterType = newValue
         }
+    }
+
+    private func bucketTextBinding(_ bucket: WeightDistribution.Bucket) -> Binding<String> {
+        Binding(
+            get: { form.bucketTexts[bucket] ?? "" },
+            set: { form.bucketTexts[bucket] = $0 }
+        )
     }
 
     private func massField(

@@ -212,7 +212,7 @@ struct DiveDetailReviewFixTests {
         let checkDate = Date(timeIntervalSince1970: 1_800_000_500)
         form.dateTime = checkDate
         form.totalWeightText = "14"
-        form.ditchableText = "14"
+        form.bucketTexts[.ditchable] = "14"
         form.gasStateChoice = .reserve
         form.outcomeChoice = .neutral
         form.stopDepthText = "3"
