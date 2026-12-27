@@ -218,8 +218,6 @@ public struct SettingsScreen: View {
                 }
             }
 
-            MetadataManagementSection(store: shell.store)
-
             if let reloadErrorMessage = shell.reloadErrorMessage {
                 LoadErrorView(message: reloadErrorMessage)
             }

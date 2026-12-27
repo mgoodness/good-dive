@@ -72,7 +72,7 @@ do not change:
 | Equipment & weights | Configurations, weight recommendation with gas mix/dry-gear/component-offset inputs, weight-check entry (date/time + neutral reserve gas), pre-dive lookup | `EquipmentAndWeightsScreen()` |
 | Gas plan | Single-select cylinder-set picker (notecard layout), log-derived Planning SCR with include/exclude and method selection, print dialog | `GasPlanScreen()` |
 | Import | BLE foreground flow, per-dive progress, cancel through connect/read, summary, diagnostics | `ImportScreen()` |
-| Settings | Units/profile, sync + archive export/restore (with replace confirmation), sites/teammates/labels management | `SettingsScreen()` |
+| Settings | Units/profile, sync + archive export/restore (with replace confirmation) | `SettingsScreen()` |
 
 Each screen can read `@Environment(AppShellViewModel.self)` and
 `@Environment(\.goodDiveStore)`; the shell owns all routes, tabs, sidebar,
@@ -104,7 +104,7 @@ fields. This is a global rule new screens must follow:
   content visible while refreshing and surfaces any reload failure inline.
 
 All current screens and panels follow this convention: Dive detail, Dive log,
-Settings, Equipment & weights, Metadata management, Pre-dive lookup, Gas plan
+Settings, Equipment & weights, Pre-dive lookup, Gas plan
 (including its recent-dive SCR load) and Import.
 
 ## Offline previews and platform notes

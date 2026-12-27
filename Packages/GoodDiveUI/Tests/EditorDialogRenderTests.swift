@@ -65,34 +65,5 @@ struct EditorDialogRenderTests {
         hosting.layoutSubtreeIfNeeded()
         #expect(hosting.fittingSize.width > 0)
     }
-
-    @Test("Metadata add and edit sheets render with shared dialog proportions")
-    func rendersMetadataSheets() {
-        let site = DiveSite(
-            createdAt: diveUITestReference,
-            name: "Breakwater",
-            location: "Monterey",
-            coordinates: GeoCoordinates(
-                latitude: Decimal(string: "36.6094")!,
-                longitude: Decimal(string: "-121.883")!
-            )
-        )
-        let teammate = Teammate(createdAt: diveUITestReference, name: "Sam", notes: "GUE-F")
-        let label = GoodDiveDomain.Label(createdAt: diveUITestReference, name: "Deep")
-
-        let siteNew = dialogHost(SiteEditorSheet(site: nil) { _ in .saved })
-        let siteEdit = dialogHost(SiteEditorSheet(site: site) { _ in .saved })
-        let teammateNew = dialogHost(TeammateEditorSheet(teammate: nil) { _ in .saved })
-        let teammateEdit = dialogHost(TeammateEditorSheet(teammate: teammate) { _ in .saved })
-        let labelNew = dialogHost(LabelEditorSheet(label: nil) { _ in .saved })
-        let labelEdit = dialogHost(LabelEditorSheet(label: label) { _ in .saved })
-
-        for size in [siteNew, siteEdit, teammateNew, teammateEdit, labelNew, labelEdit] {
-            #expect(size.width >= EditorDialogMetrics.minimumWidth)
-            #expect(size.height > 0)
-            #expect(size.height < 900)
-        }
-        #expect(siteNew.height > labelNew.height)
-    }
 }
 #endif
