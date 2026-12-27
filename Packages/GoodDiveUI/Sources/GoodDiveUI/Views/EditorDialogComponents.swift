@@ -7,6 +7,10 @@ public enum EditorDialogMetrics {
     public static let minimumWidth: CGFloat = 420
     /// Slightly wider preferred width so grouped forms breathe on macOS.
     public static let idealWidth: CGFloat = 460
+    /// Shared trailing-aligned label column width for row-layout fields.
+    static let rowLabelWidth: CGFloat = 160
+    /// Shared gap between a row label and its control.
+    static let rowSpacing: CGFloat = 12
 }
 
 /// Named outcome of an editor dialog save operation so callers do not encode
@@ -201,6 +205,23 @@ public enum EditorDialogFieldLayout: Sendable {
     case stacked
 }
 
+/// Shared label-then-control row grid for editor dialogs.
+struct EditorDialogRow<Content: View>: View {
+    let label: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        // Fixed trailing-aligned label column keeps the label-to-control gap
+        // consistent across rows, hints and pickers.
+        HStack(alignment: .firstTextBaseline, spacing: EditorDialogMetrics.rowSpacing) {
+            Text(label)
+                .frame(width: EditorDialogMetrics.rowLabelWidth, alignment: .trailing)
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// Labelled field row with optional hint and inline validation message.
 public struct EditorDialogField<Field: View>: View {
     public let label: String
@@ -226,7 +247,7 @@ public struct EditorDialogField<Field: View>: View {
     public var body: some View {
         switch layout {
         case .row:
-            LabeledContent {
+            EditorDialogRow(label: label) {
                 VStack(alignment: .leading, spacing: 4) {
                     field
                         .labelsHidden()
@@ -234,8 +255,7 @@ public struct EditorDialogField<Field: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     fieldAnnotations
                 }
-            } label: {
-                Text(label)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .stacked:
             VStack(alignment: .leading, spacing: 4) {

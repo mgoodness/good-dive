@@ -315,7 +315,7 @@ struct DiveDetailContentView: View {
                 "Water type",
                 logbook.waterTypeText ?? "—",
                 detail: logbook.waterTypeIsOverridden
-                    ? "Override · imported \(logbook.importedWaterTypeText ?? "not recorded") preserved on source record"
+                    ? "Override · imported \(logbook.importedWaterTypeText ?? "not recorded") preserved on source record · applies to weighting; depth readings unchanged"
                     : nil
             )
             fieldRow("Equipment", logbook.equipmentName ?? "—")

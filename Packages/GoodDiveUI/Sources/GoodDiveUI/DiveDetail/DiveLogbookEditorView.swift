@@ -99,26 +99,29 @@ struct DiveLogbookEditorView: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
-                TextField("New site name", text: $newSiteName)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("New site name")
-                    .onChange(of: newSiteName) { _, _ in addFailureMessage = nil }
-                Button("Add") {
-                    let name = newSiteName
-                    Task {
-                        if let site = await model.createSite(name: name) {
-                            form.draft.diveSiteID = site.id
-                            newSiteName = ""
-                            addFailureMessage = nil
-                        } else {
-                            addFailureMessage = model.errorMessage ?? "Could not create dive site."
+            EditorDialogRow(label: "New site name") {
+                HStack(spacing: 8) {
+                    TextField("New site name", text: $newSiteName)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .accessibilityLabel("New site name")
+                        .onChange(of: newSiteName) { _, _ in addFailureMessage = nil }
+                    Button("Add") {
+                        let name = newSiteName
+                        Task {
+                            if let site = await model.createSite(name: name) {
+                                form.draft.diveSiteID = site.id
+                                newSiteName = ""
+                                addFailureMessage = nil
+                            } else {
+                                addFailureMessage = model.errorMessage ?? "Could not create dive site."
+                            }
                         }
                     }
+                    .buttonStyle(.bordered)
+                    .disabled(trimmed(newSiteName).isEmpty)
+                    .accessibilityLabel("Add dive site")
                 }
-                .buttonStyle(.bordered)
-                .disabled(trimmed(newSiteName).isEmpty)
-                .accessibilityLabel("Add dive site")
             }
         }
     }
@@ -126,100 +129,126 @@ struct DiveLogbookEditorView: View {
     private var peopleAndLabelsSection: some View {
         @Bindable var form = form
         return Section("People & labels") {
-            Text("Teammates")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            groupHeader("Teammates")
             ForEach(model.allTeammates) { teammate in
-                Toggle(
-                    teammate.name,
-                    isOn: Binding(
-                        get: { form.draft.teammateIDs.contains(teammate.id) },
-                        set: { isOn in
-                            if isOn {
+                EditorDialogRow(label: teammate.name) {
+                    Toggle(
+                        teammate.name,
+                        isOn: Binding(
+                            get: { form.draft.teammateIDs.contains(teammate.id) },
+                            set: { isOn in
+                                if isOn {
+                                    form.draft.teammateIDs.insert(teammate.id)
+                                } else {
+                                    form.draft.teammateIDs.remove(teammate.id)
+                                }
+                            }
+                        )
+                    )
+                    #if os(macOS)
+                    .toggleStyle(.checkbox)
+                    #endif
+                    .labelsHidden()
+                    .accessibilityLabel(teammate.name)
+                }
+            }
+            EditorDialogRow(label: "New teammate name") {
+                HStack(spacing: 8) {
+                    TextField("New teammate name", text: $newTeammateName)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .accessibilityLabel("New teammate name")
+                        .onChange(of: newTeammateName) { _, _ in addFailureMessage = nil }
+                    Button("Add") {
+                        let name = newTeammateName
+                        Task {
+                            if let teammate = await model.createTeammate(name: name) {
                                 form.draft.teammateIDs.insert(teammate.id)
+                                newTeammateName = ""
+                                addFailureMessage = nil
                             } else {
-                                form.draft.teammateIDs.remove(teammate.id)
+                                addFailureMessage = model.errorMessage ?? "Could not create teammate."
                             }
                         }
-                    )
-                )
-                #if os(macOS)
-                .toggleStyle(.checkbox)
-                #endif
-                .accessibilityLabel(teammate.name)
-            }
-            HStack(spacing: 8) {
-                TextField("New teammate name", text: $newTeammateName)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("New teammate name")
-                    .onChange(of: newTeammateName) { _, _ in addFailureMessage = nil }
-                Button("Add") {
-                    let name = newTeammateName
-                    Task {
-                        if let teammate = await model.createTeammate(name: name) {
-                            form.draft.teammateIDs.insert(teammate.id)
-                            newTeammateName = ""
-                            addFailureMessage = nil
-                        } else {
-                            addFailureMessage = model.errorMessage ?? "Could not create teammate."
-                        }
                     }
+                    .buttonStyle(.bordered)
+                    .disabled(trimmed(newTeammateName).isEmpty)
+                    .accessibilityLabel("Add teammate")
                 }
-                .buttonStyle(.bordered)
-                .disabled(trimmed(newTeammateName).isEmpty)
-                .accessibilityLabel("Add teammate")
             }
 
-            Text("Labels")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            groupHeader("Labels")
                 .padding(.top, 4)
             ForEach(model.allLabels) { label in
-                Toggle(
-                    label.name,
-                    isOn: Binding(
-                        get: { form.draft.labelIDs.contains(label.id) },
-                        set: { isOn in
-                            if isOn {
+                EditorDialogRow(label: label.name) {
+                    Toggle(
+                        label.name,
+                        isOn: Binding(
+                            get: { form.draft.labelIDs.contains(label.id) },
+                            set: { isOn in
+                                if isOn {
+                                    form.draft.labelIDs.insert(label.id)
+                                } else {
+                                    form.draft.labelIDs.remove(label.id)
+                                }
+                            }
+                        )
+                    )
+                    #if os(macOS)
+                    .toggleStyle(.checkbox)
+                    #endif
+                    .labelsHidden()
+                    .accessibilityLabel(label.name)
+                }
+            }
+            EditorDialogRow(label: "New label name") {
+                HStack(spacing: 8) {
+                    TextField("New label name", text: $newLabelName)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .accessibilityLabel("New label name")
+                        .onChange(of: newLabelName) { _, _ in addFailureMessage = nil }
+                    Button("Add") {
+                        let name = newLabelName
+                        Task {
+                            if let label = await model.createLabel(name: name) {
                                 form.draft.labelIDs.insert(label.id)
+                                newLabelName = ""
+                                addFailureMessage = nil
                             } else {
-                                form.draft.labelIDs.remove(label.id)
+                                addFailureMessage = model.errorMessage ?? "Could not create label."
                             }
                         }
-                    )
-                )
-                #if os(macOS)
-                .toggleStyle(.checkbox)
-                #endif
-                .accessibilityLabel(label.name)
-            }
-            HStack(spacing: 8) {
-                TextField("New label name", text: $newLabelName)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("New label name")
-                    .onChange(of: newLabelName) { _, _ in addFailureMessage = nil }
-                Button("Add") {
-                    let name = newLabelName
-                    Task {
-                        if let label = await model.createLabel(name: name) {
-                            form.draft.labelIDs.insert(label.id)
-                            newLabelName = ""
-                            addFailureMessage = nil
-                        } else {
-                            addFailureMessage = model.errorMessage ?? "Could not create label."
-                        }
                     }
+                    .buttonStyle(.bordered)
+                    .disabled(trimmed(newLabelName).isEmpty)
+                    .accessibilityLabel("Add label")
                 }
-                .buttonStyle(.bordered)
-                .disabled(trimmed(newLabelName).isEmpty)
-                .accessibilityLabel("Add label")
             }
         }
+    }
+
+    private func groupHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var conditionsAndEntrySection: some View {
         @Bindable var form = form
         return Section("Conditions & entry") {
+            EditorDialogField(
+                "Water type",
+                hint: waterTypeHint
+            ) {
+                Picker("Water type", selection: $form.draft.waterTypeOverride) {
+                    Text(importedWaterTypeChoiceLabel).tag(WaterType?.none)
+                    ForEach(WaterType.allCases, id: \.self) { type in
+                        Text(DiveDisplayFormat.waterType(type)).tag(Optional(type))
+                    }
+                }
+            }
             EditorDialogField("Weather", hint: "Optional") {
                 TextField("Weather", text: $form.draft.weather, prompt: Text("Sunny, overcast…"))
                     .textFieldStyle(.roundedBorder)
@@ -297,17 +326,6 @@ struct DiveLogbookEditorView: View {
                     .multilineTextAlignment(.leading)
                     .focused($focusedField, equals: .weightCarriedNote)
             }
-            EditorDialogField(
-                "Water type",
-                hint: waterTypeHint
-            ) {
-                Picker("Water type", selection: $form.draft.waterTypeOverride) {
-                    Text(importedWaterTypeChoiceLabel).tag(WaterType?.none)
-                    ForEach(WaterType.allCases, id: \.self) { type in
-                        Text(DiveDisplayFormat.waterType(type)).tag(Optional(type))
-                    }
-                }
-            }
         } header: {
             Text("Weight carried")
         } footer: {
@@ -352,9 +370,17 @@ struct DiveLogbookEditorView: View {
     }
 
     private var waterTypeHint: String {
-        model.importedWaterType == nil
-            ? "Computer did not report a Water type"
-            : "From the dive computer · choose another to Override"
+        if let imported = model.importedWaterType {
+            let importedName = DiveDisplayFormat.waterType(imported)
+            if form.draft.waterTypeOverride != nil {
+                return "Override affects weighting only; depths stay \(importedName)-computed"
+            }
+            return "From the dive computer (\(importedName)) · choose another to Override"
+        }
+        if form.draft.waterTypeOverride != nil {
+            return "Override affects weighting only; depths unchanged"
+        }
+        return "Computer did not report a Water type"
     }
 
     private var linksSection: some View {
