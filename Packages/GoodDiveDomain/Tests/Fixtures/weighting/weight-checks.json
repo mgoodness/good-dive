@@ -20,8 +20,7 @@
         "distribution": {
           "ditchable": 4000,
           "backplate": 4000,
-          "trimPockets": 6000,
-          "ankleOther": 0
+          "trimPockets": 6000
         },
         "outcome": {
           "kind": "neutral",
@@ -56,8 +55,7 @@
         "distribution": {
           "ditchable": 6000,
           "backplate": 4000,
-          "trimPockets": 6000,
-          "ankleOther": 0
+          "trimPockets": 6000
         },
         "outcome": {
           "kind": "overweighted",
@@ -92,8 +90,7 @@
         "distribution": {
           "ditchable": 2000,
           "backplate": 4000,
-          "trimPockets": 6000,
-          "ankleOther": 0
+          "trimPockets": 6000
         },
         "outcome": {
           "kind": "underweighted",
@@ -127,8 +124,7 @@
         "distribution": {
           "ditchable": 3500,
           "backplate": 4000,
-          "trimPockets": 6000,
-          "ankleOther": 0
+          "trimPockets": 6000
         },
         "outcome": {
           "kind": "neutral",
@@ -163,8 +159,7 @@
         "distribution": {
           "ditchable": 4000,
           "backplate": 4000,
-          "trimPockets": 5000,
-          "ankleOther": 0
+          "trimPockets": 5000
         },
         "outcome": {
           "kind": "neutral",

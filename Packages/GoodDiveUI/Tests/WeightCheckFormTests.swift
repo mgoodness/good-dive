@@ -32,7 +32,6 @@ struct WeightCheckFormTests {
         form.bucketTexts[.ditchable] = "4"
         form.bucketTexts[.backplate] = "4"
         form.bucketTexts[.trimPockets] = "6"
-        form.bucketTexts[.ankleOther] = "0"
         form.gasStateChoice = .reserve
         form.outcomeChoice = .neutral
         form.notes = "Neutral at 5 m with 50 bar"
@@ -46,8 +45,7 @@ struct WeightCheckFormTests {
         #expect(saved.distribution == WeightDistribution(
             ditchable: Mass(grams: 4_000),
             backplate: Mass(grams: 4_000),
-            trimPockets: Mass(grams: 6_000),
-            ankleOther: Mass(grams: 0)
+            trimPockets: Mass(grams: 6_000)
         ))
         #expect(saved.tankGasState == .reserve)
         #expect(saved.outcome == .neutral(stopDepth: nil, reserveGas: nil))
@@ -71,7 +69,6 @@ struct WeightCheckFormTests {
         form.bucketTexts[.ditchable] = "4"
         form.bucketTexts[.backplate] = "4"
         form.bucketTexts[.trimPockets] = "2"
-        form.bucketTexts[.ankleOther] = "0"
 
         let issues = form.validationIssues
         #expect(issues.contains(.distributionMismatch(
@@ -148,8 +145,7 @@ struct WeightCheckFormTests {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 14_000),
                 backplate: Mass(grams: 0),
-                trimPockets: Mass(grams: 0),
-                ankleOther: Mass(grams: 0)
+                trimPockets: Mass(grams: 0)
             ),
             tankGasState: .reserve,
             outcome: .neutral(stopDepth: nil, reserveGas: nil)
@@ -187,7 +183,6 @@ struct WeightCheckFormTests {
         form.bucketTexts[.ditchable] = "10"
         form.bucketTexts[.backplate] = "10"
         form.bucketTexts[.trimPockets] = "10"
-        form.bucketTexts[.ankleOther] = "0"
         form.gasStateChoice = .pressure
         form.pressureText = "500"
         form.outcomeChoice = .neutral

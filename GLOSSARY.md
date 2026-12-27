@@ -160,7 +160,7 @@ A logged observation of the weight in an **Equipment configuration** and **Water
 _Avoid_: Weight log, weight test
 
 **Distribution bucket**:
-One of the four places weight is placed on the diver — ditchable, backplate / P-weight, trim pockets, ankle / other — whose masses make up the distribution of a **Weight check** or **Weight carried**.
+One of the three places weight is placed on the diver — ditchable, backplate / P-weight, trim pockets — whose masses make up the distribution of a **Weight check** or **Weight carried**.
 _Avoid_: Slot, pocket (for the general concept)
 
 **Anchor check**:

@@ -76,8 +76,7 @@ struct DiveDetailWeightCarriedTests {
         draft.weightCarried.total = "8.5"
         draft.weightCarried.bucketTexts[.ditchable] = "4"
         draft.weightCarried.bucketTexts[.backplate] = "2.5"
-        draft.weightCarried.bucketTexts[.trimPockets] = "1.5"
-        draft.weightCarried.bucketTexts[.ankleOther] = "0.5"
+        draft.weightCarried.bucketTexts[.trimPockets] = "2"
         draft.weightCarried.note = "  Steel plate  "
         #expect(await model.saveLogbook(draft))
 
@@ -85,7 +84,7 @@ struct DiveDetailWeightCarriedTests {
         #expect(persisted.total == Mass(grams: 8_500))
         #expect(persisted.distribution == WeightDistribution(
             ditchable: Mass(grams: 4_000), backplate: Mass(grams: 2_500),
-            trimPockets: Mass(grams: 1_500), ankleOther: Mass(grams: 500)
+            trimPockets: Mass(grams: 2_000)
         ))
         #expect(persisted.note == "Steel plate")
         #expect(try await store.dive(id: dive.id)?.logbookRevision == 1)

@@ -115,34 +115,30 @@ public struct EquipmentConfiguration: Identifiable, Hashable, Sendable, Codable 
     }
 }
 
-/// The four distribution buckets of a Weight check: ditchable, backplate /
-/// P-weight, trim pockets, ankle/other (SPEC §2.3).
+/// The three distribution buckets of a Weight check: ditchable, backplate /
+/// P-weight, trim pockets (SPEC §2.3).
 public struct WeightDistribution: Hashable, Sendable, Codable {
-    /// A Distribution bucket (GLOSSARY), in display order. Weight carried code
-    /// iterates `allCases`; a new case fails to compile until handled here and
-    /// in each labelling `switch`.
+    /// A Distribution bucket (GLOSSARY), in display order. Callers iterate
+    /// `allCases`; a new case fails to compile until handled here and in each
+    /// labelling `switch`.
     public enum Bucket: CaseIterable, Hashable, Sendable {
         case ditchable
         case backplate
         case trimPockets
-        case ankleOther
     }
 
     public var ditchable: Mass
     public var backplate: Mass
     public var trimPockets: Mass
-    public var ankleOther: Mass
 
     public init(
         ditchable: Mass,
         backplate: Mass,
-        trimPockets: Mass,
-        ankleOther: Mass
+        trimPockets: Mass
     ) {
         self.ditchable = ditchable
         self.backplate = backplate
         self.trimPockets = trimPockets
-        self.ankleOther = ankleOther
     }
 
     /// Builds a distribution from one mass per bucket.
@@ -150,8 +146,7 @@ public struct WeightDistribution: Hashable, Sendable, Codable {
         self.init(
             ditchable: masses(.ditchable),
             backplate: masses(.backplate),
-            trimPockets: masses(.trimPockets),
-            ankleOther: masses(.ankleOther)
+            trimPockets: masses(.trimPockets)
         )
     }
 
@@ -161,12 +156,11 @@ public struct WeightDistribution: Hashable, Sendable, Codable {
             case .ditchable: ditchable
             case .backplate: backplate
             case .trimPockets: trimPockets
-            case .ankleOther: ankleOther
             }
         }
     }
 
-    /// Sum of the four buckets; Weight check validation requires this to equal
+    /// Sum of the three buckets; Weight check validation requires this to equal
     /// the check's total weight (#36).
     public var total: Mass {
         Mass(grams: Bucket.allCases.reduce(0) { $0 + self[$1].grams })

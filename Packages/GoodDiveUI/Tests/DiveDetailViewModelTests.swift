@@ -78,8 +78,7 @@ struct DiveDetailViewModelTests {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 4_000),
                 backplate: Mass(grams: 4_000),
-                trimPockets: Mass(grams: 2_000),
-                ankleOther: Mass(grams: 4_000)
+                trimPockets: Mass(grams: 6_000)
             ),
             tankGasState: .full,
             outcome: .neutral(
@@ -143,7 +142,7 @@ struct DiveDetailViewModelTests {
         #expect(weight.totalWeightText == "14 kg")
         #expect(
             weight.distributionText
-                == "Ditchable 4 kg · Backplate 4 kg · Trim 2 kg · Ankle/other 4 kg"
+                == "Ditchable 4 kg · Backplate 4 kg · Trim 6 kg"
         )
         #expect(weight.tankGasStateText == "Full")
         #expect(weight.outcomeText == "Neutral at 3 m with 50 bar reserve")

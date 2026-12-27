@@ -47,7 +47,6 @@ struct EquipmentWeightsViewModelTests {
         form.bucketTexts[.ditchable] = "4"
         form.bucketTexts[.backplate] = "4"
         form.bucketTexts[.trimPockets] = "6"
-        form.bucketTexts[.ankleOther] = "0"
         form.outcomeChoice = .neutral
         form.gasStateChoice = .reserve
         form.dateTime = Date(timeIntervalSince1970: 300)
@@ -194,8 +193,7 @@ struct EquipmentWeightsViewModelTests {
                 distribution: WeightDistribution(
                     ditchable: Mass(grams: grams),
                     backplate: Mass(grams: 0),
-                    trimPockets: Mass(grams: 0),
-                    ankleOther: Mass(grams: 0)
+                    trimPockets: Mass(grams: 0)
                 ),
                 tankGasState: .reserve,
                 outcome: .neutral(stopDepth: nil, reserveGas: nil)
@@ -253,8 +251,7 @@ struct EquipmentWeightsViewModelTests {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 14_000),
                 backplate: Mass(grams: 0),
-                trimPockets: Mass(grams: 0),
-                ankleOther: Mass(grams: 0)
+                trimPockets: Mass(grams: 0)
             ),
             tankGasState: .full,
             outcome: .neutral(stopDepth: nil, reserveGas: nil)

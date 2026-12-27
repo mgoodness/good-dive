@@ -10,7 +10,6 @@ public enum WeightCheckMassField: Hashable, Sendable {
     public static let ditchable = WeightCheckMassField.bucket(.ditchable)
     public static let backplate = WeightCheckMassField.bucket(.backplate)
     public static let trimPockets = WeightCheckMassField.bucket(.trimPockets)
-    public static let ankleOther = WeightCheckMassField.bucket(.ankleOther)
 }
 
 /// Validation issues for the weight-check entry form (SPEC §2.3).

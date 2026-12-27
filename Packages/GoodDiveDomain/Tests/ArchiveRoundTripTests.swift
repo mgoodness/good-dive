@@ -82,7 +82,7 @@ struct ArchiveRoundTripTests {
 
         let csv = try #require(zip.entry(named: "dives.csv"))
         let csvText = String(decoding: csv, as: UTF8.self)
-        #expect(csvText.hasPrefix("id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes,weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,weight_carried_trim_pockets_kg,weight_carried_ankle_other_kg,weight_carried_note\n"))
+        #expect(csvText.hasPrefix("id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes,weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,weight_carried_trim_pockets_kg,weight_carried_note\n"))
         #expect(csvText.contains(fixture.dive.id.uuidString.lowercased()))
         #expect(csvText.contains("Garden Wall"))
         #expect(csvText.contains("Breakwater"))
@@ -322,8 +322,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
     let distribution = WeightDistribution(
         ditchable: Mass(grams: 4_000),
         backplate: Mass(grams: 4_000),
-        trimPockets: Mass(grams: 6_000),
-        ankleOther: Mass(grams: 0)
+        trimPockets: Mass(grams: 6_000)
     )
     let weightCheck = WeightCheck(
         id: weightCheckID,
@@ -429,8 +428,7 @@ struct ArchiveWeightCarriedTests {
                 distribution: WeightDistribution(
                     ditchable: Mass(grams: 4_000),
                     backplate: Mass(grams: 2_500),
-                    trimPockets: Mass(grams: 1_500),
-                    ankleOther: Mass(grams: 500)
+                    trimPockets: Mass(grams: 2_000)
                 ),
                 note: "Steel, \"plate\""
             )
@@ -442,8 +440,8 @@ struct ArchiveWeightCarriedTests {
         let data = try await ArchiveExporter().export(from: store, exportedAt: archiveExportDate, appVersion: "1")
         let zip = try ZipArchive.read(data)
         let csv = String(decoding: try #require(zip.entry(named: "dives.csv")), as: UTF8.self)
-        #expect(csv.contains(",8.5,4,2.5,1.5,0.5,\"Steel, \"\"plate\"\"\"\n"))
-        #expect(csv.contains("\(archiveUUID(2).uuidString.lowercased()),,,,,,,,metric,,,,,,,,\n"))
+        #expect(csv.contains(",8.5,4,2.5,2,\"Steel, \"\"plate\"\"\"\n"))
+        #expect(csv.contains("\(archiveUUID(2).uuidString.lowercased()),,,,,,,,metric,,,,,,,\n"))
 
         let fresh = InMemoryGoodDiveStore()
         _ = try await ArchiveRestorer().restore(data, into: fresh)

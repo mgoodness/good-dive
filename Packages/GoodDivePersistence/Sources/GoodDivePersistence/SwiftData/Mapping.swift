@@ -50,8 +50,7 @@ private func fallbackWeightDistribution() -> WeightDistribution {
     WeightDistribution(
         ditchable: Mass(grams: 0),
         backplate: Mass(grams: 0),
-        trimPockets: Mass(grams: 0),
-        ankleOther: Mass(grams: 0)
+        trimPockets: Mass(grams: 0)
     )
 }
 

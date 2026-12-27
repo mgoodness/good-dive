@@ -280,8 +280,7 @@ struct StoreCoverageTests {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 4_000),
                 backplate: Mass(grams: 4_000),
-                trimPockets: Mass(grams: 4_000),
-                ankleOther: Mass(grams: 0)
+                trimPockets: Mass(grams: 4_000)
             ),
             tankGasState: .reserve,
             outcome: .neutral(stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 50_000)),

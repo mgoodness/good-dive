@@ -403,7 +403,6 @@ struct WeightCheckFixtureEntry: Decodable {
         let ditchable: Int64
         let backplate: Int64
         let trimPockets: Int64
-        let ankleOther: Int64
     }
 
     struct OutcomeInput: Decodable {
@@ -444,8 +443,7 @@ struct WeightCheckFixtureEntry: Decodable {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: inputs.distribution.ditchable),
                 backplate: Mass(grams: inputs.distribution.backplate),
-                trimPockets: Mass(grams: inputs.distribution.trimPockets),
-                ankleOther: Mass(grams: inputs.distribution.ankleOther)
+                trimPockets: Mass(grams: inputs.distribution.trimPockets)
             ),
             tankGasState: inputs.gasState.tankGasState(),
             outcome: outcome,
@@ -549,8 +547,7 @@ struct AnchorSetFixtureEntry: Decodable {
                 distribution: WeightDistribution(
                     ditchable: Mass(grams: check.weightGrams),
                     backplate: Mass(grams: 0),
-                    trimPockets: Mass(grams: 0),
-                    ankleOther: Mass(grams: 0)
+                    trimPockets: Mass(grams: 0)
                 ),
                 tankGasState: check.gasState.tankGasState(),
                 outcome: outcome,

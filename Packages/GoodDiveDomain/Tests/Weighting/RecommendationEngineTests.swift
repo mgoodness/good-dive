@@ -55,8 +55,7 @@ private func recCheck(
         distribution: WeightDistribution(
             ditchable: Mass(grams: weightGrams),
             backplate: Mass(grams: 0),
-            trimPockets: Mass(grams: 0),
-            ankleOther: Mass(grams: 0)
+            trimPockets: Mass(grams: 0)
         ),
         tankGasState: gasState,
         outcome: outcome

@@ -718,8 +718,7 @@ struct ArchiveRestoreTests {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 10_000),
                 backplate: Mass(grams: 0),
-                trimPockets: Mass(grams: 0),
-                ankleOther: Mass(grams: 0)
+                trimPockets: Mass(grams: 0)
             ),
             tankGasState: .full,
             outcome: .neutral(stopDepth: nil, reserveGas: nil)

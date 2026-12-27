@@ -77,7 +77,7 @@ struct DiveLogbookEditorRenderTests {
             total: Mass(grams: 8_500),
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 4_000), backplate: Mass(grams: 2_500),
-                trimPockets: Mass(grams: 1_500), ankleOther: Mass(grams: 500)
+                trimPockets: Mass(grams: 2_000)
             ),
             note: "Steel plate"
         )

@@ -39,8 +39,7 @@ struct WeightingRegressionTests {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: weightGrams),
                 backplate: Mass(grams: 0),
-                trimPockets: Mass(grams: 0),
-                ankleOther: Mass(grams: 0)
+                trimPockets: Mass(grams: 0)
             ),
             tankGasState: .reserve,
             outcome: .neutral(stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 34_474))

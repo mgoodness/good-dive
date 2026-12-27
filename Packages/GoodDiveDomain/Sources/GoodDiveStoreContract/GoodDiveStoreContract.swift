@@ -269,8 +269,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 4_000),
                 backplate: Mass(grams: 2_500),
-                trimPockets: Mass(grams: 1_500),
-                ankleOther: Mass(grams: 500)
+                trimPockets: Mass(grams: 1_500)
             ),
             note: "Steel plate"
         )
@@ -603,8 +602,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             distribution: WeightDistribution(
                 ditchable: Mass(grams: 4_000),
                 backplate: Mass(grams: 4_000),
-                trimPockets: Mass(grams: 4_000),
-                ankleOther: Mass(grams: 0)
+                trimPockets: Mass(grams: 4_000)
             ),
             tankGasState: .reserve,
             outcome: .neutral(stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 5_000_000))

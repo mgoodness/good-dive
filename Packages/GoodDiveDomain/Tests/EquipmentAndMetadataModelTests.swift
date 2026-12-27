@@ -63,8 +63,7 @@ struct EquipmentAndMetadataModelTests {
         let distribution = WeightDistribution(
             ditchable: Mass(grams: 4_000),
             backplate: Mass(grams: 4_000),
-            trimPockets: Mass(grams: 6_000),
-            ankleOther: Mass(grams: 0)
+            trimPockets: Mass(grams: 6_000)
         )
         #expect(distribution.total == Mass(grams: 14_000))
 

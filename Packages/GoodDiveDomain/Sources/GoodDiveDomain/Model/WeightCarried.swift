@@ -6,7 +6,7 @@ import Foundation
 /// configuration. Mass is canonical grams (ADR-0009).
 public struct WeightCarried: Hashable, Sendable, Codable {
     public var total: Mass
-    /// When present the four buckets sum to `total`.
+    /// When present the three buckets sum to `total`.
     public var distribution: WeightDistribution?
     public var note: String?
 

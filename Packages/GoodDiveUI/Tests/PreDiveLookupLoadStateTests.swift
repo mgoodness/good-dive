@@ -25,8 +25,7 @@ struct PreDiveLookupLoadStateTests {
                 distribution: WeightDistribution(
                     ditchable: Mass(grams: 14_000),
                     backplate: Mass(grams: 0),
-                    trimPockets: Mass(grams: 0),
-                    ankleOther: Mass(grams: 0)
+                    trimPockets: Mass(grams: 0)
                 ),
                 tankGasState: .reserve,
                 outcome: .neutral(stopDepth: nil, reserveGas: nil)

@@ -8,7 +8,7 @@ enum ArchiveCSV {
     static let header =
         "id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes,"
         + "weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,"
-        + "weight_carried_trim_pockets_kg,weight_carried_ankle_other_kg,weight_carried_note"
+        + "weight_carried_trim_pockets_kg,weight_carried_note"
 
     static func divesSummary(
         dives: [Dive],
@@ -50,7 +50,6 @@ enum ArchiveCSV {
                 kilograms(dive.weightCarried?.distribution?.ditchable),
                 kilograms(dive.weightCarried?.distribution?.backplate),
                 kilograms(dive.weightCarried?.distribution?.trimPockets),
-                kilograms(dive.weightCarried?.distribution?.ankleOther),
                 dive.weightCarried?.note ?? "",
             ]
             lines.append(fields.map(escape).joined(separator: ","))

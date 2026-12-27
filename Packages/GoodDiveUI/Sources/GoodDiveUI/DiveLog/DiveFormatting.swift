@@ -303,7 +303,6 @@ extension WeightDistribution.Bucket {
         case .ditchable: "Ditchable"
         case .backplate: "Backplate"
         case .trimPockets: "Trim"
-        case .ankleOther: "Ankle/other"
         }
     }
 
@@ -313,7 +312,6 @@ extension WeightDistribution.Bucket {
         case .ditchable: "Ditchable"
         case .backplate: "Backplate / P-weight"
         case .trimPockets: "Trim pockets"
-        case .ankleOther: "Ankle / other"
         }
     }
 
@@ -323,7 +321,6 @@ extension WeightDistribution.Bucket {
         case .ditchable: "Ditchable"
         case .backplate: "Plate / P-weight"
         case .trimPockets: "Trim pockets"
-        case .ankleOther: "Ankle / other"
         }
     }
 
@@ -333,7 +330,6 @@ extension WeightDistribution.Bucket {
         case .ditchable: "ditchable"
         case .backplate: "backplate / P-weight"
         case .trimPockets: "trim pockets"
-        case .ankleOther: "ankle / other"
         }
     }
 }

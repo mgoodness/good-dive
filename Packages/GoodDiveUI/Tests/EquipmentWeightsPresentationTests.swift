@@ -34,8 +34,7 @@ struct EquipmentWeightsPresentationTests {
                 distribution: WeightDistribution(
                     ditchable: Mass(grams: 4_000),
                     backplate: Mass(grams: 4_000),
-                    trimPockets: Mass(grams: 6_000),
-                    ankleOther: Mass(grams: 0)
+                    trimPockets: Mass(grams: 6_000)
                 ),
                 tankGasState: .reserve,
                 outcome: .neutral(stopDepth: nil, reserveGas: nil)
@@ -97,7 +96,7 @@ struct EquipmentWeightsPresentationTests {
         ])
         #expect(presentation.deltaRows.map(\.valueText) == ["+2.0 kg", "−0.3 kg"])
         #expect(presentation.distributionSummary
-            == "Ditchable 4.0 kg · Plate / P-weight 4.0 kg · Trim pockets 6.0 kg · Ankle / other 0.0 kg")
+            == "Ditchable 4.0 kg · Plate / P-weight 4.0 kg · Trim pockets 6.0 kg")
         #expect(presentation.warnings == [
             "Extrapolating across water types",
             "Extrapolating across gas states",
