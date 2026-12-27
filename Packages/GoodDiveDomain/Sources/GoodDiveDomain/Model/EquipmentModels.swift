@@ -164,14 +164,6 @@ public struct WeightDistribution: Hashable, Sendable, Codable {
             case .ankleOther: ankleOther
             }
         }
-        set {
-            switch bucket {
-            case .ditchable: ditchable = newValue
-            case .backplate: backplate = newValue
-            case .trimPockets: trimPockets = newValue
-            case .ankleOther: ankleOther = newValue
-            }
-        }
     }
 
     /// Sum of the four buckets; Weight check validation requires this to equal

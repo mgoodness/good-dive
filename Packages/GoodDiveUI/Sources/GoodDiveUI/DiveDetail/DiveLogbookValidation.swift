@@ -151,11 +151,11 @@ extension DiveLogbookValidation {
         var distribution: WeightDistribution?
         if anyBucket {
             var masses: [WeightDistribution.Bucket: Mass] = [:]
-            for (bucket, entry) in zip(WeightDistribution.Bucket.allCases, buckets) {
+            for entry in buckets {
                 if trimmed(entry.text).isEmpty {
-                    masses[bucket] = Mass(grams: 0)
+                    masses[entry.bucket] = Mass(grams: 0)
                 } else if let value = mass(entry.text, unit: unit, baseline: entry.baseline, positive: false) {
-                    masses[bucket] = value
+                    masses[entry.bucket] = value
                 } else {
                     return .invalid(.invalidWeightCarriedBucket)
                 }

@@ -284,7 +284,7 @@ struct DiveLogbookEditorView: View {
                     ForEach(WeightDistribution.Bucket.allCases, id: \.self) { bucket in
                         weightField(
                             bucket.editorLabel,
-                            text: bucketText(bucket),
+                            text: bucketTextBinding(bucket),
                             focus: .weightCarriedBucket(bucket),
                             symbol: symbol
                         )
@@ -316,7 +316,7 @@ struct DiveLogbookEditorView: View {
         }
     }
 
-    private func bucketText(_ bucket: WeightDistribution.Bucket) -> Binding<String> {
+    private func bucketTextBinding(_ bucket: WeightDistribution.Bucket) -> Binding<String> {
         Binding(
             get: { form.draft.weightCarried.bucketTexts[bucket] ?? "" },
             set: { form.draft.weightCarried.bucketTexts[bucket] = $0 }

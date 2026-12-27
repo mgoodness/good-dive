@@ -28,11 +28,11 @@ struct WeightCarriedDraft: Hashable, Sendable {
         }
     }
 
-    /// Bucket texts in `WeightDistribution` order, paired with their baselines.
-    var buckets: [(text: String, baseline: Mass?)] {
+    /// Bucket texts in `Bucket.allCases` order, paired with their baselines.
+    var buckets: [(bucket: WeightDistribution.Bucket, text: String, baseline: Mass?)] {
         let stored = baseline?.distribution
         return WeightDistribution.Bucket.allCases.map { bucket in
-            (bucketTexts[bucket] ?? "", stored?[bucket])
+            (bucket, bucketTexts[bucket] ?? "", stored?[bucket])
         }
     }
 }
