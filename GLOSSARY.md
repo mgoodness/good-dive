@@ -27,6 +27,14 @@ A derived operation that cuts one **Source record** at a surface interval into t
 **Dive merge**:
 A derived operation that joins two or more **Dives** into one, re-timing and concatenating their sample streams.
 
+**Dive start**:
+The clock reading at which a **Dive** began, as a **Local date-time**; imported from the computer and correctable by the diver.
+_Avoid_: Start time, timestamp
+
+**Local date-time**:
+A date and time of day with no time zone, shown identically wherever it is viewed.
+_Avoid_: Instant, UTC time
+
 ### Metadata
 
 **Dive site**:
