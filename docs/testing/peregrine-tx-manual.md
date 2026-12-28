@@ -96,9 +96,13 @@ Record on the release ticket (or issue #44):
 - [ ] Open the local diagnostics export/log and confirm it records the session
       steps: identity reads, manifest/download commands, byte counts, per-dive
       success/failure, and duration.
+- [x] Confirm the diagnostics entry records the real app version/build, OS
+      version and device name (e.g. `App: 1.0 (1); OS: Version 27.3.1 (Build 26C91)`;
+      `Device: name=…`), never `App: unknown; OS: unknown` (#95).
 - [ ] Confirm it redacts personal content and uses the anonymised/zeroed serial
       convention for anything shared, keeps at most the last 10 sessions, and
-      can be cleared.
+      can be cleared. (The device name on macOS is the computer's name, so
+      treat it as machine-identifying when sharing.)
 - [ ] Confirm permission-denied / Bluetooth-off / timeout states expose plain
       recovery guidance in the diagnostics/UI.
 - [ ] Close/end the session cleanly (`0x2E 0x90 0x20 0x00` WDBI end-session)
