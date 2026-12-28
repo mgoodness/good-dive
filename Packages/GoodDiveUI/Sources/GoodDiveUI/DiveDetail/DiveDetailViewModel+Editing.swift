@@ -172,9 +172,11 @@ extension DiveDetailViewModel {
         pendingDeletion = nil
     }
 
-    /// Deletes the dive and its derivation group; the screen then leaves.
-    func confirmDeletion() async {
-        guard pendingDeletion != nil, !isWorking else { return }
+    /// Deletes the confirmed dive and its derivation group; the screen then
+    /// leaves. Takes the plan the diver confirmed because the dialog clears
+    /// `pendingDeletion` as it dismisses.
+    func confirmDeletion(_ plan: DiveDeletionPlan) async {
+        guard plan.requestedDiveID == diveID, !isWorking else { return }
         pendingDeletion = nil
         isWorking = true
         defer { isWorking = false }

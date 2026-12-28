@@ -342,9 +342,10 @@ final class DiveLogViewModel {
         pendingDeletion = nil
     }
 
-    /// Deletes the pending dive (and its derivation group) and reloads the log.
-    func confirmDeletion() async {
-        guard let plan = pendingDeletion else { return }
+    /// Deletes the confirmed dive (and its derivation group) and reloads the
+    /// log. Takes the plan the diver confirmed because the dialog clears
+    /// `pendingDeletion` as it dismisses.
+    func confirmDeletion(_ plan: DiveDeletionPlan) async {
         pendingDeletion = nil
         do {
             try await deletionService.deleteDive(id: plan.requestedDiveID)

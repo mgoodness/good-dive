@@ -55,8 +55,12 @@ struct DiveDeletionViewModelTests {
         let model = logModel(store)
         await model.reload()
         await model.requestDeletion(of: first.diveID)
+        let plan = try #require(model.pendingDeletion)
+        // The dialog's binding clears the pending plan as it dismisses, before
+        // the Delete action's task runs; confirming must not depend on it.
+        model.cancelDeletion()
 
-        await model.confirmDeletion()
+        await model.confirmDeletion(plan)
 
         #expect(model.pendingDeletion == nil)
         #expect(model.errorMessage == nil)
@@ -101,7 +105,9 @@ struct DiveDeletionViewModelTests {
         #expect(model.didDeleteDive == false)
 
         await model.requestDeletion()
-        await model.confirmDeletion()
+        let plan = try #require(model.pendingDeletion)
+        model.cancelDeletion()
+        await model.confirmDeletion(plan)
 
         #expect(model.didDeleteDive)
         #expect(model.errorMessage == nil)

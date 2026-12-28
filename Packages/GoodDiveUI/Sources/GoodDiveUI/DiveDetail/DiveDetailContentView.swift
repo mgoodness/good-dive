@@ -147,7 +147,8 @@ struct DiveDetailContentView: View {
             titleVisibility: .visible
         ) {
             Button("Delete", role: .destructive) {
-                Task { await model.confirmDeletion() }
+                guard let plan = model.pendingDeletion else { return }
+                Task { await model.confirmDeletion(plan) }
             }
             Button("Cancel", role: .cancel) {
                 model.cancelDeletion()
