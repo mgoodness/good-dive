@@ -170,7 +170,11 @@ struct DiveLogbookEditorView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Button("Revert") { form.draft.startDateTime = imported }
+                            #if os(macOS)
                             .buttonStyle(.link)
+                            #else
+                            .buttonStyle(.borderless)
+                            #endif
                             .disabled(form.draft.startDateTime == imported)
                             .accessibilityLabel("Revert dive start to computer reading")
                     }
