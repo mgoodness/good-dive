@@ -72,8 +72,8 @@ public struct Label: Identifiable, Hashable, Sendable, Codable {
 }
 
 /// App-level persisted preferences: display units, optional diver body mass,
-/// default Planning SCR, team size and the default Cylinder for new Gas
-/// supplies (SPEC §6.2 Settings).
+/// the last Gas plan Planning SCR Override, team size and the default Cylinder
+/// for new Gas supplies (SPEC §6.2 Settings).
 ///
 /// Body mass is stored as canonical grams (ADR-0009); changing display units
 /// never rewrites it. Older persisted archives that predate the
@@ -87,6 +87,8 @@ public struct Label: Identifiable, Hashable, Sendable, Codable {
 public struct AppSettings: Hashable, Sendable, Codable {
     public var displayUnitSystem: UnitSystem
     public var bodyMass: Mass?
+    /// Last Gas plan Override, stored in the plan's pinned unit system; nil
+    /// means the GUE default applies to the next plan.
     public var defaultPlanningSCR: SCR?
     public var teamSize: Int
     public var defaultCylinder: DefaultCylinder

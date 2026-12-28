@@ -4,13 +4,12 @@ import GoodDiveDomain
 
 /// Settings screen for Variant A (SPEC §3, §6.2, §6.4).
 ///
-/// Edits units, optional body mass, default Planning SCR and team size through
-/// the environment `AppShellViewModel` (which persists through `GoodDiveStore`);
-/// shows non-blocking sync status and the export archive action.
+/// Edits units, optional body mass and team size through the environment
+/// `AppShellViewModel` (which persists through `GoodDiveStore`); shows
+/// non-blocking sync status and the export archive action.
 public struct SettingsScreen: View {
     @Environment(AppShellViewModel.self) private var shell
     @State private var bodyMassText: String = ""
-    @State private var planningSCRText: String = ""
     @State private var isRestoreImporterPresented = false
     @State private var restoreMode: ArchiveRestoreMode = .merge
     @State private var renamingComputer: DiveComputerSettingsRow?
@@ -24,7 +23,6 @@ public struct SettingsScreen: View {
                 SettingsFormContent(
                     settings: settings,
                     bodyMassText: $bodyMassText,
-                    planningSCRText: $planningSCRText,
                     restoreMode: $restoreMode,
                     onRename: { computer in
                         renameComputerText = computer.name ?? ""
@@ -48,7 +46,6 @@ public struct SettingsScreen: View {
         }
         .onChange(of: shell.settings.displayUnitSystem) { _, _ in
             bodyMassText = shell.bodyMassDisplayText
-            planningSCRText = shell.planningSCRDisplayText
         }
         .fileImporter(
             isPresented: $isRestoreImporterPresented,
@@ -109,7 +106,6 @@ public struct SettingsScreen: View {
 
     private func syncTextFields() {
         bodyMassText = shell.bodyMassDisplayText
-        planningSCRText = shell.planningSCRDisplayText
     }
 }
 
@@ -118,7 +114,6 @@ public struct SettingsScreen: View {
 struct SettingsFormContent: View {
     let settings: AppSettings
     @Binding var bodyMassText: String
-    @Binding var planningSCRText: String
     @Binding var restoreMode: ArchiveRestoreMode
     let onRename: (DiveComputerSettingsRow) -> Void
     let onPresentRestoreImporter: () -> Void
@@ -181,23 +176,6 @@ struct SettingsFormContent: View {
                         .keyboardType(.decimalPad)
                         #endif
                     Text(shell.bodyMassUnitSymbol)
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
-
-            EditorDialogField("Planning SCR", hint: shell.planningSCRDefaultHint) {
-                HStack(spacing: 8) {
-                    TextField("Planning SCR", text: $planningSCRText)
-                        .textFieldStyle(.roundedBorder)
-                        .multilineTextAlignment(.leading)
-                        .onChange(of: planningSCRText) { _, newText in
-                            updatePlanningSCR(newText)
-                        }
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                    Text(shell.planningSCRUnitSymbol)
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
@@ -360,17 +338,6 @@ struct SettingsFormContent: View {
         guard let value = Decimal(string: trimmed) else { return }
         let unit = shell.settings.displayUnitSystem.massUnit
         Task { await shell.setBodyMass(UnitConversion.mass(value, in: unit)) }
-    }
-
-    private func updatePlanningSCR(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            Task { await shell.setPlanningSCR(nil) }
-            return
-        }
-        guard let value = Decimal(string: trimmed) else { return }
-        let unitSystem = shell.planningSCRUnitSystem
-        Task { await shell.setPlanningSCR(SCR(value: value, unitSystem: unitSystem)) }
     }
 }
 

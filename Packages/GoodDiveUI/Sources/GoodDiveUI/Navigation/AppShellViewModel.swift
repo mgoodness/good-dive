@@ -192,6 +192,7 @@ public final class AppShellViewModel {
         }
     }
 
+    /// Persists the Gas plan's Override as the next plan's starting Planning SCR.
     public func setPlanningSCR(_ scr: SCR?) async {
         await mutateSettings { current in
             var updated = current
@@ -347,30 +348,6 @@ public final class AppShellViewModel {
             roundingIncrement: Decimal(sign: .plus, exponent: -1, significand: 1)
         )
         return Self.format(displayed)
-    }
-
-    /// Planning SCR formatted as stored (blank means the GUE default applies).
-    public var planningSCRDisplayText: String {
-        guard let scr = settings.defaultPlanningSCR else { return "" }
-        return Self.format(scr.value)
-    }
-
-    /// Unit system the Planning SCR field is currently expressed in.
-    public var planningSCRUnitSystem: UnitSystem {
-        settings.defaultPlanningSCR?.unitSystem ?? settings.displayUnitSystem
-    }
-
-    /// Unit symbol shown beside the Planning SCR field.
-    public var planningSCRUnitSymbol: String {
-        planningSCRUnitSystem.scrUnitSymbol
-    }
-
-    /// Hint under the Planning SCR field naming GUE's default in the field's
-    /// unit system (ADR-0004: per-system constants, never converted).
-    public var planningSCRDefaultHint: String {
-        let unitSystem = planningSCRUnitSystem
-        let defaultValue = GUEConstants.forUnitSystem(unitSystem).defaultPlanningSCR
-        return "GUE default: \(Self.format(defaultValue)) \(unitSystem.scrUnitSymbol)"
     }
 
     /// Unit symbol shown beside the body-mass field.

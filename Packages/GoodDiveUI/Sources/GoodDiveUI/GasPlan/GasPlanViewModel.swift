@@ -58,6 +58,10 @@ final class GasPlanViewModel {
     let printDialogGeometryHint =
         "Avery 5388 · 5\"×3\" cards · one full cylinder-set table per card · 3 per Letter sheet · 100% scale"
 
+    /// Persists the plan's Override as the next plan's starting Planning SCR
+    /// (nil when the field is cleared).
+    @ObservationIgnored private let persistPlanningSCR: (SCR?) -> Void
+
     /// Creates the view model. Passing `unitSystem` pins the plan immediately;
     /// the screen creates an unpinned model and calls `pin(unitSystem:planningSCR:)`
     /// once the persisted display preference has loaded.
@@ -68,7 +72,8 @@ final class GasPlanViewModel {
     init(
         unitSystem: UnitSystem? = nil,
         planningSCR: Decimal? = nil,
-        defaultCylinder: DefaultCylinder? = nil
+        defaultCylinder: DefaultCylinder? = nil,
+        persistPlanningSCR: @escaping (SCR?) -> Void = { _ in }
     ) {
         let resolvedUnit = unitSystem ?? .metric
         let catalog = GasPlanCylinderCatalog.options(for: resolvedUnit)
@@ -92,12 +97,18 @@ final class GasPlanViewModel {
         self.table = generated
         self.presentation = GasPlanTablePresentation(table: generated)
         self.printSelection = [defaultID]
+        self.persistPlanningSCR = persistPlanningSCR
     }
 
     /// Creates the initial model synchronously from settings the shell has
     /// already loaded, so the Gas plan opens directly on the configured default
-    /// cylinder instead of showing the unit default until async loading finishes.
-    static func initialModel(settings: AppSettings) -> GasPlanViewModel {
+    /// cylinder and the last persisted Override instead of showing the unit
+    /// defaults until async loading finishes. A stored Override from another
+    /// unit system is ignored because GUE constants are never converted.
+    static func initialModel(
+        settings: AppSettings,
+        persistPlanningSCR: @escaping (SCR?) -> Void = { _ in }
+    ) -> GasPlanViewModel {
         let defaultCylinder: DefaultCylinder? = settings.hasExplicitDefaultCylinder
             ? settings.defaultCylinder
             : nil
@@ -110,7 +121,8 @@ final class GasPlanViewModel {
         return GasPlanViewModel(
             unitSystem: settings.displayUnitSystem,
             planningSCR: planningSCR,
-            defaultCylinder: defaultCylinder
+            defaultCylinder: defaultCylinder,
+            persistPlanningSCR: persistPlanningSCR
         )
     }
 
@@ -191,8 +203,12 @@ final class GasPlanViewModel {
     }
 
     func setOverride(_ value: Decimal?) {
+        let changed = overrideSCRValue != value
         overrideSCRValue = value
         applyPlanningSCRSelection()
+        if changed {
+            persistPlanningSCR(value.map { SCR(value: $0, unitSystem: unitSystem) })
+        }
     }
 
     var planningSCROverrideText: String {

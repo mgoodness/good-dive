@@ -292,6 +292,69 @@ struct GasPlanViewModelTests {
         )
     }
 
+    @Test("Override edits persist the stored Planning SCR and clearing returns to the GUE default")
+    func planningSCROverridePersists() {
+        var persisted: [SCR?] = []
+        let model = GasPlanViewModel.initialModel(settings: AppSettings()) { scr in
+            persisted.append(scr)
+        }
+
+        model.updateOverrideText("25")
+        #expect(persisted.count == 1)
+        #expect(persisted[0] == SCR(value: 25, unitSystem: .metric))
+
+        // Unchanged or invalid text does not write again.
+        model.updateOverrideText("25")
+        model.updateOverrideText("fast")
+        #expect(persisted.count == 1)
+
+        model.updateOverrideText("")
+        #expect(persisted.count == 2)
+        #expect(persisted[1] == nil)
+    }
+
+    @Test("seeding a plan from a stored Override does not rewrite the store")
+    func seedingFromStoredOverrideDoesNotPersist() {
+        var seededSettings = AppSettings()
+        seededSettings.defaultPlanningSCR = SCR(value: Decimal(string: "0.8")!, unitSystem: .metric)
+        var persisted: [SCR?] = []
+        let model = GasPlanViewModel.initialModel(settings: seededSettings) { scr in
+            persisted.append(scr)
+        }
+
+        #expect(model.overrideSCRValue == Decimal(string: "0.8")!)
+        #expect(persisted.isEmpty)
+    }
+
+    @Test("a persisted Override seeds the next Gas plan and a unit-system change falls back to the GUE default")
+    func planningSCROverrideSurvivesRelaunch() async throws {
+        let store = InMemoryGoodDiveStore()
+        let shell = AppShellViewModel(store: store)
+        await shell.load()
+        let model = GasPlanViewModel.initialModel(settings: shell.settings) { scr in
+            Task { await shell.setPlanningSCR(scr) }
+        }
+
+        model.updateOverrideText("25")
+        for _ in 0..<10_000 {
+            if shell.settings.defaultPlanningSCR == SCR(value: 25, unitSystem: .metric) { break }
+            await Task.yield()
+        }
+        #expect(shell.settings.defaultPlanningSCR == SCR(value: 25, unitSystem: .metric))
+        #expect(try await store.settings()?.defaultPlanningSCR == SCR(value: 25, unitSystem: .metric))
+
+        let relaunched = AppShellViewModel(store: store)
+        await relaunched.load()
+        let next = GasPlanViewModel.initialModel(settings: relaunched.settings)
+        #expect(next.overrideSCRValue == 25)
+        #expect(next.planningSCROriginText == "Override")
+
+        await relaunched.setDisplayUnitSystem(.imperial)
+        let imperial = GasPlanViewModel.initialModel(settings: relaunched.settings)
+        #expect(imperial.overrideSCRValue == nil)
+        #expect(imperial.planningSCROriginText == "GUE default")
+    }
+
     @Test("log-derived Planning SCR uses 75th percentile default, selectable methods and include/exclude")
     func logDerivedPlanningSCR() {
         let entries = [

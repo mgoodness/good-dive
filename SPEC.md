@@ -154,7 +154,7 @@ Every dive and Gas plan pins the unit system it is evaluated in (default from ap
 
 **SCR eligibility**: valid when one primary supply, positive ΔP, positive ΔT over window, depth data present; manually created/non-AI dives with entered start/end pressures eligible; multi-supply/gas-switch or missing-depth dives invalid unless overridden; a direct SCR Override is valid on its own. Shown on dive detail. Any dive with a valid SCR is eligible for the recent-dives pool unless excluded — no length or pressure-window filter.
 
-**Planning SCR**: default 20 L/min or 0.75 ft³/min per diver, independent of logs. Optional log-derived: last **10** valid dives in the plan's pinned unit system (dives pinned to the other system are never converted or pooled; any cylinder-set configuration — SCR is already normalised by cylinder capacity, so no single-vs-doubles matching filter), per-dive include/exclude; underlying dives show SCR and effective SCR duration; default aggregate = **75th percentile** (mean/median selectable; underlying dives visible); an Override replaces it and travels with the plan.
+**Planning SCR**: default 20 L/min or 0.75 ft³/min per diver, independent of logs. Optional log-derived: last **10** valid dives in the plan's pinned unit system (dives pinned to the other system are never converted or pooled; any cylinder-set configuration — SCR is already normalised by cylinder capacity, so no single-vs-doubles matching filter), per-dive include/exclude; underlying dives show SCR and effective SCR duration; default aggregate = **75th percentile** (mean/median selectable; underlying dives visible); an Override replaces it and travels with the plan, and the last Override is remembered as the next plan's starting Override while it matches the pinned unit system (otherwise the GUE default applies). Settings does not edit Planning SCR.
 
 ### 5.3 Minimum Gas (GUE CAT, SOP v3.0)
 
@@ -186,7 +186,7 @@ Every dive and Gas plan pins the unit system it is evaluated in (default from ap
 - **macOS**: full sidebar (Dive log · Equipment & weights · Gas plan · Import · Settings) + window toolbar.
 - **iPad**: same sidebar at wide widths; **iPad mini is a first-class target**: at iPad mini widths (744 pt portrait) the sidebar collapses to a 72 pt icon rail so content keeps its width; portrait and landscape supported. Profile chart axis tick density stays readable at iPad mini width, and the depth-under-pointer readout is reachable by pointer hover or touch scrub.
 - **iPhone**: bottom tab bar for the four primary sections (Dive log, Equipment & weights, Gas plan, Import) + Settings, with pushed dive detail.
-- Screens: dive log (filter by labels/site/teammate/computer/date), dive detail (profile with labelled time and depth axes and depth-under-pointer readout, metadata incl. Weight carried and Water type, weight check, derived/SCR, surface interval), equipment & weights (configurations, weight recommendation with anchor basis/deltas, weight-check entry form, pre-dive lookup), gas plan, import (BLE, summary, diagnostics), settings (units, body mass, planning SCR, team size, default cylinder, sync computer clock on import, dive computers list with rename/forget, iCloud sync status, export archive).
+- Screens: dive log (filter by labels/site/teammate/computer/date), dive detail (profile with labelled time and depth axes and depth-under-pointer readout, metadata incl. Weight carried and Water type, weight check, derived/SCR, surface interval), equipment & weights (configurations, weight recommendation with anchor basis/deltas, weight-check entry form, pre-dive lookup), gas plan, import (BLE, summary, diagnostics), settings (units, body mass, team size, default cylinder, sync computer clock on import, dive computers list with rename/forget, iCloud sync status, export archive).
 - Placement: weight-check entry on dive detail and in Equipment & weights; weight recommendation + pre-dive lookup in Equipment & weights; gas plans under Gas plan.
 
 ### 6.3 Gas plan screen (chosen variant 6)
@@ -264,7 +264,7 @@ Foundation first, then parallel waves; blocking edges in parentheses.
 12. **Dive editing rules** — in-water window computations, surface intervals, split/merge/undo, aliases/tombstones. (3, 6)
 
 **Wave 3 — app & UI (after domain APIs)**
-13. **App shell & navigation (Variant A)** — macOS sidebar+toolbar, iPad sidebar with 72 pt icon rail at iPad mini widths, iPhone tab bar; Settings (units, body mass, planning SCR, team size, sync status/export). (1, 10, 11)
+13. **App shell & navigation (Variant A)** — macOS sidebar+toolbar, iPad sidebar with 72 pt icon rail at iPad mini widths, iPhone tab bar; Settings (units, body mass, team size, sync status/export). (1, 10, 11)
 14. **Dive log & dive detail UI** — list with label/site/teammate/date filters, detail (profile, metadata, weight check, SCR, surface interval). (11, 12, 13)
 15. **Equipment & weights UI** — configurations, weight recommendation with basis/deltas, weight-check entry, offline pre-dive lookup. (10, 13)
 16. **Gas plan screen & notecard print** — drop-down cylinder-set picker (primary), notecard-layout table, secondary print dialog with multi-select checklist → Avery 5388 cards. (9, 13)

@@ -51,19 +51,6 @@ struct AppShellViewTests {
         #expect(model.bodyMassDisplayText.isEmpty)
     }
 
-    @Test("Planning SCR display reflects the stored value")
-    func planningSCRDisplay() async {
-        let model = AppShellViewModel(store: InMemoryGoodDiveStore())
-        await model.load()
-        #expect(model.planningSCRDisplayText.isEmpty)
-
-        await model.setPlanningSCR(SCR(value: Decimal(20), unitSystem: .metric))
-        #expect(Decimal(string: model.planningSCRDisplayText) == Decimal(20))
-
-        await model.setPlanningSCR(nil)
-        #expect(model.planningSCRDisplayText.isEmpty)
-    }
-
     @Test("Root view constructs for every platform and section with the in-memory store")
     func rootViewConstructsForAllPlatforms() {
         let store = InMemoryGoodDiveStore()

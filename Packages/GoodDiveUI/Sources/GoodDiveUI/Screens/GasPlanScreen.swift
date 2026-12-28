@@ -14,7 +14,9 @@ public struct GasPlanScreen: View {
 
     public var body: some View {
         LoadStateView(state: shell.state) { settings in
-            GasPlanScreenContent(settings: settings)
+            GasPlanScreenContent(settings: settings) { scr in
+                Task { await shell.setPlanningSCR(scr) }
+            }
         }
     }
 }
@@ -24,8 +26,16 @@ private struct GasPlanScreenContent: View {
     @Environment(\.goodDiveStore) private var store
     @State private var model: GasPlanViewModel
 
-    init(settings: AppSettings) {
-        _model = State(initialValue: GasPlanViewModel.initialModel(settings: settings))
+    init(
+        settings: AppSettings,
+        persistPlanningSCR: @escaping (SCR?) -> Void
+    ) {
+        _model = State(
+            initialValue: GasPlanViewModel.initialModel(
+                settings: settings,
+                persistPlanningSCR: persistPlanningSCR
+            )
+        )
     }
 
     var body: some View {

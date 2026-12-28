@@ -31,7 +31,6 @@ struct SettingsScreenRenderTests {
             SettingsFormContent(
                 settings: shell.settings,
                 bodyMassText: .constant(""),
-                planningSCRText: .constant(""),
                 restoreMode: .constant(.merge),
                 onRename: { _ in },
                 onPresentRestoreImporter: {}
@@ -57,7 +56,6 @@ struct SettingsScreenRenderTests {
         for label in [
             "Display units",
             "Body mass",
-            "Planning SCR",
             "Team size",
             "Default cylinder",
             "Sync clock on import",
@@ -72,7 +70,6 @@ struct SettingsScreenRenderTests {
         }
         for hint in [
             "Optional",
-            "GUE default: 20 L/min",
             "Divers on the team, including you",
             "Sets the computer's clock to this device's local time at the start of each import.",
             "Versioned zip: JSON + raw PNF",
@@ -86,20 +83,21 @@ struct SettingsScreenRenderTests {
             "Sync & backup",
             "Sync computer clock on import",
             "Versioned zip (JSON + raw PNF)",
+            "Planning SCR",
             "Forget name",
         ] {
             #expect(!text.contains(oldCopy), "stale copy still rendered: \(oldCopy)")
         }
     }
 
-    @Test("Imperial Settings renders the imperial unit symbols and GUE default hint")
+    @Test("Imperial Settings renders the imperial unit symbols without a Planning SCR field")
     func rendersImperialUnits() async throws {
         let (shell, store) = try await loadedShell(
             settings: AppSettings(displayUnitSystem: .imperial)
         )
         let text = renderedContent(shell: shell, store: store)
 
-        #expect(text.contains("GUE default: 0.75 ft³/min"))
+        #expect(!text.contains("Planning SCR"))
         #expect(text.contains("lb"))
         #expect(text.contains("Optional"))
     }
@@ -186,7 +184,6 @@ struct SettingsScreenRenderTests {
             for label in [
                 "Display units",
                 "Body mass",
-                "Planning SCR",
                 "Team size",
                 "Default cylinder",
                 "Sync clock on import",
