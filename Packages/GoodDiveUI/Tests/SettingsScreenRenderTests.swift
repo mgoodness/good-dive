@@ -45,7 +45,10 @@ struct SettingsScreenRenderTests {
     @Test("Loaded Settings sections render every row label, hint and caption")
     func rendersAllSections() async throws {
         let (shell, store) = try await loadedShell(
-            settings: AppSettings(displayUnitSystem: .metric),
+            settings: AppSettings(
+                displayUnitSystem: .metric,
+                bodyMass: Mass(grams: 82_000)
+            ),
             syncStatus: .synced(lastSynced: diveUITestDate(2026, 8, 12, 9, 14))
         )
         let text = renderedContent(shell: shell, store: store)
@@ -55,7 +58,6 @@ struct SettingsScreenRenderTests {
         }
         for label in [
             "Display units",
-            "Body mass",
             "Team size",
             "Default cylinder",
             "Sync clock on import",
@@ -69,7 +71,6 @@ struct SettingsScreenRenderTests {
             #expect(text.contains(label), "missing label: \(label)")
         }
         for hint in [
-            "Optional",
             "Divers on the team, including you",
             "Sets the computer's clock to this device's local time at the start of each import.",
             "Versioned zip: JSON + raw PNF",
@@ -78,6 +79,8 @@ struct SettingsScreenRenderTests {
         }
         for oldCopy in [
             "Diver body mass (optional)",
+            "Body mass",
+            "Optional",
             "Default planning SCR",
             "Team size default",
             "Sync & backup",
@@ -90,7 +93,7 @@ struct SettingsScreenRenderTests {
         }
     }
 
-    @Test("Imperial Settings renders the imperial unit symbols without a Planning SCR field")
+    @Test("Imperial Settings hides the Body mass field too")
     func rendersImperialUnits() async throws {
         let (shell, store) = try await loadedShell(
             settings: AppSettings(displayUnitSystem: .imperial)
@@ -98,8 +101,9 @@ struct SettingsScreenRenderTests {
         let text = renderedContent(shell: shell, store: store)
 
         #expect(!text.contains("Planning SCR"))
-        #expect(text.contains("lb"))
-        #expect(text.contains("Optional"))
+        #expect(!text.contains("Body mass"))
+        #expect(!text.contains("Optional"))
+        #expect(text.contains("Team size"))
     }
 
     @Test("Dive computer rows render name or Unnamed, named serial, and two detail lines")
@@ -183,7 +187,6 @@ struct SettingsScreenRenderTests {
             let text = renderedContent(shell: shell, store: store, size: size)
             for label in [
                 "Display units",
-                "Body mass",
                 "Team size",
                 "Default cylinder",
                 "Sync clock on import",
@@ -192,6 +195,7 @@ struct SettingsScreenRenderTests {
                 #expect(text.contains(label), "missing label at width \(width): \(label)")
             }
             #expect(text.contains("Divers on the team, including you"))
+            #expect(!text.contains("Body mass"))
 
             let hosting = NSHostingView(
                 rootView: SettingsScreen()

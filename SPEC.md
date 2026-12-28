@@ -15,7 +15,7 @@ Status: implementation-ready draft derived from the wayfinder map **Good Dive v1
 - Full sample series (depth, temperature, tank pressures, gas mixes, mode/status).
 - Dive logbook: dive name, dive number, **Dive site**, **Teammate**, **Label**, notes, conditions, **Entry**, equipment configuration and weight-check links.
 - GUE gas planning: SCR, Planning SCR, Minimum Gas (CAT), gas rules, minimum fill, team gas matching, per-cylinder-set planning tables, GUE 2021 standard-gas reference, wetnotes 3×5 notecard printing.
-- Equipment configurations and weight checks with empirical-anchor + delta weight recommendations (in-app only, no print). **Post-v1 (UI hidden):** the Equipment & weights section, Weight checks, and Equipment configuration card/link in dive detail and the logbook editor are unreachable in v1 (#67, #69), and one-shot launch purges remove stored Weight checks and Equipment configurations (clearing Dive links); per-dive weight is recorded as Weight carried.
+- Equipment configurations and weight checks with empirical-anchor + delta weight recommendations (in-app only, no print). **Post-v1 (UI hidden):** the Equipment & weights section, Weight checks, the Settings body mass field, and Equipment configuration card/link in dive detail and the logbook editor are unreachable in v1 (#67, #69), and one-shot launch purges remove stored Weight checks and Equipment configurations (clearing Dive links); per-dive weight is recorded as Weight carried.
 - SwiftData + CloudKit sync with multi-device reconcile; canonical SI fixed-point storage; versioned export/restore archive.
 
 **Out of scope for v1**
@@ -181,7 +181,7 @@ Every dive and Gas plan pins the unit system it is evaluated in (default from ap
 
 ### 6.2 Navigation & layout (chosen Variant A — sidebar / tabs)
 
-> **Post-v1 (UI hidden):** the Equipment & weights sidebar item and iPhone tab, the dive-detail weight-check card and entry sheet, and Pre-dive lookup are removed from v1 navigation (#69); the text below describes the v1+ target. v1 shows Dive log · Gas plan · Import · Settings.
+> **Post-v1 (UI hidden):** the Equipment & weights sidebar item and iPhone tab, the dive-detail weight-check card and entry sheet, Pre-dive lookup (#69), and the Settings body mass field (#67) are hidden in v1; the text below describes the v1+ target. v1 shows Dive log · Gas plan · Import · Settings.
 
 - **macOS**: full sidebar (Dive log · Equipment & weights · Gas plan · Import · Settings) + window toolbar.
 - **iPad**: same sidebar at wide widths; **iPad mini is a first-class target**: at iPad mini widths (744 pt portrait) the sidebar collapses to a 72 pt icon rail so content keeps its width; portrait and landscape supported. Profile chart axis tick density stays readable at iPad mini width, and the depth-under-pointer readout is reachable by pointer hover or touch scrub.

@@ -4,9 +4,10 @@ import GoodDiveDomain
 
 /// Settings screen for Variant A (SPEC §3, §6.2, §6.4).
 ///
-/// Edits units, optional body mass and team size through the environment
-/// `AppShellViewModel` (which persists through `GoodDiveStore`); shows
-/// non-blocking sync status and the export archive action.
+/// Edits units and team size through the environment `AppShellViewModel`
+/// (which persists through `GoodDiveStore`); shows non-blocking sync status
+/// and the export archive action. Body mass is stored and wired through the
+/// view-model helpers but its field is hidden until #67.
 public struct SettingsScreen: View {
     @Environment(AppShellViewModel.self) private var shell
     @State private var bodyMassText: String = ""
@@ -164,22 +165,24 @@ struct SettingsFormContent: View {
                 .pickerStyle(.segmented)
             }
 
-            EditorDialogField("Body mass", hint: "Optional") {
-                HStack(spacing: 8) {
-                    TextField("Body mass", text: $bodyMassText)
-                        .textFieldStyle(.roundedBorder)
-                        .multilineTextAlignment(.leading)
-                        .onChange(of: bodyMassText) { _, newText in
-                            updateBodyMass(newText)
-                        }
-                        #if os(iOS)
-                        .keyboardType(.decimalPad)
-                        #endif
-                    Text(shell.bodyMassUnitSymbol)
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
+            // Body mass: post-v1, UI hidden until #67. Re-enable this field;
+            // AppSettings.bodyMass and the view-model body-mass helpers are kept.
+            // EditorDialogField("Body mass", hint: "Optional") {
+            //     HStack(spacing: 8) {
+            //         TextField("Body mass", text: $bodyMassText)
+            //             .textFieldStyle(.roundedBorder)
+            //             .multilineTextAlignment(.leading)
+            //             .onChange(of: bodyMassText) { _, newText in
+            //                 updateBodyMass(newText)
+            //             }
+            //             #if os(iOS)
+            //             .keyboardType(.decimalPad)
+            //             #endif
+            //         Text(shell.bodyMassUnitSymbol)
+            //             .foregroundStyle(.secondary)
+            //             .accessibilityHidden(true)
+            //     }
+            // }
 
             EditorDialogField("Team size", hint: "Divers on the team, including you") {
                 HStack(spacing: 8) {
