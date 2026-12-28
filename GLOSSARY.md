@@ -40,7 +40,7 @@ The clock reading at which a **Dive** began, as a **Local date-time**; imported 
 _Avoid_: Start time, timestamp
 
 **Clock sync**:
-Writing the app device's current **Local date-time** to the dive computer's clock so future **Dives** record the correct **Dive start**; a manual action, or automatic at the start of an import when the Settings toggle is on (SPEC §4.3).
+Writing the app device's current **Local date-time** to the dive computer's clock so future **Dives** record the correct **Dive start**; automatic at the start of an import when the Settings toggle is on (SPEC §4.3); there is no standalone action.
 _Avoid_: Time sync, set time, correct clock
 
 **Local date-time**:

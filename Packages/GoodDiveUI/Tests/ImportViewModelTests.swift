@@ -56,42 +56,6 @@ actor ScriptedImportSession: ImportSessionDriver {
         openSettingsCount += 1
     }
 
-    private var syncOutcomes: [Result<ClockSyncResult, ClockSyncFailure>] = []
-    private var holdSync = false
-    private var syncHeld: CheckedContinuation<Void, Never>?
-    private var syncStartedWaiters: [CheckedContinuation<Void, Never>] = []
-    private var syncDidStart = false
-    private(set) var syncCount = 0
-
-    func setSyncOutcomes(_ outcomes: [Result<ClockSyncResult, ClockSyncFailure>], hold: Bool = false) {
-        syncOutcomes = outcomes
-        holdSync = hold
-    }
-
-    func waitUntilSyncStarted() async {
-        if syncDidStart { return }
-        await withCheckedContinuation { syncStartedWaiters.append($0) }
-    }
-
-    func releaseSync() {
-        holdSync = false
-        syncHeld?.resume()
-        syncHeld = nil
-    }
-
-    func syncClock() async throws -> ClockSyncResult {
-        syncCount += 1
-        syncDidStart = true
-        for waiter in syncStartedWaiters { waiter.resume() }
-        syncStartedWaiters = []
-        if holdSync {
-            await withCheckedContinuation { syncHeld = $0 }
-            try Task.checkCancellation()
-        }
-        let outcome = syncOutcomes.isEmpty ? .success(ClockSyncResult(localSeconds: 0)) : syncOutcomes.removeFirst()
-        return try outcome.get()
-    }
-
     func waitUntilStarted() async {
         if didStart { return }
         await withCheckedContinuation { continuation in

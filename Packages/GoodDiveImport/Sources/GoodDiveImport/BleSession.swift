@@ -395,11 +395,6 @@ public struct BleSession: Sendable {
         }
     }
 
-    /// Reads the computer's clock as local wall-clock seconds since 1970.
-    public func readClock() async throws -> UInt32 {
-        try BleV1Commands.parseClock(data: try await readDataItem(.clock))
-    }
-
     /// Writes the computer's clock (WDBI `0x9030`) and awaits the device
     /// response. A NAK is the device's answer and is not retried.
     public func writeClock(localSeconds: UInt32) async throws {

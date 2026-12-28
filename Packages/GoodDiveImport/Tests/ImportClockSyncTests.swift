@@ -124,7 +124,6 @@ struct ImportClockSyncTests {
         )
 
         let session = try #require(await log.latestSession())
-        #expect(session.kind == .importSession)
         let commands = session.steps.map(\.command)
         let ble = commands.filter { $0 != "store-commit" }
         #expect(Array(ble.prefix(6)) == [

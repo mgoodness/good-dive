@@ -117,15 +117,6 @@ public enum BleV1Commands {
         )
     }
 
-    /// Parses the data field of an RDBI `0x9030` response into local
-    /// wall-clock seconds.
-    public static func parseClock(data: Data) throws -> UInt32 {
-        guard data.count == 4 else {
-            throw BleV1Error.malformedRDBI(id: DataItem.clock.rawValue)
-        }
-        return data.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
-    }
-
     public static func uploadInitRequest(
         variant: UploadInitVariant,
         compressed: Bool,

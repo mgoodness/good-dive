@@ -25,17 +25,7 @@ public final class ImportViewModel {
         case failed(ImportFailure)
     }
 
-    /// Inline status of the manual **Clock sync**, kept apart from `phase` so
-    /// a sync never touches an import or its summary.
-    public enum ClockSyncStatus: Equatable, Sendable {
-        case idle
-        case syncing
-        case succeeded(localSeconds: UInt32)
-        case failed(ClockSyncFailure)
-    }
-
     public private(set) var phase: Phase = .idle
-    public private(set) var clockSyncStatus: ClockSyncStatus = .idle
     public private(set) var environmentState: ImportEnvironmentState = .ready
     public private(set) var lastSummary: ImportSummary?
     public private(set) var lastWarnings: [ImportWarning] = []
@@ -53,7 +43,6 @@ public final class ImportViewModel {
     @ObservationIgnored public let session: any ImportSessionDriver
     @ObservationIgnored public let diagnosticsLog: ImportDiagnosticsLog
     @ObservationIgnored private var importTask: Task<Void, Never>?
-    @ObservationIgnored private var clockSyncTask: Task<Void, Never>?
     @ObservationIgnored private var liveSummary = ImportSummary()
 
     public init(
@@ -65,15 +54,7 @@ public final class ImportViewModel {
     }
 
     public var canStartImport: Bool {
-        environmentState == .ready && !isRunning && !isSyncingClock
-    }
-
-    public var isSyncingClock: Bool {
-        clockSyncStatus == .syncing
-    }
-
-    public var canSyncClock: Bool {
-        canStartImport
+        environmentState == .ready && !isRunning
     }
 
     public var isRunning: Bool {
@@ -173,44 +154,7 @@ public final class ImportViewModel {
         await task?.value
     }
 
-    /// Starts a manual **Clock sync**. Refused (inline, `.busy`) while an
-    /// import runs; a no-op while Bluetooth is not ready or a sync is running.
-    public func syncClock() {
-        if isRunning {
-            clockSyncStatus = .failed(.busy)
-            return
-        }
-        guard canSyncClock else { return }
-        clockSyncStatus = .syncing
-        clockSyncTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.performClockSync()
-        }
-    }
-
-    public func cancelClockSync() {
-        clockSyncTask?.cancel()
-    }
-
-    public func waitForClockSyncCompletion() async {
-        let task = clockSyncTask
-        await task?.value
-    }
-
-    private func performClockSync() async {
-        do {
-            let result = try await session.syncClock()
-            clockSyncStatus = .succeeded(localSeconds: result.localSeconds)
-        } catch is CancellationError {
-            clockSyncStatus = .idle
-        } catch {
-            clockSyncStatus = .failed(ClockSyncFailure.map(error))
-        }
-        await refreshDiagnostics()
-    }
-
     private func performImport() async {
-        clockSyncStatus = .idle
         liveSummary = ImportSummary()
         liveSkipped = []
         lastWarnings = []

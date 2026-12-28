@@ -76,35 +76,4 @@ struct ClockSyncProtocolTests {
 
         try await session.writeClock(localSeconds: Self.localSeconds)
     }
-
-    @Test func clockReadParsesFourByteBigEndianLocalSeconds() async throws {
-        let transport = FakeBleTransport(
-            events: try responseEvents([[0x62, 0x90, 0x30, 0x6B, 0x31, 0x84, 0xA8]])
-        )
-        let session = BleSession(transport: transport)
-
-        let seconds = try await session.readClock()
-
-        #expect(seconds == 0x6B31_84A8)
-        let writes = await transport.writes
-        #expect(writes == (try expectedWrite([0x22, 0x90, 0x30])))
-    }
-
-    @Test func clockReadNakSurfacesAsNak() async throws {
-        let transport = FakeBleTransport(events: try responseEvents([[0x7F, 0x22, 0x31]]))
-        let session = BleSession(transport: transport)
-
-        await expectError(BleV1Error.nak(command: 0x22, code: 0x31)) {
-            _ = try await session.readClock()
-        }
-    }
-
-    @Test func clockReadMalformedLengthIsRejected() async throws {
-        let transport = FakeBleTransport(events: try responseEvents([[0x62, 0x90, 0x30, 0x6B, 0x31]]))
-        let session = BleSession(transport: transport)
-
-        await expectError(BleV1Error.malformedRDBI(id: 0x9030)) {
-            _ = try await session.readClock()
-        }
-    }
 }

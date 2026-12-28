@@ -20,8 +20,6 @@ struct ImportView: View {
 
                 connectionCard
 
-                clockSyncCard
-
                 if let failureMessage = model.failureMessage {
                     failureCard(message: failureMessage)
                 }
@@ -90,42 +88,6 @@ struct ImportView: View {
                 }
             }
         }
-    }
-
-    private var clockSyncCard: some View {
-        ImportCard(title: "Clock sync") {
-            Text("Clock sync writes this device's current local time to the dive computer. Run it before diving if you changed time zones.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 10) {
-                if model.isSyncingClock {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-                if let message = ImportPresentation.clockSyncMessage(model.clockSyncStatus) {
-                    Text(message)
-                        .font(.callout)
-                        .foregroundStyle(clockSyncStatusStyle)
-                }
-                Spacer(minLength: 0)
-                if model.isSyncingClock {
-                    Button("Cancel") {
-                        model.cancelClockSync()
-                    }
-                    .buttonStyle(.bordered)
-                } else {
-                    Button("Sync computer clock") {
-                        model.syncClock()
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(!model.canSyncClock)
-                }
-            }
-        }
-    }
-
-    private var clockSyncStatusStyle: HierarchicalShapeStyle {
-        if case .failed = model.clockSyncStatus { .primary } else { .secondary }
     }
 
     private func failureCard(message: String) -> some View {

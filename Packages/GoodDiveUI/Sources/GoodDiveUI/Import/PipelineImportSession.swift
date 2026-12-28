@@ -40,40 +40,6 @@ public struct PipelineImportSession: ImportSessionDriver {
         await transportProvider.openBluetoothSettings()
     }
 
-    public func syncClock() async throws -> ClockSyncResult {
-        try Task.checkCancellation()
-        let startedAt = now()
-        let transport: any BleTransport
-        do {
-            transport = try await transportProvider.connect()
-        } catch {
-            if Task.isCancelled || error is CancellationError {
-                await pipeline.recordCancelledConnect(
-                    kind: .clockSync,
-                    context: context,
-                    startedAt: startedAt,
-                    endedAt: now()
-                )
-                throw CancellationError()
-            }
-            let failure = ClockSyncFailure.map(error)
-            await pipeline.recordConnectFailure(
-                kind: .clockSync,
-                context: context,
-                startedAt: startedAt,
-                endedAt: now(),
-                error: failure
-            )
-            throw failure
-        }
-        return try await pipeline.syncClock(
-            transport: transport,
-            configuration: configuration,
-            context: context,
-            localSeconds: localSeconds
-        )
-    }
-
     public func runImport(
         onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
     ) async throws -> ImportResult {
@@ -88,7 +54,6 @@ public struct PipelineImportSession: ImportSessionDriver {
         } catch {
             if Task.isCancelled || error is CancellationError {
                 await pipeline.recordCancelledConnect(
-                    kind: .importSession,
                     context: context,
                     startedAt: startedAt,
                     endedAt: now()
@@ -96,7 +61,6 @@ public struct PipelineImportSession: ImportSessionDriver {
                 return ImportResult(wasCancelled: true)
             }
             await pipeline.recordConnectFailure(
-                kind: .importSession,
                 context: context,
                 startedAt: startedAt,
                 endedAt: now(),

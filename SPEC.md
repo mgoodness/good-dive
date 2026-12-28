@@ -117,7 +117,7 @@ Record types: `0x01` dive sample, `0x02` freedive sample, `0x03` Avelo, `0x10–
 - **Permission/environment states**: plain messages with recovery path (Bluetooth off; access denied + Settings deep link; etc.), preconditions rather than failure alerts; retry once resolved.
 - **Import summary**: ephemeral end-of-import summary — imported / refreshed / skipped counts with each skipped identity + plain reason; no persistent failed-import records; only diagnostics retain details.
 - **Diagnostics**: local only (excluded from CloudKit and user export archive): timestamp, app/OS version, device name/serial/model/firmware/logversion, step-by-step command outcomes, byte counts, error codes — no dive content, sites, teammates, notes, pressure profiles; last ~10 sessions kept locally; export as text via share sheet.
-- **Clock sync**: manual on the Import screen (its own BLE session), or automatic at the start of every import when Settings' "Sync computer clock on import" toggle is on (default off) — over the import's existing session, after the handshake and before the manifest download. A failed sync is a non-blocking import-summary warning and never affects the import; both outcomes are recorded in diagnostics.
+- **Clock sync**: automatic at the start of every import when Settings' "Sync computer clock on import" toggle is on (default off) — over the import's existing session, after the handshake and before the manifest download. A failed sync is a non-blocking import-summary warning and never affects the import; the outcome is recorded in diagnostics. There is no standalone manual action.
 
 ### 4.4 Defensive parsing rules (normative)
 

@@ -102,15 +102,17 @@ Record on the release ticket (or issue #44):
       and confirm disconnect is clean; no lingering scan/connection.
 - [ ] Outcome: `________________`
 
-## 6. Clock sync
+## 6. Clock sync on import
 
-- [ ] Note the dive computer's displayed clock, then run **Sync computer clock**
-      from the Import screen and confirm the inline success status.
-- [ ] Confirm the dive computer's clock now shows this device's local time
-      (minute resolution) and keeps advancing after a reconnect.
-- [ ] Run it while the dive computer is out of range and confirm the plain
-      connection-timeout message, with the last import summary untouched.
-- [ ] Confirm the diagnostics card lists the run as a `clock sync` session.
+- [ ] Set the dive computer's clock a few minutes off, turn on Settings →
+      Import → **Sync computer clock on import**, then run an import.
+- [ ] Confirm the import summary shows the clock-synced note and the dive
+      computer's clock now shows this device's local time (minute resolution)
+      and keeps advancing after a reconnect.
+- [ ] Confirm the diagnostics entry lists `WDBI 0x9030` right after the four
+      handshake `RDBI` steps and before the manifest download.
+- [ ] With the toggle off, confirm the import sends no `WDBI 0x9030` and the
+      dive computer's clock is unchanged.
 - [ ] Outcome: `________________`
 
 ## 7. End-of-session (#88, fixed)
@@ -122,7 +124,6 @@ Record on the release ticket (or issue #44):
 > disconnecting cleared it; the CoreBluetooth transport now waits until 500 ms
 > have passed since its last write before it closes (`WriteFlushPolicy`).
 
-- [ ] After a Clock sync the computer returns to its normal screen at once.
 - [ ] After an import that downloads a dive, and after a manifest-only one,
       the computer returns to its normal screen and accepts a new connection.
 - [ ] Outcome: `________________`

@@ -40,20 +40,6 @@ public enum ImportPresentation {
         }
     }
 
-    /// Inline message for the manual **Clock sync**; `nil` while idle.
-    public static func clockSyncMessage(_ status: ImportViewModel.ClockSyncStatus) -> String? {
-        switch status {
-        case .idle:
-            return nil
-        case .syncing:
-            return "Clock sync in progress…"
-        case .succeeded(let localSeconds):
-            return "Clock sync complete — dive computer set to \(localTimeText(localSeconds)), this device's local time"
-        case .failed(let failure):
-            return failure.message
-        }
-    }
-
     /// Short success note for the import's automatic **Clock sync**; `nil` when
     /// it did not run or failed (a failure is a warning, not a note).
     public static func autoClockSyncNote(_ outcome: ImportClockSyncOutcome?) -> String? {
@@ -76,7 +62,6 @@ public enum ImportPresentation {
         let outcome = session.outcome?.rawValue ?? "incomplete"
         let stepCount = session.steps.count
         let steps = stepCount == 1 ? "1 step" : "\(stepCount) steps"
-        let kind = session.kind == .importSession ? "" : "\(session.kind.rawValue) · "
-        return "\(formatter.string(from: session.startedAt)) · \(kind)\(outcome) · \(steps)"
+        return "\(formatter.string(from: session.startedAt)) · \(outcome) · \(steps)"
     }
 }

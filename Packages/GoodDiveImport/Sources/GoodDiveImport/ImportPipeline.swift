@@ -494,21 +494,13 @@ public struct ImportPipeline: Sendable {
     /// Records a connect attempt that failed before the pipeline created its
     /// own diagnostics session, mapped to the matching failure error code.
     public func recordConnectFailure(
-        kind: ImportDiagnosticsKind,
         context: ImportRunContext = ImportRunContext(),
         startedAt: Date,
         endedAt: Date,
         error: Error
     ) async {
-        let failureCode: String
-        switch kind {
-        case .clockSync:
-            failureCode = ClockSyncFailure.map(error).errorCode
-        case .importSession:
-            failureCode = ImportFailureMapper.map(error, importedCount: 0).errorCode
-        }
+        let failureCode = ImportFailureMapper.map(error, importedCount: 0).errorCode
         await appendPreStepSession(
-            kind: kind,
             context: context,
             startedAt: startedAt,
             endedAt: endedAt,
@@ -520,13 +512,11 @@ public struct ImportPipeline: Sendable {
     /// Records a connect attempt cancelled before the pipeline created its own
     /// diagnostics session.
     public func recordCancelledConnect(
-        kind: ImportDiagnosticsKind,
         context: ImportRunContext = ImportRunContext(),
         startedAt: Date,
         endedAt: Date
     ) async {
         await appendPreStepSession(
-            kind: kind,
             context: context,
             startedAt: startedAt,
             endedAt: endedAt,
@@ -536,7 +526,6 @@ public struct ImportPipeline: Sendable {
     }
 
     private func appendPreStepSession(
-        kind: ImportDiagnosticsKind,
         context: ImportRunContext,
         startedAt: Date,
         endedAt: Date,
@@ -546,76 +535,13 @@ public struct ImportPipeline: Sendable {
         guard let diagnosticsLog else { return }
         await diagnosticsLog.append(
             ImportDiagnosticsRecorder.preStepSession(
-                kind: kind,
-                startedAt: startedAt,
+                    startedAt: startedAt,
                 endedAt: endedAt,
                 context: context,
                 outcome: outcome,
                 failureCode: failureCode
             )
         )
-    }
-
-    /// Runs one manual **Clock sync** over a freshly connected transport:
-    /// handshake (refusing any model but a supported Peregrine TX), clock
-    /// write, end-session, close. The transport is closed on every exit path
-    /// and the session is recorded in diagnostics as its own `clock sync`
-    /// entry. Cancellation is rethrown as `CancellationError`; every other
-    /// failure is a `ClockSyncFailure`.
-    public func syncClock(
-        transport: any BleTransport,
-        configuration: BleSessionConfiguration = BleSessionConfiguration(),
-        context: ImportRunContext = ImportRunContext(),
-        localSeconds: @Sendable () -> UInt32 = { LocalWallClock.seconds() }
-    ) async throws -> ClockSyncResult {
-        let collector = ImportStepCollector()
-        let session = BleSession(
-            transport: transport,
-            configuration: configuration,
-            observer: collector
-        )
-        var diagnostics = ImportDiagnosticsSession(
-            kind: .clockSync,
-            startedAt: now(),
-            appVersion: context.appVersion,
-            osVersion: context.osVersion,
-            deviceName: context.deviceName
-        )
-        do {
-            let device = try await session.fetchDeviceInfo()
-            diagnostics.deviceSerial = device.serialString
-            diagnostics.deviceModel = Int(device.model)
-            diagnostics.firmware = device.firmwareString
-            let seconds = localSeconds()
-            try await session.writeClock(localSeconds: seconds)
-            try await session.endSession()
-            await transport.close()
-            diagnostics = await ImportDiagnosticsRecorder.finalized(
-                diagnostics,
-                collector: collector,
-                endedAt: now(),
-                outcome: .completed,
-                failureCode: nil
-            )
-            await diagnosticsLog?.append(diagnostics)
-            return ClockSyncResult(localSeconds: seconds)
-        } catch {
-            await transport.close()
-            let cancelled = error is CancellationError
-            let failure = cancelled ? nil : ClockSyncFailure.map(error)
-            diagnostics = await ImportDiagnosticsRecorder.finalized(
-                diagnostics,
-                collector: collector,
-                endedAt: now(),
-                outcome: cancelled ? .cancelled : .failed,
-                failureCode: failure?.errorCode
-            )
-            await diagnosticsLog?.append(diagnostics)
-            if let failure {
-                throw failure
-            }
-            throw error
-        }
     }
 
     private func importDownloaded(
