@@ -31,6 +31,10 @@ A derived operation that joins two or more **Dives** into one, re-timing and con
 The clock reading at which a **Dive** began, as a **Local date-time**; imported from the computer and correctable by the diver.
 _Avoid_: Start time, timestamp
 
+**Clock sync**:
+Writing the app device's current **Local date-time** to the dive computer's clock so future **Dives** record the correct **Dive start**; a manual action, separate from an import.
+_Avoid_: Time sync, set time, correct clock
+
 **Local date-time**:
 A date and time of day with no time zone, shown identically wherever it is viewed.
 _Avoid_: Instant, UTC time
