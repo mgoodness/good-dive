@@ -32,7 +32,7 @@ A derived operation that cuts one **Source record** at a surface interval into t
 A derived operation that joins two or more **Dives** into one, re-timing and concatenating their sample streams.
 
 **Dive deletion**:
-The diver removing a **Dive** and its **Source records**, **Overrides** and derivation records from the logbook; a hard delete with no tombstone, so a later import recreates the **Dive** if the **Dive computer** still holds it. Deleting a merged or split **Dive** removes its whole derivation group.
+The diver removing a **Dive** and its **Source records**, **Overrides**, **Gas supplies** and derivation records from the logbook; a hard delete with no tombstone, so a later import recreates the **Dive** if the **Dive computer** still holds it. Deleting a merged or split **Dive** removes its whole derivation group.
 _Avoid_: Hide, archive, tombstone (that is the merge/split alias mechanism)
 
 **Dive start**:

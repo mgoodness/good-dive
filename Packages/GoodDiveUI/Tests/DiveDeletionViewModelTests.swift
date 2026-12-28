@@ -25,7 +25,8 @@ struct DiveDeletionViewModelTests {
             store: store,
             editingService: DiveEditingService(store: store),
             calendar: diveUITestCalendar(),
-            locale: diveUITestLocale()
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
         )
     }
 
@@ -87,7 +88,8 @@ struct DiveDeletionViewModelTests {
             editingService: DiveEditingService(store: store),
             diveID: first.diveID,
             calendar: diveUITestCalendar(),
-            locale: diveUITestLocale()
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
         )
         await model.reload()
 

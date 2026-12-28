@@ -14,14 +14,11 @@ public struct DiveDeletionPlan: Hashable, Sendable {
     /// Every dive the deletion removes, including hidden absorbed originals,
     /// ordered by start (nil last) then id.
     public let dives: [Dive]
-    /// Source record identities the deletion removes.
-    public let sourceRecordIDs: [UUID]
 
-    public init(requestedDiveID: UUID, kind: Kind, dives: [Dive], sourceRecordIDs: [UUID]) {
+    public init(requestedDiveID: UUID, kind: Kind, dives: [Dive]) {
         self.requestedDiveID = requestedDiveID
         self.kind = kind
         self.dives = dives
-        self.sourceRecordIDs = sourceRecordIDs
     }
 
     /// Confirmation copy: says the dive can be re-imported while the dive
@@ -33,7 +30,7 @@ public struct DiveDeletionPlan: Hashable, Sendable {
             return "Delete this dive? \(reimport)"
         case .merged:
             return "This dive was merged from \(dives.count) dives. "
-                + "Deleting it deletes the merged dive and its \(dives.count) original dives. "
+                + "Deleting it deletes all \(dives.count) of the dives it was merged from. "
                 + reimport
         case .split:
             return "This dive was split into \(dives.count) dives. "
@@ -61,7 +58,7 @@ public actor DiveDeletionService {
     /// Describes what deleting `id` removes, or nil when the dive is unknown.
     public func plan(for id: UUID) async throws -> DiveDeletionPlan? {
         let group = try await resolveGroup(containing: id)
-        guard group.diveIDs.contains(id), try await store.dive(id: id) != nil else { return nil }
+        guard try await store.dive(id: id) != nil else { return nil }
         var dives: [Dive] = []
         for diveID in group.diveIDs {
             if let dive = try await store.dive(id: diveID) { dives.append(dive) }
@@ -78,8 +75,7 @@ public actor DiveDeletionService {
         return DiveDeletionPlan(
             requestedDiveID: id,
             kind: kind,
-            dives: dives,
-            sourceRecordIDs: group.sourceRecordIDs.sorted { $0.uuidString < $1.uuidString }
+            dives: dives
         )
     }
 

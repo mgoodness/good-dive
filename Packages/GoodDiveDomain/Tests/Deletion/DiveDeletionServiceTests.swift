@@ -243,6 +243,7 @@ struct DiveDeletionServiceTests {
         #expect(mergedPlan.kind == .merged)
         #expect(mergedPlan.dives.count == 2)
         #expect(mergedPlan.confirmationMessage.contains("merged from 2 dives"))
+        #expect(mergedPlan.confirmationMessage.contains("deletes all 2 of the dives it was merged from"))
         #expect(mergedPlan.confirmationMessage.contains("import it again"))
 
         #expect(try await service.plan(for: UUID()) == nil)

@@ -17,4 +17,4 @@ Deleting a merged or split dive deletes its whole derivation group: the derivati
 - Keep the Source record so the dive can be re-derived — rejected: the computer is the source of truth for re-import, and a retained Source record with no dive would be an orphan that import treats as already imported.
 - Delete only the derived dive of a merged or split group — rejected: the leftover aliases and tombstones resolve a re-import to the deleted dive, so the originals could never come back.
 
-Supersedes nothing; cites ADR-0005, ADR-0008 and ADR-0011.
+Supersedes nothing; cites ADR-0005, ADR-0008 and ADR-0011. ADR-0005 and ADR-0013 keep Source records, raw samples and Overrides untouched by edits and by Gas supply deletion; Dive deletion is neither, and it is the only operation that removes them.
