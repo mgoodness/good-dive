@@ -166,6 +166,14 @@ extension SourceRecordEntity {
 // MARK: - Dive computers
 
 extension DiveComputerEntity {
+    /// Seeds a newly inserted row with its canonical serial and deterministic
+    /// id before the caller writes only the fields it owns.
+    func initializeIdentityIfNeeded(serial: DiveComputerSerial) {
+        guard serialRaw.isEmpty else { return }
+        serialRaw = serial.rawValue
+        id = DeterministicUUID.diveComputer(serial: serial)
+    }
+
     func apply(_ computer: DiveComputer) {
         id = computer.id
         serialRaw = computer.serial.rawValue

@@ -118,6 +118,23 @@ struct ArchiveRestoreTests {
         ) {
             _ = try await ArchiveRestorer().restore(unsupported, into: target)
         }
+
+        let tooOldManifest = try JSONEncoder().encode(
+            ArchiveManifest(
+                schemaVersion: ArchiveManifest.minimumSupportedSchemaVersion - 1,
+                exportDate: restoreExportDate,
+                appVersion: "0.1.0"
+            )
+        )
+        let tooOld = try replacingEntry(data, path: "manifest.json", with: tooOldManifest)
+        await expectArchiveError(
+            .unsupportedSchemaVersion(
+                found: ArchiveManifest.minimumSupportedSchemaVersion - 1,
+                supported: ArchiveManifest.currentSchemaVersion
+            )
+        ) {
+            _ = try await ArchiveRestorer().restore(tooOld, into: target)
+        }
         #expect(try await target.allDives().map(\.id) == [restoreUUID(2)])
     }
 

@@ -404,19 +404,17 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
     ) async throws {
         let context = makeContext()
         let normalized = DiveComputer.normalizedName(name)
-        let existing = try fetchAll(DiveComputerEntity.self, in: context)
-            .filter { $0.serialRaw == serial.rawValue }
-        if existing.isEmpty {
-            let computer = DiveComputer(serial: serial, name: normalized)
-            let row = DiveComputerEntity()
-            row.apply(computer)
-            context.insert(row)
-        } else {
-            for row in existing {
+        try upsert(
+            DiveComputerEntity.self,
+            in: context,
+            matching: { $0.serialRaw == serial.rawValue },
+            update: { row in
+                row.initializeIdentityIfNeeded(serial: serial)
                 row.name = normalized
                 row.schemaVersion = goodDiveCurrentSchemaVersion
-            }
-        }
+            },
+            make: { DiveComputerEntity() }
+        )
         try context.save()
     }
 
@@ -427,26 +425,19 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         lastSeen: Date
     ) async throws {
         let context = makeContext()
-        let existing = try fetchAll(DiveComputerEntity.self, in: context)
-            .filter { $0.serialRaw == serial.rawValue }
-        if existing.isEmpty {
-            let computer = DiveComputer(
-                serial: serial,
-                model: model,
-                firmware: firmware,
-                lastSeen: lastSeen
-            )
-            let row = DiveComputerEntity()
-            row.apply(computer)
-            context.insert(row)
-        } else {
-            for row in existing {
+        try upsert(
+            DiveComputerEntity.self,
+            in: context,
+            matching: { $0.serialRaw == serial.rawValue },
+            update: { row in
+                row.initializeIdentityIfNeeded(serial: serial)
                 row.model = model
                 row.firmware = firmware
                 row.lastSeen = lastSeen
                 row.schemaVersion = goodDiveCurrentSchemaVersion
-            }
-        }
+            },
+            make: { DiveComputerEntity() }
+        )
         try context.save()
     }
 
