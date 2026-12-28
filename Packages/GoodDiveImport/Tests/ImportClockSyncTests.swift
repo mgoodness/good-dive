@@ -46,12 +46,17 @@ struct ImportClockSyncTests {
         )
     }
 
+    private let testComputerName: @Sendable (DiveComputerSerial) async -> String? = { _ in
+        "Test Computer"
+    }
+
     @Test func syncRunsAfterHandshakeAndBeforeManifestOverTheSameTransport() async throws {
         let transport = try transport(clockEvents: clockResponse([0x6E, 0x90, 0x30]))
 
         let result = try await makePipeline().run(
             transport: transport,
-            autoClockSync: { Self.localSeconds }
+            autoClockSync: { Self.localSeconds },
+            requestComputerName: testComputerName
         )
 
         let commands = try await commandPayloads(transport)
@@ -73,7 +78,10 @@ struct ImportClockSyncTests {
         let exchanges = try FixtureLoader.loadTranscript().exchanges
         let transport = FakeBleTransport(events: notifications(for: exchanges[...]))
 
-        let result = try await makePipeline().run(transport: transport)
+        let result = try await makePipeline().run(
+            transport: transport,
+            requestComputerName: testComputerName
+        )
 
         let commands = try await commandPayloads(transport)
         #expect(!commands.contains { $0.prefix(3) == [0x2E, 0x90, 0x30] })
@@ -87,7 +95,8 @@ struct ImportClockSyncTests {
 
         let result = try await makePipeline(log: log).run(
             transport: transport,
-            autoClockSync: { Self.localSeconds }
+            autoClockSync: { Self.localSeconds },
+            requestComputerName: testComputerName
         )
 
         #expect(result.summary.imported == 2)
@@ -106,7 +115,8 @@ struct ImportClockSyncTests {
 
         let result = try await makePipeline().run(
             transport: transport,
-            autoClockSync: { Self.localSeconds }
+            autoClockSync: { Self.localSeconds },
+            requestComputerName: testComputerName
         )
 
         #expect(result.summary.imported == 2)
@@ -120,7 +130,8 @@ struct ImportClockSyncTests {
 
         _ = try await makePipeline(log: log).run(
             transport: transport,
-            autoClockSync: { Self.localSeconds }
+            autoClockSync: { Self.localSeconds },
+            requestComputerName: testComputerName
         )
 
         let session = try #require(await log.latestSession())

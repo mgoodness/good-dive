@@ -38,6 +38,7 @@ struct ImportClockSyncSettingTests {
     /// Runs an import whose manifest never arrives; returns the commands written.
     private func writtenCommands(syncing enabled: Bool) async throws -> [[UInt8]] {
         let store = InMemoryGoodDiveStore()
+        try await store.setDiveComputerName("Test Computer", for: DiveComputerSerial("00000000"))
         try await store.saveSettings(AppSettings(syncComputerClockOnImport: enabled))
         let transport = FakeBleTransport(
             events: try deviceEvents(handshake + [[0x6E, 0x90, 0x30]]) + [.timeout, .timeout, .timeout]
@@ -80,8 +81,10 @@ struct ImportClockSyncSettingTests {
         let transport = FakeBleTransport(
             events: try deviceEvents(handshake + [[0x6E, 0x90, 0x30]]) + [.timeout, .timeout, .timeout]
         )
+        let store = InMemoryGoodDiveStore()
+        try await store.setDiveComputerName("Test Computer", for: DiveComputerSerial("00000000"))
         let session = PipelineImportSession(
-            pipeline: ImportPipeline(store: InMemoryGoodDiveStore()),
+            pipeline: ImportPipeline(store: store),
             transportProvider: FakeTransportProvider(transport: transport),
             localSeconds: { Self.localSeconds },
             syncClockOnImport: { throw SettingsReadFailure() }

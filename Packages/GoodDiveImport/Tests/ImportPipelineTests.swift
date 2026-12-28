@@ -81,6 +81,37 @@ private func transcriptEvents(for exchanges: [TranscriptFixture.Exchange]) -> [F
     }
 }
 
+private func oneDiveEvents(serial: String) throws -> [FakeBleTransport.Event] {
+    let pnf = validTestPNF()
+    let parsed = try PNFDecoder.decode(pnf)
+    let entry = PNFManifestDive(fingerprint: parsed.timestampUnix, address: 0x0000_1000)
+    let page = TranscriptGenerator.manifestPage(entries: [entry])
+    let blocks = PNFCompression.compress(pnf, maxTokensPerBlock: 128)
+    let serialPayload: [UInt8] = [0x62, 0x80, 0x10] + Array(serial.utf8)
+    var events = try deviceInfoEvents(serial: serialPayload)
+    events += try manifestEvents(page: page)
+    events += try diveEvents(blocks: blocks)
+    return events
+}
+
+private let testComputerName: @Sendable (DiveComputerSerial) async -> String? = { _ in
+    "Test Computer"
+}
+
+private actor PromptRecorder {
+    private(set) var serials: [DiveComputerSerial] = []
+    private let answer: String?
+
+    init(answer: String? = nil) {
+        self.answer = answer
+    }
+
+    func record(_ serial: DiveComputerSerial) -> String? {
+        serials.append(serial)
+        return answer
+    }
+}
+
 private func validTestPNF() -> Data {
     PNFTest.stream(
         PNFTest.baseOpening(logVersion: 17, units: 0, diveMode: 6, aiMode: 0)
@@ -654,14 +685,20 @@ struct ImportPipelineTests {
             events: try deviceInfoEvents(model: [0x62, 0x80, 0x60, 0x0E])
         )
         await expectImportFailure(.refused(.unsupportedModel(14))) {
-            _ = try await pipeline.run(transport: modelTransport)
+            _ = try await pipeline.run(
+                transport: modelTransport,
+                requestComputerName: testComputerName
+            )
         }
 
         let malformedTransport = FakeBleTransport(
             events: try deviceInfoEvents(serial: [0x62, 0x80, 0x10] + Array("BAD".utf8))
         )
         await expectImportFailure(.refused(.malformedResponse("malformed RDBI 0x8010"))) {
-            _ = try await pipeline.run(transport: malformedTransport)
+            _ = try await pipeline.run(
+                transport: malformedTransport,
+                requestComputerName: testComputerName
+            )
         }
 
         let formatTransport = FakeBleTransport(
@@ -672,7 +709,10 @@ struct ImportPipelineTests {
         await expectImportFailure(
             .refused(.unsupportedProtocol("unknown log format 0xC0000000"))
         ) {
-            _ = try await pipeline.run(transport: formatTransport)
+            _ = try await pipeline.run(
+                transport: formatTransport,
+                requestComputerName: testComputerName
+            )
         }
 
         let closedModel = await modelTransport.isClosed
@@ -689,7 +729,10 @@ struct ImportPipelineTests {
         let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
 
         let firstTransport = FakeBleTransport(events: transcriptEvents(for: fixture.exchanges))
-        let first = try await pipeline.run(transport: firstTransport)
+        let first = try await pipeline.run(
+            transport: firstTransport,
+            requestComputerName: testComputerName
+        )
         #expect(first.summary.imported == 2)
         #expect(first.summary.refreshed == 0)
         #expect(first.summary.skipped.isEmpty)
@@ -721,7 +764,10 @@ struct ImportPipelineTests {
         #expect(firstWrites.last == endSessionWrite)
 
         let secondTransport = FakeBleTransport(events: transcriptEvents(for: fixture.exchanges))
-        let second = try await pipeline.run(transport: secondTransport)
+        let second = try await pipeline.run(
+            transport: secondTransport,
+            requestComputerName: testComputerName
+        )
         #expect(second.summary.imported == 0)
         #expect(second.summary.refreshed == 0)
         #expect(second.summary.skippedCount == 2)
@@ -753,7 +799,10 @@ struct ImportPipelineTests {
 
         let events = transcriptEvents(for: fixture.exchanges.filter { !$0.name.hasPrefix("dive-1-") })
         let transport = FakeBleTransport(events: events)
-        let result = try await pipeline.run(transport: transport)
+        let result = try await pipeline.run(
+            transport: transport,
+            requestComputerName: testComputerName
+        )
         #expect(result.summary.imported == 1)
         #expect(result.summary.refreshed == 0)
         #expect(result.summary.skippedCount == 1)
@@ -787,7 +836,10 @@ struct ImportPipelineTests {
         let store = InMemoryGoodDiveStore()
         let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
         let transport = FakeBleTransport(events: events)
-        let result = try await pipeline.run(transport: transport)
+        let result = try await pipeline.run(
+            transport: transport,
+            requestComputerName: testComputerName
+        )
 
         #expect(result.summary.imported == 1)
         #expect(result.summary.refreshed == 0)
@@ -881,7 +933,10 @@ struct ImportPipelineTests {
         )
         let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
         let transport = FakeBleTransport(events: transcriptEvents(for: fixture.exchanges))
-        let result = try await pipeline.run(transport: transport)
+        let result = try await pipeline.run(
+            transport: transport,
+            requestComputerName: testComputerName
+        )
 
         #expect(result.summary.imported == 1)
         #expect(result.summary.skipped.map(\.identity) == [dive21Identity])
@@ -925,7 +980,8 @@ struct ImportPipelineTests {
                 appVersion: "1.2.3",
                 osVersion: "macOS 15.0",
                 deviceName: "Peregrine TX"
-            )
+            ),
+            requestComputerName: testComputerName
         )
         #expect(result.summary.imported == 2)
 
@@ -1051,7 +1107,10 @@ struct ImportPipelineTests {
         let transport = FakeBleTransport(events: [.timeout, .timeout, .timeout])
 
         await expectImportFailure(.sessionTimeout(importedCount: 0)) {
-            _ = try await pipeline.run(transport: transport)
+            _ = try await pipeline.run(
+                transport: transport,
+                requestComputerName: testComputerName
+            )
         }
         #expect(ImportFailure.connectTimeoutSeconds == 20)
         #expect(ImportFailure.connectionTimeout.message == ImportFailure.connectTimeoutGuidance)
@@ -1087,7 +1146,10 @@ struct ImportPipelineTests {
         let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
 
         await expectImportFailure(.sessionTimeout(importedCount: 1)) {
-            _ = try await pipeline.run(transport: transport)
+            _ = try await pipeline.run(
+                transport: transport,
+                requestComputerName: testComputerName
+            )
         }
         #expect(try await store.dives().count == 1)
     }
@@ -1107,7 +1169,10 @@ struct ImportPipelineTests {
         let pipeline = ImportPipeline(store: store, diagnosticsLog: log, now: { Self.fixedDate })
 
         await expectImportFailure(.disconnected(importedCount: 1)) {
-            _ = try await pipeline.run(transport: transport)
+            _ = try await pipeline.run(
+                transport: transport,
+                requestComputerName: testComputerName
+            )
         }
         #expect(ImportFailure.disconnected(importedCount: 1).message == "Connection lost after 1 dive — Retry")
         #expect(ImportFailure.disconnected(importedCount: 2).message == "Connection lost after 2 dives — Retry")
@@ -1145,7 +1210,10 @@ struct ImportPipelineTests {
         let pipeline = ImportPipeline(store: store, diagnosticsLog: log, now: { Self.fixedDate })
         let task = Task {
             await gate.wait()
-            return try await pipeline.run(transport: transport)
+            return try await pipeline.run(
+                transport: transport,
+                requestComputerName: testComputerName
+            )
         }
         await control.set(task)
         await gate.open()
@@ -1274,7 +1342,10 @@ struct ImportPipelineTests {
         )
         let sessionPipeline = ImportPipeline(store: sessionStore, now: { Self.fixedDate })
         let transport = FakeBleTransport(events: transcriptEvents(for: transcript.exchanges))
-        let result = try await sessionPipeline.run(transport: transport)
+        let result = try await sessionPipeline.run(
+            transport: transport,
+            requestComputerName: testComputerName
+        )
         #expect(result.summary.imported == 1)
         #expect(result.summary.refreshed == 1)
     }
@@ -1376,7 +1447,10 @@ struct ImportPipelineTests {
         let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
         let transport = FakeBleTransport(events: events)
         await expectImportFailure(.refused(.unsupportedModel(14))) {
-            _ = try await pipeline.run(transport: transport)
+            _ = try await pipeline.run(
+                transport: transport,
+                requestComputerName: testComputerName
+            )
         }
         #expect(try await store.allSourceRecords().isEmpty)
         #expect(try await store.dives().isEmpty)
@@ -1417,7 +1491,10 @@ struct ImportPipelineTests {
         let topPipeline = ImportPipeline(store: topStore, now: { Self.fixedDate })
         let topTask = Task {
             await topGate.wait()
-            return try await topPipeline.run(transport: topTransport)
+            return try await topPipeline.run(
+                transport: topTransport,
+                requestComputerName: testComputerName
+            )
         }
         await topControl.set(topTask)
         await topGate.open()
@@ -1442,7 +1519,10 @@ struct ImportPipelineTests {
             diagnosticsLog: log,
             now: { Self.fixedDate }
         )
-        let cancelResult = try await cancelPipeline.run(transport: cancelTransport)
+        let cancelResult = try await cancelPipeline.run(
+            transport: cancelTransport,
+            requestComputerName: testComputerName
+        )
         #expect(cancelResult.wasCancelled)
         #expect(cancelResult.summary.imported == 1)
         #expect(try await cancelStore.allSourceRecords().count == 1)
@@ -1496,5 +1576,142 @@ struct ImportPipelineTests {
         let genericSupply = try #require(try await genericStore.gasSupplies(diveID: generic.recordID).first)
         #expect(genericSupply.cylinderSet.cylinder.preset == .custom)
         #expect(genericSupply.cylinderSet.cylinder.waterCapacity.millilitres == 0)
+    }
+
+    @Test func unknownSerialCancelDisconnectsBeforeManifestWithNothingWritten() async throws {
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+        let transport = FakeBleTransport(events: try deviceInfoEvents())
+        let prompts = PromptRecorder()
+
+        let result = try await pipeline.run(
+            transport: transport,
+            requestComputerName: { serial in await prompts.record(serial) }
+        )
+
+        #expect(result.wasCancelled)
+        #expect(result.summary.imported == 0)
+        #expect(await prompts.serials == [DiveComputerSerial("00000000")])
+        #expect(try await store.allDiveComputers().isEmpty)
+        #expect(try await store.allDives().isEmpty)
+        #expect(try await store.allSourceRecords().isEmpty)
+        #expect(await transport.isClosed)
+        let commands = try await transport.writes.map { chunk -> [UInt8] in
+            var decoder = SlipStreamDecoder()
+            let frames = try decoder.feed(BleSegmentation.stripReadPrefix(chunk))
+            return [UInt8](try #require(frames.first).dropFirst(4))
+        }
+        #expect(commands.count == 4)
+        #expect(commands.allSatisfy { $0.first == 0x22 })
+    }
+
+    @Test func unknownSerialNamedImportCompletesAndRegistryHoldsTheName() async throws {
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+        let transport = FakeBleTransport(events: try oneDiveEvents(serial: "00000000"))
+        let prompts = PromptRecorder(answer: "  My Peregrine TX  ")
+
+        let result = try await pipeline.run(
+            transport: transport,
+            requestComputerName: { serial in await prompts.record(serial) }
+        )
+
+        #expect(result.summary.imported == 1)
+        #expect(await prompts.serials == [DiveComputerSerial("00000000")])
+        let computer = try #require(
+            try await store.diveComputer(serial: DiveComputerSerial("00000000"))
+        )
+        #expect(computer.name == "My Peregrine TX")
+        #expect(computer.model == "Peregrine TX")
+        #expect(computer.firmware == "V105 Classic")
+        #expect(computer.lastSeen == Self.fixedDate)
+    }
+
+    @Test func unnamedExistingSerialPromptsAndUpdatesTheExistingRecord() async throws {
+        let store = InMemoryGoodDiveStore()
+        let serial = DiveComputerSerial("00000000")
+        let earlier = Date(timeIntervalSince1970: 1_700_000_000)
+        try await store.upsertDiveComputerMetadata(
+            serial: serial,
+            model: "Old model",
+            firmware: "V000",
+            lastSeen: earlier
+        )
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+        let prompts = PromptRecorder(answer: "Renamed computer")
+
+        let result = try await pipeline.run(
+            transport: FakeBleTransport(events: try oneDiveEvents(serial: serial.rawValue)),
+            requestComputerName: { promptedSerial in
+                await prompts.record(promptedSerial)
+            }
+        )
+
+        #expect(result.summary.imported == 1)
+        #expect(await prompts.serials == [serial])
+        let computer = try #require(try await store.diveComputer(serial: serial))
+        #expect(computer.id == DeterministicUUID.diveComputer(serial: serial))
+        #expect(computer.name == "Renamed computer")
+        #expect(computer.model == "Peregrine TX")
+        #expect(computer.firmware == "V105 Classic")
+        #expect(computer.lastSeen == Self.fixedDate)
+    }
+
+    @Test func knownNamedSerialProceedsWithoutPromptAndRefreshesMetadata() async throws {
+        let store = InMemoryGoodDiveStore()
+        let serial = DiveComputerSerial("00000000")
+        try await store.upsertDiveComputerMetadata(
+            serial: serial,
+            model: "Old model",
+            firmware: "V000",
+            lastSeen: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        try await store.setDiveComputerName("Named computer", for: serial)
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+        let prompts = PromptRecorder(answer: "Should not be used")
+
+        let result = try await pipeline.run(
+            transport: FakeBleTransport(events: try oneDiveEvents(serial: serial.rawValue)),
+            requestComputerName: { promptedSerial in
+                await prompts.record(promptedSerial)
+            }
+        )
+
+        #expect(result.summary.imported == 1)
+        #expect(await prompts.serials.isEmpty)
+        let computer = try #require(try await store.diveComputer(serial: serial))
+        #expect(computer.name == "Named computer")
+        #expect(computer.model == "Peregrine TX")
+        #expect(computer.firmware == "V105 Classic")
+        #expect(computer.lastSeen == Self.fixedDate)
+    }
+
+    @Test func twoSerialsWithTheSameFingerprintProduceDistinctDives() async throws {
+        let store = InMemoryGoodDiveStore()
+        let pipeline = ImportPipeline(store: store, now: { Self.fixedDate })
+
+        let first = try await pipeline.run(
+            transport: FakeBleTransport(events: try oneDiveEvents(serial: "11111111")),
+            requestComputerName: { _ in "Primary" }
+        )
+        let second = try await pipeline.run(
+            transport: FakeBleTransport(events: try oneDiveEvents(serial: "22222222")),
+            requestComputerName: { _ in "Backup" }
+        )
+
+        #expect(first.summary.imported == 1)
+        #expect(second.summary.imported == 1)
+        #expect(second.summary.refreshed == 0)
+        let dives = try await store.dives()
+        #expect(dives.count == 2)
+        #expect(Set(dives.map(\.id)).count == 2)
+        let records = try await store.allSourceRecords()
+        #expect(records.count == 2)
+        #expect(
+            Set(records.map(\.computerSerial))
+                == [DiveComputerSerial("11111111"), DiveComputerSerial("22222222")]
+        )
+        #expect(Set(records.map(\.fingerprint.rawValue)).count == 1)
+        #expect(try await store.allDiveComputers().compactMap(\.name).sorted() == ["Backup", "Primary"])
     }
 }

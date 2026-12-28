@@ -20,6 +20,7 @@ public final class ImportViewModel {
         case idle
         case connecting
         case readingManifest
+        case namingComputer(serial: DiveComputerSerial)
         case importingDive(index: Int, total: Int, identity: SourceRecordIdentity)
         case completed(summary: ImportSummary, wasCancelled: Bool)
         case failed(ImportFailure)
@@ -33,6 +34,16 @@ public final class ImportViewModel {
     public private(set) var lastClockSync: ImportClockSyncOutcome?
     public private(set) var liveSkipped: [ImportSkippedDive] = []
     public private(set) var manifestDiveCount: Int = 0
+    /// The computer the current or last import uses, once identified.
+    public private(set) var currentComputer: ImportComputer?
+    /// Serial currently prompting for a name; `nil` when no prompt is open.
+    public private(set) var namingComputerSerial: DiveComputerSerial?
+    /// Label shown for the import's computer: its name or "Serial …".
+    public var computerDisplayName: String? {
+        if let currentComputer { return currentComputer.displayName }
+        if let serial = namingComputerSerial { return ImportComputer(serial: serial).displayName }
+        return nil
+    }
     public private(set) var diagnosticsSessions: [ImportDiagnosticsSession] = []
     public private(set) var diagnosticsText: String = ""
     private var loadState = LoadStateStore<ImportScreenPresentation>()
@@ -44,6 +55,7 @@ public final class ImportViewModel {
     @ObservationIgnored public let diagnosticsLog: ImportDiagnosticsLog
     @ObservationIgnored private var importTask: Task<Void, Never>?
     @ObservationIgnored private var liveSummary = ImportSummary()
+    @ObservationIgnored private var nameContinuation: CheckedContinuation<String?, Never>?
 
     public init(
         session: any ImportSessionDriver,
@@ -59,7 +71,7 @@ public final class ImportViewModel {
 
     public var isRunning: Bool {
         switch phase {
-        case .connecting, .readingManifest, .importingDive:
+        case .connecting, .readingManifest, .namingComputer, .importingDive:
             true
         case .idle, .completed, .failed:
             false
@@ -146,7 +158,23 @@ public final class ImportViewModel {
     /// Requests a clean stop: completed dives stay saved, any partial dive is
     /// discarded by the pipeline and no error is shown (ADR-0012).
     public func cancelImport() {
+        cancelComputerNamePrompt()
         importTask?.cancel()
+    }
+
+    /// Confirms the name for the prompted computer and continues the import.
+    public func confirmComputerName(_ raw: String) {
+        guard let serial = namingComputerSerial,
+            let normalized = DiveComputer.normalizedName(raw)
+        else { return }
+        resumeNamePrompt(with: normalized, serial: serial)
+    }
+
+    /// Cancels the naming prompt; the import disconnects cleanly with nothing
+    /// downloaded or written.
+    public func cancelComputerNamePrompt() {
+        guard let serial = namingComputerSerial else { return }
+        resumeNamePrompt(with: nil, serial: serial)
     }
 
     public func waitForImportCompletion() async {
@@ -160,11 +188,19 @@ public final class ImportViewModel {
         lastWarnings = []
         lastClockSync = nil
         manifestDiveCount = 0
+        currentComputer = nil
+        namingComputerSerial = nil
         phase = .connecting
         do {
-            let result = try await session.runImport { [weak self] event in
-                await self?.handleProgress(event)
-            }
+            let result = try await session.runImport(
+                onProgress: { [weak self] event in
+                    await self?.handleProgress(event)
+                },
+                requestComputerName: { [weak self] serial in
+                    guard let self else { return nil }
+                    return await self.requestComputerName(serial: serial)
+                }
+            )
             lastSummary = result.summary
             lastWarnings = result.warnings
             lastClockSync = result.clockSync
@@ -188,6 +224,8 @@ public final class ImportViewModel {
             phase = .connecting
         case .readingManifest:
             phase = .readingManifest
+        case .computerIdentified(let computer):
+            currentComputer = computer
         case .manifestLoaded(let diveCount):
             manifestDiveCount = diveCount
         case .diveStarted(let index, let total, let identity):
@@ -210,5 +248,35 @@ public final class ImportViewModel {
                 liveSkipped = liveSummary.skipped
             }
         }
+    }
+
+    private func requestComputerName(serial: DiveComputerSerial) async -> String? {
+        if Task.isCancelled { return nil }
+        namingComputerSerial = serial
+        phase = .namingComputer(serial: serial)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: nil)
+                } else {
+                    nameContinuation = continuation
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.resumeNamePrompt(with: nil, serial: serial)
+            }
+        }
+    }
+
+    private func resumeNamePrompt(with name: String?, serial: DiveComputerSerial) {
+        guard namingComputerSerial == serial else { return }
+        namingComputerSerial = nil
+        if case .namingComputer = phase {
+            phase = .readingManifest
+        }
+        let continuation = nameContinuation
+        nameContinuation = nil
+        continuation?.resume(returning: name)
     }
 }

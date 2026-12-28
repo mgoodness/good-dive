@@ -16,6 +16,10 @@ actor ScriptedImportSession: ImportSessionDriver {
     private var pausedContinuation: CheckedContinuation<Void, Never>?
     private var didPause = false
     private var gate: Gate?
+    private var didRequestName = false
+    private var nameRequestContinuation: CheckedContinuation<Void, Never>?
+    private(set) var receivedComputerName: String?
+    private(set) var nameRequestCount = 0
 
     struct Gate {
         var continuation: CheckedContinuation<Void, Never>?
@@ -27,6 +31,7 @@ actor ScriptedImportSession: ImportSessionDriver {
         case failure(ImportFailure)
         case progress(events: [ImportProgressEvent], result: ImportResult)
         case progressThenWait(events: [ImportProgressEvent], cancelledResult: ImportResult)
+        case requestName(serial: DiveComputerSerial, result: ImportResult)
     }
 
     init(
@@ -70,6 +75,13 @@ actor ScriptedImportSession: ImportSessionDriver {
         }
     }
 
+    func waitUntilNameRequested() async {
+        if didRequestName { return }
+        await withCheckedContinuation { continuation in
+            nameRequestContinuation = continuation
+        }
+    }
+
     func releaseGate() async {
         if let gate {
             self.gate = nil
@@ -78,7 +90,8 @@ actor ScriptedImportSession: ImportSessionDriver {
     }
 
     func runImport(
-        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
+        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void,
+        requestComputerName: @escaping @Sendable (DiveComputerSerial) async -> String?
     ) async throws -> ImportResult {
         runCount += 1
         didStart = true
@@ -116,6 +129,27 @@ actor ScriptedImportSession: ImportSessionDriver {
                 Task { await self.releaseGate() }
             }
             return cancelledResult
+        case .requestName(let serial, let result):
+            nameRequestCount += 1
+            didRequestName = true
+            nameRequestContinuation?.resume()
+            nameRequestContinuation = nil
+            let name = await requestComputerName(serial)
+            receivedComputerName = name
+            guard let name, let normalized = DiveComputer.normalizedName(name) else {
+                return ImportResult(
+                    summary: result.summary,
+                    warnings: result.warnings,
+                    wasCancelled: true,
+                    clockSync: result.clockSync
+                )
+            }
+            let event = ImportProgressEvent.computerIdentified(
+                ImportComputer(serial: serial, name: normalized)
+            )
+            progressEvents.append(event)
+            await onProgress(event)
+            return result
         }
     }
 }
@@ -472,6 +506,104 @@ struct ImportViewModelTests {
         #expect(model.failureMessage == nil)
         #expect(model.isRunning == false)
         #expect(try await store.dives().isEmpty)
+    }
+
+    @Test("Unknown computer prompts for a name, shows its serial, then completes with that name")
+    func unknownComputerPromptsForNameAndContinues() async {
+        let serial = DiveComputerSerial("00000000")
+        let summary = ImportSummary(imported: 1)
+        let session = ScriptedImportSession(steps: [
+            .requestName(serial: serial, result: ImportResult(summary: summary)),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await session.waitUntilNameRequested()
+        await waitForNamePrompt(model)
+        #expect(model.phase == .namingComputer(serial: serial))
+        #expect(model.isRunning)
+        #expect(model.computerDisplayName == "Serial 00000000")
+        #expect(model.canStartImport == false)
+
+        model.confirmComputerName("  My Peregrine TX  ")
+        await model.waitForImportCompletion()
+
+        #expect(await session.nameRequestCount == 1)
+        #expect(await session.receivedComputerName == "My Peregrine TX")
+        #expect(model.phase == .completed(summary: summary, wasCancelled: false))
+        #expect(model.computerDisplayName == "My Peregrine TX")
+        #expect(model.namingComputerSerial == nil)
+    }
+
+    @Test("Cancelling the computer name prompt disconnects cleanly with nothing imported")
+    func cancelComputerNamePromptCancelsImport() async {
+        let serial = DiveComputerSerial("00000000")
+        let session = ScriptedImportSession(steps: [
+            .requestName(serial: serial, result: ImportResult()),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await session.waitUntilNameRequested()
+        await waitForNamePrompt(model)
+        model.cancelComputerNamePrompt()
+        await model.waitForImportCompletion()
+
+        #expect(await session.nameRequestCount == 1)
+        #expect(await session.receivedComputerName == nil)
+        #expect(model.phase == .completed(summary: ImportSummary(), wasCancelled: true))
+        #expect(model.failureMessage == nil)
+        #expect(model.namingComputerSerial == nil)
+        #expect(model.isRunning == false)
+    }
+
+    @Test("Cancelling the import while the name prompt is open stops cleanly")
+    func cancelImportDuringNamePromptStopsCleanly() async {
+        let serial = DiveComputerSerial("00000000")
+        let session = ScriptedImportSession(steps: [
+            .requestName(serial: serial, result: ImportResult()),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await session.waitUntilNameRequested()
+        await waitForNamePrompt(model)
+        model.cancelImport()
+        await model.waitForImportCompletion()
+
+        #expect(await session.receivedComputerName == nil)
+        #expect(model.phase == .completed(summary: ImportSummary(), wasCancelled: true))
+        #expect(model.namingComputerSerial == nil)
+        #expect(model.failureMessage == nil)
+    }
+
+    @Test("A known named computer completes without prompting and is shown by name")
+    func knownComputerSkipsPromptAndShowsName() async {
+        let serial = DiveComputerSerial("12345678")
+        let computer = ImportComputer(serial: serial, name: "Backup Peregrine")
+        let summary = ImportSummary(imported: 1)
+        let session = ScriptedImportSession(steps: [
+            .progress(events: [.computerIdentified(computer)], result: ImportResult(summary: summary)),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await model.waitForImportCompletion()
+
+        #expect(await session.nameRequestCount == 0)
+        #expect(model.currentComputer == computer)
+        #expect(model.computerDisplayName == "Backup Peregrine")
+        #expect(model.phase == .completed(summary: summary, wasCancelled: false))
+    }
+
+    private func waitForNamePrompt(_ model: ImportViewModel) async {
+        while model.namingComputerSerial == nil {
+            await Task.yield()
+        }
     }
 
     @Test("Pre-cancelled import task returns cancelled without connecting")

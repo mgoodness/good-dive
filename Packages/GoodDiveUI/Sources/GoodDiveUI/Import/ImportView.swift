@@ -7,6 +7,7 @@ import GoodDiveImport
 struct ImportView: View {
     let model: ImportViewModel
     let presentation: ImportScreenPresentation
+    @State private var draftComputerName = ""
 
     var body: some View {
         ScrollView {
@@ -41,7 +42,15 @@ struct ImportView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            if model.isRunning {
+            if let computer = model.computerDisplayName {
+                Text("Computer: \(computer)")
+                    .font(.callout.weight(.semibold))
+                    .accessibilityIdentifier("import-computer-label")
+            }
+
+            if let serial = model.namingComputerSerial {
+                computerNamePrompt(serial: serial)
+            } else if model.isRunning {
                 HStack(spacing: 10) {
                     ProgressView()
                         .controlSize(.small)
@@ -88,6 +97,41 @@ struct ImportView: View {
                 }
             }
         }
+    }
+
+    private func computerNamePrompt(serial: DiveComputerSerial) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("This dive computer isn't named yet. Name it to continue importing.")
+                .font(.callout)
+            TextField("Computer name", text: $draftComputerName)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("import-computer-name-field")
+                .onSubmit { submitComputerName() }
+            HStack(spacing: 10) {
+                Button("Continue") {
+                    submitComputerName()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(DiveComputer.normalizedName(draftComputerName) == nil)
+                .accessibilityIdentifier("import-computer-name-confirm")
+                Button("Cancel") {
+                    draftComputerName = ""
+                    model.cancelComputerNamePrompt()
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("import-computer-name-cancel")
+            }
+        }
+        .onChange(of: model.namingComputerSerial) { _, newValue in
+            if newValue == nil { draftComputerName = "" }
+        }
+    }
+
+    private func submitComputerName() {
+        guard DiveComputer.normalizedName(draftComputerName) != nil else { return }
+        let name = draftComputerName
+        draftComputerName = ""
+        model.confirmComputerName(name)
     }
 
     private func failureCard(message: String) -> some View {

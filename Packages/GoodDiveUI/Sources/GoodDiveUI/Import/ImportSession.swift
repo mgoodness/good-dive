@@ -1,4 +1,5 @@
 import Foundation
+import GoodDiveDomain
 import GoodDiveImport
 
 /// Injectable foreground import session seam for the Import screen (#43).
@@ -8,12 +9,23 @@ import GoodDiveImport
 public protocol ImportSessionDriver: Sendable {
     /// Current Bluetooth permission/power precondition.
     func environmentState() async throws -> ImportEnvironmentState
-    /// Runs one fresh manifest-driven import pass.
+    /// Runs one fresh manifest-driven import pass. `requestComputerName` asks
+    /// the screen to name an unknown or unnamed dive computer; returning nil
+    /// cancels the import before anything is downloaded or written.
     func runImport(
-        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
+        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void,
+        requestComputerName: @escaping @Sendable (DiveComputerSerial) async -> String?
     ) async throws -> ImportResult
     /// Opens the platform Bluetooth settings deep link for denied/off states.
     func openBluetoothSettings() async
+}
+
+public extension ImportSessionDriver {
+    func runImport(
+        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
+    ) async throws -> ImportResult {
+        try await runImport(onProgress: onProgress, requestComputerName: { _ in nil })
+    }
 }
 
 /// App-layer seam for CoreBluetooth scanning/connection and permission state.

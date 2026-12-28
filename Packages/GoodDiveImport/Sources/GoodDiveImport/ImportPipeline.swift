@@ -297,12 +297,21 @@ public struct ImportPipeline: Sendable {
     /// after the handshake and before the manifest: the closure supplies the
     /// local wall-clock seconds, read immediately before the write. A failed
     /// sync is a non-blocking warning; the import continues.
+    ///
+    /// After the handshake and before the clock sync or manifest, the computer
+    /// serial is checked against the **Dive computer** registry (ADR-0016). A
+    /// known, named serial proceeds silently and refreshes its metadata; an
+    /// unknown or unnamed serial calls `requestComputerName` for a name. A nil
+    /// or blank name cancels cleanly with nothing downloaded or written.
     public func run(
         transport: any BleTransport,
         configuration: BleSessionConfiguration = BleSessionConfiguration(),
         context: ImportRunContext = ImportRunContext(),
         onProgress: (@Sendable (ImportProgressEvent) async -> Void)? = nil,
-        autoClockSync: (@Sendable () -> UInt32)? = nil
+        autoClockSync: (@Sendable () -> UInt32)? = nil,
+        requestComputerName: @escaping @Sendable (DiveComputerSerial) async -> String? = {
+            _ in nil
+        }
     ) async throws -> ImportResult {
         let collector = ImportStepCollector()
         let session = BleSession(
@@ -323,6 +332,30 @@ public struct ImportPipeline: Sendable {
             diagnostics.deviceSerial = device.serialString
             diagnostics.deviceModel = Int(device.model)
             diagnostics.firmware = device.firmwareString
+
+            let serial = DiveComputerSerial(device.serialString)
+            let existing = try await store.diveComputer(serial: serial)
+            var computerName = existing?.name
+            if computerName == nil {
+                let requested = await requestComputerName(serial)
+                try Task.checkCancellation()
+                guard let normalized = DiveComputer.normalizedName(requested) else {
+                    throw CancellationError()
+                }
+                try await store.setDiveComputerName(normalized, for: serial)
+                computerName = normalized
+            }
+            // Only model 13 (Peregrine TX) passes the strict handshake (SPEC §4.1).
+            try await store.upsertDiveComputerMetadata(
+                serial: serial,
+                model: "Peregrine TX",
+                firmware: device.firmwareString,
+                lastSeen: now()
+            )
+            await onProgress?(
+                .computerIdentified(ImportComputer(serial: serial, name: computerName))
+            )
+
             if let autoClockSync {
                 try Task.checkCancellation()
                 let seconds = autoClockSync()

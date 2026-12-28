@@ -66,5 +66,56 @@ struct ImportScreenRenderTests {
         hosting.layoutSubtreeIfNeeded()
         #expect(hosting.fittingSize.width >= 0)
     }
+
+    @Test("Import screen renders the computer label and the naming prompt")
+    func rendersComputerLabelAndNamingPrompt() async throws {
+        let serial = DiveComputerSerial("00000000")
+        let promptSession = ScriptedImportSession(steps: [
+            .requestName(serial: serial, result: ImportResult()),
+        ])
+        let promptModel = ImportViewModel(
+            session: promptSession,
+            diagnosticsLog: ImportDiagnosticsLog()
+        )
+        await promptModel.load()
+        promptModel.startImport()
+        await promptSession.waitUntilNameRequested()
+        while promptModel.namingComputerSerial == nil {
+            await Task.yield()
+        }
+        #expect(promptModel.computerDisplayName == "Serial 00000000")
+        let promptPresentation = try #require(promptModel.state.content)
+        let promptHosting = NSHostingView(
+            rootView: ImportView(model: promptModel, presentation: promptPresentation)
+        )
+        promptHosting.frame = NSRect(x: 0, y: 0, width: 392, height: 800)
+        promptHosting.layoutSubtreeIfNeeded()
+        #expect(promptHosting.fittingSize.width >= 0)
+        promptModel.cancelComputerNamePrompt()
+        await promptModel.waitForImportCompletion()
+
+        let namedComputer = ImportComputer(serial: serial, name: "My Peregrine TX")
+        let namedSession = ScriptedImportSession(steps: [
+            .progress(
+                events: [.computerIdentified(namedComputer)],
+                result: ImportResult(summary: ImportSummary(imported: 1))
+            ),
+        ])
+        let namedModel = ImportViewModel(
+            session: namedSession,
+            diagnosticsLog: ImportDiagnosticsLog()
+        )
+        await namedModel.load()
+        namedModel.startImport()
+        await namedModel.waitForImportCompletion()
+        #expect(namedModel.computerDisplayName == "My Peregrine TX")
+        let namedPresentation = try #require(namedModel.state.content)
+        let namedHosting = NSHostingView(
+            rootView: ImportView(model: namedModel, presentation: namedPresentation)
+        )
+        namedHosting.frame = NSRect(x: 0, y: 0, width: 392, height: 800)
+        namedHosting.layoutSubtreeIfNeeded()
+        #expect(namedHosting.fittingSize.width >= 0)
+    }
 }
 #endif

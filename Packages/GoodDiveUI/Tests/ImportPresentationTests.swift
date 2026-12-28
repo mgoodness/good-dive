@@ -69,9 +69,20 @@ struct ImportPresentationTests {
             for: .importingDive(index: 2, total: 5, identity: identity)
         )
         #expect(diveText == "Importing dive 2 of 5")
+        #expect(
+            ImportPresentation.progressDescription(for: .namingComputer(serial: identity.computerSerial))
+                == "Waiting for computer name…"
+        )
         #expect(ImportPresentation.progressDescription(for: .idle) == nil)
         #expect(ImportPresentation.progressDescription(for: .completed(summary: ImportSummary(), wasCancelled: false)) == nil)
         #expect(ImportPresentation.progressDescription(for: .failed(.connectionTimeout)) == nil)
+    }
+
+    @Test("Computer display label prefers the name and falls back to Serial …")
+    func computerDisplayLabel() {
+        let serial = DiveComputerSerial("abc123")
+        #expect(ImportComputer(serial: serial).displayName == "Serial ABC123")
+        #expect(ImportComputer(serial: serial, name: "My Peregrine TX").displayName == "My Peregrine TX")
     }
 
     @Test("Diagnostics session line includes time, outcome and step count")

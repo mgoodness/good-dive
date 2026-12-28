@@ -47,6 +47,8 @@ public enum ImportPresentation {
             return "Reading manifest…"
         case .importingDive(let index, let total, _):
             return "Importing dive \(index) of \(total)"
+        case .namingComputer:
+            return "Waiting for computer name…"
         case .idle, .completed, .failed:
             return nil
         }

@@ -36,12 +36,31 @@ public struct ImportDiveName: Equatable, Sendable {
     }
 }
 
+/// The dive computer an import is using, shown on the Import screen as its
+/// name or, when unnamed, "Serial …" (ADR-0016).
+public struct ImportComputer: Equatable, Sendable {
+    public let serial: DiveComputerSerial
+    public let name: String?
+
+    public init(serial: DiveComputerSerial, name: String? = nil) {
+        self.serial = serial
+        self.name = name
+    }
+
+    /// User-facing label: the computer's name or "Serial <serial>".
+    public var displayName: String {
+        name ?? "Serial \(serial.rawValue)"
+    }
+}
+
 /// Live progress events emitted by a manifest-driven BLE import session.
 public enum ImportProgressEvent: Equatable, Sendable {
     /// Starting a bounded scan/connect attempt (~20 s timeout).
     case connecting
     /// Reading the dive computer's identity and manifest.
     case readingManifest
+    /// The connected computer passed the naming guard; the import uses it.
+    case computerIdentified(ImportComputer)
     /// The manifest was parsed; `diveCount` dives will be processed.
     case manifestLoaded(diveCount: Int)
     /// Started processing one manifest entry.

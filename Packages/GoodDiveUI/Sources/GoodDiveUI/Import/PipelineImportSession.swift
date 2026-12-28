@@ -41,7 +41,8 @@ public struct PipelineImportSession: ImportSessionDriver {
     }
 
     public func runImport(
-        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
+        onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void,
+        requestComputerName: @escaping @Sendable (DiveComputerSerial) async -> String?
     ) async throws -> ImportResult {
         if Task.isCancelled {
             return ImportResult(wasCancelled: true)
@@ -86,7 +87,8 @@ public struct PipelineImportSession: ImportSessionDriver {
             configuration: configuration,
             context: context,
             onProgress: onProgress,
-            autoClockSync: syncsClock ? localSeconds : nil
+            autoClockSync: syncsClock ? localSeconds : nil,
+            requestComputerName: requestComputerName
         )
         if let unreadableSetting {
             result.warnings.append(unreadableSetting)
