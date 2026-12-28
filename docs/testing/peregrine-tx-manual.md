@@ -36,16 +36,12 @@ Record on the release ticket (or issue #44):
 - [ ] Confirm the Peregrine TX is discovered with its advertised Shearwater
       serial service / local name (`Peregrine` / `Peregrine TX` as reported)
       and a changing RSSI; nearby unrelated BLE devices are ignored.
+- [ ] With only this computer in range, confirm no picker appears and no
+      **Prefer** toggle is shown: one match connects on its own, now after the
+      ~2 s scan settle window (#87).
 - [ ] Turn Bluetooth off (or deny permission) and confirm the UI shows a
       recoverable state with a retry path, not a crash or silent spinner.
 - [ ] Restore Bluetooth/permission and confirm scanning recovers.
-- [ ] With a second Shearwater advertising the serial service in range
-      (a buddy's computer), start a scan and confirm the picker lists both
-      computers with their signal strength and connects to neither; choose
-      the Peregrine TX.
-- [ ] Choose with **Prefer the computer I choose** on, scan again, and
-      confirm it connects to that computer without asking; **Forget** on the
-      Import screen restores the picker.
 - [ ] Outcome: `________________`
 
 ## 2. Connect
@@ -140,10 +136,60 @@ Debug-only experiment switch (off by default): set `GOODDIVE_END_SESSION`
 to `immediate`, `settle:<ms>` (extra wait inside the session) or `readReply`
 (read and record the computer's reply to `0x9020` in the diagnostics card).
 
-## 8. Reporting
+## 8. Dive computer registry and import guard (#48: #84–#87)
+
+> The guard prompt, registry list and dive labels are the #48 slices; none of
+> them trusts the advertised name. The upgrade/archive items need no radio and
+> can be done before the hardware session.
+
+- [ ] On a store where this computer's serial is not named yet, start an
+      import: the Import screen prompts to name the computer and shows
+      "Serial …" (never the advertised name).
+- [ ] **Cancel** the prompt: the session disconnects cleanly with nothing
+      downloaded or written (no new dive, no registry record).
+- [ ] Retry and name it (e.g. "My Peregrine TX"): the import completes and
+      Settings → Dive computers shows the record with name, serial, model,
+      firmware, last-seen and dive count.
+- [ ] Run another import: no naming prompt; last-seen refreshes and the
+      user-chosen name stays.
+- [ ] Dive detail and log rows show the computer's name; manual dives show
+      none; the log's computer filter lists only that computer's dives.
+- [ ] Rename it in Settings: every dive shows the new name live, without a
+      re-import. **Forget name** returns them to "Serial …" and keeps the
+      record and its dives.
+- [ ] Launch over a pre-#84 store (or restore a pre-bump archive): exactly
+      one unnamed record is created per serial, last-seen = that serial's
+      latest dive date, model/firmware blank; relaunching adds none.
+- [ ] Export the archive: `manifest.json` has the bumped `schemaVersion` and
+      `tables/dive-computers.json` is present; restoring it round-trips the
+      registry. Unzipped, it contains no Bluetooth peripheral identifiers and
+      no preferred-computer setting (both device-local only).
+- [ ] Outcome: `________________`
+
+## 9. Reporting
 
 - [ ] Record the observed firmware/logversion, app build, host OS, and each
       section outcome on the release ticket.
 - [ ] If firmware/protocol behaviour differs from the transcript fixtures,
       note the exact command/response shape (anonymised) and open a follow-up
       ticket; do not commit raw capture data.
+- [ ] Record the outcome of the deferred two-computer and CloudKit checks
+      separately when they are run.
+
+## Deferred checks (not part of the single-device pass)
+
+**Two-computer picker** — needs a second Shearwater advertising the serial
+service in range, or a BLE peripheral emulator on another Mac/iOS device
+advertising `FE25C237-0ECE-443C-B0AA-E02033E7029D`:
+
+- [ ] With a second advertiser in range, start a scan and confirm the picker
+      lists both computers with their signal strength and connects to
+      neither; choose the Peregrine TX.
+- [ ] Choose with **Prefer the computer I choose** on, scan again, and
+      confirm it connects to that computer without asking; **Forget** on the
+      Import screen restores the picker.
+- [ ] With a preferred computer out of range and only a non-preferred one in
+      range, confirm the picker is shown instead of a silent auto-connect.
+
+**CloudKit registry convergence** — run `docs/testing/cloudkit-manual.md` §7
+on two iCloud-signed devices; tracked by issue #91.
