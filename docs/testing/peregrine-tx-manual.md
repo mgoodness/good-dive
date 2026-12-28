@@ -107,14 +107,14 @@ Record on the release ticket (or issue #44):
 
 ## 6. Clock sync on import
 
-- [ ] Set the dive computer's clock a few minutes off, turn on Settings →
+- [x] Set the dive computer's clock a few minutes off, turn on Settings →
       Import → **Sync computer clock on import**, then run an import.
-- [ ] Confirm the import summary shows the clock-synced note and the dive
+- [x] Confirm the import summary shows the clock-synced note and the dive
       computer's clock now shows this device's local time (minute resolution)
       and keeps advancing after a reconnect.
-- [ ] Confirm the diagnostics entry lists `WDBI 0x9030` right after the four
+- [x] Confirm the diagnostics entry lists `WDBI 0x9030` right after the four
       handshake `RDBI` steps and before the manifest download.
-- [ ] With the toggle off, confirm the import sends no `WDBI 0x9030` and the
+- [x] With the toggle off, confirm the import sends no `WDBI 0x9030` and the
       dive computer's clock is unchanged.
 - [ ] Outcome: `________________`
 
@@ -127,7 +127,7 @@ Record on the release ticket (or issue #44):
 > disconnecting cleared it; the CoreBluetooth transport now waits until 500 ms
 > have passed since its last write before it closes (`WriteFlushPolicy`).
 
-- [ ] After an import that downloads a dive, and after a manifest-only one,
+- [x] After an import that downloads a dive, and after a manifest-only one,
       the computer returns to its normal screen and accepts a new connection.
 - [ ] Outcome: `________________`
 
@@ -142,24 +142,24 @@ to `immediate`, `settle:<ms>` (extra wait inside the session) or `readReply`
 > them trusts the advertised name. The upgrade/archive items need no radio and
 > can be done before the hardware session.
 
-- [ ] On a store where this computer's serial is not named yet, start an
+- [x] On a store where this computer's serial is not named yet, start an
       import: the Import screen prompts to name the computer and shows
       "Serial …" (never the advertised name).
-- [ ] **Cancel** the prompt: the session disconnects cleanly with nothing
+- [x] **Cancel** the prompt: the session disconnects cleanly with nothing
       downloaded or written (no new dive, no registry record), and the
       computer returns to its normal screen rather than staying in
       "Wait Cmnd".
-- [ ] Retry and name it (e.g. "My Peregrine TX"): the import completes and
+- [x] Retry and name it (e.g. "My Peregrine TX"): the import completes and
       Settings → Dive computers shows the record with name, serial, model,
       firmware, last-seen and dive count.
-- [ ] Run another import: no naming prompt; last-seen refreshes and the
+- [x] Run another import: no naming prompt; last-seen refreshes and the
       user-chosen name stays.
-- [ ] Dive detail and log rows show the computer's name; manual dives show
+- [x] Dive detail and log rows show the computer's name; manual dives show
       none; the log's computer filter lists only that computer's dives.
-- [ ] Rename it in Settings: every dive shows the new name live, without a
+- [x] Rename it in Settings: every dive shows the new name live, without a
       re-import. **Forget name** returns them to "Serial …" and keeps the
       record and its dives.
-- [ ] Launch over a pre-#84 store (or restore a pre-bump archive): exactly
+- [x] Launch over a pre-#84 store (or restore a pre-bump archive): exactly
       one unnamed record is created per serial, last-seen = that serial's
       latest dive date, model/firmware blank; relaunching adds none.
 - [ ] Export the archive: `manifest.json` has the bumped `schemaVersion` and
