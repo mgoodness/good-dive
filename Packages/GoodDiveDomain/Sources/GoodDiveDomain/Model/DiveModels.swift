@@ -32,7 +32,11 @@ public struct DiveConditions: Hashable, Sendable, Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         weather = try container.decodeIfPresent(String.self, forKey: .weather)
-        visibility = try? container.decodeIfPresent(Depth.self, forKey: .visibility)
+        if (try? container.decodeIfPresent(String.self, forKey: .visibility)) != nil {
+            visibility = nil
+        } else {
+            visibility = try container.decodeIfPresent(Depth.self, forKey: .visibility)
+        }
         airTemperature = try container.decodeIfPresent(Temperature.self, forKey: .airTemperature)
     }
 }

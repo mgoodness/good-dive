@@ -327,6 +327,7 @@ struct DiveLogbookEditorView: View {
                     .focused($focusedField, equals: .visibility)
                     Text(form.visibilityUnitSymbol)
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
             }
             EditorDialogField(

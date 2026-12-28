@@ -58,4 +58,11 @@ struct LegacyEnteredShapeTests {
         #expect(conditions.weather == "Sunny")
         #expect(conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))
     }
+
+    @Test("a malformed visibility object still fails the decode")
+    func malformedVisibilityThrows() {
+        #expect(throws: DecodingError.self) {
+            try decode(DiveConditions.self, #"{"visibility":{"millimetres":"x"}}"#)
+        }
+    }
 }
