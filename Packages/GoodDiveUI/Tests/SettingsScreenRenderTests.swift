@@ -183,7 +183,17 @@ struct SettingsScreenRenderTests {
             let (shell, store) = try await loadedShell()
             let size = CGSize(width: width, height: 2600)
             let text = renderedContent(shell: shell, store: store, size: size)
-            #expect(text.contains("Display units"))
+            for label in [
+                "Display units",
+                "Body mass",
+                "Planning SCR",
+                "Team size",
+                "Default cylinder",
+                "Sync clock on import",
+                "Restore mode",
+            ] {
+                #expect(text.contains(label), "missing label at width \(width): \(label)")
+            }
             #expect(text.contains("Divers on the team, including you"))
 
             let hosting = NSHostingView(

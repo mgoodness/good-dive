@@ -136,21 +136,15 @@ struct SettingsFormContent: View {
 
     // MARK: Errors
 
-    @ViewBuilder
+    private var errorMessages: [String] {
+        [shell.reloadErrorMessage, shell.errorMessage, shell.diveComputersErrorMessage]
+            .compactMap { $0 }
+    }
+
     private var errorSections: some View {
-        if let reloadErrorMessage = shell.reloadErrorMessage {
+        ForEach(Array(errorMessages.enumerated()), id: \.offset) { _, message in
             Section {
-                EditorDialogErrorBanner(message: reloadErrorMessage)
-            }
-        }
-        if let errorMessage = shell.errorMessage {
-            Section {
-                EditorDialogErrorBanner(message: errorMessage)
-            }
-        }
-        if let diveComputersErrorMessage = shell.diveComputersErrorMessage {
-            Section {
-                EditorDialogErrorBanner(message: diveComputersErrorMessage)
+                EditorDialogErrorBanner(message: message)
             }
         }
     }
@@ -325,32 +319,16 @@ struct SettingsFormContent: View {
 
     private var archiveSection: some View {
         Section("Archive") {
-            EditorDialogRow(label: "") {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 10) {
-                        Button("Export archive…") {
-                            Task { await shell.exportArchive() }
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(shell.isExporting)
-
-                        if shell.isExporting {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                    }
-                    Text("Versioned zip: JSON + raw PNF")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let message = shell.exportMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            SettingsArchiveActionRow(
+                title: "Export archive…",
+                caption: "Versioned zip: JSON + raw PNF",
+                message: shell.exportMessage,
+                isWorking: shell.isExporting,
+                isDisabled: shell.isExporting,
+                action: {
+                    Task { await shell.exportArchive() }
                 }
-            }
+            )
 
             EditorDialogField("Restore mode") {
                 Picker("Restore mode", selection: $restoreMode) {
@@ -360,28 +338,14 @@ struct SettingsFormContent: View {
                 .pickerStyle(.segmented)
             }
 
-            EditorDialogRow(label: "") {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 10) {
-                        Button("Restore archive…") {
-                            onPresentRestoreImporter()
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(shell.isRestoring)
-
-                        if shell.isRestoring {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                    }
-                    if let message = shell.restoreMessage {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
+            SettingsArchiveActionRow(
+                title: "Restore archive…",
+                caption: nil,
+                message: shell.restoreMessage,
+                isWorking: shell.isRestoring,
+                isDisabled: shell.isRestoring,
+                action: onPresentRestoreImporter
+            )
         }
     }
 
@@ -407,6 +371,45 @@ struct SettingsFormContent: View {
         guard let value = Decimal(string: trimmed) else { return }
         let unitSystem = shell.planningSCRUnitSystem
         Task { await shell.setPlanningSCR(SCR(value: value, unitSystem: unitSystem)) }
+    }
+}
+
+/// Labelless Settings action row: the button sits in the control column
+/// aligned with the fields above it, with its captions beneath.
+struct SettingsArchiveActionRow: View {
+    let title: String
+    let caption: String?
+    let message: String?
+    let isWorking: Bool
+    let isDisabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        EditorDialogRow(label: "") {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    Button(title, action: action)
+                        .buttonStyle(.bordered)
+                        .disabled(isDisabled)
+                    if isWorking {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+                if let caption {
+                    Text(caption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let message {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 }
 
