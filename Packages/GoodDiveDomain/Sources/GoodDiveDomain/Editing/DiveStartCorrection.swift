@@ -15,19 +15,15 @@ public enum DiveStartCorrection {
         return sourceRecords.compactMap(\.startDateTime).min()
     }
 
-    /// True when `current` differs from the imported `baseline`.
-    public static func isCorrected(current: LocalDateTime?, baseline: LocalDateTime?) -> Bool {
-        current != baseline
-    }
-
     /// The start to store for an editor value: a cleared start returns to the
     /// imported baseline, or to no start when there is none.
     public static func resolved(draft: LocalDateTime?, baseline: LocalDateTime?) -> LocalDateTime? {
         draft ?? baseline
     }
 
-    /// The start a re-import leaves on the Dive. It follows the computer only
-    /// while the Dive still equals the previously imported value; a corrected
+    /// The start a re-import leaves on the Dive. `previousImported` is the start
+    /// stored on the re-imported Source record before this import. The Dive
+    /// follows the computer only while it still equals that value; a corrected
     /// start is kept, and an incoming record without a start changes nothing.
     public static func afterReimport(
         current: LocalDateTime?,

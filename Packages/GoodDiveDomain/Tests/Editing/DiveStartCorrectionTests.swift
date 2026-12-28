@@ -26,12 +26,10 @@ struct DiveStartCorrectionTests {
     @Test("an untouched value resolves to itself")
     func untouched() {
         #expect(DiveStartCorrection.resolved(draft: imported, baseline: imported) == imported)
-        #expect(!DiveStartCorrection.isCorrected(current: imported, baseline: imported))
     }
 
     @Test("an edited value is corrected")
     func edited() {
-        #expect(DiveStartCorrection.isCorrected(current: corrected, baseline: imported))
         #expect(DiveStartCorrection.resolved(draft: corrected, baseline: imported) == corrected)
     }
 
@@ -44,7 +42,6 @@ struct DiveStartCorrectionTests {
     @Test("a start can be given to a dive with none")
     func givenStart() {
         #expect(DiveStartCorrection.resolved(draft: corrected, baseline: nil) == corrected)
-        #expect(DiveStartCorrection.isCorrected(current: corrected, baseline: nil))
     }
 
     @Test("re-import refreshes an uncorrected start and keeps a corrected one")
@@ -66,5 +63,39 @@ struct DiveStartCorrectionTests {
         #expect(DiveStartCorrection.baseline(for: manual, sourceRecords: records) == nil)
         #expect(DiveStartCorrection.baseline(for: split, sourceRecords: records) == nil)
         #expect(DiveStartCorrection.baseline(for: computer, sourceRecords: [record(nil)]) == nil)
+    }
+
+    @Test("list order and date filters follow the corrected start")
+    func orderingAndFilters() {
+        let early = Dive(id: UUID(), createdAt: Date(timeIntervalSince1970: 0), startDateTime: imported)
+        var edited = Dive(id: UUID(), createdAt: Date(timeIntervalSince1970: 0), startDateTime: newer)
+        #expect([early, edited].sorted(by: Dive.ordering).first?.id == edited.id)
+        edited.startDateTime = LocalDateTime(year: 2025, month: 12, day: 1)
+        #expect([early, edited].sorted(by: Dive.ordering).first?.id == early.id)
+
+        let january = DiveQuery(startDate: LocalDateTime(year: 2026, month: 1, day: 1))
+        #expect(!january.matches(edited))
+        edited.startDateTime = corrected
+        #expect(january.matches(edited))
+    }
+
+    @Test("merge keeps the primary dive's corrected start")
+    func mergeKeepsCorrectedStart() throws {
+        let aID = UUID()
+        let bID = UUID()
+        let primary = Dive(
+            id: aID, identityKind: .computerSource, sourceRecordIDs: [aID],
+            createdAt: Date(timeIntervalSince1970: 0), startDateTime: corrected
+        )
+        let later = Dive(
+            id: bID, identityKind: .computerSource, sourceRecordIDs: [bID],
+            createdAt: Date(timeIntervalSince1970: 0),
+            startDateTime: corrected.addingTimeInterval(3_600)
+        )
+        let plan = try DiveMerger.merge([
+            DiveSampleStream(dive: primary, samples: []),
+            DiveSampleStream(dive: later, samples: []),
+        ], now: Date(timeIntervalSince1970: 0))
+        #expect(plan.mergedDive.startDateTime == corrected)
     }
 }

@@ -133,10 +133,7 @@ struct DiveLogbookEditorView: View {
     private var diveStartField: some View {
         @Bindable var form = form
         let imported = model.importedStart
-        return EditorDialogField(
-            "Dive start (local time)",
-            hint: nil
-        ) {
+        return EditorDialogField("Dive start (local time)") {
             VStack(alignment: .leading, spacing: 6) {
                 if let start = form.draft.startDateTime {
                     HStack(spacing: 8) {
@@ -161,7 +158,7 @@ struct DiveLogbookEditorView: View {
                         Text("Not set")
                             .foregroundStyle(.secondary)
                         Button("Set start") {
-                            form.draft.startDateTime = LocalDateTime(instant: Date(), in: .current)
+                            form.draft.startDateTime = model.defaultDiveStart()
                         }
                         .buttonStyle(.bordered)
                         .accessibilityLabel("Set dive start")

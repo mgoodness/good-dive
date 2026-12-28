@@ -9,6 +9,7 @@ A **Dive start** is the clock reading where the diver was, with no time zone, an
 
 **Consequences**
 
+- A re-import refreshes a **Dive start** only while it still equals the start previously imported from that **Source record**; a corrected start is left alone, and no "edited" flag is stored.
 - Surface intervals between **Dives** logged in different zones are wrong until both are corrected; accepted, as in Subsurface.
 - A zone can be added later without migrating stored values, because the stored value is the wall clock.
 - Manual **Dives** created before this decision hold a real instant and shift by the device's offset once rendered through the fixed calendar; the diver corrects them with the editor, as an automatic conversion could double-apply across synced devices.

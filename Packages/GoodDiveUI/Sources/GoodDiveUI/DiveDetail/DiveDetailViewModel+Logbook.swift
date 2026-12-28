@@ -69,6 +69,12 @@ extension DiveDetailViewModel {
         return draft
     }
 
+    /// The start offered when the diver sets one on a dive with none: the
+    /// current wall-clock reading in the model's calendar zone.
+    func defaultDiveStart() -> LocalDateTime {
+        LocalDateTime(instant: now(), in: calendar.timeZone)
+    }
+
     /// Persists edited Good Dive-owned logbook fields and applies any entered
     /// start/end pressure, duration, average depth and SCR Overrides with user
     /// provenance. Bumps `logbookRevision` only when logbook fields changed.

@@ -15,7 +15,8 @@ struct DiveStartCorrectionEditorTests {
             editingService: DiveEditingService(store: store),
             diveID: diveID,
             calendar: diveUITestCalendar(),
-            locale: diveUITestLocale()
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
         )
     }
 
@@ -91,6 +92,7 @@ struct DiveStartCorrectionEditorTests {
         await model.reload()
         #expect(model.importedStart == nil)
         #expect(model.logbookDraft.startDateTime == nil)
+        #expect(model.defaultDiveStart() == LocalDateTime(instant: diveUITestReference, in: diveUITestCalendar().timeZone))
 
         var draft = model.logbookDraft
         draft.startDateTime = corrected
