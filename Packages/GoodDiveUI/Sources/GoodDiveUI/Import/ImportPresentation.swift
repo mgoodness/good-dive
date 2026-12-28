@@ -43,6 +43,8 @@ public enum ImportPresentation {
         switch phase {
         case .connecting:
             return "Scanning for dive computer…"
+        case .choosingPeripheral:
+            return "Waiting for computer choice…"
         case .readingManifest:
             return "Reading manifest…"
         case .importingDive(let index, let total, _):

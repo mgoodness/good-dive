@@ -48,7 +48,13 @@ struct ImportView: View {
                     .accessibilityIdentifier("import-computer-label")
             }
 
-            if let serial = model.namingComputerSerial {
+            if let preferred = model.preferredComputerLabel {
+                preferredComputerRow(preferred)
+            }
+
+            if model.isRunning && !model.peripheralOffers.isEmpty {
+                peripheralPicker(model.peripheralOffers)
+            } else if let serial = model.namingComputerSerial {
                 computerNamePrompt(serial: serial)
             } else if model.isRunning {
                 HStack(spacing: 10) {
@@ -96,6 +102,55 @@ struct ImportView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    private func preferredComputerRow(_ label: String) -> some View {
+        HStack(spacing: 8) {
+            Text("Preferred computer: \(label)")
+                .font(.callout)
+                .accessibilityIdentifier("import-preferred-computer")
+            Spacer(minLength: 0)
+            Button("Forget") {
+                Task { await model.clearPreferredComputer() }
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("import-clear-preferred-computer")
+        }
+    }
+
+    private func peripheralPicker(_ offers: [PeripheralOffer]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("More than one dive computer is in range. Choose the one to import from.")
+                .font(.callout)
+            ForEach(offers) { offer in
+                Button {
+                    Task { await model.choosePeripheral(offer.identifier) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Text(offer.displayName)
+                        Spacer(minLength: 0)
+                        Text(offer.signalText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("import-peripheral-\(offer.identifier)")
+            }
+            Toggle(
+                "Prefer the computer I choose",
+                isOn: Binding(
+                    get: { model.preferChosenPeripheral },
+                    set: { model.preferChosenPeripheral = $0 }
+                )
+            )
+            .accessibilityIdentifier("import-prefer-chosen-computer")
+            Button("Cancel") {
+                model.cancelPeripheralChoice()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("import-peripheral-cancel")
         }
     }
 

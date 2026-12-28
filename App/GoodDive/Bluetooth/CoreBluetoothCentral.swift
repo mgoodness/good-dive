@@ -9,12 +9,17 @@ import UIKit
 import AppKit
 #endif
 
-/// App-layer CoreBluetooth adapter implementing the package's
-/// `BleTransportProvider` seam (SPEC §4.1). Scans for the Shearwater serial
-/// service, connects, discovers the notify/write characteristic, enables
-/// notifications, and returns a `BleTransport`. The pipeline still validates
-/// model identity via RDBI `0x8060` — the advertised name is never trusted.
-final class CoreBluetoothTransportProvider: BleTransportProvider, @unchecked Sendable {
+/// App-layer CoreBluetooth adapter implementing the package's `BleCentral`
+/// seam (SPEC §4.1; ADR-0016). A scan collects every peripheral advertising
+/// the Shearwater serial service over a bounded window — it no longer connects
+/// to the first match — then connects exactly the identifier the session
+/// chose. The pipeline still validates model identity via RDBI `0x8060`; the
+/// advertised name is never trusted.
+final class CoreBluetoothCentral: BleCentral, @unchecked Sendable {
+    /// How long the scan keeps collecting after the first match, so a second
+    /// computer in range is also seen before the selection policy decides.
+    static let settleWindow: Duration = .seconds(2)
+
     init() {}
 
     func environmentState() async -> ImportEnvironmentState {
@@ -36,17 +41,28 @@ final class CoreBluetoothTransportProvider: BleTransportProvider, @unchecked Sen
         }
     }
 
-    func connect() async throws -> any BleTransport {
+    func scan(timeout: Duration) async throws -> [PeripheralDiscovery] {
         if await environmentState() == .bluetoothAccessDenied {
             throw ImportFailure.refused(
                 .protocolViolation("Bluetooth access is denied")
             )
         }
-        let transport = CoreBluetoothBleTransport()
-        do {
-            try await transport.connect(
-                timeout: .seconds(ImportFailure.connectTimeoutSeconds)
+        let scan = CoreBluetoothScan(timeout: timeout, settleWindow: Self.settleWindow)
+        return try await scan.run()
+    }
+
+    func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
+        if await environmentState() == .bluetoothAccessDenied {
+            throw ImportFailure.refused(
+                .protocolViolation("Bluetooth access is denied")
             )
+        }
+        guard let target = UUID(uuidString: identifier) else {
+            throw ImportFailure.connectionTimeout
+        }
+        let transport = CoreBluetoothBleTransport(targetIdentifier: target)
+        do {
+            try await transport.connect(timeout: timeout)
             return transport
         } catch CoreBluetoothTransportError.authorizationDenied {
             await transport.close()
@@ -83,11 +99,16 @@ final class CoreBluetoothTransportProvider: BleTransportProvider, @unchecked Sen
     }
 }
 
+private nonisolated(unsafe) let shearwaterServiceUUID = CBUUID(
+    string: "FE25C237-0ECE-443C-B0AA-E02033E7029D"
+)
+
 enum CoreBluetoothTransportError: Error, Sendable {
     case timeout
     case notConnected
     case authorizationDenied
     case noMatchingCharacteristic
+    case noPeripheral
 }
 
 /// One-shot probe that reads the current `CBCentralManager.state`.
@@ -127,14 +148,133 @@ private final class CoreBluetoothStateProbe: NSObject, CBCentralManagerDelegate,
     }
 }
 
+/// Collects every matching peripheral over a bounded window: it stops once a
+/// settle window has passed since the first match (so several computers in
+/// range are all seen) or when the overall timeout elapses with no match.
+private final class CoreBluetoothScan: NSObject, CBCentralManagerDelegate, @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.gooddive.bluetooth.scan")
+    private let timeout: TimeInterval
+    private let settleWindow: TimeInterval
+    private var central: CBCentralManager?
+    private var continuation: CheckedContinuation<[PeripheralDiscovery], Error>?
+    private var discoveries: [String: PeripheralDiscovery] = [:]
+    private var deadline: DispatchWorkItem?
+    private var settle: DispatchWorkItem?
+    private var finished = false
+
+    init(timeout: Duration, settleWindow: Duration) {
+        self.timeout = Self.seconds(timeout)
+        self.settleWindow = Self.seconds(settleWindow)
+    }
+
+    func run() async throws -> [PeripheralDiscovery] {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<[PeripheralDiscovery], Error>) in
+                queue.async {
+                    guard !Task.isCancelled else {
+                        continuation.resume(throwing: CancellationError())
+                        return
+                    }
+                    self.continuation = continuation
+                    self.central = CBCentralManager(
+                        delegate: self,
+                        queue: self.queue,
+                        options: [CBCentralManagerOptionShowPowerAlertKey: false]
+                    )
+                    let deadline = DispatchWorkItem {
+                        self.finish()
+                    }
+                    self.deadline = deadline
+                    self.queue.asyncAfter(deadline: .now() + self.timeout, execute: deadline)
+                }
+            }
+        } onCancel: {
+            queue.async { self.finish(throwing: CancellationError()) }
+        }
+    }
+
+    private static func seconds(_ duration: Duration) -> TimeInterval {
+        Double(duration.components.seconds)
+            + Double(duration.components.attoseconds) / 1e18
+    }
+
+    private func finish(throwing error: Error? = nil) {
+        guard !finished else { return }
+        finished = true
+        deadline?.cancel()
+        deadline = nil
+        settle?.cancel()
+        settle = nil
+        central?.stopScan()
+        central?.delegate = nil
+        central = nil
+        let continuation = self.continuation
+        self.continuation = nil
+        guard let continuation else { return }
+        if let error {
+            continuation.resume(throwing: error)
+        } else {
+            continuation.resume(
+                returning: discoveries.values.sorted { $0.identifier < $1.identifier }
+            )
+        }
+    }
+
+    // MARK: CBCentralManagerDelegate
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        guard !finished else { return }
+        var poweredOn = false
+        switch central.state {
+        case .poweredOn:
+            poweredOn = true
+        case .unauthorized:
+            finish(throwing: CoreBluetoothTransportError.authorizationDenied)
+            return
+        default:
+            break
+        }
+        guard poweredOn else {
+            // Powered off, unsupported, unknown or resetting: no matches.
+            finish()
+            return
+        }
+        central.scanForPeripherals(withServices: [shearwaterServiceUUID], options: nil)
+    }
+
+    func centralManager(
+        _ central: CBCentralManager,
+        didDiscover peripheral: CBPeripheral,
+        advertisementData: [String: Any],
+        rssi RSSI: NSNumber
+    ) {
+        guard !finished else { return }
+        let identifier = peripheral.identifier.uuidString
+        let advertisedName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        discoveries[identifier] = PeripheralDiscovery(
+            identifier: identifier,
+            rssi: RSSI.intValue,
+            advertisedName: advertisedName
+        )
+        guard settle == nil else { return }
+        let settle = DispatchWorkItem {
+            self.finish()
+        }
+        self.settle = settle
+        queue.asyncAfter(deadline: .now() + settleWindow, execute: settle)
+    }
+}
+
 /// Connected CoreBluetooth transport for one foreground import session.
 private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentralManagerDelegate, CBPeripheralDelegate, @unchecked Sendable {
-    private nonisolated(unsafe) static let serviceUUID = CBUUID(string: "FE25C237-0ECE-443C-B0AA-E02033E7029D")
+    private nonisolated(unsafe) static let serviceUUID = shearwaterServiceUUID
     private nonisolated(unsafe) static let preferredCharacteristicUUID = CBUUID(
         string: "27B7570B-359E-45A3-91BB-CF7E70049BD2"
     )
     private static let readTimeoutSeconds: TimeInterval = 10
 
+    private let targetIdentifier: UUID
     private let queue = DispatchQueue(label: "com.gooddive.bluetooth.transport")
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
@@ -148,6 +288,10 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
     private var connected = false
     private var closed = false
     private var lastWriteAt: ContinuousClock.Instant?
+
+    init(targetIdentifier: UUID) {
+        self.targetIdentifier = targetIdentifier
+    }
 
     func connect(timeout: Duration) async throws {
         let seconds = Double(timeout.components.seconds)
@@ -294,7 +438,6 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
                 if let peripheral = self.peripheral {
                     self.central?.cancelPeripheralConnection(peripheral)
                 }
-                self.central?.stopScan()
                 self.central?.delegate = nil
                 self.peripheral?.delegate = nil
                 self.peripheral = nil
@@ -344,9 +487,15 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn:
-            if peripheral == nil, connectContinuation != nil {
-                central.scanForPeripherals(withServices: [Self.serviceUUID], options: nil)
+            guard peripheral == nil, connectContinuation != nil else { return }
+            let retrieved = central.retrievePeripherals(withIdentifiers: [targetIdentifier])
+            guard let target = retrieved.first else {
+                completeConnect(.failure(CoreBluetoothTransportError.noPeripheral))
+                return
             }
+            self.peripheral = target
+            target.delegate = self
+            central.connect(target, options: nil)
         case .unauthorized:
             completeConnect(.failure(CoreBluetoothTransportError.authorizationDenied))
         case .poweredOff, .unsupported, .unknown, .resetting:
@@ -354,19 +503,6 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
         @unknown default:
             completeConnect(.failure(CoreBluetoothTransportError.notConnected))
         }
-    }
-
-    func centralManager(
-        _ central: CBCentralManager,
-        didDiscover peripheral: CBPeripheral,
-        advertisementData: [String: Any],
-        rssi RSSI: NSNumber
-    ) {
-        guard self.peripheral == nil else { return }
-        central.stopScan()
-        self.peripheral = peripheral
-        peripheral.delegate = self
-        central.connect(peripheral, options: nil)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {

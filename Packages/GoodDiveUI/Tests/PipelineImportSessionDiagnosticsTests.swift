@@ -6,7 +6,7 @@ import GoodDiveImport
 
 private let fixedDate = Date(timeIntervalSince1970: 1_800_000_000)
 
-private struct ConnectFailureProvider: BleTransportProvider {
+private struct ConnectFailureProvider: BleCentral {
     enum Failure: Error, Equatable, Sendable {
         case connectionTimeout
         case cancelled
@@ -16,7 +16,11 @@ private struct ConnectFailureProvider: BleTransportProvider {
 
     func environmentState() async -> ImportEnvironmentState { .ready }
 
-    func connect() async throws -> any BleTransport {
+    func scan(timeout: Duration) async throws -> [PeripheralDiscovery] {
+        [PeripheralDiscovery(identifier: "peripheral-a", rssi: -50)]
+    }
+
+    func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
         switch failure {
         case .connectionTimeout:
             throw ImportFailure.connectionTimeout
@@ -32,7 +36,7 @@ private struct ConnectFailureProvider: BleTransportProvider {
 struct PipelineImportSessionDiagnosticsTests {
     private func makeSession(
         log: ImportDiagnosticsLog,
-        provider: any BleTransportProvider,
+        central: any BleCentral,
         context: ImportRunContext = ImportRunContext(
             appVersion: "1.2.3",
             osVersion: "macOS 15.0",
@@ -46,7 +50,7 @@ struct PipelineImportSessionDiagnosticsTests {
         )
         return PipelineImportSession(
             pipeline: pipeline,
-            transportProvider: provider,
+            central: central,
             context: context,
             now: { fixedDate }
         )
@@ -57,7 +61,7 @@ struct PipelineImportSessionDiagnosticsTests {
         let log = ImportDiagnosticsLog()
         let session = makeSession(
             log: log,
-            provider: ConnectFailureProvider(failure: .connectionTimeout)
+            central: ConnectFailureProvider(failure: .connectionTimeout)
         )
 
         do {
@@ -83,7 +87,7 @@ struct PipelineImportSessionDiagnosticsTests {
     func importCancelledConnectRecorded() async throws {
         let log = ImportDiagnosticsLog()
         let provider = ConnectingGateProvider()
-        let session = makeSession(log: log, provider: provider)
+        let session = makeSession(log: log, central: provider)
 
         let task = Task {
             try await session.runImport { _ in }
@@ -116,7 +120,7 @@ struct PipelineImportSessionDiagnosticsTests {
         )
         let session = makeSession(
             log: log,
-            provider: ConnectFailureProvider(failure: .connectionTimeout)
+            central: ConnectFailureProvider(failure: .connectionTimeout)
         )
         _ = try? await session.runImport { _ in }
 

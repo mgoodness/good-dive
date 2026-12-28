@@ -20,12 +20,18 @@ private func handshakeEvents(serial: String) throws -> [FakeBleTransport.Event] 
     }
 }
 
-private struct HandshakeTransportProvider: BleTransportProvider {
+private struct HandshakeTransportProvider: BleCentral {
     let transport: FakeBleTransport
 
     func environmentState() async -> ImportEnvironmentState { .ready }
 
-    func connect() async throws -> any BleTransport { transport }
+    func scan(timeout: Duration) async throws -> [PeripheralDiscovery] {
+        [PeripheralDiscovery(identifier: "peripheral-a", rssi: -50)]
+    }
+
+    func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
+        transport
+    }
 
     func openBluetoothSettings() async {}
 }
@@ -61,7 +67,7 @@ struct ImportComputerGuardWiringTests {
     ) -> PipelineImportSession {
         PipelineImportSession(
             pipeline: ImportPipeline(store: store, now: { fixedDate }),
-            transportProvider: HandshakeTransportProvider(transport: transport),
+            central: HandshakeTransportProvider(transport: transport),
             now: { fixedDate }
         )
     }

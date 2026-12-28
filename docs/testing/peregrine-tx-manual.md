@@ -39,6 +39,13 @@ Record on the release ticket (or issue #44):
 - [ ] Turn Bluetooth off (or deny permission) and confirm the UI shows a
       recoverable state with a retry path, not a crash or silent spinner.
 - [ ] Restore Bluetooth/permission and confirm scanning recovers.
+- [ ] With a second Shearwater advertising the serial service in range
+      (a buddy's computer), start a scan and confirm the picker lists both
+      computers with their signal strength and connects to neither; choose
+      the Peregrine TX.
+- [ ] Choose with **Prefer the computer I choose** on, scan again, and
+      confirm it connects to that computer without asking; **Forget** on the
+      Import screen restores the picker.
 - [ ] Outcome: `________________`
 
 ## 2. Connect

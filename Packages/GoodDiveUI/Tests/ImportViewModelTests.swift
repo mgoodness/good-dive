@@ -20,6 +20,14 @@ actor ScriptedImportSession: ImportSessionDriver {
     private var nameRequestContinuation: CheckedContinuation<Void, Never>?
     private(set) var receivedComputerName: String?
     private(set) var nameRequestCount = 0
+    private var didRequestPeripheralChoice = false
+    private var peripheralRequestContinuation: CheckedContinuation<Void, Never>?
+    private(set) var offeredPeripherals: [[PeripheralOffer]] = []
+    private(set) var receivedPeripheralChoice: String?
+    private(set) var peripheralRequestCount = 0
+    private(set) var preferredPeripheral: String?
+    private(set) var clearPreferredCount = 0
+    private var preferredLabel: String?
 
     struct Gate {
         var continuation: CheckedContinuation<Void, Never>?
@@ -32,14 +40,17 @@ actor ScriptedImportSession: ImportSessionDriver {
         case progress(events: [ImportProgressEvent], result: ImportResult)
         case progressThenWait(events: [ImportProgressEvent], cancelledResult: ImportResult)
         case requestName(serial: DiveComputerSerial, result: ImportResult)
+        case requestPeripheralChoice(offers: [PeripheralOffer], result: ImportResult)
     }
 
     init(
         environment: ImportEnvironmentState = .ready,
-        steps: [Step] = [.success(ImportResult())]
+        steps: [Step] = [.success(ImportResult())],
+        preferredLabel: String? = nil
     ) {
         self.state = environment
         self.steps = steps
+        self.preferredLabel = preferredLabel
     }
 
     func setEnvironment(_ state: ImportEnvironmentState) {
@@ -82,6 +93,28 @@ actor ScriptedImportSession: ImportSessionDriver {
         }
     }
 
+    func waitUntilPeripheralChoiceRequested() async {
+        if didRequestPeripheralChoice { return }
+        await withCheckedContinuation { continuation in
+            peripheralRequestContinuation = continuation
+        }
+    }
+
+    func preferredComputerLabel() async -> String? {
+        preferredLabel
+    }
+
+    func preferPeripheral(_ identifier: String) async {
+        preferredPeripheral = identifier
+        preferredLabel = "Preferred computer"
+    }
+
+    func clearPreferredComputer() async {
+        clearPreferredCount += 1
+        preferredPeripheral = nil
+        preferredLabel = nil
+    }
+
     func releaseGate() async {
         if let gate {
             self.gate = nil
@@ -91,6 +124,7 @@ actor ScriptedImportSession: ImportSessionDriver {
 
     func runImport(
         onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void,
+        requestPeripheralChoice: @escaping @Sendable ([PeripheralOffer]) async -> String?,
         requestComputerName: @escaping @Sendable (DiveComputerSerial) async -> String?
     ) async throws -> ImportResult {
         runCount += 1
@@ -129,6 +163,24 @@ actor ScriptedImportSession: ImportSessionDriver {
                 Task { await self.releaseGate() }
             }
             return cancelledResult
+        case .requestPeripheralChoice(let offers, let result):
+            peripheralRequestCount += 1
+            offeredPeripherals.append(offers)
+            didRequestPeripheralChoice = true
+            peripheralRequestContinuation?.resume()
+            peripheralRequestContinuation = nil
+            let choice = await requestPeripheralChoice(offers)
+            receivedPeripheralChoice = choice
+            guard let choice else {
+                return ImportResult(
+                    summary: result.summary,
+                    warnings: result.warnings,
+                    wasCancelled: true,
+                    clockSync: result.clockSync
+                )
+            }
+            _ = choice
+            return result
         case .requestName(let serial, let result):
             nameRequestCount += 1
             didRequestName = true
@@ -154,7 +206,7 @@ actor ScriptedImportSession: ImportSessionDriver {
     }
 }
 
-actor ScriptedTransportProvider: BleTransportProvider {
+actor ScriptedTransportProvider: BleCentral {
     private var state: ImportEnvironmentState
     private let transport: any BleTransport
     private(set) var openSettingsCount = 0
@@ -172,7 +224,11 @@ actor ScriptedTransportProvider: BleTransportProvider {
         state
     }
 
-    func connect() async throws -> any BleTransport {
+    func scan(timeout: Duration) async throws -> [PeripheralDiscovery] {
+        [PeripheralDiscovery(identifier: "peripheral-a", rssi: -50)]
+    }
+
+    func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
         transport
     }
 
@@ -442,7 +498,7 @@ struct ImportViewModelTests {
             environment: .bluetoothAccessDenied,
             transport: FakeBleTransport(events: [.timeout, .timeout, .timeout])
         )
-        let session = PipelineImportSession(pipeline: pipeline, transportProvider: provider)
+        let session = PipelineImportSession(pipeline: pipeline, central: provider)
         let model = ImportViewModel(session: session, diagnosticsLog: log)
 
         await model.load()
@@ -492,7 +548,7 @@ struct ImportViewModelTests {
             now: { Date(timeIntervalSince1970: 1_800_000_000) }
         )
         let provider = ConnectingGateProvider()
-        let session = PipelineImportSession(pipeline: pipeline, transportProvider: provider)
+        let session = PipelineImportSession(pipeline: pipeline, central: provider)
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
 
@@ -615,7 +671,7 @@ struct ImportViewModelTests {
             store: InMemoryGoodDiveStore(),
             now: { Date(timeIntervalSince1970: 1_800_000_000) }
         )
-        let session = PipelineImportSession(pipeline: pipeline, transportProvider: provider)
+        let session = PipelineImportSession(pipeline: pipeline, central: provider)
         let task = Task { () -> ImportResult in
             withUnsafeCurrentTask { $0?.cancel() }
             return try await session.runImport { _ in }
@@ -626,8 +682,8 @@ struct ImportViewModelTests {
     }
 }
 
-/// Provider whose connect suspends until the task is cancelled.
-actor ConnectingGateProvider: BleTransportProvider {
+/// Central whose connect suspends until the task is cancelled.
+actor ConnectingGateProvider: BleCentral {
     private var started = false
     private var connectCallCountStorage = 0
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -646,7 +702,11 @@ actor ConnectingGateProvider: BleTransportProvider {
         }
     }
 
-    func connect() async throws -> any BleTransport {
+    func scan(timeout: Duration) async throws -> [PeripheralDiscovery] {
+        [PeripheralDiscovery(identifier: "peripheral-a", rssi: -50)]
+    }
+
+    func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
         connectCallCountStorage += 1
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {

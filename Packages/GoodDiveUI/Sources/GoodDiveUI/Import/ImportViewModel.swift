@@ -19,6 +19,7 @@ public final class ImportViewModel {
     public enum Phase: Equatable, Sendable {
         case idle
         case connecting
+        case choosingPeripheral([PeripheralOffer])
         case readingManifest
         case namingComputer(serial: DiveComputerSerial)
         case importingDive(index: Int, total: Int, identity: SourceRecordIdentity)
@@ -38,6 +39,15 @@ public final class ImportViewModel {
     public private(set) var currentComputer: ImportComputer?
     /// Serial currently prompting for a name; `nil` when no prompt is open.
     public private(set) var namingComputerSerial: DiveComputerSerial?
+    /// Offer shown while the diver chooses among several matching peripherals.
+    public var peripheralOffers: [PeripheralOffer] {
+        if case .choosingPeripheral(let offers) = phase { return offers }
+        return []
+    }
+    /// Whether the picker's chosen computer becomes the preferred computer.
+    public var preferChosenPeripheral = false
+    /// Label of the preferred computer for this device, when one is set.
+    public private(set) var preferredComputerLabel: String?
     /// Label shown for the import's computer: its name or "Serial …".
     public var computerDisplayName: String? {
         if let currentComputer { return currentComputer.displayName }
@@ -56,6 +66,7 @@ public final class ImportViewModel {
     @ObservationIgnored private var importTask: Task<Void, Never>?
     @ObservationIgnored private var liveSummary = ImportSummary()
     @ObservationIgnored private var nameContinuation: CheckedContinuation<String?, Never>?
+    @ObservationIgnored private var peripheralContinuation: CheckedContinuation<String?, Never>?
 
     public init(
         session: any ImportSessionDriver,
@@ -71,7 +82,7 @@ public final class ImportViewModel {
 
     public var isRunning: Bool {
         switch phase {
-        case .connecting, .readingManifest, .namingComputer, .importingDive:
+        case .connecting, .choosingPeripheral, .readingManifest, .namingComputer, .importingDive:
             true
         case .idle, .completed, .failed:
             false
@@ -106,10 +117,22 @@ public final class ImportViewModel {
             environmentState = try await session.environmentState()
             diagnosticsSessions = await diagnosticsLog.sessions()
             diagnosticsText = await diagnosticsLog.exportText()
+            await refreshPreferredComputer()
             loadState.succeed(makePresentation())
         } catch {
             loadState.fail("Could not load import: \(error.localizedDescription)")
         }
+    }
+
+    /// Refreshes the preferred-computer label from the session (device-local).
+    public func refreshPreferredComputer() async {
+        preferredComputerLabel = await session.preferredComputerLabel()
+    }
+
+    /// Forgets the preferred computer so the next scan asks again.
+    public func clearPreferredComputer() async {
+        await session.clearPreferredComputer()
+        await refreshPreferredComputer()
     }
 
     /// Refreshes the local diagnostics view and share-sheet export text.
@@ -158,8 +181,31 @@ public final class ImportViewModel {
     /// Requests a clean stop: completed dives stay saved, any partial dive is
     /// discarded by the pipeline and no error is shown (ADR-0012).
     public func cancelImport() {
+        cancelPeripheralChoice()
         cancelComputerNamePrompt()
         importTask?.cancel()
+    }
+
+    /// Connects to the chosen peripheral, optionally remembering it as the
+    /// preferred computer.
+    public func choosePeripheral(_ identifier: String) async {
+        guard case .choosingPeripheral = phase else { return }
+        let prefersChosen = preferChosenPeripheral
+        preferChosenPeripheral = false
+        if prefersChosen {
+            await session.preferPeripheral(identifier)
+        }
+        resumePeripheralChoice(with: identifier)
+        if prefersChosen {
+            await refreshPreferredComputer()
+        }
+    }
+
+    /// Cancels the picker; the import disconnects with nothing downloaded.
+    public func cancelPeripheralChoice() {
+        guard case .choosingPeripheral = phase else { return }
+        preferChosenPeripheral = false
+        resumePeripheralChoice(with: nil)
     }
 
     /// Confirms the name for the prompted computer and continues the import.
@@ -196,6 +242,10 @@ public final class ImportViewModel {
                 onProgress: { [weak self] event in
                     await self?.handleProgress(event)
                 },
+                requestPeripheralChoice: { [weak self] offers in
+                    guard let self else { return nil }
+                    return await self.requestPeripheralChoice(offers)
+                },
                 requestComputerName: { [weak self] serial in
                     guard let self else { return nil }
                     return await self.requestComputerName(serial: serial)
@@ -216,6 +266,7 @@ public final class ImportViewModel {
             phase = .failed(.refused(.protocolViolation("Unexpected import error")))
         }
         await refreshDiagnostics()
+        await refreshPreferredComputer()
     }
 
     private func handleProgress(_ event: ImportProgressEvent) {
@@ -248,6 +299,34 @@ public final class ImportViewModel {
                 liveSkipped = liveSummary.skipped
             }
         }
+    }
+
+    private func requestPeripheralChoice(_ offers: [PeripheralOffer]) async -> String? {
+        if Task.isCancelled { return nil }
+        preferChosenPeripheral = false
+        phase = .choosingPeripheral(offers)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: nil)
+                } else {
+                    peripheralContinuation = continuation
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.resumePeripheralChoice(with: nil)
+            }
+        }
+    }
+
+    private func resumePeripheralChoice(with identifier: String?) {
+        let continuation = peripheralContinuation
+        peripheralContinuation = nil
+        if case .choosingPeripheral = phase {
+            phase = .connecting
+        }
+        continuation?.resume(returning: identifier)
     }
 
     private func requestComputerName(serial: DiveComputerSerial) async -> String? {

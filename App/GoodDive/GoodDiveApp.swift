@@ -72,7 +72,7 @@ struct GoodDiveApp: App {
                 store: store,
                 syncStatus: syncMonitor.currentStatus,
                 syncStatusUpdates: syncMonitor.updates,
-                importTransportProvider: CoreBluetoothTransportProvider()
+                importCentral: CoreBluetoothCentral()
             )
         }
     }

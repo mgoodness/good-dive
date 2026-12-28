@@ -4,11 +4,16 @@ import GoodDiveDomain
 import GoodDiveImport
 @testable import GoodDiveUI
 
-private struct FakeTransportProvider: BleTransportProvider {
+private struct FakeTransportProvider: BleCentral {
     let transport: FakeBleTransport
 
     func environmentState() async -> ImportEnvironmentState { .ready }
-    func connect() async throws -> any BleTransport { transport }
+    func scan(timeout: Duration) async throws -> [PeripheralDiscovery] {
+        [PeripheralDiscovery(identifier: "peripheral-a", rssi: -50)]
+    }
+    func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
+        transport
+    }
     func openBluetoothSettings() async {}
 }
 
@@ -45,7 +50,7 @@ struct ImportClockSyncSettingTests {
         )
         let session = ImportSessionDefaults.makeSessionDriver(
             store: store,
-            transportProvider: FakeTransportProvider(transport: transport),
+            central: FakeTransportProvider(transport: transport),
             diagnosticsLog: ImportDiagnosticsLog(),
             localSeconds: { Self.localSeconds }
         )
@@ -85,7 +90,7 @@ struct ImportClockSyncSettingTests {
         try await store.setDiveComputerName("Test Computer", for: DiveComputerSerial("00000000"))
         let session = PipelineImportSession(
             pipeline: ImportPipeline(store: store),
-            transportProvider: FakeTransportProvider(transport: transport),
+            central: FakeTransportProvider(transport: transport),
             localSeconds: { Self.localSeconds },
             syncClockOnImport: { throw SettingsReadFailure() }
         )

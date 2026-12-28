@@ -30,7 +30,7 @@ public struct GoodDiveRootView: View {
         restoreService: (any ArchiveRestoreService)? = nil,
         initialSection: AppSection = .diveLog,
         syncStatusUpdates: AsyncStream<SyncStatus>? = nil,
-        importTransportProvider: any BleTransportProvider = UnavailableBleTransportProvider()
+        importCentral: any BleCentral = UnavailableBleCentral()
     ) {
         self.platform = platform ?? AppPlatform.current
         let diagnosticsLog = ImportDiagnosticsLog()
@@ -38,7 +38,7 @@ public struct GoodDiveRootView: View {
         self.syncStatusUpdates = syncStatusUpdates
         self.importSession = ImportSessionDefaults.makeSessionDriver(
             store: store,
-            transportProvider: importTransportProvider,
+            central: importCentral,
             diagnosticsLog: diagnosticsLog
         )
         let resolvedExportService = exportService ?? StoreExportArchiveService(store: store)
