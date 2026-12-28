@@ -202,8 +202,13 @@ final class DiveDetailViewModel {
             let computerBySerial = Dictionary(
                 uniqueKeysWithValues: computers.map { ($0.serial, $0) }
             )
+            let sourceRecordSerials = Dictionary(
+                uniqueKeysWithValues: sourceRecords.map { ($0.id, $0.computerSerial) }
+            )
             let loadedComputerName: String?
-            if let serial = sourceRecords.first?.computerSerial {
+            if let serial = loaded.primaryComputerSerial(
+                sourceRecordSerials: sourceRecordSerials
+            ) {
                 loadedComputerName = (computerBySerial[serial] ?? DiveComputer(serial: serial))
                     .displayName
             } else {

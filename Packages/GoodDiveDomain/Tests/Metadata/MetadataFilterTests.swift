@@ -123,6 +123,11 @@ struct MetadataFilterTests {
         let manual = Dive(id: makeID("B4"), createdAt: referenceDate)
 
         #expect(diveA.computerSerials(sourceRecordSerials: sourceRecordSerials) == [serialA])
+        #expect(diveA.primaryComputerSerial(sourceRecordSerials: sourceRecordSerials) == serialA)
+        #expect(
+            merged.primaryComputerSerial(sourceRecordSerials: sourceRecordSerials) == serialA
+        )
+        #expect(manual.primaryComputerSerial(sourceRecordSerials: sourceRecordSerials) == nil)
         #expect(manual.computerSerials(sourceRecordSerials: sourceRecordSerials).isEmpty)
         #expect(
             DiveQuery(computerSerial: serialA).matches(diveA, computerSerials: [serialA])

@@ -49,7 +49,7 @@ public struct ImportComputer: Equatable, Sendable {
 
     /// User-facing label: the computer's name or "Serial <serial>".
     public var displayName: String {
-        DiveComputer.displayName(serial: serial, name: name)
+        name ?? "Serial \(serial.rawValue)"
     }
 }
 

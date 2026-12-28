@@ -198,14 +198,14 @@ struct DiveDetailViewModelTests {
             fingerprint: 0x4101,
             start: start,
             samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)],
-            serial: namedSerial.rawValue
+            serial: namedSerial
         )
         _ = try await store.upsertImportedBundle(namedImport.bundle)
         let unnamedImport = try diveUITestBundle(
             fingerprint: 0x4102,
             start: start.addingTimeInterval(600),
             samples: [diveUITestSample(0, depthMetres: 8, pressure: 200)],
-            serial: "ZZ999"
+            serial: DiveComputerSerial("ZZ999")
         )
         _ = try await store.upsertImportedBundle(unnamedImport.bundle)
         let manual = diveUITestDive(

@@ -22,6 +22,11 @@ public struct DiveComputerSerial: Hashable, Sendable, Codable {
         var container = encoder.singleValueContainer()
         try container.encode(rawValue)
     }
+
+    /// User-facing serial label used when a **Dive computer** has no name.
+    public var displayLabel: String {
+        "Serial \(rawValue)"
+    }
 }
 
 /// The 4-byte PNF fingerprint that identifies a dive on a computer

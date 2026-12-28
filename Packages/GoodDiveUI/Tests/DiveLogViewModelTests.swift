@@ -231,7 +231,7 @@ struct DiveLogViewModelTests {
                 diveUITestSample(0, depthMetres: 10, pressure: 200),
                 diveUITestSample(300, depthMetres: 12, pressure: 170),
             ],
-            serial: namedSerial.rawValue
+            serial: namedSerial
         )
         _ = try await store.upsertImportedBundle(namedImport.bundle)
 
@@ -243,7 +243,7 @@ struct DiveLogViewModelTests {
                 diveUITestSample(0, depthMetres: 8, pressure: 200),
                 diveUITestSample(200, depthMetres: 9, pressure: 170),
             ],
-            serial: unnamedSerial.rawValue
+            serial: unnamedSerial
         )
         _ = try await store.upsertImportedBundle(unnamedImport.bundle)
 
@@ -279,7 +279,7 @@ struct DiveLogViewModelTests {
         await model.setFilter(DiveLogFilter(computerSerial: unnamedSerial))
         #expect(try loadedLogContent(model).rows.map(\.diveID) == [unnamedImport.diveID])
 
-        await model.setComputer(namedSerial)
+        await model.setDiveComputer(namedSerial)
         #expect(try loadedLogContent(model).rows.map(\.diveID) == [namedImport.diveID])
         #expect(model.filter.isActive == true)
 
@@ -293,7 +293,7 @@ struct DiveLogViewModelTests {
             fingerprint: 0x3003,
             start: start4,
             samples: [diveUITestSample(0, depthMetres: 5, pressure: 200)],
-            serial: namedSerial.rawValue
+            serial: namedSerial
         )
         _ = try await store.upsertImportedBundle(secondNamedImport.bundle)
         await model.reload()

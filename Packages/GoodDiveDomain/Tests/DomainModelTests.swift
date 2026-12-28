@@ -142,6 +142,23 @@ struct DomainModelTests {
             DiveComputer.displayName(serial: DiveComputerSerial("ZZ999"), name: "Backup")
                 == "Backup"
         )
+        #expect(DiveComputerSerial(" zz999 ").displayLabel == "Serial ZZ999")
+
+        let computers = [
+            DiveComputer(serial: DiveComputerSerial("GHI789")),
+            DiveComputer(serial: DiveComputerSerial("ZZ999"), name: "Alpha"),
+            DiveComputer(serial: DiveComputerSerial("DEF456"), name: "beta"),
+            DiveComputer(serial: DiveComputerSerial("ABC123"), name: "Alpha"),
+        ]
+        #expect(
+            computers.sorted(by: DiveComputer.ordering).map(\.serial)
+                == [
+                    DiveComputerSerial("ABC123"),
+                    DiveComputerSerial("ZZ999"),
+                    DiveComputerSerial("DEF456"),
+                    DiveComputerSerial("GHI789"),
+                ]
+        )
     }
 
     @Test("manual dives use a local UUID and split-derived dives carry their kind")

@@ -39,9 +39,9 @@ public final class AppShellViewModel {
     /// Persisted preferences, loaded on launch and saved on every edit.
     public var settings: AppSettings { state.content ?? AppSettings() }
     /// Registry rows shown in the Settings "Dive computers" list.
-    public private(set) var diveComputers: [DiveComputerSettingsRow] = []
+    private(set) var diveComputers: [DiveComputerSettingsRow] = []
     /// Last failure loading or updating the dive computer registry, if any.
-    public private(set) var diveComputersErrorMessage: String?
+    private(set) var diveComputersErrorMessage: String?
     /// Informational sync state; never blocks local-first behaviour.
     public var syncStatus: SyncStatus
     /// Last settings persistence/load error, if any.
@@ -244,7 +244,7 @@ public final class AppShellViewModel {
 
     /// Loads every registry record with its connect metadata, last-seen date
     /// and visible dive count, sorted by display label.
-    public func loadDiveComputers() async {
+    func loadDiveComputers() async {
         do {
             let computers = try await store.allDiveComputers()
             let sourceRecords = try await store.allSourceRecords()
@@ -260,32 +260,14 @@ public final class AppShellViewModel {
                 }
             }
             let rows = computers.map { computer in
-                let normalized = DiveComputer.normalizedName(computer.name)
-                return DiveComputerSettingsRow(
-                    id: computer.id,
-                    serial: computer.serial,
-                    name: normalized,
-                    displayName: DiveComputer.displayName(
-                        serial: computer.serial,
-                        name: normalized
-                    ),
-                    model: Self.nonBlank(computer.model),
-                    firmware: Self.nonBlank(computer.firmware),
-                    lastSeen: computer.lastSeen,
+                DiveComputerSettingsRow(
+                    computer: computer,
                     lastSeenText: computer.lastSeen.map {
                         DiveDisplayFormat.dateTime($0, calendar: calendar, locale: locale)
                     },
                     diveCount: counts[computer.serial] ?? 0
                 )
-            }.sorted { lhs, rhs in
-                let comparison = lhs.displayName.localizedCaseInsensitiveCompare(
-                    rhs.displayName
-                )
-                if comparison == .orderedSame {
-                    return lhs.serial.rawValue < rhs.serial.rawValue
-                }
-                return comparison == .orderedAscending
-            }
+            }.sorted { DiveComputer.ordering($0.computer, $1.computer) }
             diveComputers = rows
             diveComputersErrorMessage = nil
         } catch {
@@ -296,22 +278,40 @@ public final class AppShellViewModel {
 
     /// Sets or clears a computer's user-chosen name; clearing restores the
     /// "Serial …" label while leaving its metadata and dives untouched.
-    public func renameDiveComputer(
+    func renameDiveComputer(
         _ serial: DiveComputerSerial,
         to name: String?
     ) async {
-        await writeComputerName(DiveComputer.normalizedName(name), for: serial, action: "rename")
+        await writeComputerName(
+            DiveComputer.normalizedName(name),
+            for: serial,
+            mutation: .rename
+        )
     }
 
     /// Clears a computer's user-chosen name only (ADR-0016).
-    public func forgetDiveComputerName(_ serial: DiveComputerSerial) async {
-        await writeComputerName(nil, for: serial, action: "forget")
+    func forgetDiveComputerName(_ serial: DiveComputerSerial) async {
+        await writeComputerName(nil, for: serial, mutation: .forget)
+    }
+
+    private enum ComputerNameMutation {
+        case rename
+        case forget
+
+        func failureMessage(_ reason: String) -> String {
+            switch self {
+            case .rename:
+                return "Could not rename dive computer: \(reason)"
+            case .forget:
+                return "Could not forget dive computer name: \(reason)"
+            }
+        }
     }
 
     private func writeComputerName(
         _ name: String?,
         for serial: DiveComputerSerial,
-        action: String
+        mutation: ComputerNameMutation
     ) async {
         do {
             try await store.setDiveComputerName(name, for: serial)
@@ -319,18 +319,8 @@ public final class AppShellViewModel {
             await loadDiveComputers()
             await diveLogModel.reload()
         } catch {
-            diveComputersErrorMessage =
-                "Could not \(action) dive computer name: \(error.localizedDescription)"
+            diveComputersErrorMessage = mutation.failureMessage(error.localizedDescription)
         }
-    }
-
-    private static func nonBlank(_ value: String?) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-            !trimmed.isEmpty
-        else {
-            return nil
-        }
-        return trimmed
     }
 
     private func mutateSettings(_ transform: (AppSettings) -> AppSettings) async {

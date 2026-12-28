@@ -3,7 +3,7 @@ import GoodDiveDomain
 import Observation
 
 /// Filter state for the dive log (SPEC §2.4): any-match labels combined with
-/// site, teammate and inclusive date bounds.
+/// site, teammate, **Dive computer** and inclusive date bounds.
 struct DiveLogFilter: Hashable, Sendable {
     var labelIDs: Set<UUID> = []
     var diveSiteID: UUID?
@@ -157,18 +157,13 @@ final class DiveLogViewModel {
             let siteNames = Dictionary(uniqueKeysWithValues: loadedSites.map { ($0.id, $0.name) })
             let sourceRecords = try await store.allSourceRecords()
             let sourceByID = Dictionary(uniqueKeysWithValues: sourceRecords.map { ($0.id, $0) })
+            let recordSerials: [UUID: DiveComputerSerial] = Dictionary(
+                uniqueKeysWithValues: sourceRecords.map { ($0.id, $0.computerSerial) }
+            )
             let computerOptions = Set(loadedComputers.map(\.serial))
                 .union(sourceRecords.map(\.computerSerial))
                 .map { serial in computerBySerial[serial] ?? DiveComputer(serial: serial) }
-                .sorted { lhs, rhs in
-                    let comparison = lhs.displayName.localizedCaseInsensitiveCompare(
-                        rhs.displayName
-                    )
-                    if comparison == .orderedSame {
-                        return lhs.serial.rawValue < rhs.serial.rawValue
-                    }
-                    return comparison == .orderedAscending
-                }
+                .sorted(by: DiveComputer.ordering)
             let dives = try await store.dives(matching: filter.query(calendar: calendar))
             let intervals = try await editingService.surfaceIntervals()
             let intervalByDive = Dictionary(
@@ -199,10 +194,9 @@ final class DiveLogViewModel {
                     durationSeconds = nil
                 }
                 let maxDepth = summary?.maxDepth ?? source?.deviceMaxDepth
-                let computerSerial = dive.sourceRecordIDs.compactMap {
-                    sourceByID[$0]?.computerSerial
-                }.first
-                let computerName = computerSerial.map { serial in
+                let computerName = dive.primaryComputerSerial(
+                    sourceRecordSerials: recordSerials
+                ).map { serial in
                     (computerBySerial[serial] ?? DiveComputer(serial: serial)).displayName
                 }
                 let dateTimeText: String
@@ -274,7 +268,7 @@ final class DiveLogViewModel {
         await reload()
     }
 
-    func setComputer(_ serial: DiveComputerSerial?) async {
+    func setDiveComputer(_ serial: DiveComputerSerial?) async {
         guard canFilter else { return }
         filter.computerSerial = serial
         await reload()

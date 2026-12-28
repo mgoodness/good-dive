@@ -215,9 +215,8 @@ func diveUITestBundle(
     deviceMaxDepthMetres: Decimal? = 20,
     sourceDiveNumber: Int? = nil,
     pressureGaps: [PressureGap] = [],
-    serial: String = "00000000"
+    serial: DiveComputerSerial = DiveComputerSerial("00000000")
 ) throws -> DiveUITestImported {
-    let serial = DiveComputerSerial(serial)
     let fp = PNFFingerprint(rawValue: fingerprint)
     let identity = SourceRecordIdentity(computerSerial: serial, fingerprint: fp)
     let recordID = identity.deterministicUUID

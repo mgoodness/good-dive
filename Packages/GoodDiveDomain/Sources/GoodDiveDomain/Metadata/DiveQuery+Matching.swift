@@ -55,6 +55,19 @@ public extension Dive {
         Set(sourceRecordIDs.compactMap { sourceRecordSerials[$0] })
     }
 
+    /// Serial of the first resolved source record, used for the dive's single
+    /// computer label; nil for a manual dive.
+    func primaryComputerSerial(
+        sourceRecordSerials: [UUID: DiveComputerSerial]
+    ) -> DiveComputerSerial? {
+        for recordID in sourceRecordIDs {
+            if let serial = sourceRecordSerials[recordID] {
+                return serial
+            }
+        }
+        return nil
+    }
+
     /// Dives-list ordering: `startDateTime` descending (nil last), then `id`
     /// ascending (SPEC §7.3 / store contract).
     static func ordering(_ lhs: Dive, _ rhs: Dive) -> Bool {

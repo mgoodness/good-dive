@@ -215,21 +215,21 @@ struct AppShellViewModelTests {
             fingerprint: 0x5001,
             start: start,
             samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)],
-            serial: namedSerial.rawValue
+            serial: namedSerial
         )
         _ = try await store.upsertImportedBundle(namedImport1.bundle)
         let namedImport2 = try diveUITestBundle(
             fingerprint: 0x5002,
             start: start.addingTimeInterval(600),
             samples: [diveUITestSample(0, depthMetres: 12, pressure: 200)],
-            serial: namedSerial.rawValue
+            serial: namedSerial
         )
         _ = try await store.upsertImportedBundle(namedImport2.bundle)
         let unnamedImport = try diveUITestBundle(
             fingerprint: 0x5003,
             start: start.addingTimeInterval(1_200),
             samples: [diveUITestSample(0, depthMetres: 8, pressure: 200)],
-            serial: unnamedSerial.rawValue
+            serial: unnamedSerial
         )
         _ = try await store.upsertImportedBundle(unnamedImport.bundle)
         let manual = diveUITestDive(

@@ -88,7 +88,7 @@ public struct SettingsScreen: View {
                 Task { await shell.renameDiveComputer(computer.serial, to: name) }
             }
         } message: { computer in
-            Text("Serial \(computer.serial.rawValue)")
+            Text(computer.serial.displayLabel)
         }
     }
 
@@ -301,7 +301,7 @@ public struct SettingsScreen: View {
                     Text(computer.displayName)
                         .font(.callout.weight(.semibold))
                     if computer.name != nil {
-                        Text("Serial \(computer.serial.rawValue)")
+                        Text(computer.serial.displayLabel)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

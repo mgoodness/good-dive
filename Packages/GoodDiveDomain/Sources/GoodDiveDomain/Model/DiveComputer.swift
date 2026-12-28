@@ -48,11 +48,21 @@ public struct DiveComputer: Identifiable, Hashable, Sendable, Codable {
     /// User-facing label: the user-chosen name or `Serial <serial>` when
     /// unnamed (ADR-0016).
     public static func displayName(serial: DiveComputerSerial, name: String?) -> String {
-        normalizedName(name) ?? "Serial \(serial.rawValue)"
+        normalizedName(name) ?? serial.displayLabel
     }
 
     /// User-facing label for this registry record.
     public var displayName: String {
         Self.displayName(serial: serial, name: name)
+    }
+
+    /// Settings-list ordering: display label case-insensitively ascending,
+    /// then serial ascending.
+    public static func ordering(_ lhs: DiveComputer, _ rhs: DiveComputer) -> Bool {
+        let comparison = lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName)
+        if comparison == .orderedSame {
+            return lhs.serial.rawValue < rhs.serial.rawValue
+        }
+        return comparison == .orderedAscending
     }
 }

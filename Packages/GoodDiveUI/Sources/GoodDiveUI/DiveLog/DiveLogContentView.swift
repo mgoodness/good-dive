@@ -181,54 +181,9 @@ struct DiveLogContentView: View {
             }
 
             HStack(spacing: 12) {
-                Picker(
-                    "Site",
-                    selection: Binding(
-                        get: { model.filter.diveSiteID },
-                        set: { newValue in
-                            Task { await model.setSite(newValue) }
-                        }
-                    )
-                ) {
-                    Text("All sites").tag(Optional<UUID>.none)
-                    ForEach(content.sites) { site in
-                        Text(site.name).tag(Optional(site.id))
-                    }
-                }
-                .pickerStyle(.menu)
-
-                Picker(
-                    "Teammate",
-                    selection: Binding(
-                        get: { model.filter.teammateID },
-                        set: { newValue in
-                            Task { await model.setTeammate(newValue) }
-                        }
-                    )
-                ) {
-                    Text("All teammates").tag(Optional<UUID>.none)
-                    ForEach(content.teammates) { teammate in
-                        Text(teammate.name).tag(Optional(teammate.id))
-                    }
-                }
-                .pickerStyle(.menu)
-
-                Picker(
-                    "Computer",
-                    selection: Binding(
-                        get: { model.filter.computerSerial },
-                        set: { newValue in
-                            Task { await model.setComputer(newValue) }
-                        }
-                    )
-                ) {
-                    Text("All computers").tag(Optional<DiveComputerSerial>.none)
-                    ForEach(content.computers) { computer in
-                        Text(computer.displayName).tag(Optional(computer.serial))
-                    }
-                }
-                .pickerStyle(.menu)
-                .accessibilityIdentifier("dive-log-filter-computer")
+                sitePicker(content)
+                teammatePicker(content)
+                computerPicker(content)
             }
 
             HStack(spacing: 10) {
@@ -300,6 +255,61 @@ struct DiveLogContentView: View {
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.secondary.opacity(0.08))
         )
+    }
+
+    private func sitePicker(_ content: DiveLogPresentation) -> some View {
+        Picker(
+            "Site",
+            selection: Binding(
+                get: { model.filter.diveSiteID },
+                set: { newValue in
+                    Task { await model.setSite(newValue) }
+                }
+            )
+        ) {
+            Text("All sites").tag(Optional<UUID>.none)
+            ForEach(content.sites) { site in
+                Text(site.name).tag(Optional(site.id))
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
+    private func teammatePicker(_ content: DiveLogPresentation) -> some View {
+        Picker(
+            "Teammate",
+            selection: Binding(
+                get: { model.filter.teammateID },
+                set: { newValue in
+                    Task { await model.setTeammate(newValue) }
+                }
+            )
+        ) {
+            Text("All teammates").tag(Optional<UUID>.none)
+            ForEach(content.teammates) { teammate in
+                Text(teammate.name).tag(Optional(teammate.id))
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
+    private func computerPicker(_ content: DiveLogPresentation) -> some View {
+        Picker(
+            "Computer",
+            selection: Binding(
+                get: { model.filter.computerSerial },
+                set: { newValue in
+                    Task { await model.setDiveComputer(newValue) }
+                }
+            )
+        ) {
+            Text("All computers").tag(Optional<DiveComputerSerial>.none)
+            ForEach(content.computers) { computer in
+                Text(computer.displayName).tag(Optional(computer.serial))
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("dive-log-filter-computer")
     }
 
     private var mergeBar: some View {
