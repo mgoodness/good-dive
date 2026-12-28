@@ -48,7 +48,8 @@ public struct PipelineImportSession: ImportSessionDriver {
                 await pipeline.recordCancelledConnect(
                     kind: .clockSync,
                     context: context,
-                    startedAt: startedAt
+                    startedAt: startedAt,
+                    endedAt: now()
                 )
                 throw CancellationError()
             }
@@ -57,7 +58,8 @@ public struct PipelineImportSession: ImportSessionDriver {
                 kind: .clockSync,
                 context: context,
                 startedAt: startedAt,
-                error: error
+                endedAt: now(),
+                error: failure
             )
             throw failure
         }
@@ -85,7 +87,8 @@ public struct PipelineImportSession: ImportSessionDriver {
                 await pipeline.recordCancelledConnect(
                     kind: .importSession,
                     context: context,
-                    startedAt: startedAt
+                    startedAt: startedAt,
+                    endedAt: now()
                 )
                 return ImportResult(wasCancelled: true)
             }
@@ -93,6 +96,7 @@ public struct PipelineImportSession: ImportSessionDriver {
                 kind: .importSession,
                 context: context,
                 startedAt: startedAt,
+                endedAt: now(),
                 error: error
             )
             throw error

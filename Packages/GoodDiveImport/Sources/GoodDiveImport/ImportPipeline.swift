@@ -457,9 +457,9 @@ public struct ImportPipeline: Sendable {
         kind: ImportDiagnosticsKind,
         context: ImportRunContext = ImportRunContext(),
         startedAt: Date,
+        endedAt: Date,
         error: Error
     ) async {
-        guard let diagnosticsLog else { return }
         let failureCode: String
         switch kind {
         case .clockSync:
@@ -467,15 +467,13 @@ public struct ImportPipeline: Sendable {
         case .importSession:
             failureCode = ImportFailureMapper.map(error, importedCount: 0).errorCode
         }
-        await diagnosticsLog.append(
-            ImportDiagnosticsRecorder.preStepSession(
-                kind: kind,
-                startedAt: startedAt,
-                endedAt: now(),
-                context: context,
-                outcome: .failed,
-                failureCode: failureCode
-            )
+        await appendPreStepSession(
+            kind: kind,
+            context: context,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            outcome: .failed,
+            failureCode: failureCode
         )
     }
 
@@ -484,17 +482,36 @@ public struct ImportPipeline: Sendable {
     public func recordCancelledConnect(
         kind: ImportDiagnosticsKind,
         context: ImportRunContext = ImportRunContext(),
-        startedAt: Date
+        startedAt: Date,
+        endedAt: Date
+    ) async {
+        await appendPreStepSession(
+            kind: kind,
+            context: context,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            outcome: .cancelled,
+            failureCode: nil
+        )
+    }
+
+    private func appendPreStepSession(
+        kind: ImportDiagnosticsKind,
+        context: ImportRunContext,
+        startedAt: Date,
+        endedAt: Date,
+        outcome: ImportDiagnosticsOutcome,
+        failureCode: String?
     ) async {
         guard let diagnosticsLog else { return }
         await diagnosticsLog.append(
             ImportDiagnosticsRecorder.preStepSession(
                 kind: kind,
                 startedAt: startedAt,
-                endedAt: now(),
+                endedAt: endedAt,
                 context: context,
-                outcome: .cancelled,
-                failureCode: nil
+                outcome: outcome,
+                failureCode: failureCode
             )
         )
     }

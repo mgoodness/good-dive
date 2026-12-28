@@ -28,6 +28,7 @@ struct ConnectDiagnosticsTests {
             kind: .importSession,
             context: Self.context,
             startedAt: Self.fixedDate.addingTimeInterval(-20),
+            endedAt: Self.fixedDate,
             error: ImportFailure.refused(.unsupportedModel(0x0A))
         )
 
@@ -56,6 +57,7 @@ struct ConnectDiagnosticsTests {
             kind: .clockSync,
             context: Self.context,
             startedAt: Self.fixedDate,
+            endedAt: Self.fixedDate,
             error: ImportFailure.refused(.unsupportedModel(0x0A))
         )
 
@@ -72,7 +74,8 @@ struct ConnectDiagnosticsTests {
         await pipeline.recordCancelledConnect(
             kind: .clockSync,
             context: Self.context,
-            startedAt: Self.fixedDate
+            startedAt: Self.fixedDate,
+            endedAt: Self.fixedDate
         )
 
         let session = try #require(await log.latestSession())
@@ -89,12 +92,14 @@ struct ConnectDiagnosticsTests {
             kind: .importSession,
             context: Self.context,
             startedAt: Self.fixedDate,
+            endedAt: Self.fixedDate,
             error: ImportFailure.connectionTimeout
         )
         await pipeline.recordCancelledConnect(
             kind: .importSession,
             context: Self.context,
-            startedAt: Self.fixedDate
+            startedAt: Self.fixedDate,
+            endedAt: Self.fixedDate
         )
     }
 }
