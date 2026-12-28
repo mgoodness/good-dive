@@ -1,30 +1,15 @@
 import Foundation
 
-/// Deterministic `yyyy-MM-dd` date rendering used by the display-name fallback
-/// (SPEC §2.4). Injectable so tests and UI can pin time zone/locale.
+/// Deterministic `yyyy-MM-dd` rendering of a **Dive start** used by the
+/// display-name fallback (SPEC §2.4). A `LocalDateTime` has no zone, so there
+/// is nothing to inject: the text is the same on every device (ADR-0015).
 public struct MetadataDateFormatter: Hashable, Sendable {
-    public var timeZone: TimeZone
-    public var locale: Locale
+    public init() {}
 
-    public init(timeZone: TimeZone = .current, locale: Locale = .current) {
-        self.timeZone = timeZone
-        self.locale = locale
-    }
+    public static let utcTesting = MetadataDateFormatter()
 
-    public static let utcTesting = MetadataDateFormatter(
-        timeZone: TimeZone(secondsFromGMT: 0)!,
-        locale: Locale(identifier: "en_US_POSIX")
-    )
-
-    public func string(from date: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        calendar.locale = locale
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        let year = parts.year ?? 0
-        let month = parts.month ?? 0
-        let day = parts.day ?? 0
-        return String(format: "%04d-%02d-%02d", year, month, day)
+    public func string(from start: LocalDateTime) -> String {
+        start.dateText
     }
 }
 
@@ -65,8 +50,8 @@ public enum DiveDisplayNameResolver {
         if let number = dive.diveNumber {
             return DiveDisplayName(value: "Dive #\(number)", source: .diveNumber)
         }
-        if let startTime = dive.startTime {
-            return DiveDisplayName(value: dateFormatter.string(from: startTime), source: .date)
+        if let start = dive.startDateTime {
+            return DiveDisplayName(value: dateFormatter.string(from: start), source: .date)
         }
         return DiveDisplayName(value: "Dive", source: .placeholder)
     }

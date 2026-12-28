@@ -78,7 +78,7 @@ struct MigrationTests {
             Dive(
                 id: diveID,
                 createdAt: reference,
-                startTime: reference,
+                startDateTime: LocalDateTime(storedWallClock: reference),
                 name: "Migrated dive",
                 diveSiteID: siteID
             )

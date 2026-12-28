@@ -37,7 +37,7 @@ enum ArchiveCSV {
             let fields: [String] = [
                 dive.id.uuidString.lowercased(),
                 dive.diveNumber.map(String.init) ?? "",
-                dive.startTime.map { formatter.string(from: $0) } ?? "",
+                dive.startDateTime.map { formatter.string(from: $0.storedWallClock) } ?? "",
                 dive.name ?? "",
                 dive.diveSiteID.flatMap { siteNames[$0] } ?? "",
                 teammateList,

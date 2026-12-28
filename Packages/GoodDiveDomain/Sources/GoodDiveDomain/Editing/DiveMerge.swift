@@ -10,7 +10,7 @@ public enum DiveMergeError: Error, Equatable, Sendable {
 /// The pure result of merging two or more dives.
 public struct DiveMergePlan: Hashable, Sendable {
     public let mergedDive: Dive
-    /// Merged sample stream, re-timed relative to `mergedDive.startTime`.
+    /// Merged sample stream, re-timed relative to `mergedDive.startDateTime`.
     public let samples: [DiveSample]
     public let aliases: [IdentityAlias]
     public let tombstones: [DiveTombstone]
@@ -69,12 +69,12 @@ public enum DiveMerger {
             throw DiveMergeError.requiresAtLeastTwoDives
         }
 
-        let mergedStart = primary.startTime
+        let mergedStart = primary.startDateTime
         var mergedSamples: [DiveSample] = []
         for stream in orderedStreams {
             let offsetMilliseconds = timeOffset(
                 from: mergedStart,
-                to: stream.dive.startTime
+                to: stream.dive.startDateTime
             )
             let shifted = stream.samples.map { sample in
                 DiveSample(
@@ -158,7 +158,7 @@ public enum DiveMerger {
         )
     }
 
-    private static func timeOffset(from mergedStart: Date?, to diveStart: Date?) -> Int64 {
+    private static func timeOffset(from mergedStart: LocalDateTime?, to diveStart: LocalDateTime?) -> Int64 {
         guard let mergedStart, let diveStart else { return 0 }
         return Int64((diveStart.timeIntervalSince(mergedStart) * 1_000).rounded())
     }

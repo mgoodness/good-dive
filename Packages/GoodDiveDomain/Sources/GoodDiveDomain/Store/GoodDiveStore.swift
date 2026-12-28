@@ -58,10 +58,10 @@ public struct DiveQuery: Hashable, Sendable, Codable {
     public var labelIDs: [UUID]
     public var diveSiteID: UUID?
     public var teammateID: UUID?
-    /// Inclusive lower bound on `Dive.startTime`.
-    public var startDate: Date?
-    /// Inclusive upper bound on `Dive.startTime`.
-    public var endDate: Date?
+    /// Inclusive lower bound on `Dive.startDateTime`.
+    public var startDate: LocalDateTime?
+    /// Inclusive upper bound on `Dive.startDateTime`.
+    public var endDate: LocalDateTime?
     /// When false (default), dives hidden by a Tombstone are omitted.
     public var includeTombstoned: Bool
 
@@ -69,8 +69,8 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         labelIDs: [UUID] = [],
         diveSiteID: UUID? = nil,
         teammateID: UUID? = nil,
-        startDate: Date? = nil,
-        endDate: Date? = nil,
+        startDate: LocalDateTime? = nil,
+        endDate: LocalDateTime? = nil,
         includeTombstoned: Bool = false
     ) {
         self.labelIDs = labelIDs
@@ -113,7 +113,7 @@ public struct ResolvedDiveIdentity: Hashable, Sendable, Codable {
 ///   domain (`Sendable`).
 /// - Save/upsert methods are idempotent by entity identity (`id` or canonical
 ///   key); deleting a missing record is a no-op.
-/// - `dives()` is ordered by `startTime` descending (nil last), then `id`
+/// - `dives()` is ordered by `startDateTime` descending (nil last), then `id`
 ///   ascending; tombstoned dives are hidden.
 /// - `sampleChunks(sourceRecordID:)` is ordered by `chunkIndex` ascending.
 /// - `pressureGaps(gasSupplyID:)` is ordered by `startSampleIndex`, then `id`.

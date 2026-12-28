@@ -22,7 +22,7 @@ struct DiveMergeTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceA],
             createdAt: mergeReferenceDate,
-            startTime: mergeReferenceDate,
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate),
             name: "First",
             notes: "",
             logbookRevision: 1
@@ -32,7 +32,7 @@ struct DiveMergeTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceB],
             createdAt: mergeReferenceDate.addingTimeInterval(10),
-            startTime: mergeReferenceDate.addingTimeInterval(120),
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate.addingTimeInterval(120)),
             name: "Second",
             notes: "Filled from absorbed",
             entry: .boat,
@@ -54,7 +54,7 @@ struct DiveMergeTests {
 
         #expect(plan.mergedDive.id == diveA.id)
         #expect(plan.mergedDive.identityKind == .computerSource)
-        #expect(plan.mergedDive.startTime == diveA.startTime)
+        #expect(plan.mergedDive.startDateTime == diveA.startDateTime)
         #expect(plan.mergedDive.createdAt == diveA.createdAt)
         #expect(plan.mergedDive.name == "First")
         #expect(plan.mergedDive.notes == "Filled from absorbed")
@@ -93,7 +93,7 @@ struct DiveMergeTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceA],
             createdAt: mergeReferenceDate,
-            startTime: mergeReferenceDate
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate)
         )
 
         // Gap 50 s: 40 s start + 30 s local = 70 s vs previous 20 s -> no insertion.
@@ -102,7 +102,7 @@ struct DiveMergeTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceB],
             createdAt: mergeReferenceDate,
-            startTime: mergeReferenceDate.addingTimeInterval(40)
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate.addingTimeInterval(40))
         )
         let closeGap = try DiveMerger.merge(
             [
@@ -119,7 +119,7 @@ struct DiveMergeTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceB],
             createdAt: mergeReferenceDate,
-            startTime: mergeReferenceDate.addingTimeInterval(100)
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate.addingTimeInterval(100))
         )
         let deepGap = try DiveMerger.merge(
             [
@@ -149,7 +149,7 @@ struct DiveMergeTests {
             id: manualID,
             identityKind: .manual,
             createdAt: mergeReferenceDate,
-            startTime: mergeReferenceDate,
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate),
             name: "Manual earliest",
             notes: "Manual notes"
         )
@@ -158,7 +158,7 @@ struct DiveMergeTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceID],
             createdAt: mergeReferenceDate,
-            startTime: mergeReferenceDate.addingTimeInterval(60),
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate.addingTimeInterval(60)),
             name: "Computer name",
             diveNumber: 12,
             notes: "Computer notes"
@@ -189,7 +189,7 @@ struct DiveMergeTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceA],
             createdAt: mergeReferenceDate,
-            startTime: mergeReferenceDate
+            startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate)
         )
         #expect(throws: DiveMergeError.requiresAtLeastTwoDives) {
             try DiveMerger.merge([DiveSampleStream(dive: diveA, samples: [])], now: mergeReferenceDate)

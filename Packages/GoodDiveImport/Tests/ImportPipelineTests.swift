@@ -260,14 +260,14 @@ struct ImportPipelineTests {
         #expect(record.deviceMaxDepth == Depth(millimetres: 15_545))
         #expect(record.sampleCount == 384)
         #expect(
-            record.startTime
-                == Date(timeIntervalSince1970: TimeInterval(fixture.summary.timestampUTC))
+            record.startDateTime
+                == LocalDateTime(wallClockSeconds: TimeInterval(fixture.summary.timestampUTC))
         )
 
         let dive = try #require(try await store.dive(id: identity.deterministicUUID))
         #expect(dive.identityKind == .computerSource)
         #expect(dive.sourceRecordIDs == [identity.deterministicUUID])
-        #expect(dive.startTime == record.startTime)
+        #expect(dive.startDateTime == record.startDateTime)
         #expect(dive.unitSystem == .imperial)
         #expect(dive.waterType == .en13319)
         #expect(dive.createdAt == Self.fixedDate)
@@ -807,7 +807,7 @@ struct ImportPipelineTests {
         let primary = Dive(
             id: primaryID,
             createdAt: Self.fixedDate,
-            startTime: Self.fixedDate,
+            startDateTime: LocalDateTime(storedWallClock: Self.fixedDate),
             name: "Merged primary"
         )
 
@@ -891,7 +891,7 @@ struct ImportPipelineTests {
         let noteDive = Dive(
             id: UUID(),
             createdAt: Self.fixedDate,
-            startTime: Self.fixedDate,
+            startDateTime: LocalDateTime(storedWallClock: Self.fixedDate),
             name: "Secret dive name",
             diveSiteID: site.id,
             teammateIDs: [teammate.id],

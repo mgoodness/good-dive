@@ -19,7 +19,7 @@ struct ArchiveRoundTripTests {
             id: archiveUUID(1),
             identityKind: .manual,
             createdAt: archiveCreatedAt,
-            startTime: archiveStartTime,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
             unitSystem: .imperial,
             waterType: .salt,
             name: "Garden Wall",
@@ -134,11 +134,11 @@ struct ArchiveRoundTripTests {
     @Test("derivation records export and restore so split/merge undo survives archive restore")
     func derivationRecordsRoundTrip() async throws {
         let store = InMemoryGoodDiveStore()
-        let primary = Dive(id: archiveUUID(30), createdAt: archiveCreatedAt, startTime: archiveStartTime)
+        let primary = Dive(id: archiveUUID(30), createdAt: archiveCreatedAt, startDateTime: LocalDateTime(storedWallClock: archiveStartTime))
         let absorbed = Dive(
             id: archiveUUID(31),
             createdAt: archiveCreatedAt,
-            startTime: archiveStartTime.addingTimeInterval(120)
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime.addingTimeInterval(120))
         )
         let plan = try #require(DiveMetadataInheritance.planMerge(of: [primary, absorbed]))
         let record = DiveDerivationRecord(
@@ -252,7 +252,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         fingerprint: PNFFingerprint(rawValue: 0x0102_0304),
         rawPNF: rawPNF,
         createdAt: archiveCreatedAt,
-        startTime: archiveStartTime,
+        startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
         modelCode: 13,
         firmwareVersion: "V105",
         firmwareNumber: 105,
@@ -275,7 +275,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         identityKind: .computerSource,
         sourceRecordIDs: [sourceRecord.id],
         createdAt: archiveCreatedAt,
-        startTime: archiveStartTime,
+        startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
         unitSystem: .imperial,
         waterType: .salt,
         name: "Garden Wall",
@@ -421,7 +421,7 @@ struct ArchiveWeightCarriedTests {
             id: archiveUUID(1),
             identityKind: .manual,
             createdAt: archiveCreatedAt,
-            startTime: archiveStartTime,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
             waterType: .brackish,
             weightCarried: WeightCarried(
                 total: Mass(grams: 8_500),

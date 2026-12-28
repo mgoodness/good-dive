@@ -25,7 +25,7 @@ struct AppShellViewModelTests {
         let store = InMemoryGoodDiveStore()
         let dive = diveUITestDive(
             name: "Preloaded dive",
-            startTime: diveUITestDate(2026, 1, 15, 9, 0)
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
         )
         try await store.saveDive(dive)
 

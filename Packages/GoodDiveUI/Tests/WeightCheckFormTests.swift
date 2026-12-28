@@ -14,7 +14,7 @@ struct WeightCheckFormTests {
         let dive = Dive(
             id: UUID(),
             createdAt: Date(timeIntervalSince1970: 100),
-            startTime: Date(timeIntervalSince1970: 200),
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 200)),
             waterType: .salt,
             equipmentConfigurationID: configuration.id
         )

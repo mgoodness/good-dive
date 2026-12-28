@@ -35,7 +35,6 @@ struct DiveDetailActionsTests {
             editingService: service,
             diveID: imported.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -75,7 +74,6 @@ struct DiveDetailActionsTests {
             editingService: service,
             diveID: imported.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -111,8 +109,8 @@ struct DiveDetailActionsTests {
         let store = InMemoryGoodDiveStore()
         let startA = diveUITestDate(2026, 1, 15, 9, 0)
         let startB = diveUITestDate(2026, 1, 15, 10, 0)
-        var diveA = diveUITestDive(name: "First", startTime: startA)
-        var diveB = diveUITestDive(name: "Second", startTime: startB)
+        var diveA = diveUITestDive(name: "First", startDateTime: LocalDateTime(storedWallClock: startA))
+        var diveB = diveUITestDive(name: "Second", startDateTime: LocalDateTime(storedWallClock: startB))
         let importedA = try diveUITestBundle(
             fingerprint: 0x3101,
             start: startA,
@@ -142,7 +140,6 @@ struct DiveDetailActionsTests {
             editingService: service,
             diveID: importedB.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -166,7 +163,6 @@ struct DiveDetailActionsTests {
             editingService: service,
             diveID: importedA.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await mergedModel.reload()

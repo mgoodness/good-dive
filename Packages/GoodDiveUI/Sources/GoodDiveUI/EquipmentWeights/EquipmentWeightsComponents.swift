@@ -105,8 +105,8 @@ enum EquipmentWeightsDisplay {
         if let number = dive.diveNumber {
             return "Dive #\(number)"
         }
-        if let startTime = dive.startTime {
-            return "Dive \(WeightPresentationFormatting.date(startTime))"
+        if let start = dive.startDateTime {
+            return "Dive \(start.dateText)"
         }
         return "Dive \(dive.id.uuidString.prefix(8))"
     }

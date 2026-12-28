@@ -5,7 +5,7 @@ import Observation
 /// One visible dive in the log-derived Planning SCR pool.
 struct PlanningSCRDiveRow: Identifiable, Hashable, Sendable {
     let diveID: UUID
-    let occurredAt: Date
+    let occurredAt: LocalDateTime
     let scrText: String
     let durationText: String?
     let isExcluded: Bool
@@ -445,7 +445,8 @@ enum GasPlanRecentDiveLoader {
             entries.append(
                 RecentDiveSCR(
                     diveID: dive.id,
-                    occurredAt: dive.startTime ?? dive.createdAt,
+                    occurredAt: dive.startDateTime
+                        ?? LocalDateTime(instant: dive.createdAt, in: .current),
                     scr: scr,
                     duration: summary.scrResult.duration,
                     unitSystem: scr.unitSystem

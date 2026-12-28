@@ -109,7 +109,6 @@ struct DiveDetailViewModelTests {
             diveID: dive.id,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -216,7 +215,6 @@ struct DiveDetailViewModelTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -273,7 +271,6 @@ struct DiveDetailViewModelTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -290,7 +287,7 @@ struct DiveDetailViewModelTests {
         let store = InMemoryGoodDiveStore()
         let dive = diveUITestDive(
             name: "Manual dive",
-            startTime: diveUITestDate(2026, 1, 15, 9, 0)
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
         )
         try await store.saveDive(dive)
         let service = DiveEditingService(store: store)
@@ -300,7 +297,6 @@ struct DiveDetailViewModelTests {
             diveID: dive.id,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()

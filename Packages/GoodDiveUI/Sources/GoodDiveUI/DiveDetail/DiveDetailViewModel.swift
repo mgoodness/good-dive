@@ -15,7 +15,6 @@ final class DiveDetailViewModel {
     @ObservationIgnored let editingService: DiveEditingService
     @ObservationIgnored let diveID: UUID
     @ObservationIgnored let calendar: Calendar
-    @ObservationIgnored let timeZone: TimeZone
     @ObservationIgnored let locale: Locale
     @ObservationIgnored let now: () -> Date
 
@@ -53,7 +52,6 @@ final class DiveDetailViewModel {
         defaultCylinder: DefaultCylinder = .fallback,
         hasExplicitDefaultCylinder: Bool = false,
         calendar: Calendar = .current,
-        timeZone: TimeZone = .current,
         locale: Locale = .current,
         now: @escaping () -> Date = { Date() }
     ) {
@@ -68,7 +66,6 @@ final class DiveDetailViewModel {
             hasExplicitDefaultCylinder: hasExplicitDefaultCylinder
         )
         self.calendar = calendar
-        self.timeZone = timeZone
         self.locale = locale
         self.now = now
     }
@@ -174,7 +171,7 @@ final class DiveDetailViewModel {
             let weightCheckByID = Dictionary(uniqueKeysWithValues: weightChecks.map { ($0.id, $0) })
 
             let siteName = loaded.diveSiteID.flatMap { siteByID[$0]?.name }
-            let dateFormatter = MetadataDateFormatter(timeZone: timeZone, locale: locale)
+            let dateFormatter = MetadataDateFormatter()
             let listRow = DiveListRowResolver.resolve(
                 for: loaded,
                 siteName: siteName,
@@ -182,9 +179,7 @@ final class DiveDetailViewModel {
             )
             let loadedDisplayName = listRow.displayName.value
             let loadedSiteSubtitle = listRow.siteName
-            let loadedDateTimeText = loaded.startTime.map {
-                DiveDisplayFormat.dateTime($0, calendar: calendar, locale: locale)
-            }
+            let loadedDateTimeText = loaded.startDateTime.map(DiveDisplayFormat.dateTime)
 
             // Source records and their Overrides.
             var sourceRecords: [SourceRecord] = []
@@ -215,7 +210,7 @@ final class DiveDetailViewModel {
             let hasPressureSeries =
                 !storedGaps.isEmpty
                 || samples.contains { !$0.gasSupplyPressures.isEmpty }
-            let surfaceIntervals = try await editingService.surfaceIntervals(calendar: calendar)
+            let surfaceIntervals = try await editingService.surfaceIntervals()
             let surfaceInterval = surfaceIntervals.first { $0.currentDiveID == loaded.id }
 
             let firstSource = sourceRecords.first
@@ -356,9 +351,7 @@ final class DiveDetailViewModel {
                     siteName: choiceSite,
                     dateFormatter: dateFormatter
                 )
-                let choiceDate = choiceDive.startTime.map {
-                    DiveDisplayFormat.dateTime($0, calendar: calendar, locale: locale)
-                } ?? "Undated"
+                let choiceDate = choiceDive.startDateTime.map(DiveDisplayFormat.dateTime) ?? "Undated"
                 return MergeDiveChoice(
                     id: choiceDive.id,
                     displayName: choiceRow.displayName.value,

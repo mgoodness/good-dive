@@ -17,7 +17,7 @@ struct SurfaceIntervalTests {
         let previous = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
             createdAt: surfaceIntervalReference,
-            startTime: Date(timeIntervalSince1970: 1_800_000_000) // 08:00 UTC
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_000_000)) // 08:00 UTC
         )
         let previousSamples = [
             DiveSample(timeMilliseconds: 0, depth: Depth(millimetres: 0)),
@@ -30,20 +30,19 @@ struct SurfaceIntervalTests {
         let current = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
             createdAt: surfaceIntervalReference,
-            startTime: Date(timeIntervalSince1970: 1_800_003_600) // 09:00 UTC
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_003_600)) // 09:00 UTC
         )
 
         let interval = SurfaceIntervalCalculator.surfaceInterval(
             previous: previous,
             previousSamples: previousSamples,
-            current: current,
-            calendar: utcCalendar
+            current: current
         )
         #expect(interval?.duration == DeviceDuration(seconds: 3_290))
         #expect(interval?.previousDiveID == previous.id)
         #expect(interval?.currentDiveID == current.id)
-        #expect(interval?.previousInWaterEnd == Date(timeIntervalSince1970: 1_800_000_310))
-        #expect(interval?.currentStart == current.startTime)
+        #expect(interval?.previousInWaterEnd == LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_000_310)))
+        #expect(interval?.currentStart == current.startDateTime)
     }
 
     @Test("no surface interval is shown when the preceding dive is not on the same calendar day")
@@ -51,7 +50,7 @@ struct SurfaceIntervalTests {
         let previous = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
             createdAt: surfaceIntervalReference,
-            startTime: Date(timeIntervalSince1970: 1_800_000_000) // 08:00 UTC
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_000_000)) // 08:00 UTC
         )
         let previousSamples = [
             DiveSample(timeMilliseconds: 10_000, depth: Depth(millimetres: 20_000)),
@@ -60,14 +59,13 @@ struct SurfaceIntervalTests {
         let nextDay = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
             createdAt: surfaceIntervalReference,
-            startTime: Date(timeIntervalSince1970: 1_800_060_000) // next day
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_060_000)) // next day
         )
         #expect(
             SurfaceIntervalCalculator.surfaceInterval(
                 previous: previous,
                 previousSamples: previousSamples,
-                current: nextDay,
-                calendar: utcCalendar
+                current: nextDay
             ) == nil
         )
     }
@@ -77,17 +75,17 @@ struct SurfaceIntervalTests {
         let first = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
             createdAt: surfaceIntervalReference,
-            startTime: Date(timeIntervalSince1970: 1_800_000_000)
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_000_000))
         )
         let second = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
             createdAt: surfaceIntervalReference,
-            startTime: Date(timeIntervalSince1970: 1_800_003_600)
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_003_600))
         )
         let third = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
             createdAt: surfaceIntervalReference,
-            startTime: Date(timeIntervalSince1970: 1_800_007_200)
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_800_007_200))
         )
         let secondEndOffset: Int64 = 310_000
         let streams = [
@@ -115,8 +113,7 @@ struct SurfaceIntervalTests {
         ]
 
         let intervals = SurfaceIntervalCalculator.surfaceIntervals(
-            for: streams,
-            calendar: utcCalendar
+            for: streams
         )
         #expect(intervals.count == 2)
         let byCurrent = Dictionary(uniqueKeysWithValues: intervals.map { ($0.currentDiveID, $0) })

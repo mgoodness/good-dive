@@ -22,7 +22,7 @@ struct MetadataFilterTests {
             Dive(
                 id: makeID("31"),
                 createdAt: referenceDate,
-                startTime: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate),
                 diveSiteID: siteA,
                 teammateIDs: [mateA],
                 labelIDs: [labelA, labelB]
@@ -30,7 +30,7 @@ struct MetadataFilterTests {
             Dive(
                 id: makeID("32"),
                 createdAt: referenceDate,
-                startTime: referenceDate.addingTimeInterval(3_600),
+                startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)),
                 diveSiteID: siteB,
                 teammateIDs: [mateB],
                 labelIDs: [labelB]
@@ -38,7 +38,7 @@ struct MetadataFilterTests {
             Dive(
                 id: makeID("33"),
                 createdAt: referenceDate,
-                startTime: referenceDate.addingTimeInterval(7_200),
+                startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(7_200)),
                 diveSiteID: siteA,
                 teammateIDs: [mateA, mateB],
                 labelIDs: [labelC]
@@ -80,11 +80,11 @@ struct MetadataFilterTests {
         #expect(ids(DiveQuery(diveSiteID: siteA)) == [makeID("31"), makeID("33")])
         #expect(ids(DiveQuery(diveSiteID: siteB)) == [makeID("32")])
         #expect(ids(DiveQuery(teammateID: mateB)) == [makeID("32"), makeID("33")])
-        #expect(ids(DiveQuery(startDate: referenceDate.addingTimeInterval(3_600))) == [makeID("32"), makeID("33")])
-        #expect(ids(DiveQuery(endDate: referenceDate.addingTimeInterval(3_600))) == [makeID("31"), makeID("32")])
+        #expect(ids(DiveQuery(startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)))) == [makeID("32"), makeID("33")])
+        #expect(ids(DiveQuery(endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)))) == [makeID("31"), makeID("32")])
         #expect(ids(DiveQuery(
-            startDate: referenceDate.addingTimeInterval(3_600),
-            endDate: referenceDate.addingTimeInterval(7_200)
+            startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)),
+            endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(7_200))
         )) == [makeID("32"), makeID("33")])
 
         #expect(ids(DiveQuery(labelIDs: [labelA, labelB], diveSiteID: siteA)) == [makeID("31")])
@@ -93,8 +93,8 @@ struct MetadataFilterTests {
             labelIDs: [labelB, labelC],
             diveSiteID: siteA,
             teammateID: mateA,
-            startDate: referenceDate,
-            endDate: referenceDate.addingTimeInterval(7_200)
+            startDate: LocalDateTime(storedWallClock: referenceDate),
+            endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(7_200))
         )) == [makeID("31"), makeID("33")])
     }
 
@@ -102,13 +102,13 @@ struct MetadataFilterTests {
     func dateBoundsRequireStartTime() {
         let undated = Dive(id: makeID("40"), createdAt: referenceDate)
         #expect(DiveQuery().matches(undated))
-        #expect(!DiveQuery(startDate: referenceDate).matches(undated))
-        #expect(!DiveQuery(endDate: referenceDate).matches(undated))
+        #expect(!DiveQuery(startDate: LocalDateTime(storedWallClock: referenceDate)).matches(undated))
+        #expect(!DiveQuery(endDate: LocalDateTime(storedWallClock: referenceDate)).matches(undated))
     }
 
     @Test("tombstoned dives are hidden unless explicitly included")
     func tombstoneFilter() {
-        let dive = Dive(id: makeID("50"), createdAt: referenceDate, startTime: referenceDate)
+        let dive = Dive(id: makeID("50"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         #expect(!DiveQuery().matches(dive, isTombstoned: true))
         #expect(DiveQuery().matches(dive, isTombstoned: false))
         #expect(DiveQuery(includeTombstoned: true).matches(dive, isTombstoned: true))
@@ -127,7 +127,7 @@ struct MetadataFilterTests {
         let dive1 = Dive(
             id: makeID("70"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveSiteID: site.id,
             teammateIDs: [mate.id],
             labelIDs: [deep.id, training.id]
@@ -135,7 +135,7 @@ struct MetadataFilterTests {
         let dive2 = Dive(
             id: makeID("71"),
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(1_000),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(1_000)),
             diveSiteID: otherSite.id,
             teammateIDs: [mate.id],
             labelIDs: [training.id]
@@ -143,7 +143,7 @@ struct MetadataFilterTests {
         let dive3 = Dive(
             id: makeID("72"),
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(2_000),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(2_000)),
             diveSiteID: site.id,
             labelIDs: [deep.id]
         )
@@ -164,8 +164,8 @@ struct MetadataFilterTests {
         let dateRange = try await store.dives(matching: DiveQuery(
             labelIDs: [deep.id],
             diveSiteID: site.id,
-            startDate: referenceDate.addingTimeInterval(500),
-            endDate: referenceDate.addingTimeInterval(2_500)
+            startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(500)),
+            endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(2_500))
         ))
         #expect(dateRange.map(\.id) == [dive3.id])
 

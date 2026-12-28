@@ -32,7 +32,7 @@ private func coverageBundle(
         fingerprint: fp,
         rawPNF: Data([0x10, 0x01]),
         createdAt: start,
-        startTime: start,
+        startDateTime: LocalDateTime(storedWallClock: start),
         modelCode: 13,
         firmwareNumber: 105,
         logversion: 17,
@@ -46,7 +46,7 @@ private func coverageBundle(
         identityKind: .computerSource,
         sourceRecordIDs: [recordID],
         createdAt: start,
-        startTime: start,
+        startDateTime: LocalDateTime(storedWallClock: start),
         unitSystem: .metric,
         name: name
     )
@@ -84,7 +84,7 @@ struct DiveEditingServiceCoverageTests {
         _ = try await store.upsertImportedBundle(second)
         let service = DiveEditingService(store: store)
 
-        let intervals = try await service.surfaceIntervals(calendar: coverageUTC)
+        let intervals = try await service.surfaceIntervals()
         #expect(intervals.count == 1)
         #expect(intervals.first?.previousDiveID == first.dive.id)
         #expect(intervals.first?.currentDiveID == second.dive.id)
@@ -205,7 +205,7 @@ struct DiveEditingServiceCoverageTests {
             fingerprint: fpA,
             rawPNF: Data([1]),
             createdAt: startA,
-            startTime: startA,
+            startDateTime: LocalDateTime(storedWallClock: startA),
             sampleCount: 2
         )
         let recordB = SourceRecord(
@@ -213,7 +213,7 @@ struct DiveEditingServiceCoverageTests {
             fingerprint: fpB,
             rawPNF: Data([2]),
             createdAt: startB,
-            startTime: startB,
+            startDateTime: LocalDateTime(storedWallClock: startB),
             sampleCount: 2
         )
         try await store.saveSourceRecord(recordA)
@@ -235,7 +235,7 @@ struct DiveEditingServiceCoverageTests {
             identityKind: .computerSource,
             sourceRecordIDs: [idA, idB],
             createdAt: startA,
-            startTime: startA.addingTimeInterval(60),
+            startDateTime: LocalDateTime(storedWallClock: startA.addingTimeInterval(60)),
             unitSystem: .metric
         )
         try await store.saveDive(dive)
@@ -253,7 +253,7 @@ struct DiveEditingServiceCoverageTests {
             identityKind: .computerSource,
             sourceRecordIDs: [idA, UUID(uuidString: "00000000-0000-0000-0000-0000000000e3")!],
             createdAt: startA,
-            startTime: startA,
+            startDateTime: LocalDateTime(storedWallClock: startA),
             unitSystem: .metric
         )
         try await store.saveDive(partialDive)

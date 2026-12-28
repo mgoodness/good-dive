@@ -13,7 +13,7 @@ struct DivePresentationTests {
     @Test("display name prefers name, then site, then Dive #N, then date")
     func displayNameFallbackChain() {
         let site = "Monterey Breakwater"
-        let base = Dive(id: makeID("01"), createdAt: referenceDate, startTime: referenceDate)
+        let base = Dive(id: makeID("01"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
 
         var dive = base
         dive.name = "  Morning wall  "
@@ -33,7 +33,7 @@ struct DivePresentationTests {
         resolved = DiveDisplayNameResolver.resolve(for: dive, siteName: nil, dateFormatter: .utcTesting)
         #expect(resolved == DiveDisplayName(value: "2027-01-15", source: .date))
 
-        dive.startTime = nil
+        dive.startDateTime = nil
         resolved = DiveDisplayNameResolver.resolve(for: dive, siteName: nil, dateFormatter: .utcTesting)
         #expect(resolved == DiveDisplayName(value: "Dive", source: .placeholder))
     }
@@ -42,7 +42,7 @@ struct DivePresentationTests {
     func emptyDiveDisplaysFromImportedData() async throws {
         let store = InMemoryGoodDiveStore()
         let service = MetadataService(store: store)
-        let dive = Dive(id: makeID("03"), createdAt: referenceDate, startTime: referenceDate)
+        let dive = Dive(id: makeID("03"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         try await store.saveDive(dive)
 
         let display = try await service.displayName(for: dive, dateFormatter: .utcTesting)
@@ -57,7 +57,7 @@ struct DivePresentationTests {
         let dive = Dive(
             id: makeID("05"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveSiteID: site.id
         )
         try await store.saveDive(dive)
@@ -80,20 +80,20 @@ struct DivePresentationTests {
         let siteNamedDive = Dive(
             id: makeID("11"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveSiteID: site.id
         )
         let namedDive = Dive(
             id: makeID("12"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             name: "Night dive",
             diveSiteID: site.id
         )
         let noSiteDive = Dive(
             id: makeID("13"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveNumber: 7
         )
 

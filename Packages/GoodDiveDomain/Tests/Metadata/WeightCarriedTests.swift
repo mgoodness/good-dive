@@ -50,11 +50,11 @@ struct WeightCarriedTests {
     @Test("merge inherits the earliest dive's Weight carried; unmerge restores each dive's own")
     func mergeAndUnmerge() {
         let early = Dive(
-            id: carriedID("01"), createdAt: carriedDate, startTime: carriedDate,
+            id: carriedID("01"), createdAt: carriedDate, startDateTime: LocalDateTime(storedWallClock: carriedDate),
             weightCarried: WeightCarried(total: kg(8_000))
         )
         let late = Dive(
-            id: carriedID("02"), createdAt: carriedDate, startTime: carriedDate.addingTimeInterval(100),
+            id: carriedID("02"), createdAt: carriedDate, startDateTime: LocalDateTime(storedWallClock: carriedDate.addingTimeInterval(100)),
             weightCarried: WeightCarried(total: kg(10_000))
         )
         let plan = DiveMetadataInheritance.planMerge(of: [late, early])
@@ -63,7 +63,7 @@ struct WeightCarriedTests {
         let restored = DiveMetadataInheritance.restoreUnmerged([early, late], plan: plan!)
         #expect(restored.map(\.weightCarried) == [early.weightCarried, late.weightCarried])
 
-        let blankEarly = Dive(id: carriedID("03"), createdAt: carriedDate, startTime: carriedDate)
+        let blankEarly = Dive(id: carriedID("03"), createdAt: carriedDate, startDateTime: LocalDateTime(storedWallClock: carriedDate))
         #expect(
             DiveMetadataInheritance.mergedMetadata(from: [blankEarly, late]).weightCarried
                 == late.weightCarried

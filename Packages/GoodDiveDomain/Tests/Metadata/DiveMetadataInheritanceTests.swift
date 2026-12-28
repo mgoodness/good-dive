@@ -17,11 +17,11 @@ private func roundTrip<T: Codable & Equatable>(_ value: T) throws -> T {
 struct DiveMetadataInheritanceTests {
     @Test("dives order for merge by earliest start time, then createdAt, then UUID")
     func mergeOrdering() {
-        let early = Dive(id: makeID("03"), createdAt: referenceDate.addingTimeInterval(20), startTime: referenceDate)
-        let tieLaterCreated = Dive(id: makeID("02"), createdAt: referenceDate.addingTimeInterval(10), startTime: referenceDate.addingTimeInterval(10))
-        let tieEarlierCreated = Dive(id: makeID("04"), createdAt: referenceDate.addingTimeInterval(5), startTime: referenceDate.addingTimeInterval(10))
-        let sameCreatedLowID = Dive(id: makeID("01"), createdAt: referenceDate.addingTimeInterval(5), startTime: referenceDate.addingTimeInterval(10))
-        let undated = Dive(id: makeID("05"), createdAt: referenceDate, startTime: nil)
+        let early = Dive(id: makeID("03"), createdAt: referenceDate.addingTimeInterval(20), startDateTime: LocalDateTime(storedWallClock: referenceDate))
+        let tieLaterCreated = Dive(id: makeID("02"), createdAt: referenceDate.addingTimeInterval(10), startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
+        let tieEarlierCreated = Dive(id: makeID("04"), createdAt: referenceDate.addingTimeInterval(5), startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
+        let sameCreatedLowID = Dive(id: makeID("01"), createdAt: referenceDate.addingTimeInterval(5), startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
+        let undated = Dive(id: makeID("05"), createdAt: referenceDate, startDateTime: nil)
 
         let ordered = DiveMetadataInheritance.orderedForMerge([
             undated, tieLaterCreated, early, sameCreatedLowID, tieEarlierCreated,
@@ -31,8 +31,8 @@ struct DiveMetadataInheritanceTests {
         ])
 
         // Undated ties fall through to createdAt then UUID, and dated dives stay first.
-        let undatedLow = Dive(id: makeID("06"), createdAt: referenceDate, startTime: nil)
-        let undatedHigh = Dive(id: makeID("07"), createdAt: referenceDate, startTime: nil)
+        let undatedLow = Dive(id: makeID("06"), createdAt: referenceDate, startDateTime: nil)
+        let undatedHigh = Dive(id: makeID("07"), createdAt: referenceDate, startDateTime: nil)
         #expect(DiveMetadataInheritance.orderedForMerge([undatedHigh, undatedLow]).map(\.id) == [undatedLow.id, undatedHigh.id])
         #expect(DiveMetadataInheritance.orderedForMerge([undated, early]).map(\.id) == [early.id, undated.id])
         #expect(DiveMetadataInheritance.orderedForMerge([early, undated]).map(\.id) == [early.id, undated.id])
@@ -52,7 +52,7 @@ struct DiveMetadataInheritanceTests {
         let primary = Dive(
             id: makeID("01"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             name: "   ",
             diveNumber: nil,
             diveSiteID: nil,
@@ -71,7 +71,7 @@ struct DiveMetadataInheritanceTests {
         var absorbed = Dive(
             id: makeID("02"),
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(100),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(100)),
             name: "Absorbed name",
             diveNumber: 9,
             diveSiteID: site,
@@ -112,7 +112,7 @@ struct DiveMetadataInheritanceTests {
         let mergedDive = metadata.applied(to: primary)
         #expect(mergedDive.id == primary.id)
         #expect(mergedDive.sourceRecordIDs == primary.sourceRecordIDs)
-        #expect(mergedDive.startTime == primary.startTime)
+        #expect(mergedDive.startDateTime == primary.startDateTime)
         #expect(mergedDive.name == "Absorbed name")
         #expect(mergedDive.notes == "Earliest notes")
         #expect(try roundTrip(metadata) == metadata)
@@ -123,7 +123,7 @@ struct DiveMetadataInheritanceTests {
         let first = Dive(
             id: makeID("01"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             name: "",
             notes: nil,
             entry: nil
@@ -131,7 +131,7 @@ struct DiveMetadataInheritanceTests {
         let second = Dive(
             id: makeID("02"),
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(60),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(60)),
             name: "Second",
             notes: "Second notes",
             entry: .shore
@@ -139,7 +139,7 @@ struct DiveMetadataInheritanceTests {
         let third = Dive(
             id: makeID("03"),
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(120),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(120)),
             name: "Third",
             notes: "Third notes",
             entry: .boat
@@ -154,14 +154,14 @@ struct DiveMetadataInheritanceTests {
         let collectionPrimary = Dive(
             id: makeID("11"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             teammateIDs: [],
             labelIDs: []
         )
         let collectionAbsorbed = Dive(
             id: makeID("12"),
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(60),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(60)),
             teammateIDs: [makeID("21")],
             labelIDs: [makeID("31")]
         )
@@ -186,7 +186,7 @@ struct DiveMetadataInheritanceTests {
         let primary = Dive(
             id: makeID("01"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             name: nil,
             teammateIDs: [teammateA],
             notes: "Primary notes",
@@ -196,7 +196,7 @@ struct DiveMetadataInheritanceTests {
         let absorbed = Dive(
             id: makeID("02"),
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(100),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(100)),
             name: "Absorbed",
             diveNumber: 5,
             diveSiteID: site,
@@ -233,10 +233,10 @@ struct DiveMetadataInheritanceTests {
 
         #expect(restoredAbsorbed == absorbed)
         #expect(restoredPrimary?.id == primary.id)
-        #expect(restoredPrimary?.startTime == primary.startTime)
+        #expect(restoredPrimary?.startDateTime == primary.startDateTime)
 
         // Dives not in the plan pass through unchanged.
-        let unrelated = Dive(id: makeID("99"), createdAt: referenceDate, startTime: referenceDate)
+        let unrelated = Dive(id: makeID("99"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         let passthrough = DiveMetadataInheritance.restoreUnmerged([unrelated], plan: plan)
         #expect(passthrough == [unrelated])
     }
@@ -251,7 +251,7 @@ struct DiveMetadataInheritanceTests {
             identityKind: .computerSource,
             sourceRecordIDs: [makeID("90")],
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveSiteID: site,
             teammateIDs: [teammate],
             labelIDs: [label],
@@ -275,7 +275,7 @@ struct DiveMetadataInheritanceTests {
             identityKind: .splitDerived,
             sourceRecordIDs: original.sourceRecordIDs,
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(600)
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(600))
         )
         var firstHalf = plan.inheritedMetadata.applied(to: original)
         var secondHalf = plan.inheritedMetadata.applied(to: secondHalfBase)

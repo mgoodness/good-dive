@@ -114,7 +114,6 @@ func diveUITestDate(
     _ second: Int = 0
 ) -> Date {
     let components = DateComponents(
-        timeZone: diveUITestUTC(),
         year: year,
         month: month,
         day: day,
@@ -164,7 +163,7 @@ func diveUITestDive(
     siteName: String? = nil,
     teammateNames: [String] = [],
     labelNames: [String] = [],
-    startTime: Date? = nil,
+    startDateTime: LocalDateTime? = nil,
     notes: String? = nil,
     entry: Entry? = nil,
     conditions: DiveConditions = DiveConditions(),
@@ -183,7 +182,7 @@ func diveUITestDive(
         identityKind: identityKind,
         sourceRecordIDs: sourceRecordIDs,
         createdAt: createdAt,
-        startTime: startTime,
+        startDateTime: startDateTime,
         unitSystem: .metric,
         waterType: waterType,
         name: name,
@@ -226,7 +225,7 @@ func diveUITestBundle(
         fingerprint: fp,
         rawPNF: Data([0x10, 0x01, 0x02, 0x03]),
         createdAt: start,
-        startTime: start,
+        startDateTime: LocalDateTime(storedWallClock: start),
         modelCode: 13,
         firmwareVersion: "V105",
         firmwareNumber: 105,
@@ -247,7 +246,7 @@ func diveUITestBundle(
         identityKind: .computerSource,
         sourceRecordIDs: [recordID],
         createdAt: start,
-        startTime: start,
+        startDateTime: LocalDateTime(storedWallClock: start),
         unitSystem: .metric,
         waterType: .en13319
     )

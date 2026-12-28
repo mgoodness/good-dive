@@ -19,6 +19,10 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
 
     // MARK: - Factories
 
+    private static func start(_ offset: TimeInterval = 0) -> LocalDateTime {
+        LocalDateTime(storedWallClock: date(offset))
+    }
+
     private static func date(_ offset: TimeInterval = 0) -> Date {
         Date(timeIntervalSince1970: 1_800_000_000 + offset)
     }
@@ -58,7 +62,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             fingerprint: PNFFingerprint(rawValue: fingerprint),
             rawPNF: rawPNF,
             createdAt: createdAt,
-            startTime: createdAt,
+            startDateTime: LocalDateTime(storedWallClock: createdAt),
             modelCode: 13,
             logversion: 17,
             sampleIntervalMilliseconds: 10_000,
@@ -78,7 +82,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             identityKind: .computerSource,
             sourceRecordIDs: [record.id],
             createdAt: createdAt,
-            startTime: createdAt,
+            startDateTime: LocalDateTime(storedWallClock: createdAt),
             waterType: .salt,
             name: "Initial",
             diveNumber: 1
@@ -156,9 +160,9 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let idB = Self.uuid("B2")
         let idC = Self.uuid("C3")
 
-        let diveA = Dive(id: idA, createdAt: Self.date(0), startTime: Self.date(0), name: "A")
-        let diveB = Dive(id: idB, createdAt: Self.date(0), startTime: Self.date(60), name: "B")
-        let diveC = Dive(id: idC, createdAt: Self.date(0), startTime: nil, name: "C")
+        let diveA = Dive(id: idA, createdAt: Self.date(0), startDateTime: Self.start(0), name: "A")
+        let diveB = Dive(id: idB, createdAt: Self.date(0), startDateTime: Self.start(60), name: "B")
+        let diveC = Dive(id: idC, createdAt: Self.date(0), startDateTime: nil, name: "C")
         try await store.saveDive(diveA)
         try await store.saveDive(diveB)
         try await store.saveDive(diveC)
@@ -176,8 +180,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         // Equal start times order by UUID ascending.
         let tieLow = Self.uuid("01")
         let tieHigh = Self.uuid("02")
-        try await store.saveDive(Dive(id: tieHigh, createdAt: Self.date(0), startTime: Self.date(120)))
-        try await store.saveDive(Dive(id: tieLow, createdAt: Self.date(0), startTime: Self.date(120)))
+        try await store.saveDive(Dive(id: tieHigh, createdAt: Self.date(0), startDateTime: Self.start(120)))
+        try await store.saveDive(Dive(id: tieLow, createdAt: Self.date(0), startDateTime: Self.start(120)))
         let ordered = try await store.dives().map(\.id)
         #expect(ordered.prefix(2) == [tieLow, tieHigh])
 
@@ -205,7 +209,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let dive1 = Dive(
             id: dive1ID,
             createdAt: Self.date(0),
-            startTime: Self.date(0),
+            startDateTime: Self.start(0),
             diveSiteID: site1,
             teammateIDs: [teammate1],
             labelIDs: [label1, label2]
@@ -213,7 +217,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let dive2 = Dive(
             id: dive2ID,
             createdAt: Self.date(0),
-            startTime: Self.date(100),
+            startDateTime: Self.start(100),
             diveSiteID: site2,
             teammateIDs: [teammate2],
             labelIDs: [label2]
@@ -226,8 +230,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.dives(matching: DiveQuery(labelIDs: [label3])).isEmpty)
         #expect(try await store.dives(matching: DiveQuery(diveSiteID: site1)).map(\.id) == [dive1ID])
         #expect(try await store.dives(matching: DiveQuery(teammateID: teammate2)).map(\.id) == [dive2ID])
-        #expect(try await store.dives(matching: DiveQuery(startDate: Self.date(50))).map(\.id) == [dive2ID])
-        #expect(try await store.dives(matching: DiveQuery(endDate: Self.date(50))).map(\.id) == [dive1ID])
+        #expect(try await store.dives(matching: DiveQuery(startDate: Self.start(50))).map(\.id) == [dive2ID])
+        #expect(try await store.dives(matching: DiveQuery(endDate: Self.start(50))).map(\.id) == [dive1ID])
         #expect(try await store.dives(matching: DiveQuery(labelIDs: [label2], teammateID: teammate2)).map(\.id) == [dive2ID])
 
         try await store.saveTombstone(
@@ -345,7 +349,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let bundle = Self.makeBundle(fingerprint: 0x0000_0003)
         let sourceID = bundle.sourceRecord.id
         let primaryID = Self.uuid("D1")
-        let primary = Dive(id: primaryID, createdAt: Self.date(0), startTime: Self.date(0), name: "Primary")
+        let primary = Dive(id: primaryID, createdAt: Self.date(0), startDateTime: Self.start(0), name: "Primary")
         try await store.saveDive(primary)
 
         let alias = IdentityAlias(
@@ -383,7 +387,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
 
         // Tombstone hides an absorbed dive and resolves to the merged dive.
         let absorbedID = Self.uuid("D3")
-        let absorbed = Dive(id: absorbedID, createdAt: Self.date(0), startTime: Self.date(-100))
+        let absorbed = Dive(id: absorbedID, createdAt: Self.date(0), startDateTime: Self.start(-100))
         try await store.saveDive(absorbed)
         let tombstone = DiveTombstone(
             absorbedDiveID: absorbedID,
@@ -547,8 +551,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
     /// Split/merge derivation records persist and delete by derived dive ID.
     public func derivationRecordsCRUD() async throws {
         let store = try await makeStore()
-        let primary = Dive(id: Self.uuid("A6"), createdAt: Self.date(0), startTime: Self.date(0))
-        let absorbed = Dive(id: Self.uuid("A7"), createdAt: Self.date(0), startTime: Self.date(10))
+        let primary = Dive(id: Self.uuid("A6"), createdAt: Self.date(0), startDateTime: Self.start(0))
+        let absorbed = Dive(id: Self.uuid("A7"), createdAt: Self.date(0), startDateTime: Self.start(10))
         guard let plan = DiveMetadataInheritance.planMerge(of: [primary, absorbed]) else {
             Issue.record("Expected merge metadata plan")
             return
@@ -633,7 +637,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let dive = Dive(
             id: diveID,
             createdAt: Self.date(0),
-            startTime: Self.date(0),
+            startDateTime: Self.start(0),
             diveSiteID: site.id,
             teammateIDs: [teammate.id],
             labelIDs: [label.id]

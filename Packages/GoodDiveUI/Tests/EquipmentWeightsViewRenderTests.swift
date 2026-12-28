@@ -49,7 +49,7 @@ struct EquipmentWeightsViewRenderTests {
         let dive = Dive(
             id: check.linkedDiveID!,
             createdAt: date,
-            startTime: date,
+            startDateTime: LocalDateTime(storedWallClock: date),
             waterType: .salt,
             equipmentConfigurationID: configuration.id,
             weightCheckID: check.id

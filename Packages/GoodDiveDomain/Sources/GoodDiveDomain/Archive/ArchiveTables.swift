@@ -29,7 +29,7 @@ struct ArchiveSourceRecord: Codable, Equatable, Sendable {
         computerSerial = record.computerSerial
         fingerprint = record.fingerprint
         createdAt = record.createdAt
-        startTime = record.startTime
+        startTime = record.startDateTime?.storedWallClock
         modelCode = record.modelCode
         firmwareVersion = record.firmwareVersion
         firmwareNumber = record.firmwareNumber
@@ -50,7 +50,7 @@ struct ArchiveSourceRecord: Codable, Equatable, Sendable {
             fingerprint: fingerprint,
             rawPNF: rawPNF,
             createdAt: createdAt,
-            startTime: startTime,
+            startDateTime: startTime.map(LocalDateTime.init(storedWallClock:)),
             modelCode: modelCode,
             firmwareVersion: firmwareVersion,
             firmwareNumber: firmwareNumber,

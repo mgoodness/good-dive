@@ -24,7 +24,8 @@ enum DiveDisplayFormat {
         self.duration(seconds: duration.seconds)
     }
 
-    /// Deterministic `yyyy-MM-dd HH:mm` rendering in the supplied time zone.
+    /// Deterministic `yyyy-MM-dd HH:mm` rendering of a real instant (not a Dive
+    /// start) in the supplied calendar.
     static func dateTime(
         _ date: Date,
         calendar: Calendar,
@@ -43,15 +44,10 @@ enum DiveDisplayFormat {
         )
     }
 
-    static func dateTime(
-        _ date: Date,
-        timeZone: TimeZone,
-        locale: Locale
-    ) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        calendar.locale = locale
-        return dateTime(date, calendar: calendar, locale: locale)
+    /// `yyyy-MM-dd HH:mm` rendering of a **Dive start**. It has no zone, so the
+    /// text is identical on every device (ADR-0015).
+    static func dateTime(_ start: LocalDateTime) -> String {
+        start.dateTimeText
     }
 
     // MARK: Measurements

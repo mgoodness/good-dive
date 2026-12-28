@@ -46,7 +46,7 @@ struct ConfigurationTests {
     private func saveDive(url: URL, diveID: UUID, reference: Date) async throws {
         let store = try SwiftDataGoodDiveStore.local(url: url)
         try await store.saveDive(
-            Dive(id: diveID, createdAt: reference, startTime: reference, name: "Persisted")
+            Dive(id: diveID, createdAt: reference, startDateTime: LocalDateTime(storedWallClock: reference), name: "Persisted")
         )
     }
 }

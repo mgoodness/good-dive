@@ -1,7 +1,7 @@
 import Foundation
 
 /// A dive together with its local sample stream (sample times relative to
-/// `dive.startTime`). Used by surface-interval and merge calculations.
+/// `dive.startDateTime`). Used by surface-interval and merge calculations.
 public struct DiveSampleStream: Hashable, Sendable, Codable {
     public let dive: Dive
     public let samples: [DiveSample]
@@ -17,16 +17,16 @@ public struct DiveSurfaceInterval: Hashable, Sendable, Codable {
     public let previousDiveID: UUID
     public let currentDiveID: UUID
     /// End of the previous dive's in-water window (last in-water sample time).
-    public let previousInWaterEnd: Date
+    public let previousInWaterEnd: LocalDateTime
     /// Start time of the current dive.
-    public let currentStart: Date
+    public let currentStart: LocalDateTime
     public let duration: DeviceDuration
 
     public init(
         previousDiveID: UUID,
         currentDiveID: UUID,
-        previousInWaterEnd: Date,
-        currentStart: Date,
+        previousInWaterEnd: LocalDateTime,
+        currentStart: LocalDateTime,
         duration: DeviceDuration
     ) {
         self.previousDiveID = previousDiveID
@@ -47,8 +47,8 @@ public enum SurfaceIntervalCalculator {
         for dive: Dive,
         samples: [DiveSample],
         threshold: Depth = InWaterWindow.defaultSurfaceThreshold
-    ) -> Date? {
-        guard let startTime = dive.startTime else { return nil }
+    ) -> LocalDateTime? {
+        guard let startTime = dive.startDateTime else { return nil }
         let window = InWaterWindowCalculator.window(for: samples, threshold: threshold)
         guard let lastSegment = window.segments.last,
               lastSegment.endSampleIndex >= lastSegment.startSampleIndex
@@ -68,7 +68,6 @@ public enum SurfaceIntervalCalculator {
         previous: Dive,
         previousSamples: [DiveSample],
         current: Dive,
-        calendar: Calendar = .current,
         threshold: Depth = InWaterWindow.defaultSurfaceThreshold
     ) -> DiveSurfaceInterval? {
         guard let previousEnd = inWaterWindowEnd(
@@ -76,9 +75,9 @@ public enum SurfaceIntervalCalculator {
             samples: previousSamples,
             threshold: threshold
         ),
-        let currentStart = current.startTime,
+        let currentStart = current.startDateTime,
         currentStart >= previousEnd,
-        calendar.isDate(previousEnd, inSameDayAs: currentStart)
+        previousEnd.isSameDay(as: currentStart)
         else {
             return nil
         }
@@ -96,11 +95,10 @@ public enum SurfaceIntervalCalculator {
     /// earliest dive in each day has none.
     public static func surfaceIntervals(
         for streams: [DiveSampleStream],
-        calendar: Calendar = .current,
         threshold: Depth = InWaterWindow.defaultSurfaceThreshold
     ) -> [DiveSurfaceInterval] {
         let ordered = streams.sorted { lhs, rhs in
-            switch (lhs.dive.startTime, rhs.dive.startTime) {
+            switch (lhs.dive.startDateTime, rhs.dive.startDateTime) {
             case let (left?, right?):
                 if left != right { return left < right }
             case (nil, _?):
@@ -119,7 +117,6 @@ public enum SurfaceIntervalCalculator {
                 previous: previous.dive,
                 previousSamples: previous.samples,
                 current: stream.dive,
-                calendar: calendar,
                 threshold: threshold
             ) {
                 intervals.append(interval)

@@ -44,7 +44,6 @@ struct DiveDetailLogbookTests {
             editingService: service,
             diveID: imported.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -125,7 +124,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: system,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -167,7 +165,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .imperial,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -211,7 +208,7 @@ struct DiveDetailLogbookTests {
     @Test("Bar pressure overrides round-trip through the logbook draft without canonical drift")
     func pressureRoundTripBar() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Metric dive", startTime: diveUITestReference)
+        let dive = diveUITestDive(name: "Metric dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -219,7 +216,6 @@ struct DiveDetailLogbookTests {
             diveID: dive.id,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -249,7 +245,7 @@ struct DiveDetailLogbookTests {
     @Test("Imperial average depth overrides round-trip through the logbook draft without canonical drift")
     func averageDepthRoundTripImperial() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Imperial dive", startTime: diveUITestReference)
+        let dive = diveUITestDive(name: "Imperial dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -257,7 +253,6 @@ struct DiveDetailLogbookTests {
             diveID: dive.id,
             displayUnitSystem: .imperial,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -282,7 +277,7 @@ struct DiveDetailLogbookTests {
     @Test("Re-saving an untouched pressure override preserves its canonical value across display units")
     func pressureRoundTripPreservesCanonicalAcrossUnits() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Metric dive", startTime: diveUITestReference)
+        let dive = diveUITestDive(name: "Metric dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -290,7 +285,6 @@ struct DiveDetailLogbookTests {
             diveID: dive.id,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -332,7 +326,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -364,7 +357,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -399,7 +391,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -437,7 +428,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -472,7 +462,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -535,7 +524,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -572,7 +560,6 @@ struct DiveDetailLogbookTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -586,7 +573,7 @@ struct DiveDetailLogbookTests {
     @Test("saveLogbook rejects partial numeric parses with the same strict messages as the form")
     func saveLogbookRejectsPartialNumericParses() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Strict dive", startTime: diveUITestReference)
+        let dive = diveUITestDive(name: "Strict dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -594,7 +581,6 @@ struct DiveDetailLogbookTests {
             diveID: dive.id,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -620,7 +606,7 @@ struct DiveDetailLogbookTests {
     @Test("Logbook editor can create reusable site, teammate and label entities")
     func createMetadataEntities() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Dive", startTime: diveUITestReference)
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let service = DiveEditingService(store: store)
         let model = DiveDetailViewModel(
@@ -628,7 +614,6 @@ struct DiveDetailLogbookTests {
             editingService: service,
             diveID: dive.id,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()

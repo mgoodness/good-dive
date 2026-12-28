@@ -60,7 +60,9 @@ enum ImportBundleMapper {
         let resolvedFirmwareString =
             firmwareString.flatMap { $0.isEmpty ? nil : $0 }
             ?? firmwareNumber.map { "V\($0)" }
-        let startTime = Date(timeIntervalSince1970: TimeInterval(parsed.timestampUnix))
+        // The PNF opening timestamp is the computer's local wall clock as
+        // seconds since 1970 with no zone (ADR-0015); never convert it.
+        let startTime = LocalDateTime(wallClockSeconds: TimeInterval(parsed.timestampUnix))
         let unitSystem: UnitSystem = parsed.units == .metric ? .metric : .imperial
 
         let record = SourceRecord(
@@ -68,7 +70,7 @@ enum ImportBundleMapper {
             fingerprint: fingerprint,
             rawPNF: rawPNF,
             createdAt: createdAt,
-            startTime: startTime,
+            startDateTime: startTime,
             modelCode: parsed.model.map(Int.init),
             firmwareVersion: resolvedFirmwareString,
             firmwareNumber: firmwareNumber,
@@ -88,7 +90,7 @@ enum ImportBundleMapper {
             identityKind: .computerSource,
             sourceRecordIDs: [recordID],
             createdAt: createdAt,
-            startTime: startTime,
+            startDateTime: startTime,
             unitSystem: unitSystem,
             waterType: WaterType(densityKilogramsPerCubicMetre: Int(parsed.waterDensityKgM3)),
             diveNumber: parsed.diveNumber

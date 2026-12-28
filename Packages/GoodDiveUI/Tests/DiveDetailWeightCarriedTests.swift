@@ -17,7 +17,6 @@ struct DiveDetailWeightCarriedTests {
             diveID: diveID,
             displayUnitSystem: units,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -29,7 +28,7 @@ struct DiveDetailWeightCarriedTests {
     ) async throws -> Dive {
         let dive = diveUITestDive(
             name: "Wreck",
-            startTime: diveUITestDate(2026, 3, 1, 9, 0),
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 3, 1, 9, 0)),
             waterType: waterType
         )
         try await store.saveDive(dive)

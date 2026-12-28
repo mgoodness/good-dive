@@ -147,8 +147,8 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
             // Overrides and createdAt are preserved (ADR-0003).
             let combined = existing.sourceRecordIDs + bundle.dive.sourceRecordIDs + [recordID]
             existing.sourceRecordIDs = Array(Set(combined)).sorted { $0.uuidString < $1.uuidString }
-            if let incomingStart = bundle.dive.startTime {
-                existing.startTime = incomingStart
+            if let incomingStart = bundle.dive.startDateTime {
+                existing.startDateTime = incomingStart
             }
             if existing.waterType == nil {
                 existing.waterType = bundle.dive.waterType

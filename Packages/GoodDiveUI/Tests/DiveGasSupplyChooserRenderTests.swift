@@ -28,7 +28,6 @@ struct DiveGasSupplyChooserRenderTests {
             defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
             hasExplicitDefaultCylinder: true,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()

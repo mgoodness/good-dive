@@ -12,7 +12,7 @@ struct ArchiveExportServiceTests {
             id: UUID(uuidString: "00000000-0000-0000-0000-0000000000a1")!,
             identityKind: .manual,
             createdAt: Date(timeIntervalSince1970: 1_700_000_000),
-            startTime: Date(timeIntervalSince1970: 1_700_100_000),
+            startDateTime: LocalDateTime(storedWallClock: Date(timeIntervalSince1970: 1_700_100_000)),
             name: "Garden Wall"
         )
         try await store.saveDive(dive)

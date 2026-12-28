@@ -66,7 +66,7 @@ extension DiveRecord {
         identityKindRaw = dive.identityKind.rawValue
         sourceRecordIDsData = encodeJSON(dive.sourceRecordIDs)
         createdAt = dive.createdAt
-        startTime = dive.startTime
+        startTime = dive.startDateTime?.storedWallClock
         unitSystemRaw = dive.unitSystem.rawValue
         waterTypeRaw = dive.waterType?.rawValue
         name = dive.name
@@ -92,7 +92,7 @@ extension DiveRecord {
             identityKind: DiveIdentityKind(rawValue: identityKindRaw) ?? .manual,
             sourceRecordIDs: decodeJSON([UUID].self, from: sourceRecordIDsData, default: []),
             createdAt: createdAt,
-            startTime: startTime,
+            startDateTime: startTime.map(LocalDateTime.init(storedWallClock:)),
             unitSystem: UnitSystem(rawValue: unitSystemRaw) ?? .metric,
             waterType: waterTypeRaw.flatMap(WaterType.init(rawValue:)),
             name: name,
@@ -124,7 +124,7 @@ extension SourceRecordEntity {
         fingerprintRaw = Int64(record.fingerprint.rawValue)
         rawPNF = record.rawPNF
         createdAt = record.createdAt
-        startTime = record.startTime
+        startTime = record.startDateTime?.storedWallClock
         modelCode = record.modelCode
         firmwareVersion = record.firmwareVersion
         firmwareNumber = record.firmwareNumber
@@ -146,7 +146,7 @@ extension SourceRecordEntity {
             fingerprint: PNFFingerprint(rawValue: UInt32(truncatingIfNeeded: fingerprintRaw)),
             rawPNF: rawPNF,
             createdAt: createdAt,
-            startTime: startTime,
+            startDateTime: startTime.map(LocalDateTime.init(storedWallClock:)),
             modelCode: modelCode,
             firmwareVersion: firmwareVersion,
             firmwareNumber: firmwareNumber,

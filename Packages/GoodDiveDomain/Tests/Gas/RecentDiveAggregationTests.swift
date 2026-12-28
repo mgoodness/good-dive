@@ -14,7 +14,7 @@ struct RecentDiveAggregationTests {
     ) -> RecentDiveSCR {
         RecentDiveSCR(
             diveID: UUID(uuidString: String(format: "%08x-0000-4000-8000-000000000000", index))!,
-            occurredAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+            occurredAt: LocalDateTime(wallClockSeconds: TimeInterval(index * 86_400)),
             scr: SCR(value: scr, unitSystem: unitSystem),
             duration: durationSeconds.map { DeviceDuration(seconds: $0) },
             unitSystem: unitSystem,
@@ -168,7 +168,7 @@ struct RecentDiveAggregationTests {
         )
         #expect(oddMedian.planningSCR.scr.value == Decimal(20))
 
-        let sameDate = Date(timeIntervalSince1970: 10_000)
+        let sameDate = LocalDateTime(wallClockSeconds: 10_000)
         let first = RecentDiveSCR(
             diveID: UUID(uuidString: "00000002-0000-4000-8000-000000000000")!,
             occurredAt: sameDate,

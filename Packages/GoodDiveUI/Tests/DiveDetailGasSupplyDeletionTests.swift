@@ -21,7 +21,6 @@ struct DiveDetailGasSupplyDeletionTests {
             diveID: diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: now
         )
@@ -64,7 +63,7 @@ struct DiveDetailGasSupplyDeletionTests {
     @Test("A store failure keeps the supply and reports an error")
     func deleteStoreFailureKeepsSupply() async throws {
         let inner = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Keep on failure", startTime: diveUITestDate(2026, 2, 1, 9, 0))
+        let dive = diveUITestDive(name: "Keep on failure", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 2, 1, 9, 0)))
         try await inner.saveDive(dive)
         let supply = GasSupply(
             id: UUID(),
@@ -96,7 +95,7 @@ struct DiveDetailGasSupplyDeletionTests {
     @Test("Deleting the primary supply among several promotes the earliest remaining supply")
     func deletePrimaryPromotesEarliest() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Multi supply", startTime: diveUITestDate(2026, 2, 1, 9, 0))
+        let dive = diveUITestDive(name: "Multi supply", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 2, 1, 9, 0)))
         try await store.saveDive(dive)
 
         let earlierStageID = UUID()

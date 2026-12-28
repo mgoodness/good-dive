@@ -261,6 +261,10 @@ public enum WeightPresentationFormatting {
         gasState.displayName(in: unitSystem)
     }
 
+    public static func date(_ start: LocalDateTime) -> String {
+        start.dateText
+    }
+
     public static func date(_ date: Date) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!

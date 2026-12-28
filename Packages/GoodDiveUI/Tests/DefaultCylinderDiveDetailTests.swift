@@ -21,7 +21,6 @@ struct DefaultCylinderDiveDetailTests {
             defaultCylinder: defaultCylinder,
             hasExplicitDefaultCylinder: hasExplicitDefaultCylinder,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
     }
@@ -35,7 +34,7 @@ struct DefaultCylinderDiveDetailTests {
             identityKind: .manual,
             sourceRecordIDs: [],
             createdAt: diveUITestReference,
-            startTime: diveUITestReference,
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
             unitSystem: .metric,
             waterType: .fresh,
             name: "Manual dive"
@@ -209,7 +208,6 @@ struct DefaultCylinderDiveDetailTests {
             diveID: diveID,
             defaultCylinder: DefaultCylinder(preset: .hp100, count: .doubles),
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await defaulted.reload()

@@ -34,7 +34,6 @@ struct DiveDetailLoadStateTests {
             editingService: DiveEditingService(store: store),
             diveID: imported.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
 
@@ -63,7 +62,7 @@ struct DiveDetailLoadStateTests {
         _ = try await store.upsertImportedBundle(bundle)
         let second = diveUITestDive(
             name: "Second dive",
-            startTime: diveUITestReference.addingTimeInterval(86_400)
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference.addingTimeInterval(86_400))
         )
         try await store.saveDive(second)
 
@@ -72,7 +71,6 @@ struct DiveDetailLoadStateTests {
             editingService: DiveEditingService(store: store),
             diveID: imported.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -100,7 +98,6 @@ struct DiveDetailLoadStateTests {
             editingService: DiveEditingService(store: store),
             diveID: diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -118,7 +115,7 @@ struct DiveDetailLoadStateTests {
         let failureSwitch = StoreReadFailureSwitch()
         let dive = diveUITestDive(
             name: "Kept loaded dive",
-            startTime: diveUITestReference
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
         )
         try await inner.saveDive(dive)
         let store = FailingGasSupplyStore(
@@ -131,7 +128,6 @@ struct DiveDetailLoadStateTests {
             editingService: DiveEditingService(store: store),
             diveID: dive.id,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()

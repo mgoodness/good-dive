@@ -23,7 +23,7 @@ struct SwiftDataArchiveTests {
             fingerprint: PNFFingerprint(rawValue: 0x1122_3344),
             rawPNF: rawPNF,
             createdAt: swiftDataArchiveCreatedAt,
-            startTime: swiftDataArchiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: swiftDataArchiveCreatedAt),
             modelCode: 13,
             logversion: 17,
             sourceUnitSystem: .imperial,
@@ -44,7 +44,7 @@ struct SwiftDataArchiveTests {
             identityKind: .computerSource,
             sourceRecordIDs: [record.id],
             createdAt: swiftDataArchiveCreatedAt,
-            startTime: swiftDataArchiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: swiftDataArchiveCreatedAt),
             name: "SwiftData dive",
             labelIDs: [label.id],
             notes: "Restored through SwiftData"

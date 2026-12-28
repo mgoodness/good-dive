@@ -285,7 +285,7 @@ struct GasPlanViewModelTests {
     ) -> RecentDiveSCR {
         RecentDiveSCR(
             diveID: UUID(uuidString: String(format: "%08x-0000-4000-8000-000000000000", index))!,
-            occurredAt: Date(timeIntervalSince1970: TimeInterval(index * 86_400)),
+            occurredAt: LocalDateTime(wallClockSeconds: TimeInterval(index * 86_400)),
             scr: SCR(value: scr, unitSystem: .metric),
             duration: durationSeconds.map { DeviceDuration(seconds: $0) },
             unitSystem: .metric
@@ -361,7 +361,7 @@ struct GasPlanViewModelTests {
             identityKind: .manual,
             sourceRecordIDs: [],
             createdAt: start,
-            startTime: start,
+            startDateTime: LocalDateTime(storedWallClock: start),
             unitSystem: .metric,
             waterType: .fresh,
             name: "Manual pressure dive"
@@ -422,7 +422,7 @@ struct GasPlanViewModelTests {
             identityKind: .manual,
             sourceRecordIDs: [],
             createdAt: start,
-            startTime: start,
+            startDateTime: LocalDateTime(storedWallClock: start),
             unitSystem: .metric,
             waterType: .fresh,
             name: "Direct SCR override"

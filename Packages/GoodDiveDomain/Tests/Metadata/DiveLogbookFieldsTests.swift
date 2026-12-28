@@ -26,7 +26,7 @@ struct DiveLogbookFieldsTests {
         try await store.saveLabel(label)
 
         let diveID = makeID("04")
-        var dive = Dive(id: diveID, createdAt: referenceDate, startTime: referenceDate)
+        var dive = Dive(id: diveID, createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         #expect(dive.name == nil)
         #expect(dive.diveNumber == nil)
         #expect(dive.notes == nil)
@@ -103,7 +103,7 @@ struct DiveLogbookFieldsTests {
     @Test("a dive with no metadata is still valid and displays from imported data")
     func emptyDiveValid() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = Dive(id: makeID("20"), createdAt: referenceDate, startTime: referenceDate)
+        let dive = Dive(id: makeID("20"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         try await store.saveDive(dive)
         let stored = try await store.dive(id: dive.id)
         #expect(stored == dive)

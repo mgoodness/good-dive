@@ -13,7 +13,6 @@ struct DiveLogLoadStateTests {
             store: store,
             editingService: DiveEditingService(store: store),
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
 
@@ -32,7 +31,7 @@ struct DiveLogLoadStateTests {
         try await store.saveLabel(label)
         let dive = diveUITestDive(
             name: "Loaded row",
-            startTime: diveUITestDate(2026, 1, 15, 9, 0)
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
         )
         try await store.saveDive(dive)
 
@@ -40,7 +39,6 @@ struct DiveLogLoadStateTests {
             store: store,
             editingService: DiveEditingService(store: store),
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -61,7 +59,6 @@ struct DiveLogLoadStateTests {
             store: store,
             editingService: DiveEditingService(store: store),
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -76,7 +73,7 @@ struct DiveLogLoadStateTests {
         let failureSwitch = StoreReadFailureSwitch()
         let dive = diveUITestDive(
             name: "Kept log row",
-            startTime: diveUITestDate(2026, 1, 15, 9, 0)
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
         )
         try await inner.saveDive(dive)
         let store = FailingGasSupplyStore(
@@ -88,7 +85,6 @@ struct DiveLogLoadStateTests {
             store: store,
             editingService: DiveEditingService(store: store),
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -114,7 +110,6 @@ struct DiveLogPreLoadRenderTests {
             store: store,
             editingService: DiveEditingService(store: store),
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         let view = DiveLogContentView(

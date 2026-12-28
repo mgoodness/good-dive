@@ -9,7 +9,7 @@ public enum PlanningSCRAggregationMethod: String, Codable, Sendable, CaseIterabl
 /// One valid dive candidate for a log-derived Planning SCR.
 public struct RecentDiveSCR: Hashable, Sendable {
     public let diveID: UUID
-    public let occurredAt: Date
+    public let occurredAt: LocalDateTime
     public let scr: SCR
     /// Effective duration used to calculate the SCR (including a duration
     /// Override); nil when a direct SCR Override has no duration input.
@@ -20,7 +20,7 @@ public struct RecentDiveSCR: Hashable, Sendable {
 
     public init(
         diveID: UUID,
-        occurredAt: Date,
+        occurredAt: LocalDateTime,
         scr: SCR,
         duration: DeviceDuration? = nil,
         unitSystem: UnitSystem,

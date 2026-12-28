@@ -36,7 +36,6 @@ struct DiveDetailReviewFixTests {
             diveID: imported.diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -62,7 +61,7 @@ struct DiveDetailReviewFixTests {
     @Test("Imperial gas-supply draft keeps water capacity in litres and an unchanged save preserves the canonical HP100 cylinder")
     func imperialGasSupplyRoundTripUnchanged() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "HP100 dive", startTime: diveUITestReference)
+        let dive = diveUITestDive(name: "HP100 dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let cylinderSet = CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .single)
         let descriptor = cylinderSet.cylinder
@@ -82,7 +81,6 @@ struct DiveDetailReviewFixTests {
             diveID: dive.id,
             displayUnitSystem: .imperial,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -136,7 +134,7 @@ struct DiveDetailReviewFixTests {
         try await store.saveEquipmentConfiguration(checkConfig)
         var dive = diveUITestDive(
             name: "Prefill dive",
-            startTime: diveUITestReference,
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
             equipmentConfigurationID: diveConfig.id,
             waterType: .fresh
         )
@@ -146,7 +144,6 @@ struct DiveDetailReviewFixTests {
             editingService: DiveEditingService(store: store),
             diveID: dive.id,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -187,7 +184,7 @@ struct DiveDetailReviewFixTests {
         try await store.saveEquipmentConfiguration(configuration)
         let dive = diveUITestDive(
             name: "Needs check",
-            startTime: diveUITestReference,
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
             equipmentConfigurationID: configuration.id,
             waterType: .salt
         )
@@ -198,7 +195,6 @@ struct DiveDetailReviewFixTests {
             diveID: dive.id,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { diveUITestReference }
         )
@@ -238,7 +234,7 @@ struct DiveDetailReviewFixTests {
             identityKind: .manual,
             sourceRecordIDs: [],
             createdAt: diveUITestReference,
-            startTime: diveUITestReference,
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
             unitSystem: .metric,
             waterType: .fresh,
             name: "Manual dive"
@@ -251,7 +247,6 @@ struct DiveDetailReviewFixTests {
             diveID: diveID,
             displayUnitSystem: .metric,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { now }
         )

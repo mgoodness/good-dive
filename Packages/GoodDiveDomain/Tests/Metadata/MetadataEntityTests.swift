@@ -105,7 +105,7 @@ struct MetadataEntityTests {
         let dive = Dive(
             id: makeID("31"),
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveSiteID: site.id,
             teammateIDs: [teammate.id],
             labelIDs: [label.id]
@@ -147,14 +147,14 @@ struct MetadataEntityTests {
         try await store.saveDive(Dive(
             id: visibleID,
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             teammateIDs: [keepMate.id, dropMate.id],
             labelIDs: [keepLabel.id, dropLabel.id]
         ))
         try await store.saveDive(Dive(
             id: tombstonedID,
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             teammateIDs: [dropMate.id],
             labelIDs: [dropLabel.id]
         ))
@@ -192,13 +192,13 @@ struct MetadataEntityTests {
         try await store.saveDive(Dive(
             id: diveID,
             createdAt: referenceDate,
-            startTime: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveSiteID: site.id
         ))
         try await store.saveDive(Dive(
             id: otherDiveID,
             createdAt: referenceDate,
-            startTime: referenceDate.addingTimeInterval(-60),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(-60)),
             diveSiteID: otherSite.id
         ))
 

@@ -28,7 +28,7 @@ struct ReconcilePassTests {
             identityKind: .computerSource,
             sourceRecordIDs: [source],
             createdAt: passEpoch,
-            startTime: passEpoch,
+            startDateTime: LocalDateTime(storedWallClock: passEpoch),
             teammateIDs: [mateA],
             labelIDs: [labelA]
         )
@@ -37,7 +37,7 @@ struct ReconcilePassTests {
             identityKind: .computerSource,
             sourceRecordIDs: [source, passUUID(2)],
             createdAt: passEpoch.addingTimeInterval(10),
-            startTime: passEpoch,
+            startDateTime: LocalDateTime(storedWallClock: passEpoch),
             teammateIDs: [mateB],
             labelIDs: [labelB]
         )

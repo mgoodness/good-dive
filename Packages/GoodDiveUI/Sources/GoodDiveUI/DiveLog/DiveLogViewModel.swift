@@ -22,15 +22,15 @@ struct DiveLogFilter: Hashable, Sendable {
     }
 
     func query(calendar: Calendar) -> DiveQuery {
-        var startDate: Date?
+        // The pickers hand back a `Date`; read its calendar day in the picker's
+        // calendar, then bound by that day on the zone-free Dive start axis.
+        var startDate: LocalDateTime?
         if let startDay {
-            startDate = calendar.startOfDay(for: startDay)
+            startDate = Self.localDay(of: startDay, calendar: calendar)
         }
-        var endDate: Date?
+        var endDate: LocalDateTime?
         if let endDay {
-            let dayStart = calendar.startOfDay(for: endDay)
-            endDate = calendar.date(byAdding: .second, value: 86_399, to: dayStart)
-                ?? dayStart.addingTimeInterval(86_399)
+            endDate = Self.localDay(of: endDay, calendar: calendar).addingTimeInterval(86_399)
         }
         return DiveQuery(
             labelIDs: Array(labelIDs),
@@ -39,6 +39,11 @@ struct DiveLogFilter: Hashable, Sendable {
             startDate: startDate,
             endDate: endDate
         )
+    }
+
+    private static func localDay(of date: Date, calendar: Calendar) -> LocalDateTime {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return LocalDateTime(year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1)
     }
 }
 
@@ -76,7 +81,6 @@ final class DiveLogViewModel {
     @ObservationIgnored let store: any GoodDiveStore
     @ObservationIgnored let editingService: DiveEditingService
     @ObservationIgnored let calendar: Calendar
-    @ObservationIgnored let timeZone: TimeZone
     @ObservationIgnored let locale: Locale
     @ObservationIgnored let now: () -> Date
 
@@ -106,7 +110,6 @@ final class DiveLogViewModel {
         displayUnitSystem: UnitSystem = .metric,
         filter: DiveLogFilter = DiveLogFilter(),
         calendar: Calendar = .current,
-        timeZone: TimeZone = .current,
         locale: Locale = .current,
         now: @escaping () -> Date = { Date() }
     ) {
@@ -115,7 +118,6 @@ final class DiveLogViewModel {
         self.displayUnitSystem = displayUnitSystem
         self.filter = filter
         self.calendar = calendar
-        self.timeZone = timeZone
         self.locale = locale
         self.now = now
     }
@@ -139,11 +141,11 @@ final class DiveLogViewModel {
             let sourceRecords = try await store.allSourceRecords()
             let sourceByID = Dictionary(uniqueKeysWithValues: sourceRecords.map { ($0.id, $0) })
             let dives = try await store.dives(matching: filter.query(calendar: calendar))
-            let intervals = try await editingService.surfaceIntervals(calendar: calendar)
+            let intervals = try await editingService.surfaceIntervals()
             let intervalByDive = Dictionary(
                 uniqueKeysWithValues: intervals.map { ($0.currentDiveID, $0.duration.seconds) }
             )
-            let dateFormatter = MetadataDateFormatter(timeZone: timeZone, locale: locale)
+            let dateFormatter = MetadataDateFormatter()
 
             var built: [DiveLogRowPresentation] = []
             built.reserveCapacity(dives.count)
@@ -169,12 +171,8 @@ final class DiveLogViewModel {
                 }
                 let maxDepth = summary?.maxDepth ?? source?.deviceMaxDepth
                 let dateTimeText: String
-                if let startTime = dive.startTime {
-                    dateTimeText = DiveDisplayFormat.dateTime(
-                        startTime,
-                        calendar: calendar,
-                        locale: locale
-                    )
+                if let start = dive.startDateTime {
+                    dateTimeText = DiveDisplayFormat.dateTime(start)
                 } else {
                     dateTimeText = "Undated"
                 }
@@ -256,7 +254,7 @@ final class DiveLogViewModel {
     @discardableResult
     func createManualDive(
         name: String? = nil,
-        startTime: Date? = nil,
+        startDateTime: LocalDateTime? = nil,
         waterType: WaterType? = nil
     ) async -> UUID? {
         guard canCreateManualDive else { return nil }
@@ -267,7 +265,7 @@ final class DiveLogViewModel {
             identityKind: .manual,
             sourceRecordIDs: [],
             createdAt: timestamp,
-            startTime: startTime ?? timestamp,
+            startDateTime: startDateTime ?? LocalDateTime(instant: timestamp, in: calendar.timeZone),
             unitSystem: displayUnitSystem,
             waterType: waterType,
             name: name

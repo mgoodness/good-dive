@@ -20,7 +20,7 @@ struct DiveLogbookEditorRenderTests {
         var dive = diveUITestDive(
             name: "Deep wall",
             diveNumber: 4,
-            startTime: diveUITestReference,
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
             notes: "Great visibility",
             entry: .boat
         )
@@ -34,7 +34,6 @@ struct DiveLogbookEditorRenderTests {
             editingService: DiveEditingService(store: store),
             diveID: dive.id,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -60,7 +59,6 @@ struct DiveLogbookEditorRenderTests {
             diveID: dive.id,
             displayUnitSystem: units,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -71,7 +69,7 @@ struct DiveLogbookEditorRenderTests {
 
     @Test("Weight carried section renders for empty, valid and imperial dives within the dialog bounds")
     func rendersWeightCarriedSection() async throws {
-        let empty = diveUITestDive(name: "Empty", startTime: diveUITestReference)
+        let empty = diveUITestDive(name: "Empty", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         var valid = empty
         valid.weightCarried = WeightCarried(
             total: Mass(grams: 8_500),
@@ -92,7 +90,7 @@ struct DiveLogbookEditorRenderTests {
 
     @Test("Air temperature renders in the Display unit with no unit picker, metric and imperial")
     func rendersAirTemperatureInDisplayUnit() async throws {
-        var dive = diveUITestDive(name: "Warm", startTime: diveUITestReference)
+        var dive = diveUITestDive(name: "Warm", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         dive.conditions.airTemperature = Temperature(centidegreesCelsius: 2_500)
         for (units, text) in [(UnitSystem.metric, "25"), (.imperial, "77")] {
             let (hosting, model) = try await renderEditor(dive: dive, units: units)
@@ -144,7 +142,6 @@ struct DiveLogbookEditorRenderTests {
             editingService: DiveEditingService(store: store),
             diveID: imported.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -156,7 +153,7 @@ struct DiveLogbookEditorRenderTests {
 
     @Test("Cancel: an abandoned edit leaves the stored Dive and the next editor render unchanged")
     func cancelRender() async throws {
-        var dive = diveUITestDive(name: "Cancel", startTime: diveUITestReference)
+        var dive = diveUITestDive(name: "Cancel", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         dive.weightCarried = WeightCarried(total: Mass(grams: 7_000))
         let (first, model) = try await renderEditor(dive: dive)
         // Edit the form model, then dismiss without saving.
@@ -173,14 +170,13 @@ struct DiveLogbookEditorRenderTests {
     @Test("Failure: after a failed save the editor still renders the unchanged draft within bounds")
     func failureRender() async throws {
         let inner = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Fail", startTime: diveUITestReference)
+        let dive = diveUITestDive(name: "Fail", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await inner.saveDive(dive)
         let model = DiveDetailViewModel(
             store: FailingGasSupplyStore(inner: inner, failing: .saveDive),
             editingService: DiveEditingService(store: inner),
             diveID: dive.id,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -213,7 +209,6 @@ struct DiveLogbookEditorRenderTests {
             editingService: DiveEditingService(store: store),
             diveID: imported.diveID,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -228,7 +223,7 @@ struct DiveLogbookEditorRenderTests {
 
     @Test("Override: an overridden Water type seeds the editor draft and renders within bounds")
     func waterTypeOverrideRender() async throws {
-        var dive = diveUITestDive(name: "Override", startTime: diveUITestReference)
+        var dive = diveUITestDive(name: "Override", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         dive.waterType = .brackish
         let (hosting, model) = try await renderEditor(dive: dive)
         #expect(model.logbookDraft.waterTypeOverride == .brackish)

@@ -128,7 +128,7 @@ public enum DiveMetadataInheritance {
     /// earliest createdAt, then lowest UUID for deterministic ties.
     public static func orderedForMerge(_ dives: [Dive]) -> [Dive] {
         dives.sorted { lhs, rhs in
-            switch (lhs.startTime, rhs.startTime) {
+            switch (lhs.startDateTime, rhs.startDateTime) {
             case let (left?, right?):
                 if left != right {
                     return left < right

@@ -311,8 +311,8 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
             var updated = existing.toDomain()
             let combined = updated.sourceRecordIDs + bundle.dive.sourceRecordIDs + [recordID]
             updated.sourceRecordIDs = Array(Set(combined)).sorted { $0.uuidString < $1.uuidString }
-            if let incomingStart = bundle.dive.startTime {
-                updated.startTime = incomingStart
+            if let incomingStart = bundle.dive.startDateTime {
+                updated.startDateTime = incomingStart
             }
             if updated.waterType == nil {
                 updated.waterType = bundle.dive.waterType

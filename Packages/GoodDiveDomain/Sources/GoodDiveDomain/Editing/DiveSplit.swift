@@ -193,7 +193,7 @@ public enum DiveSplitter {
             originalDiveID: dive.id,
             splitPoint: candidate.splitPoint
         )
-        let secondStartTime = dive.startTime?.addingTimeInterval(
+        let secondStartTime = dive.startDateTime?.addingTimeInterval(
             TimeInterval(secondStartShift) / 1_000
         )
         let secondHalfBase = Dive(
@@ -201,7 +201,7 @@ public enum DiveSplitter {
             identityKind: .splitDerived,
             sourceRecordIDs: dive.sourceRecordIDs,
             createdAt: now,
-            startTime: secondStartTime,
+            startDateTime: secondStartTime,
             unitSystem: dive.unitSystem,
             waterType: dive.waterType,
             logbookRevision: dive.logbookRevision

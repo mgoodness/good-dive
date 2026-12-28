@@ -63,7 +63,7 @@ struct DiveSplitTests {
             identityKind: .computerSource,
             sourceRecordIDs: [sourceID],
             createdAt: splitReferenceDate,
-            startTime: splitReferenceDate,
+            startDateTime: LocalDateTime(storedWallClock: splitReferenceDate),
             unitSystem: .metric,
             waterType: .salt,
             name: "Original",
@@ -103,8 +103,8 @@ struct DiveSplitTests {
         )
         #expect(plan.firstHalfDive.sourceRecordIDs == [sourceID])
         #expect(plan.secondHalfDive.sourceRecordIDs == [sourceID])
-        #expect(plan.firstHalfDive.startTime == original.startTime)
-        #expect(plan.secondHalfDive.startTime == splitReferenceDate.addingTimeInterval(110))
+        #expect(plan.firstHalfDive.startDateTime == original.startDateTime)
+        #expect(plan.secondHalfDive.startDateTime == LocalDateTime(storedWallClock: splitReferenceDate.addingTimeInterval(110)))
         #expect(plan.firstHalfDive.name == "Original")
         #expect(plan.secondHalfDive.name == "Original")
         #expect(plan.firstHalfDive.notes == "Shared")
@@ -137,7 +137,7 @@ struct DiveSplitTests {
         let original = Dive(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000010")!,
             createdAt: splitReferenceDate,
-            startTime: splitReferenceDate
+            startDateTime: LocalDateTime(storedWallClock: splitReferenceDate)
         )
         #expect(throws: DiveSplitError.ineligibleSplitPoint(DiveSplitPoint(sampleIndex: 2))) {
             try DiveSplitter.split(

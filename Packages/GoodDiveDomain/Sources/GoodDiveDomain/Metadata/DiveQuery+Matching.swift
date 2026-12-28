@@ -24,12 +24,12 @@ public extension DiveQuery {
             return false
         }
         if let startDate {
-            guard let diveStart = dive.startTime, diveStart >= startDate else {
+            guard let diveStart = dive.startDateTime, diveStart >= startDate else {
                 return false
             }
         }
         if let endDate {
-            guard let diveStart = dive.startTime, diveStart <= endDate else {
+            guard let diveStart = dive.startDateTime, diveStart <= endDate else {
                 return false
             }
         }
@@ -38,10 +38,10 @@ public extension DiveQuery {
 }
 
 public extension Dive {
-    /// Dives-list ordering: `startTime` descending (nil last), then `id`
+    /// Dives-list ordering: `startDateTime` descending (nil last), then `id`
     /// ascending (SPEC §7.3 / store contract).
     static func ordering(_ lhs: Dive, _ rhs: Dive) -> Bool {
-        switch (lhs.startTime, rhs.startTime) {
+        switch (lhs.startDateTime, rhs.startDateTime) {
         case let (left?, right?):
             if left != right {
                 return left > right

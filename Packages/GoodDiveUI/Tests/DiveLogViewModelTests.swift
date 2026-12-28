@@ -17,18 +17,18 @@ struct DiveLogViewModelTests {
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
         try await store.saveDiveSite(site)
 
-        let named = diveUITestDive(name: "Warm-up", startTime: diveUITestDate(2026, 1, 15, 9, 0))
+        let named = diveUITestDive(name: "Warm-up", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0)))
         let siteDive = diveUITestDive(
             siteName: "Blue Hole",
-            startTime: diveUITestDate(2026, 1, 15, 8, 0)
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 8, 0))
         )
         var siteDiveResolved = siteDive
         siteDiveResolved.diveSiteID = site.id
         let numbered = diveUITestDive(
             diveNumber: 7,
-            startTime: diveUITestDate(2026, 1, 14, 9, 0)
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 14, 9, 0))
         )
-        let dated = diveUITestDive(startTime: diveUITestDate(2026, 1, 13, 9, 0))
+        let dated = diveUITestDive(startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 13, 9, 0)))
         for dive in [named, siteDiveResolved, numbered, dated] {
             try await store.saveDive(dive)
         }
@@ -37,7 +37,6 @@ struct DiveLogViewModelTests {
             store: store,
             editingService: service,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -75,7 +74,7 @@ struct DiveLogViewModelTests {
 
         let start1 = diveUITestDate(2026, 1, 15, 9, 0)
         var dive1 = diveUITestDive(
-            startTime: start1,
+            startDateTime: LocalDateTime(storedWallClock: start1),
             waterType: .salt
         )
         dive1.diveSiteID = site.id
@@ -93,7 +92,7 @@ struct DiveLogViewModelTests {
         _ = try await store.upsertImportedBundle(imported1.bundle)
 
         let start2 = diveUITestDate(2026, 1, 15, 10, 0)
-        var dive2 = diveUITestDive(startTime: start2, waterType: .salt)
+        var dive2 = diveUITestDive(startDateTime: LocalDateTime(storedWallClock: start2), waterType: .salt)
         dive2.diveSiteID = site.id
         dive2.labelIDs = [labelB.id]
         let imported2 = try diveUITestBundle(
@@ -108,7 +107,7 @@ struct DiveLogViewModelTests {
         _ = try await store.upsertImportedBundle(imported2.bundle)
 
         let start3 = diveUITestDate(2026, 1, 16, 9, 0)
-        var dive3 = diveUITestDive(startTime: start3)
+        var dive3 = diveUITestDive(startDateTime: LocalDateTime(storedWallClock: start3))
         dive3.teammateIDs = [teammate.id]
         dive3.labelIDs = [labelA.id]
         try await store.saveDive(dive3)
@@ -118,7 +117,6 @@ struct DiveLogViewModelTests {
             store: store,
             editingService: service,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -164,7 +162,7 @@ struct DiveLogViewModelTests {
         let store = InMemoryGoodDiveStore()
         let startA = diveUITestDate(2026, 1, 15, 9, 0)
         let startB = diveUITestDate(2026, 1, 15, 10, 0)
-        var diveA = diveUITestDive(name: "First", startTime: startA)
+        var diveA = diveUITestDive(name: "First", startDateTime: LocalDateTime(storedWallClock: startA))
         let importedA = try diveUITestBundle(
             fingerprint: 0x1101,
             start: startA,
@@ -176,7 +174,7 @@ struct DiveLogViewModelTests {
         )
         diveA = importedA.dive
         _ = try await store.upsertImportedBundle(importedA.bundle)
-        var diveB = diveUITestDive(name: "Second", startTime: startB)
+        var diveB = diveUITestDive(name: "Second", startDateTime: LocalDateTime(storedWallClock: startB))
         let importedB = try diveUITestBundle(
             fingerprint: 0x1102,
             start: startB,
@@ -194,7 +192,6 @@ struct DiveLogViewModelTests {
             store: store,
             editingService: service,
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale()
         )
         await model.reload()
@@ -227,7 +224,6 @@ struct DiveLogViewModelTests {
             store: store,
             editingService: DiveEditingService(store: store),
             calendar: diveUITestCalendar(),
-            timeZone: diveUITestUTC(),
             locale: diveUITestLocale(),
             now: { fixedNow }
         )
@@ -240,7 +236,7 @@ struct DiveLogViewModelTests {
         #expect(stored.identityKind == .manual)
         #expect(stored.sourceRecordIDs.isEmpty)
         #expect(stored.name == "Pool session")
-        #expect(stored.startTime == fixedNow)
+        #expect(stored.startDateTime == LocalDateTime(storedWallClock: fixedNow))
         #expect(stored.waterType == .fresh)
         #expect(try loadedLogContent(model).rows.map(\.diveID) == [id])
         #expect(model.errorMessage == nil)

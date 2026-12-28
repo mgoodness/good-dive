@@ -163,7 +163,7 @@ public actor DiveEditingService {
     }
 
     /// Current sample stream for a dive, including split slices and merged
-    /// re-timed/seam-inserted samples. Times are relative to `dive.startTime`.
+    /// re-timed/seam-inserted samples. Times are relative to `dive.startDateTime`.
     public func samples(for diveID: UUID) async throws -> [DiveSample] {
         let dive = try await store.dive(id: diveID)
         let derivations = try await loadDerivations()
@@ -230,9 +230,7 @@ public actor DiveEditingService {
     }
 
     /// Surface intervals for visible dives, ordered chronologically.
-    public func surfaceIntervals(
-        calendar: Calendar = .current
-    ) async throws -> [DiveSurfaceInterval] {
+    public func surfaceIntervals() async throws -> [DiveSurfaceInterval] {
         let dives = try await store.dives()
         let derivations = try await loadDerivations()
         var streams: [DiveSampleStream] = []
@@ -247,7 +245,7 @@ public actor DiveEditingService {
             )
             streams.append(DiveSampleStream(dive: dive, samples: stream))
         }
-        return SurfaceIntervalCalculator.surfaceIntervals(for: streams, calendar: calendar)
+        return SurfaceIntervalCalculator.surfaceIntervals(for: streams)
     }
 
     // MARK: - Split / Unsplit
@@ -604,14 +602,14 @@ public actor DiveEditingService {
                 identityKind: .computerSource,
                 sourceRecordIDs: [recordID],
                 createdAt: record.createdAt,
-                startTime: record.startTime,
+                startDateTime: record.startDateTime,
                 unitSystem: resolvedDive.unitSystem
             )
             streams.append(DiveSampleStream(dive: sourceDive, samples: samples))
         }
         guard streams.count >= 2 else { return streams.first?.samples ?? [] }
         let merged = try DiveMerger.merge(streams, now: resolvedDive.createdAt)
-        return merged.samples.rebased(by: merged.mergedDive.startTime, to: resolvedDive.startTime)
+        return merged.samples.rebased(by: merged.mergedDive.startDateTime, to: resolvedDive.startDateTime)
     }
 
     private func decodeChunks(_ chunks: [SampleChunk]) throws -> [DiveSample] {
@@ -625,7 +623,7 @@ public actor DiveEditingService {
 
 private extension Array where Element == DiveSample {
     /// Shifts a sample stream from one dive start time to another.
-    func rebased(by sourceStart: Date?, to targetStart: Date?) -> [DiveSample] {
+    func rebased(by sourceStart: LocalDateTime?, to targetStart: LocalDateTime?) -> [DiveSample] {
         guard let sourceStart, let targetStart else { return self }
         let offset = Int64((sourceStart.timeIntervalSince(targetStart) * 1_000).rounded())
         guard offset != 0 else { return self }

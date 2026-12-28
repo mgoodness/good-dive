@@ -23,7 +23,7 @@ struct StoreFactoryTests {
         )
         #expect(!resolved.usesCloudKit)
         try await resolved.store.saveDive(
-            Dive(id: diveID, createdAt: reference, startTime: reference, name: "Local fallback")
+            Dive(id: diveID, createdAt: reference, startDateTime: LocalDateTime(storedWallClock: reference), name: "Local fallback")
         )
 
         // Reopening the same on-disk URL sees the data: the local fallback is

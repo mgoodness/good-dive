@@ -78,7 +78,7 @@ struct WeightingRegressionTests {
             fingerprint: PNFFingerprint(rawValue: 0x6000_0001),
             rawPNF: Data([0x01, 0x02]),
             createdAt: baseDate,
-            startTime: baseDate,
+            startDateTime: LocalDateTime(storedWallClock: baseDate),
             sampleCount: 1
         )
         let dive = Dive(
@@ -86,7 +86,7 @@ struct WeightingRegressionTests {
             identityKind: .computerSource,
             sourceRecordIDs: [record.id],
             createdAt: baseDate,
-            startTime: baseDate,
+            startDateTime: LocalDateTime(storedWallClock: baseDate),
             waterType: .salt,
             equipmentConfigurationID: configID,
             weightCheckID: checkID
@@ -113,7 +113,7 @@ struct WeightingRegressionTests {
 
         let absorbedDiveID = UUID(uuidString: "60000000-0000-0000-0000-000000000011")!
         try await store.saveDive(
-            Dive(id: absorbedDiveID, createdAt: baseDate, startTime: baseDate)
+            Dive(id: absorbedDiveID, createdAt: baseDate, startDateTime: LocalDateTime(storedWallClock: baseDate))
         )
         let tombstone = DiveTombstone(
             absorbedDiveID: absorbedDiveID,

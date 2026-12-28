@@ -41,7 +41,7 @@ struct StoreCoverageTests {
             fingerprint: PNFFingerprint(rawValue: 0x0102_0304),
             rawPNF: Data([0xAA, 0xBB]),
             createdAt: coverageEpoch,
-            startTime: coverageEpoch.addingTimeInterval(1),
+            startDateTime: LocalDateTime(storedWallClock: coverageEpoch.addingTimeInterval(1)),
             modelCode: 13,
             firmwareVersion: "V105",
             firmwareNumber: 105,
@@ -62,10 +62,10 @@ struct StoreCoverageTests {
 
         var updated = record
         updated.firmwareVersion = "V106"
-        updated.startTime = nil
+        updated.startDateTime = nil
         try await store.saveSourceRecord(updated)
         #expect(try await store.sourceRecord(id: record.id)?.firmwareVersion == "V106")
-        #expect(try await store.sourceRecord(id: record.id)?.startTime == nil)
+        #expect(try await store.sourceRecord(id: record.id)?.startDateTime == nil)
 
         let chunkLate = SampleChunk(sourceRecordID: record.id, chunkIndex: 2, payload: Data([0x02]))
         let chunkEarly = SampleChunk(sourceRecordID: record.id, chunkIndex: 1, payload: Data([0x01]))
@@ -445,7 +445,7 @@ struct StoreCoverageTests {
             identityKind: .computerSource,
             sourceRecordIDs: [coverageUUID(506), coverageUUID(507)],
             createdAt: coverageEpoch,
-            startTime: coverageEpoch.addingTimeInterval(100),
+            startDateTime: LocalDateTime(storedWallClock: coverageEpoch.addingTimeInterval(100)),
             unitSystem: .imperial,
             waterType: .brackish,
             name: "Full dive",
@@ -473,8 +473,8 @@ struct StoreCoverageTests {
         try await store.saveDive(undated)
         #expect(try await store.dive(id: dive.id) == dive)
 
-        #expect(try await store.dives(matching: DiveQuery(startDate: coverageEpoch)).map(\.id) == [dive.id])
-        #expect(try await store.dives(matching: DiveQuery(endDate: coverageEpoch.addingTimeInterval(1000))).map(\.id) == [dive.id])
+        #expect(try await store.dives(matching: DiveQuery(startDate: LocalDateTime(storedWallClock: coverageEpoch))).map(\.id) == [dive.id])
+        #expect(try await store.dives(matching: DiveQuery(endDate: LocalDateTime(storedWallClock: coverageEpoch.addingTimeInterval(1000)))).map(\.id) == [dive.id])
         #expect(try await store.dives(matching: DiveQuery(diveSiteID: siteID)).map(\.id) == [dive.id])
         #expect(try await store.dives(matching: DiveQuery(teammateID: teammateID)).map(\.id) == [dive.id])
         #expect(try await store.dives(matching: DiveQuery(labelIDs: [labelID])).map(\.id) == [dive.id])

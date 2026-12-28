@@ -59,7 +59,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
     /// merges and sorted for deterministic value equality.
     public var sourceRecordIDs: [UUID]
     public var createdAt: Date
-    public var startTime: Date?
+    public var startDateTime: LocalDateTime?
     /// Unit system this dive is evaluated in (ADR-0004); never changed by
     /// display-preference changes.
     public var unitSystem: UnitSystem
@@ -88,7 +88,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         identityKind: DiveIdentityKind = .manual,
         sourceRecordIDs: [UUID] = [],
         createdAt: Date,
-        startTime: Date? = nil,
+        startDateTime: LocalDateTime? = nil,
         unitSystem: UnitSystem = .metric,
         waterType: WaterType? = nil,
         name: String? = nil,
@@ -108,7 +108,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         self.identityKind = identityKind
         self.sourceRecordIDs = sourceRecordIDs
         self.createdAt = createdAt
-        self.startTime = startTime
+        self.startDateTime = startDateTime
         self.unitSystem = unitSystem
         self.waterType = waterType
         self.name = name
@@ -138,7 +138,7 @@ public struct SourceRecord: Identifiable, Hashable, Sendable, Codable {
     public let rawPNF: Data
     public let createdAt: Date
     /// Opening-record timestamp carried by the fingerprint.
-    public var startTime: Date?
+    public var startDateTime: LocalDateTime?
     /// PNF final-record model byte (13 = Peregrine TX).
     public var modelCode: Int?
     public var firmwareVersion: String?
@@ -173,7 +173,7 @@ public struct SourceRecord: Identifiable, Hashable, Sendable, Codable {
         fingerprint: PNFFingerprint,
         rawPNF: Data,
         createdAt: Date,
-        startTime: Date? = nil,
+        startDateTime: LocalDateTime? = nil,
         modelCode: Int? = nil,
         firmwareVersion: String? = nil,
         firmwareNumber: Int? = nil,
@@ -191,7 +191,7 @@ public struct SourceRecord: Identifiable, Hashable, Sendable, Codable {
         self.fingerprint = fingerprint
         self.rawPNF = rawPNF
         self.createdAt = createdAt
-        self.startTime = startTime
+        self.startDateTime = startDateTime
         self.modelCode = modelCode
         self.firmwareVersion = firmwareVersion
         self.firmwareNumber = firmwareNumber
