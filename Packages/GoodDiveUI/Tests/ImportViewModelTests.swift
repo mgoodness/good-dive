@@ -171,7 +171,7 @@ actor ScriptedImportSession: ImportSessionDriver {
             peripheralRequestContinuation = nil
             let choice = await requestPeripheralChoice(offers)
             receivedPeripheralChoice = choice
-            guard let choice else {
+            guard choice != nil else {
                 return ImportResult(
                     summary: result.summary,
                     warnings: result.warnings,
@@ -179,7 +179,6 @@ actor ScriptedImportSession: ImportSessionDriver {
                     clockSync: result.clockSync
                 )
             }
-            _ = choice
             return result
         case .requestName(let serial, let result):
             nameRequestCount += 1
@@ -206,7 +205,7 @@ actor ScriptedImportSession: ImportSessionDriver {
     }
 }
 
-actor ScriptedTransportProvider: BleCentral {
+actor ScriptedBleCentral: BleCentral {
     private var state: ImportEnvironmentState
     private let transport: any BleTransport
     private(set) var openSettingsCount = 0
@@ -494,7 +493,7 @@ struct ImportViewModelTests {
             diagnosticsLog: log,
             now: { Date(timeIntervalSince1970: 1_800_000_000) }
         )
-        let provider = ScriptedTransportProvider(
+        let provider = ScriptedBleCentral(
             environment: .bluetoothAccessDenied,
             transport: FakeBleTransport(events: [.timeout, .timeout, .timeout])
         )
@@ -547,7 +546,7 @@ struct ImportViewModelTests {
             store: store,
             now: { Date(timeIntervalSince1970: 1_800_000_000) }
         )
-        let provider = ConnectingGateProvider()
+        let provider = ConnectingGateCentral()
         let session = PipelineImportSession(pipeline: pipeline, central: provider)
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -666,7 +665,7 @@ struct ImportViewModelTests {
 
     @Test("Pre-cancelled import task returns cancelled without connecting")
     func preCancelledTask() async throws {
-        let provider = ConnectingGateProvider()
+        let provider = ConnectingGateCentral()
         let pipeline = ImportPipeline(
             store: InMemoryGoodDiveStore(),
             now: { Date(timeIntervalSince1970: 1_800_000_000) }
@@ -683,7 +682,7 @@ struct ImportViewModelTests {
 }
 
 /// Central whose connect suspends until the task is cancelled.
-actor ConnectingGateProvider: BleCentral {
+actor ConnectingGateCentral: BleCentral {
     private var started = false
     private var connectCallCountStorage = 0
     private var waiters: [CheckedContinuation<Void, Never>] = []

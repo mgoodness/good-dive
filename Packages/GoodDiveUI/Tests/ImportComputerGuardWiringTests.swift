@@ -20,7 +20,7 @@ private func handshakeEvents(serial: String) throws -> [FakeBleTransport.Event] 
     }
 }
 
-private struct HandshakeTransportProvider: BleCentral {
+private struct HandshakeBleCentral: BleCentral {
     let transport: FakeBleTransport
 
     func environmentState() async -> ImportEnvironmentState { .ready }
@@ -67,7 +67,7 @@ struct ImportComputerGuardWiringTests {
     ) -> PipelineImportSession {
         PipelineImportSession(
             pipeline: ImportPipeline(store: store, now: { fixedDate }),
-            central: HandshakeTransportProvider(transport: transport),
+            central: HandshakeBleCentral(transport: transport),
             now: { fixedDate }
         )
     }

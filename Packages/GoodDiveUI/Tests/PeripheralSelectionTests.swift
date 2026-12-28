@@ -7,16 +7,8 @@ import GoodDiveDomain
 /// matching peripheral connects automatically and when it asks the diver.
 @Suite("Scan picker selection policy")
 struct PeripheralSelectionTests {
-    private let near = PeripheralDiscovery(
-        identifier: "peripheral-a",
-        rssi: -42,
-        advertisedName: "Peregrine"
-    )
-    private let far = PeripheralDiscovery(
-        identifier: "peripheral-b",
-        rssi: -67,
-        advertisedName: "Peregrine"
-    )
+    private let near = PeripheralDiscovery(identifier: "peripheral-a", rssi: -42)
+    private let far = PeripheralDiscovery(identifier: "peripheral-b", rssi: -67)
 
     @Test("two matching peripherals and no preference ask the diver, nothing connects")
     func twoMatchesNoPreferenceAsks() {
@@ -80,11 +72,7 @@ struct PeripheralSelectionTests {
 
     @Test("duplicate advertisements for one peripheral count once, strongest signal kept")
     func duplicateAdvertisementsDedupe() {
-        let weaker = PeripheralDiscovery(
-            identifier: "peripheral-a",
-            rssi: -80,
-            advertisedName: "Peregrine"
-        )
+        let weaker = PeripheralDiscovery(identifier: "peripheral-a", rssi: -80)
         let decision = PeripheralSelection.decide(
             discoveries: [near, weaker],
             preferredIdentifier: nil

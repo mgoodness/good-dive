@@ -69,16 +69,8 @@ private actor ChoiceRecorder {
 /// ADR-0016): nothing connects until the scan policy or the diver decides.
 @Suite("Scan picker session wiring")
 struct ScanPickerWiringTests {
-    private let near = PeripheralDiscovery(
-        identifier: "peripheral-a",
-        rssi: -42,
-        advertisedName: "Peregrine"
-    )
-    private let far = PeripheralDiscovery(
-        identifier: "peripheral-b",
-        rssi: -67,
-        advertisedName: "Peregrine"
-    )
+    private let near = PeripheralDiscovery(identifier: "peripheral-a", rssi: -42)
+    private let far = PeripheralDiscovery(identifier: "peripheral-b", rssi: -67)
 
     private func makePreferences() -> (PeripheralPreferences, UserDefaults, String) {
         let suite = "ScanPickerWiringTests.\(UUID().uuidString)"
@@ -208,7 +200,7 @@ struct ScanPickerWiringTests {
     }
 
     @Test("a preferred peripheral in range connects to it without asking")
-    func preferredPeripheralConnectesWithoutAsking() async throws {
+    func preferredPeripheralConnectsWithoutAsking() async throws {
         let store = InMemoryGoodDiveStore()
         try await store.setDiveComputerName("Backup", for: DiveComputerSerial("AB12CD34"))
         let (preferences, defaults, suite) = makePreferences()
@@ -283,15 +275,44 @@ struct ScanPickerWiringTests {
     func preferredLabelWithoutSerial() async {
         let (preferences, defaults, suite) = makePreferences()
         defer { defaults.removePersistentDomain(forName: suite) }
-        let preferencesUnderTest = preferences
         preferences.setPreferredPeripheral("peripheral-new")
         let session = makeSession(
             store: InMemoryGoodDiveStore(),
             central: FakeBleCentral(discoveries: []),
-            preferences: preferencesUnderTest
+            preferences: preferences
         )
 
         #expect(await session.preferredComputerLabel() == "Preferred computer")
+    }
+
+    @Test("the production session resolves picker names from the registry")
+    func productionWiringResolvesRegistryNames() async throws {
+        let store = InMemoryGoodDiveStore()
+        let serial = DiveComputerSerial("AB12CD34")
+        try await store.setDiveComputerName("My Peregrine TX", for: serial)
+        let (preferences, defaults, suite) = makePreferences()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        preferences.record(serial: serial, forPeripheral: "peripheral-b")
+        let central = FakeBleCentral(
+            discoveries: [near, far],
+            transports: ["peripheral-b": FakeBleTransport()]
+        )
+        let session = ImportSessionDefaults.makeSessionDriver(
+            store: store,
+            central: central,
+            diagnosticsLog: ImportDiagnosticsLog(),
+            preferences: preferences
+        )
+        let chooser = ChoiceRecorder(answer: nil)
+
+        _ = try? await session.runImport(
+            onProgress: { _ in },
+            requestPeripheralChoice: { offers in await chooser.choose(offers) },
+            requestComputerName: { _ -> String? in nil }
+        )
+
+        let shown = try #require(await chooser.offersShown.first)
+        #expect(shown.first { $0.identifier == "peripheral-b" }?.displayName == "My Peregrine TX")
     }
 
     @Test("no matching peripherals fails with the bounded connect guidance")

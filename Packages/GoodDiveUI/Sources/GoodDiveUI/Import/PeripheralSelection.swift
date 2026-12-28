@@ -2,18 +2,16 @@ import Foundation
 import GoodDiveDomain
 
 /// One matching dive computer found during the scan window. `identifier` is
-/// the CoreBluetooth peripheral identifier string of this device; the
-/// advertised name is carried only for completeness and is never used for
+/// the CoreBluetooth peripheral identifier string of this device. The
+/// advertised name is deliberately not carried: it is never trusted for
 /// identity (SPEC §4.4; ADR-0016).
 public struct PeripheralDiscovery: Equatable, Sendable {
     public let identifier: String
     public let rssi: Int
-    public let advertisedName: String?
 
-    public init(identifier: String, rssi: Int, advertisedName: String? = nil) {
+    public init(identifier: String, rssi: Int) {
         self.identifier = identifier
         self.rssi = rssi
-        self.advertisedName = advertisedName
     }
 }
 

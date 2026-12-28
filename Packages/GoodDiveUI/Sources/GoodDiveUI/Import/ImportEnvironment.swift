@@ -37,6 +37,7 @@ public enum ImportSessionDefaults {
         store: any GoodDiveStore,
         central: any BleCentral,
         diagnosticsLog: ImportDiagnosticsLog,
+        preferences: PeripheralPreferences = PeripheralPreferences(),
         localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() },
         now: @escaping ImportPipeline.Clock = { Date() }
     ) -> any ImportSessionDriver {
@@ -48,9 +49,18 @@ public enum ImportSessionDefaults {
         return PipelineImportSession(
             pipeline: pipeline,
             central: central,
+            preferences: preferences,
             configuration: BleSessionConfiguration(
                 endSessionStrategy: EndSessionStrategy.debugOverride() ?? .immediate
             ),
+            // Picker rows and the preferred-computer label show the registry name.
+            resolveComputerName: { serial in
+                do {
+                    return try await store.diveComputer(serial: serial)?.name
+                } catch {
+                    return nil
+                }
+            },
             localSeconds: localSeconds,
             // Read when each import starts, so a Settings change applies to the next one.
             syncClockOnImport: { try await store.settings()?.syncComputerClockOnImport ?? false },

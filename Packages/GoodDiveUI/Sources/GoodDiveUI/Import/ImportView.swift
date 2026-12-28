@@ -52,7 +52,7 @@ struct ImportView: View {
                 preferredComputerRow(preferred)
             }
 
-            if model.isRunning && !model.peripheralOffers.isEmpty {
+            if !model.peripheralOffers.isEmpty {
                 peripheralPicker(model.peripheralOffers)
             } else if let serial = model.namingComputerSerial {
                 computerNamePrompt(serial: serial)

@@ -42,21 +42,13 @@ final class CoreBluetoothCentral: BleCentral, @unchecked Sendable {
     }
 
     func scan(timeout: Duration) async throws -> [PeripheralDiscovery] {
-        if await environmentState() == .bluetoothAccessDenied {
-            throw ImportFailure.refused(
-                .protocolViolation("Bluetooth access is denied")
-            )
-        }
+        try await requireBluetoothAccess()
         let scan = CoreBluetoothScan(timeout: timeout, settleWindow: Self.settleWindow)
         return try await scan.run()
     }
 
     func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
-        if await environmentState() == .bluetoothAccessDenied {
-            throw ImportFailure.refused(
-                .protocolViolation("Bluetooth access is denied")
-            )
-        }
+        try await requireBluetoothAccess()
         guard let target = UUID(uuidString: identifier) else {
             throw ImportFailure.connectionTimeout
         }
@@ -82,6 +74,14 @@ final class CoreBluetoothCentral: BleCentral, @unchecked Sendable {
         }
     }
 
+    private func requireBluetoothAccess() async throws {
+        if await environmentState() == .bluetoothAccessDenied {
+            throw ImportFailure.refused(
+                .protocolViolation("Bluetooth access is denied")
+            )
+        }
+    }
+
     func openBluetoothSettings() async {
         #if os(iOS)
         if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -103,12 +103,16 @@ private nonisolated(unsafe) let shearwaterServiceUUID = CBUUID(
     string: "FE25C237-0ECE-443C-B0AA-E02033E7029D"
 )
 
+private func durationSeconds(_ duration: Duration) -> TimeInterval {
+    Double(duration.components.seconds)
+        + Double(duration.components.attoseconds) / 1e18
+}
+
 enum CoreBluetoothTransportError: Error, Sendable {
     case timeout
     case notConnected
     case authorizationDenied
     case noMatchingCharacteristic
-    case noPeripheral
 }
 
 /// One-shot probe that reads the current `CBCentralManager.state`.
@@ -163,8 +167,8 @@ private final class CoreBluetoothScan: NSObject, CBCentralManagerDelegate, @unch
     private var finished = false
 
     init(timeout: Duration, settleWindow: Duration) {
-        self.timeout = Self.seconds(timeout)
-        self.settleWindow = Self.seconds(settleWindow)
+        self.timeout = durationSeconds(timeout)
+        self.settleWindow = durationSeconds(settleWindow)
     }
 
     func run() async throws -> [PeripheralDiscovery] {
@@ -194,11 +198,6 @@ private final class CoreBluetoothScan: NSObject, CBCentralManagerDelegate, @unch
         }
     }
 
-    private static func seconds(_ duration: Duration) -> TimeInterval {
-        Double(duration.components.seconds)
-            + Double(duration.components.attoseconds) / 1e18
-    }
-
     private func finish(throwing error: Error? = nil) {
         guard !finished else { return }
         finished = true
@@ -215,9 +214,7 @@ private final class CoreBluetoothScan: NSObject, CBCentralManagerDelegate, @unch
         if let error {
             continuation.resume(throwing: error)
         } else {
-            continuation.resume(
-                returning: discoveries.values.sorted { $0.identifier < $1.identifier }
-            )
+            continuation.resume(returning: Array(discoveries.values))
         }
     }
 
@@ -246,16 +243,13 @@ private final class CoreBluetoothScan: NSObject, CBCentralManagerDelegate, @unch
     func centralManager(
         _ central: CBCentralManager,
         didDiscover peripheral: CBPeripheral,
-        advertisementData: [String: Any],
+        advertisementData _: [String: Any],
         rssi RSSI: NSNumber
     ) {
         guard !finished else { return }
-        let identifier = peripheral.identifier.uuidString
-        let advertisedName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
-        discoveries[identifier] = PeripheralDiscovery(
-            identifier: identifier,
-            rssi: RSSI.intValue,
-            advertisedName: advertisedName
+        discoveries[peripheral.identifier.uuidString] = PeripheralDiscovery(
+            identifier: peripheral.identifier.uuidString,
+            rssi: RSSI.intValue
         )
         guard settle == nil else { return }
         let settle = DispatchWorkItem {
@@ -294,8 +288,7 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
     }
 
     func connect(timeout: Duration) async throws {
-        let seconds = Double(timeout.components.seconds)
-            + Double(timeout.components.attoseconds) / 1e18
+        let seconds = durationSeconds(timeout)
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<Void, Error>) in
@@ -490,7 +483,7 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
             guard peripheral == nil, connectContinuation != nil else { return }
             let retrieved = central.retrievePeripherals(withIdentifiers: [targetIdentifier])
             guard let target = retrieved.first else {
-                completeConnect(.failure(CoreBluetoothTransportError.noPeripheral))
+                completeConnect(.failure(CoreBluetoothTransportError.notConnected))
                 return
             }
             self.peripheral = target

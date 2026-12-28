@@ -18,6 +18,14 @@ _Avoid_: Raw dive, imported dive (for the internal record)
 A physical Shearwater unit identified by its serial, optionally given a user-chosen name; each **Source record** comes from exactly one.
 _Avoid_: Device, computer (bare), unit
 
+**Peripheral identifier**:
+The CoreBluetooth identifier this device assigns to a **Dive computer**'s radio, mapped to the computer's serial after a successful connect and kept only on this device — never synced or archived.
+_Avoid_: Device UUID, MAC address
+
+**Preferred computer**:
+The **Dive computer** the diver chose to connect to automatically when in range; a device-local setting, forgotten from the Import screen.
+_Avoid_: Default device, favourite computer
+
 **In-water window**:
 The portion of a **Dive**'s samples deeper than the 0.75 m surface threshold, over which duration, average depth, temperature and SCR are computed.
 _Avoid_: Bottom time

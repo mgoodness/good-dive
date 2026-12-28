@@ -6,7 +6,7 @@ import GoodDiveImport
 
 private let fixedDate = Date(timeIntervalSince1970: 1_800_000_000)
 
-private struct ConnectFailureProvider: BleCentral {
+private struct ConnectFailureCentral: BleCentral {
     enum Failure: Error, Equatable, Sendable {
         case connectionTimeout
         case cancelled
@@ -61,7 +61,7 @@ struct PipelineImportSessionDiagnosticsTests {
         let log = ImportDiagnosticsLog()
         let session = makeSession(
             log: log,
-            central: ConnectFailureProvider(failure: .connectionTimeout)
+            central: ConnectFailureCentral(failure: .connectionTimeout)
         )
 
         do {
@@ -86,7 +86,7 @@ struct PipelineImportSessionDiagnosticsTests {
     @Test("Task-cancelled import connect is recorded as cancelled and returns wasCancelled")
     func importCancelledConnectRecorded() async throws {
         let log = ImportDiagnosticsLog()
-        let provider = ConnectingGateProvider()
+        let provider = ConnectingGateCentral()
         let session = makeSession(log: log, central: provider)
 
         let task = Task {
@@ -120,7 +120,7 @@ struct PipelineImportSessionDiagnosticsTests {
         )
         let session = makeSession(
             log: log,
-            central: ConnectFailureProvider(failure: .connectionTimeout)
+            central: ConnectFailureCentral(failure: .connectionTimeout)
         )
         _ = try? await session.runImport { _ in }
 

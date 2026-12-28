@@ -97,13 +97,6 @@ public struct PipelineImportSession: ImportSessionDriver {
             }
             peripheralIdentifier = identifier
             transport = connectedTransport
-        } catch ImportCancelledDuringScan.cancelled {
-            await pipeline.recordCancelledConnect(
-                context: context,
-                startedAt: startedAt,
-                endedAt: now()
-            )
-            return ImportResult(wasCancelled: true)
         } catch {
             if Task.isCancelled || error is CancellationError {
                 await pipeline.recordCancelledConnect(
@@ -175,7 +168,7 @@ public struct PipelineImportSession: ImportSessionDriver {
         case .askUser(let matches):
             let offers = await offers(for: matches)
             guard let chosen = await requestPeripheralChoice(offers) else {
-                throw ImportCancelledDuringScan.cancelled
+                throw CancellationError()
             }
             identifier = chosen
         }
@@ -190,27 +183,20 @@ public struct PipelineImportSession: ImportSessionDriver {
     /// the device-local identifier map; advertised names are never shown.
     private func offers(for discoveries: [PeripheralDiscovery]) async -> [PeripheralOffer] {
         let preferences = self.preferences
-        let base = PeripheralSelection.offers(
+        var names: [DiveComputerSerial: String] = [:]
+        for discovery in discoveries {
+            guard let serial = preferences.serial(forPeripheral: discovery.identifier),
+                names[serial] == nil
+            else { continue }
+            if let name = await resolveComputerName(serial) {
+                names[serial] = name
+            }
+        }
+        return PeripheralSelection.offers(
             for: discoveries,
             serial: { preferences.serial(forPeripheral: $0) },
-            name: { _ in nil }
+            name: { names[$0] }
         )
-        var resolved: [PeripheralOffer] = []
-        for offer in base {
-            var computerName: String?
-            if let serial = offer.serial {
-                computerName = await resolveComputerName(serial)
-            }
-            resolved.append(
-                PeripheralOffer(
-                    identifier: offer.identifier,
-                    rssi: offer.rssi,
-                    serial: offer.serial,
-                    computerName: computerName
-                )
-            )
-        }
-        return resolved
     }
 
     static let settingsUnreadableWarning = ImportWarning(
@@ -220,11 +206,6 @@ public struct PipelineImportSession: ImportSessionDriver {
         firmwareVersion: nil,
         message: "Couldn't read settings, so the computer clock wasn't synced"
     )
-}
-
-/// Internal signal that the diver cancelled the scan picker before connecting.
-private enum ImportCancelledDuringScan: Error {
-    case cancelled
 }
 
 /// Offline-safe fallback central used by previews and tests when no

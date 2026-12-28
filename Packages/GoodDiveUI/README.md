@@ -27,7 +27,7 @@ against.
 
 ### Shell view model and store seam
 
-`GoodDiveRootView(store:platform:syncStatus:exportService:restoreService:initialSection:syncStatusUpdates:importTransportProvider:)`
+`GoodDiveRootView(store:platform:syncStatus:exportService:restoreService:initialSection:syncStatusUpdates:importCentral:)`
 creates the `@MainActor` `AppShellViewModel` and injects:
 
 - the model with `.environment(model)` (`@Environment(AppShellViewModel.self)`);
@@ -42,7 +42,10 @@ creates the `@MainActor` `AppShellViewModel` and injects:
   derivations stay durable across dive log and dive detail;
 - the foreground import seams `\.importSessionDriver` (default
   `PipelineImportSession`), `\.importDiagnosticsLog`, and an injectable
-  `importTransportProvider` (CoreBluetooth in the app, unavailable offline);
+  `importCentral` (`BleCentral`: scan and connect-by-identifier — CoreBluetooth
+  in the app, unavailable offline). Device-local, unsynced scan state
+  (`PeripheralPreferences`: peripheral identifier→serial map and the preferred
+  computer) lives in `UserDefaults`, never in the store or archive;
 - optional `syncStatusUpdates` from the app layer's CloudKit monitor so the
   sync-status chip reflects real account/sync state while remaining graceful
   offline or signed out.

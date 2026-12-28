@@ -4,7 +4,7 @@ import GoodDiveDomain
 import GoodDiveImport
 @testable import GoodDiveUI
 
-private struct FakeTransportProvider: BleCentral {
+private struct FakeBleCentral: BleCentral {
     let transport: FakeBleTransport
 
     func environmentState() async -> ImportEnvironmentState { .ready }
@@ -50,7 +50,7 @@ struct ImportClockSyncSettingTests {
         )
         let session = ImportSessionDefaults.makeSessionDriver(
             store: store,
-            central: FakeTransportProvider(transport: transport),
+            central: FakeBleCentral(transport: transport),
             diagnosticsLog: ImportDiagnosticsLog(),
             localSeconds: { Self.localSeconds }
         )
@@ -90,7 +90,7 @@ struct ImportClockSyncSettingTests {
         try await store.setDiveComputerName("Test Computer", for: DiveComputerSerial("00000000"))
         let session = PipelineImportSession(
             pipeline: ImportPipeline(store: store),
-            central: FakeTransportProvider(transport: transport),
+            central: FakeBleCentral(transport: transport),
             localSeconds: { Self.localSeconds },
             syncClockOnImport: { throw SettingsReadFailure() }
         )
