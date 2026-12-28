@@ -10,6 +10,8 @@ struct DiveDetailPresentation {
     let displayName: String
     let siteSubtitle: String?
     let dateTimeText: String?
+    /// Computer name or "Serial …"; nil for a manual dive.
+    let computerName: String?
     let durationText: String
     let maxDepthText: String
     let derivedDuration: DeviceDuration?

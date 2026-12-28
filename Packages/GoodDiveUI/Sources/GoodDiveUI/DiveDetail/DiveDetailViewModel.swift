@@ -198,6 +198,17 @@ final class DiveDetailViewModel {
                     sourceRecords.append(record)
                 }
             }
+            let computers = try await store.allDiveComputers()
+            let computerBySerial = Dictionary(
+                uniqueKeysWithValues: computers.map { ($0.serial, $0) }
+            )
+            let loadedComputerName: String?
+            if let serial = sourceRecords.first?.computerSerial {
+                loadedComputerName = (computerBySerial[serial] ?? DiveComputer(serial: serial))
+                    .displayName
+            } else {
+                loadedComputerName = nil
+            }
             let supplies = try await store.gasSupplies(diveID: loaded.id)
             let overrides = try await collectOverrides(
                 dive: loaded,
@@ -383,6 +394,7 @@ final class DiveDetailViewModel {
                 displayName: loadedDisplayName,
                 siteSubtitle: loadedSiteSubtitle,
                 dateTimeText: loadedDateTimeText,
+                computerName: loadedComputerName,
                 durationText: loadedDurationText,
                 maxDepthText: loadedMaxDepthText,
                 derivedDuration: loadedDerivedDuration,

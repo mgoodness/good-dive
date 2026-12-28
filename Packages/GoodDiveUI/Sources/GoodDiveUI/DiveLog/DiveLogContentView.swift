@@ -212,6 +212,23 @@ struct DiveLogContentView: View {
                     }
                 }
                 .pickerStyle(.menu)
+
+                Picker(
+                    "Computer",
+                    selection: Binding(
+                        get: { model.filter.computerSerial },
+                        set: { newValue in
+                            Task { await model.setComputer(newValue) }
+                        }
+                    )
+                ) {
+                    Text("All computers").tag(Optional<DiveComputerSerial>.none)
+                    ForEach(content.computers) { computer in
+                        Text(computer.displayName).tag(Optional(computer.serial))
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("dive-log-filter-computer")
             }
 
             HStack(spacing: 10) {
@@ -313,7 +330,7 @@ struct DiveLogContentView: View {
                 .font(.headline)
             Text(
                 model.filter.isActive
-                    ? "Adjust or clear the label, site, teammate and date filters."
+                    ? "Adjust or clear the label, site, teammate, computer and date filters."
                     : "Import dives from your dive computer to fill the log."
             )
             .font(.callout)
@@ -357,6 +374,9 @@ private struct DiveLogRowView: View {
                 HStack(spacing: 14) {
                     Label(row.durationText, systemImage: "clock")
                     Label(row.maxDepthText, systemImage: "arrow.down.to.line")
+                    if let computerName = row.computerName {
+                        Label(computerName, systemImage: "cpu")
+                    }
                     if let surfaceIntervalText = row.surfaceIntervalText {
                         Label("Surface \(surfaceIntervalText)", systemImage: "hourglass")
                     }

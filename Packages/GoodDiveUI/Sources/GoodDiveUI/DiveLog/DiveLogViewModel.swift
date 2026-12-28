@@ -8,6 +8,8 @@ struct DiveLogFilter: Hashable, Sendable {
     var labelIDs: Set<UUID> = []
     var diveSiteID: UUID?
     var teammateID: UUID?
+    /// Matches dives from this computer; manual dives match no computer.
+    var computerSerial: DiveComputerSerial?
     /// Inclusive first calendar day of the date filter.
     var startDay: Date?
     /// Inclusive last calendar day of the date filter.
@@ -17,6 +19,7 @@ struct DiveLogFilter: Hashable, Sendable {
         !labelIDs.isEmpty
             || diveSiteID != nil
             || teammateID != nil
+            || computerSerial != nil
             || startDay != nil
             || endDay != nil
     }
@@ -36,6 +39,7 @@ struct DiveLogFilter: Hashable, Sendable {
             labelIDs: Array(labelIDs),
             diveSiteID: diveSiteID,
             teammateID: teammateID,
+            computerSerial: computerSerial,
             startDate: startDate,
             endDate: endDate
         )
@@ -57,6 +61,8 @@ struct DiveLogRowPresentation: Identifiable, Hashable, Sendable {
     let dateTimeText: String
     let durationText: String
     let maxDepthText: String
+    /// Computer name or "Serial …"; nil for a manual dive.
+    let computerName: String?
     /// Shown for same-day dives with a preceding dive.
     let surfaceIntervalText: String?
 
@@ -69,6 +75,9 @@ struct DiveLogPresentation {
     let labels: [Label]
     let sites: [DiveSite]
     let teammates: [Teammate]
+    /// Computers available to the log filter: every registry record plus any
+    /// serial referenced by a source record.
+    let computers: [DiveComputer]
 }
 
 /// `@MainActor` view model for the dive log list.
@@ -140,10 +149,26 @@ final class DiveLogViewModel {
             let loadedTeammates = try await store.allTeammates().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
+            let loadedComputers = try await store.allDiveComputers()
+            let computerBySerial = Dictionary(
+                uniqueKeysWithValues: loadedComputers.map { ($0.serial, $0) }
+            )
 
             let siteNames = Dictionary(uniqueKeysWithValues: loadedSites.map { ($0.id, $0.name) })
             let sourceRecords = try await store.allSourceRecords()
             let sourceByID = Dictionary(uniqueKeysWithValues: sourceRecords.map { ($0.id, $0) })
+            let computerOptions = Set(loadedComputers.map(\.serial))
+                .union(sourceRecords.map(\.computerSerial))
+                .map { serial in computerBySerial[serial] ?? DiveComputer(serial: serial) }
+                .sorted { lhs, rhs in
+                    let comparison = lhs.displayName.localizedCaseInsensitiveCompare(
+                        rhs.displayName
+                    )
+                    if comparison == .orderedSame {
+                        return lhs.serial.rawValue < rhs.serial.rawValue
+                    }
+                    return comparison == .orderedAscending
+                }
             let dives = try await store.dives(matching: filter.query(calendar: calendar))
             let intervals = try await editingService.surfaceIntervals()
             let intervalByDive = Dictionary(
@@ -174,6 +199,12 @@ final class DiveLogViewModel {
                     durationSeconds = nil
                 }
                 let maxDepth = summary?.maxDepth ?? source?.deviceMaxDepth
+                let computerSerial = dive.sourceRecordIDs.compactMap {
+                    sourceByID[$0]?.computerSerial
+                }.first
+                let computerName = computerSerial.map { serial in
+                    (computerBySerial[serial] ?? DiveComputer(serial: serial)).displayName
+                }
                 let dateTimeText: String
                 if let start = dive.startDateTime {
                     dateTimeText = DiveDisplayFormat.dateTime(start)
@@ -191,6 +222,7 @@ final class DiveLogViewModel {
                         maxDepthText: maxDepth.map {
                             DiveDisplayFormat.depth($0, in: displayUnitSystem)
                         } ?? "—",
+                        computerName: computerName,
                         surfaceIntervalText: intervalByDive[dive.id].map(
                             DiveDisplayFormat.duration(seconds:)
                         )
@@ -202,7 +234,8 @@ final class DiveLogViewModel {
                     rows: built,
                     labels: loadedLabels,
                     sites: loadedSites,
-                    teammates: loadedTeammates
+                    teammates: loadedTeammates,
+                    computers: computerOptions
                 )
             )
             errorMessage = nil
@@ -238,6 +271,12 @@ final class DiveLogViewModel {
     func setTeammate(_ teammateID: UUID?) async {
         guard canFilter else { return }
         filter.teammateID = teammateID
+        await reload()
+    }
+
+    func setComputer(_ serial: DiveComputerSerial?) async {
+        guard canFilter else { return }
+        filter.computerSerial = serial
         await reload()
     }
 
@@ -351,7 +390,8 @@ final class DiveLogViewModel {
                 rows: content.rows.filter { !diveIDs.contains($0.diveID) },
                 labels: content.labels,
                 sites: content.sites,
-                teammates: content.teammates
+                teammates: content.teammates,
+                computers: content.computers
             )
         )
     }

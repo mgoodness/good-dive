@@ -241,6 +241,44 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         )
         #expect(try await store.dives().map(\.id) == [dive2ID])
         #expect(try await store.dives(matching: DiveQuery(includeTombstoned: true)).map(\.id) == [dive2ID, dive1ID])
+
+        // Computer filter matches dives with a source record from that serial
+        // and excludes manual dives (which reference no source records).
+        let recordA = Self.makeSourceRecord(serial: "ABC123", fingerprint: 0x101)
+        let recordB = Self.makeSourceRecord(serial: "ZZ999", fingerprint: 0x102)
+        try await store.saveSourceRecord(recordA)
+        try await store.saveSourceRecord(recordB)
+        let computerDiveA = Dive(
+            id: Self.uuid("91"),
+            identityKind: .computerSource,
+            sourceRecordIDs: [recordA.id],
+            createdAt: Self.date(0),
+            startDateTime: Self.start(300)
+        )
+        let computerDiveB = Dive(
+            id: Self.uuid("92"),
+            identityKind: .computerSource,
+            sourceRecordIDs: [recordB.id],
+            createdAt: Self.date(0),
+            startDateTime: Self.start(400)
+        )
+        try await store.saveDive(computerDiveA)
+        try await store.saveDive(computerDiveB)
+        #expect(
+            try await store.dives(
+                matching: DiveQuery(computerSerial: DiveComputerSerial("ABC123"))
+            ).map(\.id) == [computerDiveA.id]
+        )
+        #expect(
+            try await store.dives(
+                matching: DiveQuery(computerSerial: DiveComputerSerial("ZZ999"))
+            ).map(\.id) == [computerDiveB.id]
+        )
+        #expect(
+            try await store.dives(
+                matching: DiveQuery(computerSerial: DiveComputerSerial("MISSING"))
+            ).isEmpty
+        )
     }
 
     /// Transactional bundle upsert commits source record, dive, chunks, gas

@@ -124,6 +124,26 @@ struct DomainModelTests {
         #expect(try roundTrip(dive) == dive)
     }
 
+    @Test("a dive computer displays its trimmed name or falls back to Serial <serial>")
+    func diveComputerDisplayName() {
+        let unnamed = DiveComputer(serial: DiveComputerSerial("abc123"))
+        #expect(unnamed.displayName == "Serial ABC123")
+
+        let named = DiveComputer(serial: DiveComputerSerial("abc123"), name: "  My Peregrine TX \n")
+        #expect(named.displayName == "My Peregrine TX")
+
+        let blank = DiveComputer(serial: DiveComputerSerial("abc123"), name: "   ")
+        #expect(blank.displayName == "Serial ABC123")
+        #expect(
+            DiveComputer.displayName(serial: DiveComputerSerial(" zz999 "), name: nil)
+                == "Serial ZZ999"
+        )
+        #expect(
+            DiveComputer.displayName(serial: DiveComputerSerial("ZZ999"), name: "Backup")
+                == "Backup"
+        )
+    }
+
     @Test("manual dives use a local UUID and split-derived dives carry their kind")
     func diveIdentityKinds() {
         let manualID = UUID()

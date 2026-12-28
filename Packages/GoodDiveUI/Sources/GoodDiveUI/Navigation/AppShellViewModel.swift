@@ -19,6 +19,8 @@ public final class AppShellViewModel {
     @ObservationIgnored public let exportService: any ExportArchiveService
     @ObservationIgnored public let restoreService: any ArchiveRestoreService
     @ObservationIgnored let editingService: DiveEditingService
+    @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored let locale: Locale
     /// Shared dive-log view model so the log keeps its loaded rows across
     /// section switches and opens with dives already listed.
     @ObservationIgnored let diveLogModel: DiveLogViewModel
@@ -36,6 +38,10 @@ public final class AppShellViewModel {
     var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     /// Persisted preferences, loaded on launch and saved on every edit.
     public var settings: AppSettings { state.content ?? AppSettings() }
+    /// Registry rows shown in the Settings "Dive computers" list.
+    public private(set) var diveComputers: [DiveComputerSettingsRow] = []
+    /// Last failure loading or updating the dive computer registry, if any.
+    public private(set) var diveComputersErrorMessage: String?
     /// Informational sync state; never blocks local-first behaviour.
     public var syncStatus: SyncStatus
     /// Last settings persistence/load error, if any.
@@ -61,14 +67,20 @@ public final class AppShellViewModel {
         syncStatus: SyncStatus = .localOnly,
         exportService: any ExportArchiveService = UnavailableExportArchiveService(),
         restoreService: any ArchiveRestoreService = UnavailableArchiveRestoreService(),
-        editingService: DiveEditingService? = nil
+        editingService: DiveEditingService? = nil,
+        calendar: Calendar = .current,
+        locale: Locale = .current
     ) {
         let resolvedEditingService = editingService ?? DiveEditingService(store: store)
         self.store = store
         self.editingService = resolvedEditingService
+        self.calendar = calendar
+        self.locale = locale
         self.diveLogModel = DiveLogViewModel(
             store: store,
-            editingService: resolvedEditingService
+            editingService: resolvedEditingService,
+            calendar: calendar,
+            locale: locale
         )
         self.selectedSection = initialSection
         self.path = []
@@ -226,6 +238,99 @@ public final class AppShellViewModel {
             updated.syncComputerClockOnImport = enabled
             return updated
         }
+    }
+
+    // MARK: Dive computers (ADR-0016)
+
+    /// Loads every registry record with its connect metadata, last-seen date
+    /// and visible dive count, sorted by display label.
+    public func loadDiveComputers() async {
+        do {
+            let computers = try await store.allDiveComputers()
+            let sourceRecords = try await store.allSourceRecords()
+            let visibleDives = try await store.dives()
+            var recordSerials: [UUID: DiveComputerSerial] = [:]
+            for record in sourceRecords {
+                recordSerials[record.id] = record.computerSerial
+            }
+            var counts: [DiveComputerSerial: Int] = [:]
+            for dive in visibleDives {
+                for serial in dive.computerSerials(sourceRecordSerials: recordSerials) {
+                    counts[serial, default: 0] += 1
+                }
+            }
+            let rows = computers.map { computer in
+                let normalized = DiveComputer.normalizedName(computer.name)
+                return DiveComputerSettingsRow(
+                    id: computer.id,
+                    serial: computer.serial,
+                    name: normalized,
+                    displayName: DiveComputer.displayName(
+                        serial: computer.serial,
+                        name: normalized
+                    ),
+                    model: Self.nonBlank(computer.model),
+                    firmware: Self.nonBlank(computer.firmware),
+                    lastSeen: computer.lastSeen,
+                    lastSeenText: computer.lastSeen.map {
+                        DiveDisplayFormat.dateTime($0, calendar: calendar, locale: locale)
+                    },
+                    diveCount: counts[computer.serial] ?? 0
+                )
+            }.sorted { lhs, rhs in
+                let comparison = lhs.displayName.localizedCaseInsensitiveCompare(
+                    rhs.displayName
+                )
+                if comparison == .orderedSame {
+                    return lhs.serial.rawValue < rhs.serial.rawValue
+                }
+                return comparison == .orderedAscending
+            }
+            diveComputers = rows
+            diveComputersErrorMessage = nil
+        } catch {
+            diveComputersErrorMessage =
+                "Could not load dive computers: \(error.localizedDescription)"
+        }
+    }
+
+    /// Sets or clears a computer's user-chosen name; clearing restores the
+    /// "Serial …" label while leaving its metadata and dives untouched.
+    public func renameDiveComputer(
+        _ serial: DiveComputerSerial,
+        to name: String?
+    ) async {
+        await writeComputerName(DiveComputer.normalizedName(name), for: serial, action: "rename")
+    }
+
+    /// Clears a computer's user-chosen name only (ADR-0016).
+    public func forgetDiveComputerName(_ serial: DiveComputerSerial) async {
+        await writeComputerName(nil, for: serial, action: "forget")
+    }
+
+    private func writeComputerName(
+        _ name: String?,
+        for serial: DiveComputerSerial,
+        action: String
+    ) async {
+        do {
+            try await store.setDiveComputerName(name, for: serial)
+            diveComputersErrorMessage = nil
+            await loadDiveComputers()
+            await diveLogModel.reload()
+        } catch {
+            diveComputersErrorMessage =
+                "Could not \(action) dive computer name: \(error.localizedDescription)"
+        }
+    }
+
+    private static func nonBlank(_ value: String?) -> String? {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !trimmed.isEmpty
+        else {
+            return nil
+        }
+        return trimmed
     }
 
     private func mutateSettings(_ transform: (AppSettings) -> AppSettings) async {

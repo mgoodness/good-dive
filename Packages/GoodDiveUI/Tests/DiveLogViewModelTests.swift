@@ -216,6 +216,100 @@ struct DiveLogViewModelTests {
         #expect(model.statusMessage?.contains("Merged 2") == true)
     }
 
+    @Test("Log rows show named, unnamed and manual computers and filter by computer")
+    func computerNamesAndFilter() async throws {
+        let store = InMemoryGoodDiveStore()
+        let namedSerial = DiveComputerSerial("ABC123")
+        let unnamedSerial = DiveComputerSerial("ZZ999")
+        try await store.setDiveComputerName("My Peregrine TX", for: namedSerial)
+
+        let start1 = diveUITestDate(2026, 1, 15, 9, 0)
+        let namedImport = try diveUITestBundle(
+            fingerprint: 0x3001,
+            start: start1,
+            samples: [
+                diveUITestSample(0, depthMetres: 10, pressure: 200),
+                diveUITestSample(300, depthMetres: 12, pressure: 170),
+            ],
+            serial: namedSerial.rawValue
+        )
+        _ = try await store.upsertImportedBundle(namedImport.bundle)
+
+        let start2 = diveUITestDate(2026, 1, 15, 10, 0)
+        let unnamedImport = try diveUITestBundle(
+            fingerprint: 0x3002,
+            start: start2,
+            samples: [
+                diveUITestSample(0, depthMetres: 8, pressure: 200),
+                diveUITestSample(200, depthMetres: 9, pressure: 170),
+            ],
+            serial: unnamedSerial.rawValue
+        )
+        _ = try await store.upsertImportedBundle(unnamedImport.bundle)
+
+        let start3 = diveUITestDate(2026, 1, 15, 11, 0)
+        let manual = diveUITestDive(
+            name: "Manual dive",
+            startDateTime: LocalDateTime(storedWallClock: start3)
+        )
+        try await store.saveDive(manual)
+
+        let model = DiveLogViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        func row(_ id: UUID) throws -> DiveLogRowPresentation {
+            try #require(try loadedLogContent(model).rows.first { $0.diveID == id })
+        }
+        #expect(try row(namedImport.diveID).computerName == "My Peregrine TX")
+        #expect(try row(unnamedImport.diveID).computerName == "Serial ZZ999")
+        #expect(try row(manual.id).computerName == nil)
+        #expect(
+            try loadedLogContent(model).computers.map(\.displayName)
+                == ["My Peregrine TX", "Serial ZZ999"]
+        )
+
+        await model.setFilter(DiveLogFilter(computerSerial: namedSerial))
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [namedImport.diveID])
+
+        await model.setFilter(DiveLogFilter(computerSerial: unnamedSerial))
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [unnamedImport.diveID])
+
+        await model.setComputer(namedSerial)
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [namedImport.diveID])
+        #expect(model.filter.isActive == true)
+
+        await model.clearFilters()
+        #expect(try loadedLogContent(model).rows.count == 3)
+
+        // Renaming updates every dive of that serial, including one imported
+        // before the registry record existed.
+        let start4 = diveUITestDate(2026, 1, 15, 12, 0)
+        let secondNamedImport = try diveUITestBundle(
+            fingerprint: 0x3003,
+            start: start4,
+            samples: [diveUITestSample(0, depthMetres: 5, pressure: 200)],
+            serial: namedSerial.rawValue
+        )
+        _ = try await store.upsertImportedBundle(secondNamedImport.bundle)
+        await model.reload()
+        #expect(try row(secondNamedImport.diveID).computerName == "My Peregrine TX")
+
+        try await store.setDiveComputerName("Renamed computer", for: namedSerial)
+        await model.reload()
+        #expect(try row(namedImport.diveID).computerName == "Renamed computer")
+        #expect(try row(secondNamedImport.diveID).computerName == "Renamed computer")
+
+        try await store.clearDiveComputerName(for: namedSerial)
+        await model.reload()
+        #expect(try row(namedImport.diveID).computerName == "Serial ABC123")
+        #expect(try row(secondNamedImport.diveID).computerName == "Serial ABC123")
+    }
+
     @Test("Manual dive creation saves a local-UUID manual dive and appears in the log")
     func createManualDive() async throws {
         let store = InMemoryGoodDiveStore()

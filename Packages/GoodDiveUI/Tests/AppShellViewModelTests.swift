@@ -190,6 +190,113 @@ struct AppShellViewModelTests {
         #expect(model.settings.defaultPlanningSCR == nil)
     }
 
+    @Test("Settings dive computers list shows metadata and dive counts and supports rename and forget")
+    func diveComputerSettingsList() async throws {
+        let store = InMemoryGoodDiveStore()
+        let namedSerial = DiveComputerSerial("ABC123")
+        let unnamedSerial = DiveComputerSerial("ZZ999")
+        let seen = diveUITestDate(2026, 4, 2, 14, 30)
+        try await store.upsertDiveComputerMetadata(
+            serial: namedSerial,
+            model: "Peregrine TX",
+            firmware: "V105",
+            lastSeen: seen
+        )
+        try await store.setDiveComputerName("My Peregrine TX", for: namedSerial)
+        try await store.upsertDiveComputerMetadata(
+            serial: unnamedSerial,
+            model: "Peregrine TX",
+            firmware: "V106",
+            lastSeen: seen.addingTimeInterval(1_800)
+        )
+
+        let start = diveUITestDate(2026, 4, 2, 9, 0)
+        let namedImport1 = try diveUITestBundle(
+            fingerprint: 0x5001,
+            start: start,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)],
+            serial: namedSerial.rawValue
+        )
+        _ = try await store.upsertImportedBundle(namedImport1.bundle)
+        let namedImport2 = try diveUITestBundle(
+            fingerprint: 0x5002,
+            start: start.addingTimeInterval(600),
+            samples: [diveUITestSample(0, depthMetres: 12, pressure: 200)],
+            serial: namedSerial.rawValue
+        )
+        _ = try await store.upsertImportedBundle(namedImport2.bundle)
+        let unnamedImport = try diveUITestBundle(
+            fingerprint: 0x5003,
+            start: start.addingTimeInterval(1_200),
+            samples: [diveUITestSample(0, depthMetres: 8, pressure: 200)],
+            serial: unnamedSerial.rawValue
+        )
+        _ = try await store.upsertImportedBundle(unnamedImport.bundle)
+        let manual = diveUITestDive(
+            name: "Manual dive",
+            startDateTime: LocalDateTime(storedWallClock: start.addingTimeInterval(1_800))
+        )
+        try await store.saveDive(manual)
+
+        let shell = AppShellViewModel(
+            store: store,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await shell.bootstrap()
+        await shell.loadDiveComputers()
+
+        #expect(shell.diveComputers.map(\.serial) == [namedSerial, unnamedSerial])
+        let namedRow = try #require(shell.diveComputers.first { $0.serial == namedSerial })
+        #expect(namedRow.displayName == "My Peregrine TX")
+        #expect(namedRow.name == "My Peregrine TX")
+        #expect(namedRow.model == "Peregrine TX")
+        #expect(namedRow.firmware == "V105")
+        #expect(namedRow.lastSeen == seen)
+        #expect(namedRow.lastSeenText == "2026-04-02 14:30")
+        #expect(namedRow.diveCount == 2)
+        #expect(namedRow.diveCountText == "2 dives")
+        #expect(namedRow.canForgetName == true)
+
+        let unnamedRow = try #require(shell.diveComputers.first { $0.serial == unnamedSerial })
+        #expect(unnamedRow.displayName == "Serial ZZ999")
+        #expect(unnamedRow.name == nil)
+        #expect(unnamedRow.diveCount == 1)
+        #expect(unnamedRow.diveCountText == "1 dive")
+        #expect(unnamedRow.canForgetName == false)
+
+        // Renaming updates the list and every dive of that serial in the log.
+        await shell.renameDiveComputer(namedSerial, to: "  Renamed computer  ")
+        let renamedRow = try #require(shell.diveComputers.first { $0.serial == namedSerial })
+        #expect(renamedRow.displayName == "Renamed computer")
+        #expect(renamedRow.name == "Renamed computer")
+        #expect(try await store.diveComputer(serial: namedSerial)?.name == "Renamed computer")
+        for diveID in [namedImport1.diveID, namedImport2.diveID] {
+            let row = try #require(
+                shell.diveLogModel.state.content?.rows.first { $0.diveID == diveID }
+            )
+            #expect(row.computerName == "Renamed computer")
+        }
+        #expect(try await store.dives().count == 4)
+
+        // Forgetting the name restores the Serial fallback and leaves metadata
+        // and dives untouched.
+        await shell.forgetDiveComputerName(namedSerial)
+        let forgottenRow = try #require(shell.diveComputers.first { $0.serial == namedSerial })
+        #expect(forgottenRow.displayName == "Serial ABC123")
+        #expect(forgottenRow.name == nil)
+        #expect(forgottenRow.model == "Peregrine TX")
+        #expect(forgottenRow.firmware == "V105")
+        #expect(forgottenRow.diveCount == 2)
+        let logRow = try #require(
+            shell.diveLogModel.state.content?.rows.first { $0.diveID == namedImport1.diveID }
+        )
+        #expect(logRow.computerName == "Serial ABC123")
+        #expect(try await store.diveComputer(serial: namedSerial)?.model == "Peregrine TX")
+        #expect(try await store.dives().count == 4)
+        #expect(try await store.dive(id: manual.id) != nil)
+    }
+
     @Test("Sync computer clock on import defaults off and persists when toggled")
     func syncComputerClockOnImportPersists() async throws {
         let store = InMemoryGoodDiveStore()

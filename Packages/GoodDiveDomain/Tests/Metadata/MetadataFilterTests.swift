@@ -106,6 +106,37 @@ struct MetadataFilterTests {
         #expect(!DiveQuery(endDate: LocalDateTime(storedWallClock: referenceDate)).matches(undated))
     }
 
+    @Test("computer filter matches dives by any source serial and excludes manual dives")
+    func computerFilter() {
+        let serialA = DiveComputerSerial("ABC123")
+        let serialB = DiveComputerSerial("ZZ999")
+        let recordA = makeID("A1")
+        let recordB = makeID("A2")
+        let sourceRecordSerials = [recordA: serialA, recordB: serialB]
+        let diveA = Dive(id: makeID("B1"), sourceRecordIDs: [recordA], createdAt: referenceDate)
+        let diveB = Dive(id: makeID("B2"), sourceRecordIDs: [recordB], createdAt: referenceDate)
+        let merged = Dive(
+            id: makeID("B3"),
+            sourceRecordIDs: [recordA, recordB],
+            createdAt: referenceDate
+        )
+        let manual = Dive(id: makeID("B4"), createdAt: referenceDate)
+
+        #expect(diveA.computerSerials(sourceRecordSerials: sourceRecordSerials) == [serialA])
+        #expect(manual.computerSerials(sourceRecordSerials: sourceRecordSerials).isEmpty)
+        #expect(
+            DiveQuery(computerSerial: serialA).matches(diveA, computerSerials: [serialA])
+        )
+        #expect(
+            !DiveQuery(computerSerial: serialA).matches(diveB, computerSerials: [serialB])
+        )
+        #expect(
+            DiveQuery(computerSerial: serialA).matches(merged, computerSerials: [serialA, serialB])
+        )
+        #expect(!DiveQuery(computerSerial: serialA).matches(manual))
+        #expect(DiveQuery().matches(manual))
+    }
+
     @Test("tombstoned dives are hidden unless explicitly included")
     func tombstoneFilter() {
         let dive = Dive(id: makeID("50"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))

@@ -13,6 +13,8 @@ public struct SettingsScreen: View {
     @State private var planningSCRText: String = ""
     @State private var isRestoreImporterPresented = false
     @State private var restoreMode: ArchiveRestoreMode = .merge
+    @State private var renamingComputer: DiveComputerSettingsRow?
+    @State private var renameComputerText: String = ""
 
     public init() {}
 
@@ -27,6 +29,7 @@ public struct SettingsScreen: View {
                 await shell.load()
             }
             syncTextFields()
+            await shell.loadDiveComputers()
         }
         .onChange(of: shell.settings.displayUnitSystem) { _, _ in
             bodyMassText = shell.bodyMassDisplayText
@@ -64,6 +67,28 @@ public struct SettingsScreen: View {
             Text(
                 "Replace restore will delete \(confirmation.deletionPlan.totalCount) existing records not present in the archive. This cannot be undone."
             )
+        }
+        .alert(
+            "Rename dive computer",
+            isPresented: Binding(
+                get: { renamingComputer != nil },
+                set: { shown in
+                    if !shown { renamingComputer = nil }
+                }
+            ),
+            presenting: renamingComputer
+        ) { computer in
+            TextField("Name", text: $renameComputerText)
+            Button("Cancel", role: .cancel) {
+                renamingComputer = nil
+            }
+            Button("Save") {
+                let name = renameComputerText
+                renamingComputer = nil
+                Task { await shell.renameDiveComputer(computer.serial, to: name) }
+            }
+        } message: { computer in
+            Text("Serial \(computer.serial.rawValue)")
         }
     }
 
@@ -177,6 +202,27 @@ public struct SettingsScreen: View {
                     .foregroundStyle(.secondary)
             }
 
+            SettingsCard(title: "Dive computers") {
+                if shell.diveComputers.isEmpty {
+                    Text("No dive computers yet.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(shell.diveComputers.enumerated()), id: \.element.id) {
+                        index, computer in
+                        if index > 0 {
+                            Divider()
+                        }
+                        diveComputerRow(computer)
+                    }
+                }
+                if let errorMessage = shell.diveComputersErrorMessage {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+
             SettingsCard(title: "Sync & backup") {
                 SettingsRow(label: "iCloud sync", value: shell.syncStatus.settingsDetail)
                 if let lastSynced = shell.syncStatus.lastSynced {
@@ -246,6 +292,45 @@ public struct SettingsScreen: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
+    }
+
+    private func diveComputerRow(_ computer: DiveComputerSettingsRow) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(computer.displayName)
+                        .font(.callout.weight(.semibold))
+                    if computer.name != nil {
+                        Text("Serial \(computer.serial.rawValue)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                Button("Rename") {
+                    renameComputerText = computer.name ?? ""
+                    renamingComputer = computer
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("dive-computer-rename-\(computer.serial.rawValue)")
+                Button("Forget name") {
+                    Task { await shell.forgetDiveComputerName(computer.serial) }
+                }
+                .buttonStyle(.bordered)
+                .disabled(!computer.canForgetName)
+                .accessibilityIdentifier("dive-computer-forget-\(computer.serial.rawValue)")
+            }
+            Text(diveComputerDetailText(computer))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func diveComputerDetailText(_ computer: DiveComputerSettingsRow) -> String {
+        let model = computer.model ?? "—"
+        let firmware = computer.firmware.map { "Firmware \($0)" } ?? "Firmware —"
+        let lastSeen = computer.lastSeenText.map { "Last seen \($0)" } ?? "Last seen —"
+        return "Model \(model) · \(firmware) · \(lastSeen) · \(computer.diveCountText)"
     }
 
     private func syncTextFields() {

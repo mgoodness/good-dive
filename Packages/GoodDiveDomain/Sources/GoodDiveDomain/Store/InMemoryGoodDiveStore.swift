@@ -39,8 +39,17 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func dives(matching query: DiveQuery) async throws -> [Dive] {
         let tombstonedIDs = Set(tombstoneStorage.values.map(\.absorbedDiveID))
+        let recordSerials: [UUID: DiveComputerSerial] = sourceRecordStorage.mapValues(
+            \.computerSerial
+        )
         return diveStorage.values
-            .filter { query.matches($0, isTombstoned: tombstonedIDs.contains($0.id)) }
+            .filter {
+                query.matches(
+                    $0,
+                    isTombstoned: tombstonedIDs.contains($0.id),
+                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials)
+                )
+            }
             .sorted(by: Dive.ordering)
     }
 

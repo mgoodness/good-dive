@@ -58,6 +58,9 @@ public struct DiveQuery: Hashable, Sendable, Codable {
     public var labelIDs: [UUID]
     public var diveSiteID: UUID?
     public var teammateID: UUID?
+    /// Matches dives with a source record from this computer; manual dives
+    /// match no computer.
+    public var computerSerial: DiveComputerSerial?
     /// Inclusive lower bound on `Dive.startDateTime`.
     public var startDate: LocalDateTime?
     /// Inclusive upper bound on `Dive.startDateTime`.
@@ -69,6 +72,7 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         labelIDs: [UUID] = [],
         diveSiteID: UUID? = nil,
         teammateID: UUID? = nil,
+        computerSerial: DiveComputerSerial? = nil,
         startDate: LocalDateTime? = nil,
         endDate: LocalDateTime? = nil,
         includeTombstoned: Bool = false
@@ -76,6 +80,7 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         self.labelIDs = labelIDs
         self.diveSiteID = diveSiteID
         self.teammateID = teammateID
+        self.computerSerial = computerSerial
         self.startDate = startDate
         self.endDate = endDate
         self.includeTombstoned = includeTombstoned

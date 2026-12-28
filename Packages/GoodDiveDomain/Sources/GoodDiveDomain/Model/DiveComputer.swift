@@ -44,4 +44,15 @@ public struct DiveComputer: Identifiable, Hashable, Sendable, Codable {
         }
         return trimmed
     }
+
+    /// User-facing label: the user-chosen name or `Serial <serial>` when
+    /// unnamed (ADR-0016).
+    public static func displayName(serial: DiveComputerSerial, name: String?) -> String {
+        normalizedName(name) ?? "Serial \(serial.rawValue)"
+    }
+
+    /// User-facing label for this registry record.
+    public var displayName: String {
+        Self.displayName(serial: serial, name: name)
+    }
 }

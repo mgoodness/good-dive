@@ -210,6 +210,12 @@ struct DiveDetailContentView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            if let computerName = presentation.computerName {
+                Label(computerName, systemImage: "cpu")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("dive-detail-computer")
+            }
 
             HStack(spacing: 10) {
                 DiveDetailMetricTile(title: "Duration", value: presentation.durationText)

@@ -188,6 +188,62 @@ struct DiveDetailViewModelTests {
         #expect(try diveDetailContent(model).profile.pressure.segments[0].count == 2)
     }
 
+    @Test("Detail presents the live dive computer name, Serial fallback and nil for manual dives")
+    func detailComputerName() async throws {
+        let store = InMemoryGoodDiveStore()
+        let namedSerial = DiveComputerSerial("ABC123")
+        try await store.setDiveComputerName("My Peregrine TX", for: namedSerial)
+        let start = diveUITestDate(2026, 3, 1, 9, 0)
+        let namedImport = try diveUITestBundle(
+            fingerprint: 0x4101,
+            start: start,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)],
+            serial: namedSerial.rawValue
+        )
+        _ = try await store.upsertImportedBundle(namedImport.bundle)
+        let unnamedImport = try diveUITestBundle(
+            fingerprint: 0x4102,
+            start: start.addingTimeInterval(600),
+            samples: [diveUITestSample(0, depthMetres: 8, pressure: 200)],
+            serial: "ZZ999"
+        )
+        _ = try await store.upsertImportedBundle(unnamedImport.bundle)
+        let manual = diveUITestDive(
+            name: "Manual dive",
+            startDateTime: LocalDateTime(storedWallClock: start.addingTimeInterval(1_200))
+        )
+        try await store.saveDive(manual)
+
+        func detail(_ diveID: UUID) async throws -> DiveDetailViewModel {
+            let model = DiveDetailViewModel(
+                store: store,
+                editingService: DiveEditingService(store: store),
+                diveID: diveID,
+                displayUnitSystem: .metric,
+                calendar: diveUITestCalendar(),
+                locale: diveUITestLocale()
+            )
+            await model.reload()
+            return model
+        }
+
+        let namedModel = try await detail(namedImport.diveID)
+        #expect(try diveDetailContent(namedModel).computerName == "My Peregrine TX")
+        let unnamedModel = try await detail(unnamedImport.diveID)
+        #expect(try diveDetailContent(unnamedModel).computerName == "Serial ZZ999")
+        let manualModel = try await detail(manual.id)
+        #expect(try diveDetailContent(manualModel).computerName == nil)
+
+        // Renaming and forgetting are looked up live on the next detail load.
+        try await store.setDiveComputerName("Renamed computer", for: namedSerial)
+        let renamedModel = try await detail(namedImport.diveID)
+        #expect(try diveDetailContent(renamedModel).computerName == "Renamed computer")
+
+        try await store.clearDiveComputerName(for: namedSerial)
+        let forgottenModel = try await detail(namedImport.diveID)
+        #expect(try diveDetailContent(forgottenModel).computerName == "Serial ABC123")
+    }
+
     @Test("Detail profile trims and anchors without mutating resolved samples or derived values")
     func profileTrimsPresentationOnly() async throws {
         let store = InMemoryGoodDiveStore()

@@ -129,9 +129,19 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
     public func dives(matching query: DiveQuery) async throws -> [Dive] {
         let context = makeContext()
         let tombstonedIDs = Set(try fetchAll(DiveTombstoneEntity.self, in: context).map(\.absorbedDiveID))
+        var recordSerials: [UUID: DiveComputerSerial] = [:]
+        for record in try fetchAll(SourceRecordEntity.self, in: context) {
+            recordSerials[record.id] = DiveComputerSerial(record.computerSerialRaw)
+        }
         return try fetchAll(DiveRecord.self, in: context)
             .map { $0.toDomain() }
-            .filter { query.matches($0, isTombstoned: tombstonedIDs.contains($0.id)) }
+            .filter {
+                query.matches(
+                    $0,
+                    isTombstoned: tombstonedIDs.contains($0.id),
+                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials)
+                )
+            }
             .sorted(by: Dive.ordering)
     }
 

@@ -6,8 +6,14 @@ import Foundation
 public extension DiveQuery {
     /// Returns whether `dive` satisfies every active filter. `isTombstoned`
     /// says whether the dive is hidden by a merge tombstone; tombstoned dives
-    /// are excluded unless `includeTombstoned` is set.
-    func matches(_ dive: Dive, isTombstoned: Bool = false) -> Bool {
+    /// are excluded unless `includeTombstoned` is set. `computerSerials` are
+    /// the serials of the dive's source records; a manual dive has none and
+    /// therefore matches no computer filter.
+    func matches(
+        _ dive: Dive,
+        isTombstoned: Bool = false,
+        computerSerials: Set<DiveComputerSerial> = []
+    ) -> Bool {
         if !includeTombstoned, isTombstoned {
             return false
         }
@@ -21,6 +27,9 @@ public extension DiveQuery {
             return false
         }
         if let teammateID, !dive.teammateIDs.contains(teammateID) {
+            return false
+        }
+        if let computerSerial, !computerSerials.contains(computerSerial) {
             return false
         }
         if let startDate {
@@ -38,6 +47,14 @@ public extension DiveQuery {
 }
 
 public extension Dive {
+    /// Canonical serials of this dive's source records, looked up by record id;
+    /// empty for a manual dive.
+    func computerSerials(
+        sourceRecordSerials: [UUID: DiveComputerSerial]
+    ) -> Set<DiveComputerSerial> {
+        Set(sourceRecordIDs.compactMap { sourceRecordSerials[$0] })
+    }
+
     /// Dives-list ordering: `startDateTime` descending (nil last), then `id`
     /// ascending (SPEC §7.3 / store contract).
     static func ordering(_ lhs: Dive, _ rhs: Dive) -> Bool {
