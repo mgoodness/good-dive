@@ -11,7 +11,7 @@ public struct PipelineImportSession: ImportSessionDriver {
     public let configuration: BleSessionConfiguration
     public let context: ImportRunContext
     private let localSeconds: @Sendable () -> UInt32
-    private let syncClockOnImport: @Sendable () async -> Bool
+    private let syncClockOnImport: @Sendable () async throws -> Bool
     private let now: @Sendable () -> Date
 
     public init(
@@ -20,7 +20,7 @@ public struct PipelineImportSession: ImportSessionDriver {
         configuration: BleSessionConfiguration = BleSessionConfiguration(),
         context: ImportRunContext = ImportRunContext(),
         localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() },
-        syncClockOnImport: @escaping @Sendable () async -> Bool = { false },
+        syncClockOnImport: @escaping @Sendable () async throws -> Bool = { false },
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.localSeconds = localSeconds
@@ -108,15 +108,35 @@ public struct PipelineImportSession: ImportSessionDriver {
             await transport.close()
             return ImportResult(wasCancelled: true)
         }
-        let autoClockSync: (@Sendable () -> UInt32)? = await syncClockOnImport() ? localSeconds : nil
-        return try await pipeline.run(
+        // An unreadable setting skips the sync and says so; it never blocks the import.
+        var unreadableSetting: ImportWarning?
+        let syncsClock: Bool
+        do {
+            syncsClock = try await syncClockOnImport()
+        } catch {
+            syncsClock = false
+            unreadableSetting = Self.settingsUnreadableWarning
+        }
+        var result = try await pipeline.run(
             transport: transport,
             configuration: configuration,
             context: context,
             onProgress: onProgress,
-            autoClockSync: autoClockSync
+            autoClockSync: syncsClock ? localSeconds : nil
         )
+        if let unreadableSetting {
+            result.warnings.append(unreadableSetting)
+        }
+        return result
     }
+
+    static let settingsUnreadableWarning = ImportWarning(
+        kind: .clockSyncFailed,
+        identity: nil,
+        logversion: nil,
+        firmwareVersion: nil,
+        message: "Couldn't read settings, so the computer clock wasn't synced"
+    )
 }
 
 /// Offline-safe fallback provider used by previews and tests when no

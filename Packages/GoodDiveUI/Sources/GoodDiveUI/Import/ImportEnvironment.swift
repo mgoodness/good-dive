@@ -53,7 +53,7 @@ public enum ImportSessionDefaults {
             ),
             localSeconds: localSeconds,
             // Read when each import starts, so a Settings change applies to the next one.
-            syncClockOnImport: { (try? await store.settings())?.syncComputerClockOnImport ?? false },
+            syncClockOnImport: { try await store.settings()?.syncComputerClockOnImport ?? false },
             now: now
         )
     }

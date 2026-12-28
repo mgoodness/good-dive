@@ -72,4 +72,36 @@ struct ImportClockSyncSettingTests {
 
         #expect(!commands.contains { $0.prefix(3) == [0x2E, 0x90, 0x30] })
     }
+
+    private struct SettingsReadFailure: Error {}
+
+    @Test("an unreadable setting skips the clock write")
+    func unreadableSettingSkipsSync() async throws {
+        let transport = FakeBleTransport(
+            events: try deviceEvents(handshake + [[0x6E, 0x90, 0x30]]) + [.timeout, .timeout, .timeout]
+        )
+        let session = PipelineImportSession(
+            pipeline: ImportPipeline(store: InMemoryGoodDiveStore()),
+            transportProvider: FakeTransportProvider(transport: transport),
+            localSeconds: { Self.localSeconds },
+            syncClockOnImport: { throw SettingsReadFailure() }
+        )
+
+        _ = try? await session.runImport { _ in }
+
+        let commands = try await transport.writes.map { chunk in
+            var decoder = SlipStreamDecoder()
+            let frames = try decoder.feed(BleSegmentation.stripReadPrefix(chunk))
+            return [UInt8](try #require(frames.first).dropFirst(4))
+        }
+        #expect(commands.count >= 4)
+        #expect(!commands.contains { $0.prefix(3) == [0x2E, 0x90, 0x30] })
+    }
+
+    @Test("the unreadable-setting warning names the skipped sync")
+    func unreadableSettingWarningText() {
+        let warning = PipelineImportSession.settingsUnreadableWarning
+        #expect(warning.kind == .clockSyncFailed)
+        #expect(warning.message == "Couldn't read settings, so the computer clock wasn't synced")
+    }
 }
