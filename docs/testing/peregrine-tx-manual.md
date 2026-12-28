@@ -162,7 +162,7 @@ to `immediate`, `settle:<ms>` (extra wait inside the session) or `readReply`
 - [x] Launch over a pre-#84 store (or restore a pre-bump archive): exactly
       one unnamed record is created per serial, last-seen = that serial's
       latest dive date, model/firmware blank; relaunching adds none.
-- [ ] Export the archive: `manifest.json` has the bumped `schemaVersion` and
+- [x] Export the archive: `manifest.json` has the bumped `schemaVersion` and
       `tables/dive-computers.json` is present; restoring it round-trips the
       registry. Unzipped, it contains no Bluetooth peripheral identifiers and
       no preferred-computer setting (both device-local only).
