@@ -193,7 +193,7 @@ public final class ImportViewModel {
         case .diveStarted(let index, let total, let identity):
             manifestDiveCount = total
             phase = .importingDive(index: index, total: total, identity: identity)
-        case .diveFinished(_, _, let identity, let outcome):
+        case .diveFinished(_, _, let identity, let label, let outcome):
             switch outcome {
             case .imported:
                 liveSummary.imported += 1
@@ -203,7 +203,8 @@ public final class ImportViewModel {
                 let skipped = ImportSkippedDive(
                     identity: identity,
                     fingerprint: identity.fingerprint.rawValue,
-                    reason: reason
+                    reason: reason,
+                    label: label
                 )
                 liveSummary.skipped.append(skipped)
                 liveSkipped = liveSummary.skipped

@@ -264,9 +264,12 @@ struct ImportViewModelTests {
             computerSerial: serial,
             fingerprint: PNFFingerprint(rawValue: 0x090A_0B0C)
         )
+        let label1 = ImportDiveLabel(number: 1, fingerprint: identity1.fingerprint)
+        let label2 = ImportDiveLabel(number: nil, fingerprint: identity2.fingerprint)
+        let label3 = ImportDiveLabel(number: 3, fingerprint: identity3.fingerprint)
         let skipped = [
-            ImportSkippedDive(identity: identity2, fingerprint: identity2.fingerprint.rawValue, reason: "Corrupt log"),
-            ImportSkippedDive(identity: identity3, fingerprint: identity3.fingerprint.rawValue, reason: "Already imported"),
+            ImportSkippedDive(identity: identity2, fingerprint: identity2.fingerprint.rawValue, reason: "Corrupt log", label: label2),
+            ImportSkippedDive(identity: identity3, fingerprint: identity3.fingerprint.rawValue, reason: "Already imported", label: label3),
         ]
         let summary = ImportSummary(imported: 1, refreshed: 0, skipped: skipped)
         let warning = ImportWarning(
@@ -279,11 +282,11 @@ struct ImportViewModelTests {
         let events: [ImportProgressEvent] = [
             .manifestLoaded(diveCount: 3),
             .diveStarted(index: 1, total: 3, identity: identity1),
-            .diveFinished(index: 1, total: 3, identity: identity1, outcome: .imported),
+            .diveFinished(index: 1, total: 3, identity: identity1, label: label1, outcome: .imported),
             .diveStarted(index: 2, total: 3, identity: identity2),
-            .diveFinished(index: 2, total: 3, identity: identity2, outcome: .skipped(reason: "Corrupt log")),
+            .diveFinished(index: 2, total: 3, identity: identity2, label: label2, outcome: .skipped(reason: "Corrupt log")),
             .diveStarted(index: 3, total: 3, identity: identity3),
-            .diveFinished(index: 3, total: 3, identity: identity3, outcome: .skipped(reason: "Already imported")),
+            .diveFinished(index: 3, total: 3, identity: identity3, label: label3, outcome: .skipped(reason: "Already imported")),
         ]
         let session = ScriptedImportSession(steps: [
             .progress(events: events, result: ImportResult(summary: summary, warnings: [warning])),
@@ -367,7 +370,7 @@ struct ImportViewModelTests {
         let events: [ImportProgressEvent] = [
             .manifestLoaded(diveCount: 2),
             .diveStarted(index: 1, total: 2, identity: identity),
-            .diveFinished(index: 1, total: 2, identity: identity, outcome: .imported),
+            .diveFinished(index: 1, total: 2, identity: identity, label: ImportDiveLabel(number: 1, fingerprint: identity.fingerprint), outcome: .imported),
             .diveStarted(index: 2, total: 2, identity: identity),
         ]
         let summary = ImportSummary(imported: 1)

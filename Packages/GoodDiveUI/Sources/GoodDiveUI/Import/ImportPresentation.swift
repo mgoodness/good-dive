@@ -5,20 +5,32 @@ import GoodDiveImport
 /// Pure presentation helpers for the Import screen (#43), kept separate from
 /// SwiftUI views so they are testable without rendering.
 public enum ImportPresentation {
-    /// Canonical identity text shown for skipped dives.
-    public static func identityText(_ identity: SourceRecordIdentity) -> String {
-        "Serial \(identity.computerSerial.rawValue) · \(identity.fingerprint.hexString)"
+    /// Diver-readable dive name: "Dive #88 · 27 Dec 14:05", or the date alone
+    /// when the computer reported no number.
+    public static func labelText(_ label: ImportDiveLabel) -> String {
+        let start = startText(label.startedAt)
+        guard let number = label.number else { return start }
+        return "Dive #\(number) · \(start)"
     }
 
-    /// Skipped identity with fallback when the identity is unknown.
-    public static func skippedIdentityText(_ skipped: ImportSkippedDive) -> String {
-        if let identity = skipped.identity {
-            return identityText(identity)
+    /// Label for a skipped dive; falls back to the date decoded from the
+    /// fingerprint, then to "Unknown dive". Never the serial or fingerprint.
+    public static func skippedLabelText(_ skipped: ImportSkippedDive) -> String {
+        if let label = skipped.label {
+            return labelText(label)
         }
         if let fingerprint = skipped.fingerprint {
-            return String(format: "Fingerprint %08X", fingerprint)
+            return labelText(ImportDiveLabel(number: nil, fingerprint: PNFFingerprint(rawValue: fingerprint)))
         }
         return "Unknown dive"
+    }
+
+    private static func startText(_ start: LocalDateTime) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "d MMM HH:mm"
+        return formatter.string(from: start.storedWallClock)
     }
 
     /// Ephemeral summary counts line.
@@ -33,8 +45,8 @@ public enum ImportPresentation {
             return "Scanning for dive computer…"
         case .readingManifest:
             return "Reading manifest…"
-        case .importingDive(let index, let total, let identity):
-            return "Importing dive \(index) of \(total) — \(identityText(identity))"
+        case .importingDive(let index, let total, _):
+            return "Importing dive \(index) of \(total)"
         case .idle, .completed, .failed:
             return nil
         }

@@ -167,8 +167,8 @@ struct ImportView: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(skipped.enumerated()), id: \.offset) { _, entry in
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(ImportPresentation.skippedIdentityText(entry))
-                        .font(.caption.monospaced())
+                    Text(ImportPresentation.skippedLabelText(entry))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(entry.reason)
                         .font(.callout)
