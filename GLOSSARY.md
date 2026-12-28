@@ -39,6 +39,10 @@ _Avoid_: Hide, archive, tombstone (that is the merge/split alias mechanism)
 The clock reading at which a **Dive** began, as a **Local date-time**; imported from the computer and correctable by the diver.
 _Avoid_: Start time, timestamp
 
+**Dive number**:
+The running count a **Dive computer** assigns to a dive, as it reported it on the **Source record**; the **Dive** carries an editable copy. Not unique: it repeats across computers, and a **Dive split** gives both halves one number.
+_Avoid_: Dive ID, record ID, fingerprint (the fingerprint is the technical **Source record** identity)
+
 **Clock sync**:
 Writing the app device's current **Local date-time** to the dive computer's clock so future **Dives** record the correct **Dive start**; automatic at the start of an import when the Settings toggle is on (SPEC §4.3); there is no standalone action.
 _Avoid_: Time sync, set time, correct clock
