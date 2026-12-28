@@ -72,7 +72,8 @@ struct GoodDiveApp: App {
                 store: store,
                 syncStatus: syncMonitor.currentStatus,
                 syncStatusUpdates: syncMonitor.updates,
-                importCentral: CoreBluetoothCentral()
+                importCentral: CoreBluetoothCentral(),
+                importContext: ImportRunContextSource.current().context
             )
         }
     }

@@ -37,6 +37,7 @@ public enum ImportSessionDefaults {
         store: any GoodDiveStore,
         central: any BleCentral,
         diagnosticsLog: ImportDiagnosticsLog,
+        context: ImportRunContext = ImportRunContext(),
         preferences: PeripheralPreferences = PeripheralPreferences(),
         localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() },
         now: @escaping ImportPipeline.Clock = { Date() }
@@ -53,6 +54,7 @@ public enum ImportSessionDefaults {
             configuration: BleSessionConfiguration(
                 endSessionStrategy: EndSessionStrategy.debugOverride() ?? .immediate
             ),
+            context: context,
             // Picker rows and the preferred-computer label show the registry name.
             resolveComputerName: { serial in
                 do {
