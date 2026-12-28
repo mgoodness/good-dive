@@ -59,15 +59,47 @@ _Avoid_: Time sync, set time, correct clock
 A date and time of day with no time zone, shown identically wherever it is viewed.
 _Avoid_: Instant, UTC time
 
+**Local date**:
+A calendar day with no time of day and no time zone, shown identically wherever it is viewed.
+_Avoid_: Date (bare), day (bare)
+
 ### Metadata
 
 **Dive site**:
 A reusable named place where a dive happens: a name, optional location text, and optional coordinates.
 _Avoid_: Location (for the entity), spot
 
+**Person**:
+A reusable person in the logbook: a name plus optional notes, referenced by a **Dive** as a **Teammate**, **Dive leader** or **Instructor**.
+_Avoid_: Teammate (for the reusable record), buddy, contact
+
 **Teammate**:
-A reusable person who dives with the diver: a name plus optional notes; a **Dive** references zero or more.
+A **Person** who dives with the diver on a **Dive**; a **Dive** references zero or more.
 _Avoid_: Buddy, partner, team member
+
+**Dive leader**:
+The **Person** who led or guided a **Dive**; optional, and a **Dive** has at most one of **Dive leader** or **Instructor**.
+_Avoid_: Guide, divemaster, leader (bare)
+
+**Instructor**:
+The **Person** who taught a **Dive**, such as on a course dive; optional, and a **Dive** has at most one of **Dive leader** or **Instructor**.
+_Avoid_: Teacher, course leader
+
+**Own role**:
+The part the diver logging the **Dive** played — **Dive leader**, **Instructor** or Student; unset for an ordinary recreational dive.
+_Avoid_: Diver role, my role
+
+**Operator**:
+A reusable business that ran or hosted a **Dive** or **Trip** — a dive shop, resort, liveaboard or other operator — with a name, an optional **Operator type**, optional location text and notes. A **Trip** or **Dive** references one; a **Dive** with none of its own takes its **Trip**'s **Operator**.
+_Avoid_: Dive centre, dive base, shop (bare)
+
+**Operator type**:
+The kind of **Operator** — Dive shop, Resort, Liveaboard or Other; optional.
+_Avoid_: Operator category, business type
+
+**Trip**:
+A reusable grouping of **Dives** with a required name, optional start and end **Local date**s, an optional **Operator**, optional location text and notes; a **Dive** belongs to at most one **Trip**.
+_Avoid_: Excursion, group
 
 **Label**:
 A flat, user-defined classification tag applied to **Dives** for filtering and querying.

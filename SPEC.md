@@ -286,7 +286,7 @@ Foundation first, then parallel waves; blocking edges in parentheses.
 | [0004](docs/adr/0004-gue-calculation-conventions.md) | GUE calculations use per-unit-system constants; ideal gas; CAT only |
 | [0005](docs/adr/0005-derived-dive-edits.md) | Source records immutable; trims/splits/merges derived; in-water window 0.75 m |
 | [0006](docs/adr/0006-weight-recommendations.md) | Weight recommendations from logged anchor checks + computed deltas; no generic charts |
-| [0007](docs/adr/0007-logbook-metadata-ownership.md) | Logbook metadata Good Dive-owned; reusable site/teammate/label entities; Entry enum |
+| [0007](docs/adr/0007-logbook-metadata-ownership.md) | Logbook metadata Good Dive-owned; reusable site/person/operator/trip/label entities; Entry, Operator type and Own role enums |
 | [0008](docs/adr/0008-swiftdata-cloudkit-behind-store.md) | SwiftData + CloudKit behind `GoodDiveStore` seam; reconcile pass; offline-first |
 | [0009](docs/adr/0009-canonical-si-fixed-point-units.md) | Canonical SI fixed-point units; user values canonical; source and GUE units preserved |
 | [0010](docs/adr/0010-pure-swift-packages.md) | Pure-Swift domain/import packages + shared SwiftUI targets; iOS 18+/macOS 15+ |
@@ -296,6 +296,7 @@ Foundation first, then parallel waves; blocking edges in parentheses.
 | [0014](docs/adr/0014-ai-off-no-pressure-series.md) | AI-off dives have no pressure series or Pressure gaps; Gas supply and manual pressures remain |
 | [0017](docs/adr/0017-dive-deletion-is-a-hard-delete.md) | Dive deletion is a hard delete of the dive and its derivation group; re-import recreates it |
 | [0018](docs/adr/0018-rdbi-serial-is-the-dive-computer-identity.md) | The RDBI serial is the only Dive computer identity source; the PNF final-record serial is not compared |
+| [0019](docs/adr/0019-dive-roles-operators-and-trips.md) | Dive leader/Instructor as one Person role, Own role, Operator live-inherited from Trip with Dive override, flat Trip |
 
 **Open assumptions / notes for implementation**
 
