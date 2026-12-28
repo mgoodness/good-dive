@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues and specs live as GitHub issues on `mgoodness/good-dive` (accessed via `gh`). See `docs/agents/issue-tracker.md`.
+Issues and specs live as GitHub issues on `mgoodness/good-dive` (accessed via `gh` as `mgoodness`; the doc names the wrapper). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues. Every `gh` below acts as the personal `mgoodness` account: run it as `gh-personal` on MLB machines (plain `gh` is EMU there), and as plain `gh` where `gh-personal` is absent (plain `gh` is `mgoodness` there).
 
 ## Conventions
 
