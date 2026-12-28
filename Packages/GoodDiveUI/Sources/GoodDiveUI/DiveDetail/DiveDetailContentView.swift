@@ -302,7 +302,13 @@ struct DiveDetailContentView: View {
                 "Labels",
                 logbook.labels.isEmpty ? "—" : logbook.labels.joined(separator: ", ")
             )
-            fieldRow("Notes", logbook.notes ?? "—")
+            fieldRow(
+                "Water type",
+                logbook.waterTypeText ?? "—",
+                detail: logbook.waterTypeIsOverridden
+                    ? "Override · imported \(logbook.importedWaterTypeText ?? "not recorded") preserved on source record · applies to weighting; depth readings unchanged"
+                    : nil
+            )
             fieldRow("Conditions", conditionsText(logbook))
             fieldRow("Entry", logbook.entryText ?? "—")
             fieldRow(
@@ -311,13 +317,7 @@ struct DiveDetailContentView: View {
                 detail: logbook.weightCarriedDetailText,
                 detailColor: .secondary
             )
-            fieldRow(
-                "Water type",
-                logbook.waterTypeText ?? "—",
-                detail: logbook.waterTypeIsOverridden
-                    ? "Override · imported \(logbook.importedWaterTypeText ?? "not recorded") preserved on source record · applies to weighting; depth readings unchanged"
-                    : nil
-            )
+            fieldRow("Notes", logbook.notes ?? "—")
         }
     }
 
