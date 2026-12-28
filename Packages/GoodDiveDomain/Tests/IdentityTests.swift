@@ -77,3 +77,24 @@ struct IdentityTests {
         #expect((bytes.8 & 0xC0) == 0x80)
     }
 }
+
+@Suite("Dive computer identity")
+struct DiveComputerIdentityTests {
+    @Test("dive computer identity derives a stable UUID from the canonical serial")
+    func diveComputerIdentityIsStable() {
+        // Expected values computed independently with Python's hashlib from
+        // the documented v1 namespace and dive-computer name layout.
+        #expect(
+            DeterministicUUID.diveComputer(serial: DiveComputerSerial("00000000"))
+                == uuid("3097260e-917e-86b6-b51c-bfb0bb8d999b")
+        )
+        #expect(
+            DeterministicUUID.diveComputer(serial: DiveComputerSerial("ABC123"))
+                == uuid("0caf0e31-d2bc-83ae-80ba-951590455eb4")
+        )
+        let normalized = DiveComputer(serial: DiveComputerSerial("  abc123\n"), name: "Backup")
+        let plain = DiveComputer(serial: DiveComputerSerial("ABC123"))
+        #expect(normalized.id == plain.id)
+        #expect(plain.id == uuid("0caf0e31-d2bc-83ae-80ba-951590455eb4"))
+    }
+}

@@ -144,11 +144,13 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.allOverrides().isEmpty)
         #expect(try await store.allAliases().isEmpty)
         #expect(try await store.allTombstones().isEmpty)
+        #expect(try await store.allDiveComputers().isEmpty)
         #expect(try await store.settings() == nil)
         #expect(try await store.dive(id: Self.uuid("FF")) == nil)
         #expect(try await store.sourceRecord(id: Self.uuid("FF")) == nil)
         #expect(try await store.alias(sourceIdentity: Self.uuid("FF")) == nil)
         #expect(try await store.tombstone(absorbedDiveID: Self.uuid("FF")) == nil)
+        #expect(try await store.diveComputer(serial: DiveComputerSerial("MISSING")) == nil)
         #expect(try await store.resolveIdentity(Self.uuid("FF")) == nil)
     }
 
@@ -816,6 +818,90 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             #expect(try await store.upsertImportedBundle(bundle) == .inserted)
         }
         #expect(try await store.dives().count == 2)
+    }
+
+    /// Dive computers form a registry keyed by canonical serial: connect
+    /// metadata creates/refreshes an unnamed record, naming persists, and
+    /// clearing the name (forgetting) keeps the record and its metadata.
+    public func diveComputerRegistryPersistsNameAndMetadata() async throws {
+        let store = try await makeStore()
+        let serial = DiveComputerSerial(" abc123 ")
+        let canonical = DiveComputerSerial("ABC123")
+        #expect(try await store.allDiveComputers().isEmpty)
+        #expect(try await store.diveComputer(serial: serial) == nil)
+
+        let firstSeen = Self.date(100)
+        try await store.upsertDiveComputerMetadata(
+            serial: serial,
+            model: "Peregrine TX",
+            firmware: "V105",
+            lastSeen: firstSeen
+        )
+        let created = try #require(try await store.diveComputer(serial: canonical))
+        #expect(created.serial == canonical)
+        #expect(created.name == nil)
+        #expect(created.model == "Peregrine TX")
+        #expect(created.firmware == "V105")
+        #expect(created.lastSeen == firstSeen)
+        #expect(created.id == DeterministicUUID.diveComputer(serial: canonical))
+
+        try await store.setDiveComputerName("  Backplate baby \n", for: serial)
+        let named = try #require(try await store.diveComputer(serial: canonical))
+        #expect(named.name == "Backplate baby")
+        #expect(named.id == created.id)
+
+        try await store.setDiveComputerName("Backup", for: serial)
+        #expect(try await store.diveComputer(serial: canonical)?.name == "Backup")
+
+        let later = Self.date(200)
+        try await store.upsertDiveComputerMetadata(
+            serial: canonical,
+            model: "Peregrine TX",
+            firmware: "V106",
+            lastSeen: later
+        )
+        let refreshed = try #require(try await store.diveComputer(serial: canonical))
+        #expect(refreshed.name == "Backup")
+        #expect(refreshed.firmware == "V106")
+        #expect(refreshed.lastSeen == later)
+
+        try await store.clearDiveComputerName(for: canonical)
+        let forgotten = try #require(try await store.diveComputer(serial: canonical))
+        #expect(forgotten.name == nil)
+        #expect(forgotten.model == "Peregrine TX")
+        #expect(forgotten.firmware == "V106")
+        #expect(forgotten.lastSeen == later)
+        // Whitespace names also clear rather than persisting blank text.
+        try await store.setDiveComputerName("   ", for: canonical)
+        #expect(try await store.diveComputer(serial: canonical)?.name == nil)
+
+        // Naming a serial that has not connected yet creates the record.
+        let spareSerial = DiveComputerSerial("ZZ999")
+        try await store.setDiveComputerName("Spare", for: spareSerial)
+        let spare = try #require(try await store.diveComputer(serial: spareSerial))
+        #expect(spare.name == "Spare")
+        #expect(spare.model == nil)
+        #expect(spare.firmware == nil)
+        #expect(spare.lastSeen == nil)
+        #expect(
+            try await store.allDiveComputers().map(\.id)
+                == [forgotten.id, spare.id].sorted { $0.uuidString < $1.uuidString }
+        )
+
+        // Direct save/delete backs archive restore and replace-mode deletion.
+        let direct = DiveComputer(
+            serial: DiveComputerSerial("SAVED"),
+            name: "Direct",
+            model: "Peregrine TX",
+            firmware: "V107",
+            lastSeen: Self.date(300)
+        )
+        try await store.saveDiveComputer(direct)
+        #expect(try await store.diveComputer(serial: direct.serial) == direct)
+        try await store.deleteDiveComputer(serial: direct.serial)
+        #expect(try await store.diveComputer(serial: direct.serial) == nil)
+        // Deleting a missing computer is idempotent.
+        try await store.deleteDiveComputer(serial: DiveComputerSerial("MISSING"))
     }
 
     /// Settings round-trip through save, update and fetch.

@@ -39,7 +39,7 @@ struct ArchiveRoundTripTests {
         let zip = try ZipArchive.read(data)
         let manifestData = try #require(zip.entry(named: "manifest.json"))
         let manifest = try JSONDecoder().decode(ArchiveManifest.self, from: manifestData)
-        #expect(manifest.schemaVersion == 1)
+        #expect(manifest.schemaVersion == ArchiveManifest.currentSchemaVersion)
         #expect(manifest.exportDate == archiveExportDate)
         #expect(manifest.appVersion == "1.2.3")
 
@@ -49,7 +49,7 @@ struct ArchiveRoundTripTests {
             Issue.record("Expected restore to complete without confirmation")
             return
         }
-        #expect(report.schemaVersion == 1)
+        #expect(report.schemaVersion == ArchiveManifest.currentSchemaVersion)
         #expect(report.exportDate == archiveExportDate)
         #expect(report.appVersion == "1.2.3")
 
@@ -73,6 +73,7 @@ struct ArchiveRoundTripTests {
         #expect(zip.entry(named: ArchiveLayoutForTests.sourceRecords) != nil)
         #expect(zip.entry(named: ArchiveLayoutForTests.sampleChunks) != nil)
         #expect(zip.entry(named: ArchiveLayoutForTests.pnfPath(for: fixture.sourceRecord.id)) == fixture.sourceRecord.rawPNF)
+        #expect(zip.entry(named: "tables/dive-computers.json") != nil)
 
         #expect(zip.entry(named: "tables/gas-plans.json") == nil)
         // Post-v1 (UI hidden, #69): the table stays in the format but is always empty.
@@ -111,6 +112,7 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.allOverrides() == [fixture.override])
         #expect(try await freshStore.allAliases() == [fixture.alias])
         #expect(try await freshStore.allTombstones() == [fixture.tombstone])
+        #expect(try await freshStore.allDiveComputers() == [fixture.diveComputer])
         #expect(try await freshStore.settings() == fixture.settings)
     }
 
@@ -167,6 +169,28 @@ struct ArchiveRoundTripTests {
     }
 }
 
+private func rewriteArchiveEntries(
+    _ data: Data,
+    _ transform: ([ZipEntry]) throws -> [ZipEntry]
+) throws -> Data {
+    let archive = try ZipArchive.read(data)
+    return try ZipArchive(entries: try transform(archive.entries)).encoded()
+}
+
+private func removingArchiveEntry(_ data: Data, path: String) throws -> Data {
+    try rewriteArchiveEntries(data) { entries in
+        entries.filter { $0.path != path }
+    }
+}
+
+private func replacingArchiveEntry(_ data: Data, path: String, with newData: Data) throws -> Data {
+    try rewriteArchiveEntries(data) { entries in
+        entries.map { entry in
+            entry.path == path ? ZipEntry(path: path, data: newData) : entry
+        }
+    }
+}
+
 /// Mirrors the archive layout paths used by the production writer.
 private enum ArchiveLayoutForTests {
     static let sourceRecords = "tables/source-records.json"
@@ -191,6 +215,7 @@ private struct FullArchiveFixture {
     let override: Override
     let alias: IdentityAlias
     let tombstone: DiveTombstone
+    let diveComputer: DiveComputer
     let settings: AppSettings
 }
 
@@ -265,6 +290,13 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         deviceAverageDepth: Depth(millimetres: 18_000),
         diveNumber: 7,
         sampleCount: 180
+    )
+    let diveComputer = DiveComputer(
+        serial: sourceRecord.computerSerial,
+        name: "My Peregrine TX",
+        model: "Peregrine TX",
+        firmware: "V105",
+        lastSeen: archiveStartTime
     )
     let chunks = [
         SampleChunk(sourceRecordID: sourceRecord.id, chunkIndex: 1, payload: Data([0xAA, 0xBB])),
@@ -389,6 +421,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         override: override,
         alias: alias,
         tombstone: tombstone,
+        diveComputer: diveComputer,
         settings: settings
     )
 }
@@ -410,7 +443,157 @@ private func populate(_ store: InMemoryGoodDiveStore, with fixture: FullArchiveF
     try await store.saveOverride(fixture.override)
     try await store.saveAlias(fixture.alias)
     try await store.saveTombstone(fixture.tombstone)
+    try await store.saveDiveComputer(fixture.diveComputer)
     try await store.saveSettings(fixture.settings)
+}
+
+@Suite("Archive dive computer registry")
+struct ArchiveDiveComputerTests {
+    @Test("naming and clearing a computer persists and round-trips through export and restore")
+    func namingAndClearingRoundTrip() async throws {
+        let serial = DiveComputerSerial("ABC123")
+        let lastSeen = Date(timeIntervalSince1970: 1_700_200_000)
+        let store = InMemoryGoodDiveStore()
+        try await store.upsertDiveComputerMetadata(
+            serial: serial,
+            model: "Peregrine TX",
+            firmware: "V105",
+            lastSeen: lastSeen
+        )
+        try await store.setDiveComputerName("Backplate baby", for: serial)
+
+        let namedArchive = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "2.0.0"
+        )
+        let namedStore = InMemoryGoodDiveStore()
+        let namedOutcome = try await ArchiveRestorer().restore(namedArchive, into: namedStore)
+        guard case .restored = namedOutcome else {
+            Issue.record("Expected named-computer restore to complete")
+            return
+        }
+        let restoredNamed = try #require(try await namedStore.diveComputer(serial: serial))
+        #expect(restoredNamed.name == "Backplate baby")
+        #expect(restoredNamed.model == "Peregrine TX")
+        #expect(restoredNamed.firmware == "V105")
+        #expect(restoredNamed.lastSeen == lastSeen)
+        #expect(restoredNamed.id == DeterministicUUID.diveComputer(serial: serial))
+
+        // Clearing the name (forget) keeps the record and metadata.
+        try await store.clearDiveComputerName(for: serial)
+        let forgottenArchive = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "2.0.0"
+        )
+        let forgottenStore = InMemoryGoodDiveStore()
+        let forgottenOutcome = try await ArchiveRestorer().restore(forgottenArchive, into: forgottenStore)
+        guard case .restored = forgottenOutcome else {
+            Issue.record("Expected forgotten-computer restore to complete")
+            return
+        }
+        let restoredForgotten = try #require(try await forgottenStore.diveComputer(serial: serial))
+        #expect(restoredForgotten.name == nil)
+        #expect(restoredForgotten.model == "Peregrine TX")
+        #expect(restoredForgotten.firmware == "V105")
+        #expect(restoredForgotten.lastSeen == lastSeen)
+    }
+
+    @Test("pre-bump archives restore with an empty registry, then backfill applies")
+    func preBumpArchiveRestoresEmptyRegistryThenBackfillApplies() async throws {
+        let firstSerial = DiveComputerSerial("ABC123")
+        let secondSerial = DiveComputerSerial("ZZ999")
+        let firstRecord = SourceRecord(
+            computerSerial: firstSerial,
+            fingerprint: PNFFingerprint(rawValue: 0x0000_0001),
+            rawPNF: Data([0x01]),
+            createdAt: archiveStartTime,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
+            sampleCount: 1
+        )
+        let laterFirstRecord = SourceRecord(
+            computerSerial: firstSerial,
+            fingerprint: PNFFingerprint(rawValue: 0x0000_0002),
+            rawPNF: Data([0x02]),
+            createdAt: archiveStartTime,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime.addingTimeInterval(600)),
+            sampleCount: 1
+        )
+        let secondRecord = SourceRecord(
+            computerSerial: secondSerial,
+            fingerprint: PNFFingerprint(rawValue: 0x0000_0003),
+            rawPNF: Data([0x03]),
+            createdAt: archiveStartTime,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime.addingTimeInterval(300)),
+            sampleCount: 1
+        )
+        let source = InMemoryGoodDiveStore()
+        for record in [firstRecord, laterFirstRecord, secondRecord] {
+            try await source.saveSourceRecord(record)
+            try await source.saveDive(
+                Dive(
+                    id: record.id,
+                    identityKind: .computerSource,
+                    sourceRecordIDs: [record.id],
+                    createdAt: archiveStartTime,
+                    startDateTime: record.startDateTime
+                )
+            )
+        }
+
+        let currentArchive = try await ArchiveExporter().export(
+            from: source,
+            exportedAt: archiveExportDate,
+            appVersion: "1.0.0"
+        )
+        // Simulate an archive written before the dive-computers table existed.
+        let withoutRegistry = try removingArchiveEntry(
+            currentArchive,
+            path: "tables/dive-computers.json"
+        )
+        let v1Manifest = try JSONEncoder().encode(
+            ArchiveManifest(
+                schemaVersion: 1,
+                exportDate: archiveExportDate,
+                appVersion: "1.0.0"
+            )
+        )
+        let preBumpArchive = try replacingArchiveEntry(
+            withoutRegistry,
+            path: "manifest.json",
+            with: v1Manifest
+        )
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(preBumpArchive, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected pre-bump restore to complete")
+            return
+        }
+        #expect(try await target.allDiveComputers().isEmpty)
+        #expect(try await target.allSourceRecords().count == 3)
+
+        let created = try await DiveComputerBackfill.backfill(on: target)
+        #expect(created.count == 2)
+        let computers = try await target.allDiveComputers()
+        #expect(computers.count == 2)
+        let first = try #require(try await target.diveComputer(serial: firstSerial))
+        #expect(first.name == nil)
+        #expect(first.model == nil)
+        #expect(first.firmware == nil)
+        #expect(first.lastSeen == archiveStartTime.addingTimeInterval(600))
+        let second = try #require(try await target.diveComputer(serial: secondSerial))
+        #expect(second.name == nil)
+        #expect(second.model == nil)
+        #expect(second.firmware == nil)
+        #expect(second.lastSeen == archiveStartTime.addingTimeInterval(300))
+
+        // Running backfill again adds nothing and preserves the records.
+        let again = try await DiveComputerBackfill.backfill(on: target)
+        #expect(again.isEmpty)
+        #expect(try await target.allDiveComputers() == computers)
+    }
 }
 
 @Suite("Archive Weight carried")

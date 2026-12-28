@@ -45,6 +45,15 @@ struct GoodDiveApp: App {
                         "AI-off pressure cleanup failed: \(error.localizedDescription, privacy: .public)"
                     )
             }
+            do {
+                try await DiveComputerBackfill.runOnce(on: purgeStore)
+            } catch {
+                // The completed flag is unset on failure, so the backfill retries next launch.
+                Logger(subsystem: "com.gooddive.GoodDive", category: "DiveComputerBackfill")
+                    .error(
+                        "Dive computer registry backfill failed: \(error.localizedDescription, privacy: .public)"
+                    )
+            }
         }
         self.reconcileObserver = ReconcileObserver(store: resolved.store)
         let monitor = CloudKitSyncMonitor(

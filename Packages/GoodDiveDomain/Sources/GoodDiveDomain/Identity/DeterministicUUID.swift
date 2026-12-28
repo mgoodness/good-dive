@@ -110,6 +110,7 @@ public struct DiveSplitPoint: Hashable, Sendable, Codable {
 ///   - imported gas supply: `good-dive:v1:gas-supply:` + source record UUID + `:` + tankIndex
 ///   - transmitter: `good-dive:v1:transmitter:` + six-digit transmitter serial
 ///   - pressure gap: `good-dive:v1:pressure-gap:` + gas supply UUID + `:` + startSampleIndex + `:` + endSampleIndex + `:` + reason
+///   - dive computer: `good-dive:v1:dive-computer:` + canonical serial UTF-8
 public enum DeterministicUUID {
     /// The fixed v1 namespace for every deterministic Good Dive UUID.
     public static let namespace = UUID(uuidString: "6E9F1D4C-8B2A-4F7E-A3D5-C1B0E9A2F6D8")!
@@ -167,6 +168,13 @@ public enum DeterministicUUID {
     public static func transmitter(serialNumber: String) -> UUID {
         let normalized = serialNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let name = "good-dive:v1:transmitter:\(normalized)"
+        return uuid(fromNameBytes: Array(name.utf8))
+    }
+
+    /// Derives the deterministic UUID of a dive computer registry record from
+    /// its canonical serial, so two devices converge on one record.
+    public static func diveComputer(serial: DiveComputerSerial) -> UUID {
+        let name = "good-dive:v1:dive-computer:\(serial.rawValue)"
         return uuid(fromNameBytes: Array(name.utf8))
     }
 

@@ -163,6 +163,30 @@ extension SourceRecordEntity {
     }
 }
 
+// MARK: - Dive computers
+
+extension DiveComputerEntity {
+    func apply(_ computer: DiveComputer) {
+        id = computer.id
+        serialRaw = computer.serial.rawValue
+        name = computer.name
+        model = computer.model
+        firmware = computer.firmware
+        lastSeen = computer.lastSeen
+        schemaVersion = goodDiveCurrentSchemaVersion
+    }
+
+    func toDomain() -> DiveComputer {
+        DiveComputer(
+            serial: DiveComputerSerial(serialRaw),
+            name: name,
+            model: model,
+            firmware: firmware,
+            lastSeen: lastSeen
+        )
+    }
+}
+
 extension SampleChunkEntity {
     func apply(_ chunk: SampleChunk) {
         id = chunk.id

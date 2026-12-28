@@ -9,6 +9,7 @@ import Foundation
 public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
     private var diveStorage: [UUID: Dive] = [:]
     private var sourceRecordStorage: [UUID: SourceRecord] = [:]
+    private var diveComputerStorage: [DiveComputerSerial: DiveComputer] = [:]
     private var chunkStorage: [UUID: SampleChunk] = [:]
     private var gasSupplyStorage: [UUID: GasSupply] = [:]
     private var transmitterStorage: [UUID: Transmitter] = [:]
@@ -201,6 +202,43 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         for removedID in result.removedDiveIDs {
             try await deleteDive(id: removedID)
         }
+    }
+
+    // MARK: - Dive computers
+
+    public func saveDiveComputer(_ computer: DiveComputer) async throws {
+        diveComputerStorage[computer.serial] = computer
+    }
+
+    public func diveComputer(serial: DiveComputerSerial) async throws -> DiveComputer? {
+        diveComputerStorage[serial]
+    }
+
+    public func allDiveComputers() async throws -> [DiveComputer] {
+        diveComputerStorage.values.sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteDiveComputer(serial: DiveComputerSerial) async throws {
+        diveComputerStorage.removeValue(forKey: serial)
+    }
+
+    public func setDiveComputerName(_ name: String?, for serial: DiveComputerSerial) async throws {
+        var computer = diveComputerStorage[serial] ?? DiveComputer(serial: serial)
+        computer.name = DiveComputer.normalizedName(name)
+        diveComputerStorage[serial] = computer
+    }
+
+    public func upsertDiveComputerMetadata(
+        serial: DiveComputerSerial,
+        model: String?,
+        firmware: String?,
+        lastSeen: Date
+    ) async throws {
+        var computer = diveComputerStorage[serial] ?? DiveComputer(serial: serial)
+        computer.model = model
+        computer.firmware = firmware
+        computer.lastSeen = lastSeen
+        diveComputerStorage[serial] = computer
     }
 
     // MARK: - Gas data

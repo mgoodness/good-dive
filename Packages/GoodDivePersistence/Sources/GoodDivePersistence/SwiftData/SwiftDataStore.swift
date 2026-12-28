@@ -352,6 +352,104 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         return isRefresh ? .refreshed : .inserted
     }
 
+    // MARK: - Dive computers
+
+    public func saveDiveComputer(_ computer: DiveComputer) async throws {
+        let context = makeContext()
+        try upsertDiveComputer(computer, in: context)
+        try context.save()
+    }
+
+    @discardableResult
+    private func upsertDiveComputer(
+        _ computer: DiveComputer,
+        in context: ModelContext
+    ) throws -> DiveComputerEntity {
+        try upsert(
+            DiveComputerEntity.self,
+            in: context,
+            matching: { $0.serialRaw == computer.serial.rawValue },
+            update: { $0.apply(computer) },
+            make: { DiveComputerEntity() }
+        )
+    }
+
+    public func diveComputer(serial: DiveComputerSerial) async throws -> DiveComputer? {
+        let context = makeContext()
+        return try fetchAll(DiveComputerEntity.self, in: context)
+            .filter { $0.serialRaw == serial.rawValue }
+            .map { $0.toDomain() }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+            .first
+    }
+
+    public func allDiveComputers() async throws -> [DiveComputer] {
+        let context = makeContext()
+        return try fetchAll(DiveComputerEntity.self, in: context)
+            .map { $0.toDomain() }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteDiveComputer(serial: DiveComputerSerial) async throws {
+        let context = makeContext()
+        try deleteAll(DiveComputerEntity.self, in: context) {
+            $0.serialRaw == serial.rawValue
+        }
+        try context.save()
+    }
+
+    public func setDiveComputerName(
+        _ name: String?,
+        for serial: DiveComputerSerial
+    ) async throws {
+        let context = makeContext()
+        let normalized = DiveComputer.normalizedName(name)
+        let existing = try fetchAll(DiveComputerEntity.self, in: context)
+            .filter { $0.serialRaw == serial.rawValue }
+        if existing.isEmpty {
+            let computer = DiveComputer(serial: serial, name: normalized)
+            let row = DiveComputerEntity()
+            row.apply(computer)
+            context.insert(row)
+        } else {
+            for row in existing {
+                row.name = normalized
+                row.schemaVersion = goodDiveCurrentSchemaVersion
+            }
+        }
+        try context.save()
+    }
+
+    public func upsertDiveComputerMetadata(
+        serial: DiveComputerSerial,
+        model: String?,
+        firmware: String?,
+        lastSeen: Date
+    ) async throws {
+        let context = makeContext()
+        let existing = try fetchAll(DiveComputerEntity.self, in: context)
+            .filter { $0.serialRaw == serial.rawValue }
+        if existing.isEmpty {
+            let computer = DiveComputer(
+                serial: serial,
+                model: model,
+                firmware: firmware,
+                lastSeen: lastSeen
+            )
+            let row = DiveComputerEntity()
+            row.apply(computer)
+            context.insert(row)
+        } else {
+            for row in existing {
+                row.model = model
+                row.firmware = firmware
+                row.lastSeen = lastSeen
+                row.schemaVersion = goodDiveCurrentSchemaVersion
+            }
+        }
+        try context.save()
+    }
+
     // MARK: - Gas data
 
     @discardableResult

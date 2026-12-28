@@ -19,6 +19,7 @@ public struct ArchiveExporter: Sendable {
 
         let dives = try await store.allDives()
         let sourceRecords = try await store.allSourceRecords()
+        let diveComputers = try await store.allDiveComputers()
         var chunks: [SampleChunk] = []
         for record in sourceRecords {
             chunks.append(contentsOf: try await store.sampleChunks(sourceRecordID: record.id))
@@ -46,6 +47,10 @@ public struct ArchiveExporter: Sendable {
             ZipEntry(
                 path: ArchiveLayout.sourceRecords,
                 data: try ArchiveJSON.encode(sourceRecords.map(ArchiveSourceRecord.init))
+            ),
+            ZipEntry(
+                path: ArchiveLayout.diveComputers,
+                data: try ArchiveJSON.encode(diveComputers)
             ),
             ZipEntry(path: ArchiveLayout.sampleChunks, data: try ArchiveJSON.encode(chunks)),
             ZipEntry(path: ArchiveLayout.gasSupplies, data: try ArchiveJSON.encode(gasSupplies)),

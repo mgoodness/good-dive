@@ -81,6 +81,19 @@ final class SourceRecordEntity {
 }
 
 @Model
+final class DiveComputerEntity {
+    var id: UUID = UUID()
+    var serialRaw: String = ""
+    var name: String?
+    var model: String?
+    var firmware: String?
+    var lastSeen: Date?
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
 final class SampleChunkEntity {
     var id: UUID = UUID()
     var sourceRecordID: UUID = UUID()

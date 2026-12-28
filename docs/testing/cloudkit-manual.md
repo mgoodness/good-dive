@@ -168,7 +168,33 @@ each section:
       devices after each deletion.
 - [ ] Outcome: `________________`
 
-## 7. Reporting
+## 7. Dive computer registry convergence (#84, tracked by #91)
+
+> The registry is keyed by canonical serial with a deterministic UUID
+> (ADR-0016); dives keep referencing the bare serial and look names up live.
+> This section is the two-device check for that record.
+
+- [ ] Deploy the additive `DiveComputerEntity` record type to the **Production**
+      CloudKit schema before installing the build (see §1).
+- [ ] Start from a store with dives from at least one computer serial and no
+      registry records yet (pre-#84 data or a pre-bump archive). Launch the
+      build on both devices and confirm each device backfills exactly one
+      unnamed `DiveComputer` record per serial, with the same deterministic
+      record id and `lastSeen` equal to that serial's latest dive date.
+- [ ] With both devices offline, name the same serial on Device A and Device B
+      (same or different names). Bring both online and let sync settle.
+      Confirm both devices converge on **one** record for that serial (no
+      duplicate), the name resolves to the last writer consistently, and every
+      dive from that serial shows the live name.
+- [ ] Rename the computer on Device A and confirm Device B updates every dive
+      from that serial without rewriting dive rows.
+- [ ] Clear the name (**Forget name**) on Device A; confirm Device B shows the
+      unnamed serial and that the record and its dives remain.
+- [ ] Connect the computer once more and confirm model, firmware and last-seen
+      refresh without clearing a user-chosen name.
+- [ ] Outcome: `________________`
+
+## 8. Reporting
 
 - [ ] Attach app version/build, both device models and OS versions, CloudKit
       environment, and each section's outcome to the release ticket (and link

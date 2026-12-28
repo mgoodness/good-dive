@@ -81,6 +81,35 @@ struct FailingGasSupplyStore: GoodDiveStore {
         try await inner.upsertImportedBundle(bundle)
     }
 
+    func saveDiveComputer(_ computer: DiveComputer) async throws {
+        try await inner.saveDiveComputer(computer)
+    }
+    func diveComputer(serial: DiveComputerSerial) async throws -> DiveComputer? {
+        try await inner.diveComputer(serial: serial)
+    }
+    func allDiveComputers() async throws -> [DiveComputer] {
+        try await inner.allDiveComputers()
+    }
+    func deleteDiveComputer(serial: DiveComputerSerial) async throws {
+        try await inner.deleteDiveComputer(serial: serial)
+    }
+    func setDiveComputerName(_ name: String?, for serial: DiveComputerSerial) async throws {
+        try await inner.setDiveComputerName(name, for: serial)
+    }
+    func upsertDiveComputerMetadata(
+        serial: DiveComputerSerial,
+        model: String?,
+        firmware: String?,
+        lastSeen: Date
+    ) async throws {
+        try await inner.upsertDiveComputerMetadata(
+            serial: serial,
+            model: model,
+            firmware: firmware,
+            lastSeen: lastSeen
+        )
+    }
+
     func saveGasSupply(_ supply: GasSupply) async throws {
         if failingOperation == .save { throw SimulatedStoreFailure() }
         try await inner.saveGasSupply(supply)

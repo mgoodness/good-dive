@@ -2,8 +2,12 @@ import Foundation
 
 /// `manifest.json` at the root of every export archive (SPEC §3; ADR-0011).
 public struct ArchiveManifest: Codable, Equatable, Sendable {
-    /// The archive schema version this build writes and accepts.
-    public static let currentSchemaVersion = 1
+    /// The archive schema version this build writes.
+    public static let currentSchemaVersion = 2
+
+    /// Older archives this build still restores; schema v2 added the
+    /// dive-computers table as an additive change (ADR-0011, ADR-0016).
+    public static let minimumSupportedSchemaVersion = 1
 
     public let schemaVersion: Int
     public let exportDate: Date
@@ -96,6 +100,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
     public let overrideIDs: [UUID]
     public let aliasSourceIdentities: [UUID]
     public let tombstoneAbsorbedDiveIDs: [UUID]
+    public let diveComputerSerials: [DiveComputerSerial]
 
     public static let empty = ArchiveDeletionPlan()
 
@@ -114,7 +119,8 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         labelIDs: [UUID] = [],
         overrideIDs: [UUID] = [],
         aliasSourceIdentities: [UUID] = [],
-        tombstoneAbsorbedDiveIDs: [UUID] = []
+        tombstoneAbsorbedDiveIDs: [UUID] = [],
+        diveComputerSerials: [DiveComputerSerial] = []
     ) {
         self.diveIDs = diveIDs
         self.sourceRecordIDs = sourceRecordIDs
@@ -131,6 +137,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         self.overrideIDs = overrideIDs
         self.aliasSourceIdentities = aliasSourceIdentities
         self.tombstoneAbsorbedDiveIDs = tombstoneAbsorbedDiveIDs
+        self.diveComputerSerials = diveComputerSerials
     }
 
     public var isEmpty: Bool {
@@ -153,6 +160,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
             + overrideIDs.count
             + aliasSourceIdentities.count
             + tombstoneAbsorbedDiveIDs.count
+            + diveComputerSerials.count
     }
 }
 
@@ -205,6 +213,7 @@ enum ArchiveLayout {
     static let manifest = "manifest.json"
     static let dives = "tables/dives.json"
     static let sourceRecords = "tables/source-records.json"
+    static let diveComputers = "tables/dive-computers.json"
     static let sampleChunks = "tables/sample-chunks.json"
     static let gasSupplies = "tables/gas-supplies.json"
     static let transmitters = "tables/transmitters.json"

@@ -16,14 +16,16 @@ public struct ArchiveRestorer: Sendable {
     ) async throws -> ArchiveRestoreOutcome {
         let archive = try ZipArchive.read(archiveData)
         let manifest = try decodeManifest(from: archive)
-        guard manifest.schemaVersion == ArchiveManifest.currentSchemaVersion else {
+        guard manifest.schemaVersion >= ArchiveManifest.minimumSupportedSchemaVersion,
+            manifest.schemaVersion <= ArchiveManifest.currentSchemaVersion
+        else {
             throw ArchiveError.unsupportedSchemaVersion(
                 found: manifest.schemaVersion,
                 supported: ArchiveManifest.currentSchemaVersion
             )
         }
 
-        let archived = try decodeArchive(from: archive)
+        let archived = try decodeArchive(from: archive, manifest: manifest)
         let existing = try await readExisting(from: store)
         let deletionPlan = makeDeletionPlan(existing: existing, archived: archived)
 
@@ -81,6 +83,7 @@ public struct ArchiveRestorer: Sendable {
     private struct DecodedArchive {
         let dives: [Dive]
         let sourceRecords: [SourceRecord]
+        let diveComputers: [DiveComputer]
         let chunks: [SampleChunk]
         let gasSupplies: [GasSupply]
         let transmitters: [Transmitter]
@@ -101,6 +104,7 @@ public struct ArchiveRestorer: Sendable {
     private struct ExistingSnapshot {
         let dives: [Dive]
         let sourceRecords: [SourceRecord]
+        let diveComputers: [DiveComputer]
         let chunks: [SampleChunk]
         let gasSupplies: [GasSupply]
         let transmitters: [Transmitter]
@@ -127,7 +131,10 @@ public struct ArchiveRestorer: Sendable {
         }
     }
 
-    private func decodeArchive(from archive: ZipArchive) throws -> DecodedArchive {
+    private func decodeArchive(
+        from archive: ZipArchive,
+        manifest: ArchiveManifest
+    ) throws -> DecodedArchive {
         let dives: [Dive] = try decodeTable(ArchiveLayout.dives, from: archive)
         let sourceRecordRows: [ArchiveSourceRecord] = try decodeTable(
             ArchiveLayout.sourceRecords,
@@ -140,6 +147,14 @@ public struct ArchiveRestorer: Sendable {
                 throw ArchiveError.missingEntry(pnfPath)
             }
             sourceRecords.append(row.toSourceRecord(rawPNF: rawPNF))
+        }
+        let diveComputers: [DiveComputer]
+        if manifest.schemaVersion >= 2 {
+            diveComputers = try decodeTable(ArchiveLayout.diveComputers, from: archive)
+        } else {
+            // Pre-bump archives predate the registry; restore empty so a
+            // backfill can create records from the restored source records.
+            diveComputers = []
         }
         let chunks: [SampleChunk] = try decodeTable(ArchiveLayout.sampleChunks, from: archive)
         let gasSupplies: [GasSupply] = try decodeTable(ArchiveLayout.gasSupplies, from: archive)
@@ -165,6 +180,7 @@ public struct ArchiveRestorer: Sendable {
         return DecodedArchive(
             dives: dives,
             sourceRecords: sourceRecords,
+            diveComputers: diveComputers,
             chunks: chunks,
             gasSupplies: gasSupplies,
             transmitters: transmitters,
@@ -203,6 +219,7 @@ public struct ArchiveRestorer: Sendable {
         return ExistingSnapshot(
             dives: dives,
             sourceRecords: sourceRecords,
+            diveComputers: try await store.allDiveComputers(),
             chunks: chunks,
             gasSupplies: try await store.allGasSupplies(),
             transmitters: try await store.allTransmitters(),
@@ -280,6 +297,10 @@ public struct ArchiveRestorer: Sendable {
             tombstoneAbsorbedDiveIDs: missingIDs(
                 existing.tombstones.map(\.absorbedDiveID),
                 present: Set(archived.tombstones.map(\.absorbedDiveID))
+            ),
+            diveComputerSerials: missingSerials(
+                existing.diveComputers.map(\.serial),
+                present: Set(archived.diveComputers.map(\.serial))
             )
         )
     }
@@ -287,6 +308,14 @@ public struct ArchiveRestorer: Sendable {
     private func missingIDs(_ existingIDs: [UUID], present: Set<UUID>) -> [UUID] {
         Array(Set(existingIDs.filter { !present.contains($0) }))
             .sorted { $0.uuidString < $1.uuidString }
+    }
+
+    private func missingSerials(
+        _ existingSerials: [DiveComputerSerial],
+        present: Set<DiveComputerSerial>
+    ) -> [DiveComputerSerial] {
+        Array(Set(existingSerials.filter { !present.contains($0) }))
+            .sorted { $0.rawValue < $1.rawValue }
     }
 
     private func delete(
@@ -332,6 +361,9 @@ public struct ArchiveRestorer: Sendable {
         for id in plan.tombstoneAbsorbedDiveIDs {
             try await store.deleteTombstone(absorbedDiveID: id)
         }
+        for serial in plan.diveComputerSerials {
+            try await store.deleteDiveComputer(serial: serial)
+        }
         for id in plan.sourceRecordIDs {
             try await store.deleteSourceRecord(id: id)
         }
@@ -349,6 +381,9 @@ public struct ArchiveRestorer: Sendable {
         }
         for teammate in archived.teammates {
             try await store.saveTeammate(teammate)
+        }
+        for computer in archived.diveComputers {
+            try await store.saveDiveComputer(computer)
         }
         for label in archived.labels {
             try await store.saveLabel(label)

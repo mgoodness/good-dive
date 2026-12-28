@@ -82,6 +82,11 @@ struct InMemoryPersistenceContractTests {
         try await contract.mergedDiveDeletionRemovesGroup()
     }
 
+    @Test("dive computer registry persists name and metadata")
+    func diveComputerRegistryPersistsNameAndMetadata() async throws {
+        try await contract.diveComputerRegistryPersistsNameAndMetadata()
+    }
+
     @Test("settings round-trip")
     func settingsRoundTrip() async throws {
         try await contract.settingsRoundTrip()

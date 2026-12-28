@@ -14,6 +14,7 @@ public enum GoodDiveSchemaV1: VersionedSchema {
         [
             DiveRecord.self,
             SourceRecordEntity.self,
+            DiveComputerEntity.self,
             SampleChunkEntity.self,
             GasSupplyEntity.self,
             TransmitterEntity.self,

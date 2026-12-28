@@ -94,7 +94,7 @@ struct ArchiveRestoreTests {
         )
         let unsupportedManifest = try JSONEncoder().encode(
             ArchiveManifest(
-                schemaVersion: 2,
+                schemaVersion: ArchiveManifest.currentSchemaVersion + 1,
                 exportDate: restoreExportDate,
                 appVersion: "3.0.0"
             )
@@ -110,7 +110,12 @@ struct ArchiveRestoreTests {
             Dive(id: restoreUUID(2), identityKind: .manual, createdAt: restoreCreatedAt)
         )
 
-        await expectArchiveError(.unsupportedSchemaVersion(found: 2, supported: 1)) {
+        await expectArchiveError(
+            .unsupportedSchemaVersion(
+                found: ArchiveManifest.currentSchemaVersion + 1,
+                supported: ArchiveManifest.currentSchemaVersion
+            )
+        ) {
             _ = try await ArchiveRestorer().restore(unsupported, into: target)
         }
         #expect(try await target.allDives().map(\.id) == [restoreUUID(2)])
@@ -511,7 +516,7 @@ struct ArchiveRestoreTests {
             Issue.record("Expected replace without confirmation to require confirmation")
             return
         }
-        #expect(confirmation.schemaVersion == 1)
+        #expect(confirmation.schemaVersion == ArchiveManifest.currentSchemaVersion)
         #expect(confirmation.deletionPlan.diveIDs == [extraDive.id])
         #expect(confirmation.deletionPlan.labelIDs == [extraLabel.id])
         #expect(confirmation.deletionPlan.totalCount == 2)
@@ -558,7 +563,10 @@ struct ArchiveRestoreTests {
     @Test("archive errors expose clear recovery-oriented descriptions")
     func errorDescriptions() {
         let cases: [(ArchiveError, String)] = [
-            (.unsupportedSchemaVersion(found: 9, supported: 1), "schema version 9"),
+            (
+                .unsupportedSchemaVersion(found: 9, supported: ArchiveManifest.currentSchemaVersion),
+                "schema version 9"
+            ),
             (.missingEntry("manifest.json"), "manifest.json"),
             (.invalidManifest("bad json"), "bad json"),
             (.invalidTable("tables/dives.json", reason: "bad row"), "bad row"),
@@ -756,6 +764,13 @@ struct ArchiveRestoreTests {
             mergedIntoDiveID: archiveDive.id,
             createdAt: restoreCreatedAt
         )
+        let extraComputer = DiveComputer(
+            serial: DiveComputerSerial("EXTRA2"),
+            name: "Extra computer",
+            model: "Peregrine TX",
+            firmware: "V105",
+            lastSeen: restoreCreatedAt
+        )
 
         try await target.saveDive(extraDive)
         try await target.saveSourceRecord(extraRecord)
@@ -771,6 +786,7 @@ struct ArchiveRestoreTests {
         try await target.saveOverride(extraOverride)
         try await target.saveAlias(extraAlias)
         try await target.saveTombstone(extraTombstone)
+        try await target.saveDiveComputer(extraComputer)
 
         let outcome = try await ArchiveRestorer().restore(
             data,
@@ -799,7 +815,8 @@ struct ArchiveRestoreTests {
         #expect(report.deleted.overrideIDs == [extraOverride.id])
         #expect(report.deleted.aliasSourceIdentities == [extraAlias.sourceIdentity])
         #expect(report.deleted.tombstoneAbsorbedDiveIDs == [extraTombstone.absorbedDiveID])
-        #expect(report.deleted.totalCount == 14)
+        #expect(report.deleted.diveComputerSerials == [extraComputer.serial])
+        #expect(report.deleted.totalCount == 15)
 
         #expect(try await target.allDives() == [archiveDive])
         #expect(try await target.allSourceRecords().isEmpty)
@@ -815,5 +832,6 @@ struct ArchiveRestoreTests {
         #expect(try await target.allOverrides().isEmpty)
         #expect(try await target.allAliases().isEmpty)
         #expect(try await target.allTombstones().isEmpty)
+        #expect(try await target.allDiveComputers().isEmpty)
     }
 }

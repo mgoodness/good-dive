@@ -151,6 +151,25 @@ public protocol GoodDiveStore: Sendable {
     /// chunks still refresh; logbook fields, Overrides and createdAt stay.
     func upsertImportedBundle(_ bundle: SourceRecordBundle) async throws -> SourceRecordUpsertOutcome
 
+    // MARK: Dive computers
+
+    func saveDiveComputer(_ computer: DiveComputer) async throws
+    func diveComputer(serial: DiveComputerSerial) async throws -> DiveComputer?
+    func allDiveComputers() async throws -> [DiveComputer]
+    func deleteDiveComputer(serial: DiveComputerSerial) async throws
+    /// Sets or clears a computer's user-chosen name without touching its
+    /// connect metadata; naming an unknown serial creates an unnamed-metadata
+    /// record, and clearing the name keeps the record (ADR-0016).
+    func setDiveComputerName(_ name: String?, for serial: DiveComputerSerial) async throws
+    /// Creates or refreshes a computer's connect metadata (model, firmware,
+    /// last-seen) while preserving any user-chosen name.
+    func upsertDiveComputerMetadata(
+        serial: DiveComputerSerial,
+        model: String?,
+        firmware: String?,
+        lastSeen: Date
+    ) async throws
+
     // MARK: Gas data
 
     func saveGasSupply(_ supply: GasSupply) async throws
@@ -252,6 +271,12 @@ public extension GoodDiveStore {
     /// All dives including tombstoned absorbed rows (archive/undo).
     func allDives() async throws -> [Dive] {
         try await dives(matching: DiveQuery(includeTombstoned: true))
+    }
+
+    /// Clears a computer's user-chosen name (forget); the registry record
+    /// stays while dives reference its serial (ADR-0016).
+    func clearDiveComputerName(for serial: DiveComputerSerial) async throws {
+        try await setDiveComputerName(nil, for: serial)
     }
 
     /// Resolves a source/dive identity through aliases and tombstones.
