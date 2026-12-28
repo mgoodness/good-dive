@@ -292,6 +292,20 @@ public struct BleSession: Sendable {
         try await send(BleV1Commands.endSessionRequest())
     }
 
+    /// Reads the computer's clock as local wall-clock seconds since 1970.
+    public func readClock() async throws -> UInt32 {
+        try BleV1Commands.parseClock(data: try await readDataItem(.clock))
+    }
+
+    /// Writes the computer's clock (WDBI `0x9030`) and awaits the device
+    /// response. A NAK is the device's answer and is not retried.
+    public func writeClock(localSeconds: UInt32) async throws {
+        let id = BleV1Commands.DataItem.clock.rawValue
+        try await request(BleV1Commands.clockWriteRequest(localSeconds: localSeconds)) { payload in
+            try BleV1Commands.parseWDBI(payload: payload, id: id)
+        }
+    }
+
     /// Runs the whole handshake, manifest download, dive loop and close.
     /// Compression/PNF failures fail only that dive; protocol errors abort.
     public func download() async throws -> BleSessionResult {

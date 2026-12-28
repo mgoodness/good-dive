@@ -10,13 +10,16 @@ public struct PipelineImportSession: ImportSessionDriver {
     public let transportProvider: any BleTransportProvider
     public let configuration: BleSessionConfiguration
     public let context: ImportRunContext
+    private let localSeconds: @Sendable () -> UInt32
 
     public init(
         pipeline: ImportPipeline,
         transportProvider: any BleTransportProvider,
         configuration: BleSessionConfiguration = BleSessionConfiguration(),
-        context: ImportRunContext = ImportRunContext()
+        context: ImportRunContext = ImportRunContext(),
+        localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() }
     ) {
+        self.localSeconds = localSeconds
         self.pipeline = pipeline
         self.transportProvider = transportProvider
         self.configuration = configuration
@@ -29,6 +32,25 @@ public struct PipelineImportSession: ImportSessionDriver {
 
     public func openBluetoothSettings() async {
         await transportProvider.openBluetoothSettings()
+    }
+
+    public func syncClock() async throws -> ClockSyncResult {
+        try Task.checkCancellation()
+        let transport: any BleTransport
+        do {
+            transport = try await transportProvider.connect()
+        } catch {
+            if Task.isCancelled || error is CancellationError {
+                throw CancellationError()
+            }
+            throw ClockSyncFailure.map(error)
+        }
+        return try await pipeline.syncClock(
+            transport: transport,
+            configuration: configuration,
+            context: context,
+            localSeconds: localSeconds
+        )
     }
 
     public func runImport(

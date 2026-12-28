@@ -83,6 +83,9 @@ public enum BleV1Commands {
         case logUpload = 0x8021
         case hardware = 0x8050
         case model = 0x8060
+        /// Peregrine TX local wall-clock seconds (4-byte big-endian);
+        /// hardware-confirmed for RDBI and WDBI (#81).
+        case clock = 0x9030
         case endSession = 0x9020
     }
 
@@ -103,6 +106,24 @@ public enum BleV1Commands {
 
     public static func endSessionRequest() -> Data {
         wdbiRequest(id: DataItem.endSession.rawValue, data: Data([0x00]))
+    }
+
+    /// WDBI `0x9030` clock write: 4-byte big-endian seconds on the local wall
+    /// clock (ADR-0015: no zone, no UTC conversion).
+    public static func clockWriteRequest(localSeconds: UInt32) -> Data {
+        wdbiRequest(
+            id: DataItem.clock.rawValue,
+            data: Data(bigEndian(localSeconds, byteCount: 4))
+        )
+    }
+
+    /// Parses the data field of an RDBI `0x9030` response into local
+    /// wall-clock seconds.
+    public static func parseClock(data: Data) throws -> UInt32 {
+        guard data.count == 4 else {
+            throw BleV1Error.malformedRDBI(id: DataItem.clock.rawValue)
+        }
+        return data.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
     }
 
     public static func uploadInitRequest(

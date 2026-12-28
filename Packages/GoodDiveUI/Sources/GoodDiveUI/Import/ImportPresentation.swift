@@ -40,12 +40,33 @@ public enum ImportPresentation {
         }
     }
 
+    /// Inline message for the manual **Clock sync**; `nil` while idle.
+    public static func clockSyncMessage(_ status: ImportViewModel.ClockSyncStatus) -> String? {
+        switch status {
+        case .idle:
+            return nil
+        case .syncing:
+            return "Syncing computer clock…"
+        case .succeeded(let localSeconds):
+            // Local wall-clock seconds read as UTC fields give the local time.
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.dateFormat = "HH:mm"
+            let time = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(localSeconds)))
+            return "Computer clock set to \(time) — this device's local time"
+        case .failed(let failure):
+            return failure.message
+        }
+    }
+
     /// One-line diagnostics session row for the local diagnostics list.
     public static func diagnosticsSessionLine(_ session: ImportDiagnosticsSession) -> String {
         let formatter = ISO8601DateFormatter()
         let outcome = session.outcome?.rawValue ?? "incomplete"
         let stepCount = session.steps.count
         let steps = stepCount == 1 ? "1 step" : "\(stepCount) steps"
-        return "\(formatter.string(from: session.startedAt)) · \(outcome) · \(steps)"
+        let kind = session.kind == .clockSync ? "clock sync · " : ""
+        return "\(formatter.string(from: session.startedAt)) · \(kind)\(outcome) · \(steps)"
     }
 }

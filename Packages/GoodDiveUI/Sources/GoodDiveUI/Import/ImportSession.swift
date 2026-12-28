@@ -12,6 +12,9 @@ public protocol ImportSessionDriver: Sendable {
     func runImport(
         onProgress: @escaping @Sendable (ImportProgressEvent) async -> Void
     ) async throws -> ImportResult
+    /// Runs one manual **Clock sync** over its own fresh connection. Throws
+    /// `ClockSyncFailure`, or `CancellationError` when cancelled.
+    func syncClock() async throws -> ClockSyncResult
     /// Opens the platform Bluetooth settings deep link for denied/off states.
     func openBluetoothSettings() async
 }

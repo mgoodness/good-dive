@@ -44,6 +44,12 @@ public enum ImportDiagnosticsOutcome: String, Equatable, Sendable {
     case failed
 }
 
+/// What kind of session a diagnostics entry records.
+public enum ImportDiagnosticsKind: String, Equatable, Sendable {
+    case importSession = "import"
+    case clockSync = "clock sync"
+}
+
 /// One command or pipeline step recorded in local diagnostics. Deliberately
 /// carries only protocol metadata — never dive content, sites, teammates,
 /// notes or pressure values.
@@ -73,6 +79,7 @@ public struct ImportDiagnosticsStep: Equatable, Sendable {
 /// identity/firmware/logversion, step outcomes, byte counts and error codes.
 /// Excluded from CloudKit and the user archive.
 public struct ImportDiagnosticsSession: Equatable, Sendable {
+    public let kind: ImportDiagnosticsKind
     public let startedAt: Date
     public var endedAt: Date?
     public let appVersion: String
@@ -88,6 +95,7 @@ public struct ImportDiagnosticsSession: Equatable, Sendable {
     public var outcome: ImportDiagnosticsOutcome?
 
     public init(
+        kind: ImportDiagnosticsKind = .importSession,
         startedAt: Date,
         endedAt: Date? = nil,
         appVersion: String,
@@ -102,6 +110,7 @@ public struct ImportDiagnosticsSession: Equatable, Sendable {
         errorCodes: [String] = [],
         outcome: ImportDiagnosticsOutcome? = nil
     ) {
+        self.kind = kind
         self.startedAt = startedAt
         self.endedAt = endedAt
         self.appVersion = appVersion
@@ -159,6 +168,7 @@ public actor ImportDiagnosticsLog {
             if let endedAt = session.endedAt {
                 lines.append("Ended: \(formatter.string(from: endedAt))")
             }
+            lines.append("Kind: \(session.kind.rawValue)")
             lines.append("App: \(session.appVersion); OS: \(session.osVersion)")
             var deviceParts: [String] = []
             if let deviceName = session.deviceName {
