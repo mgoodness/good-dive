@@ -31,6 +31,10 @@ A derived operation that cuts one **Source record** at a surface interval into t
 **Dive merge**:
 A derived operation that joins two or more **Dives** into one, re-timing and concatenating their sample streams.
 
+**Dive deletion**:
+The diver removing a **Dive** and its **Source records**, **Overrides** and derivation records from the logbook; a hard delete with no tombstone, so a later import recreates the **Dive** if the **Dive computer** still holds it. Deleting a merged or split **Dive** removes its whole derivation group.
+_Avoid_: Hide, archive, tombstone (that is the merge/split alias mechanism)
+
 **Dive start**:
 The clock reading at which a **Dive** began, as a **Local date-time**; imported from the computer and correctable by the diver.
 _Avoid_: Start time, timestamp
