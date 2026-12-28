@@ -159,7 +159,7 @@ struct EquipmentAndMetadataModelTests {
                 longitude: Decimal(string: "-121.8830")!
             )
         )
-        let teammate = Teammate(
+        let person = Person(
             id: UUID(uuidString: "66666666-2222-3333-4444-555555555555")!,
             createdAt: referenceDate,
             name: "Sam",
@@ -173,11 +173,11 @@ struct EquipmentAndMetadataModelTests {
 
         #expect(site.name == "Monterey Breakwater")
         #expect(site.coordinates?.latitude == Decimal(string: "36.6094")!)
-        #expect(teammate.name == "Sam")
+        #expect(person.name == "Sam")
         #expect(label.name == "Training")
         #expect(Entry.allCases == [.shore, .boat, .other])
         #expect(try roundTrip(site) == site)
-        #expect(try roundTrip(teammate) == teammate)
+        #expect(try roundTrip(person) == person)
         #expect(try roundTrip(label) == label)
     }
 

@@ -187,17 +187,17 @@ struct DiveLogbookEditorView: View {
         @Bindable var form = form
         return Section("People & labels") {
             groupHeader("Teammates")
-            ForEach(model.allTeammates) { teammate in
-                EditorDialogRow(label: teammate.name) {
+            ForEach(model.allPeople) { person in
+                EditorDialogRow(label: person.name) {
                     Toggle(
-                        teammate.name,
+                        person.name,
                         isOn: Binding(
-                            get: { form.draft.teammateIDs.contains(teammate.id) },
+                            get: { form.draft.teammateIDs.contains(person.id) },
                             set: { isOn in
                                 if isOn {
-                                    form.draft.teammateIDs.insert(teammate.id)
+                                    form.draft.teammateIDs.insert(person.id)
                                 } else {
-                                    form.draft.teammateIDs.remove(teammate.id)
+                                    form.draft.teammateIDs.remove(person.id)
                                 }
                             }
                         )
@@ -206,7 +206,7 @@ struct DiveLogbookEditorView: View {
                     .toggleStyle(.checkbox)
                     #endif
                     .labelsHidden()
-                    .accessibilityLabel(teammate.name)
+                    .accessibilityLabel(person.name)
                 }
             }
             EditorDialogRow(label: "New teammate name") {
@@ -219,8 +219,8 @@ struct DiveLogbookEditorView: View {
                     Button("Add") {
                         let name = newTeammateName
                         Task {
-                            if let teammate = await model.createTeammate(name: name) {
-                                form.draft.teammateIDs.insert(teammate.id)
+                            if let person = await model.createPerson(name: name) {
+                                form.draft.teammateIDs.insert(person.id)
                                 newTeammateName = ""
                                 addFailureMessage = nil
                             } else {

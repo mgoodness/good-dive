@@ -26,7 +26,7 @@ struct DiveDetailPresentation {
     let undoKind: DiveUndoKind?
     let mergeChoices: [MergeDiveChoice]
     let allSites: [DiveSite]
-    let allTeammates: [Teammate]
+    let allPeople: [Person]
     let allLabels: [Label]
     let allEquipmentConfigurations: [EquipmentConfiguration]
     let allWeightChecks: [WeightCheck]

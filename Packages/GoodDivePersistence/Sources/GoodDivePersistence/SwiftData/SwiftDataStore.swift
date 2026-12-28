@@ -21,7 +21,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     /// Local in-memory store for tests, previews and fast domain tests.
     public static func inMemory() throws -> SwiftDataGoodDiveStore {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.inMemory()
         let container = try ModelContainer(
             for: schema,
@@ -33,7 +33,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     /// Local on-disk store with CloudKit disabled.
     public static func local(url: URL) throws -> SwiftDataGoodDiveStore {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.local(url: url)
         let container = try ModelContainer(
             for: schema,
@@ -48,7 +48,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         containerIdentifier: String,
         url: URL? = nil
     ) throws -> SwiftDataGoodDiveStore {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.cloudKit(
             containerIdentifier: containerIdentifier,
             url: url
@@ -771,35 +771,35 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         try context.save()
     }
 
-    public func saveTeammate(_ teammate: Teammate) async throws {
+    public func savePerson(_ person: Person) async throws {
         let context = makeContext()
         try upsert(
-            TeammateEntity.self,
+            PersonEntity.self,
             in: context,
-            matching: { $0.id == teammate.id },
-            update: { $0.apply(teammate) },
-            make: { TeammateEntity() }
+            matching: { $0.id == person.id },
+            update: { $0.apply(person) },
+            make: { PersonEntity() }
         )
         try context.save()
     }
 
-    public func teammate(id: UUID) async throws -> Teammate? {
+    public func person(id: UUID) async throws -> Person? {
         let context = makeContext()
-        return try fetchAll(TeammateEntity.self, in: context)
+        return try fetchAll(PersonEntity.self, in: context)
             .first { $0.id == id }?
             .toDomain()
     }
 
-    public func allTeammates() async throws -> [Teammate] {
+    public func allPeople() async throws -> [Person] {
         let context = makeContext()
-        return try fetchAll(TeammateEntity.self, in: context)
+        return try fetchAll(PersonEntity.self, in: context)
             .map { $0.toDomain() }
             .sorted { $0.id.uuidString < $1.id.uuidString }
     }
 
-    public func deleteTeammate(id: UUID) async throws {
+    public func deletePerson(id: UUID) async throws {
         let context = makeContext()
-        try deleteAll(TeammateEntity.self, in: context) { $0.id == id }
+        try deleteAll(PersonEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 

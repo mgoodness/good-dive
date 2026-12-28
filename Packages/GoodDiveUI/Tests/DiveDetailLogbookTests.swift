@@ -10,7 +10,7 @@ struct DiveDetailLogbookTests {
     func saveLogbookFields() async throws {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
-        let teammate = Teammate(createdAt: diveUITestReference, name: "Alex")
+        let teammate = Person(createdAt: diveUITestReference, name: "Alex")
         let label = Label(createdAt: diveUITestReference, name: "Training")
         let config = EquipmentConfiguration(
             id: UUID(),
@@ -18,7 +18,7 @@ struct DiveDetailLogbookTests {
             name: "D12 drysuit"
         )
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(teammate)
         try await store.saveLabel(label)
         try await store.saveEquipmentConfiguration(config)
 
@@ -603,7 +603,7 @@ struct DiveDetailLogbookTests {
         #expect(try await store.overrides(targetID: dive.id).isEmpty)
     }
 
-    @Test("Logbook editor can create reusable site, teammate and label entities")
+    @Test("Logbook editor can create reusable site, person and label entities")
     func createMetadataEntities() async throws {
         let store = InMemoryGoodDiveStore()
         let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
@@ -620,12 +620,12 @@ struct DiveDetailLogbookTests {
 
         let site = await model.createSite(name: "New Site")
         #expect(site?.name == "New Site")
-        let teammate = await model.createTeammate(name: "Sam")
-        #expect(teammate?.name == "Sam")
+        let person = await model.createPerson(name: "Sam")
+        #expect(person?.name == "Sam")
         let label = await model.createLabel(name: "Deep")
         #expect(label?.name == "Deep")
         #expect(model.allSites.contains { $0.name == "New Site" })
-        #expect(model.allTeammates.contains { $0.name == "Sam" })
+        #expect(model.allPeople.contains { $0.name == "Sam" })
         #expect(model.allLabels.contains { $0.name == "Deep" })
         #expect(model.errorMessage == nil)
 

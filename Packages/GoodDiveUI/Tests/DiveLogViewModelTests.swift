@@ -64,11 +64,11 @@ struct DiveLogViewModelTests {
     func filtersAndSummaryRows() async throws {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
-        let teammate = Teammate(createdAt: diveUITestReference, name: "Alex")
+        let teammate = Person(createdAt: diveUITestReference, name: "Alex")
         let labelA = Label(createdAt: diveUITestReference, name: "Training")
         let labelB = Label(createdAt: diveUITestReference, name: "FUN")
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(teammate)
         try await store.saveLabel(labelA)
         try await store.saveLabel(labelB)
 

@@ -35,9 +35,9 @@ public struct DiveSite: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
-/// A reusable person who dives with the diver: a name plus optional notes
-/// (GLOSSARY: Teammate; ADR-0007).
-public struct Teammate: Identifiable, Hashable, Sendable, Codable {
+/// A reusable person in the logbook: a name plus optional notes, referenced by
+/// a Dive as a Teammate (GLOSSARY: Person; ADR-0007, ADR-0019).
+public struct Person: Identifiable, Hashable, Sendable, Codable {
     public let id: UUID
     public var createdAt: Date
     public var name: String

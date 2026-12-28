@@ -210,7 +210,7 @@ final class DiveSiteEntity {
 }
 
 @Model
-final class TeammateEntity {
+final class PersonEntity {
     var id: UUID = UUID()
     var createdAt: Date = Date(timeIntervalSince1970: 0)
     var name: String = ""

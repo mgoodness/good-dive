@@ -183,9 +183,9 @@ extension DiveDetailViewModel {
         }
     }
 
-    func createTeammate(name: String) async -> Teammate? {
+    func createPerson(name: String) async -> Person? {
         await createMetadataEntity(failurePrefix: "Could not create teammate") {
-            try await MetadataService(store: store).createTeammate(name: name)
+            try await MetadataService(store: store).createPerson(name: name)
         }
     }
 

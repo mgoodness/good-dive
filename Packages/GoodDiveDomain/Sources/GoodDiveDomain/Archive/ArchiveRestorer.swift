@@ -92,7 +92,7 @@ public struct ArchiveRestorer: Sendable {
         let equipmentConfigurations: [EquipmentConfiguration]
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
-        let teammates: [Teammate]
+        let people: [Person]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -113,7 +113,7 @@ public struct ArchiveRestorer: Sendable {
         let equipmentConfigurations: [EquipmentConfiguration]
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
-        let teammates: [Teammate]
+        let people: [Person]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -170,7 +170,14 @@ public struct ArchiveRestorer: Sendable {
         )
         let weightChecks: [WeightCheck] = try decodeTable(ArchiveLayout.weightChecks, from: archive)
         let diveSites: [DiveSite] = try decodeTable(ArchiveLayout.diveSites, from: archive)
-        let teammates: [Teammate] = try decodeTable(ArchiveLayout.teammates, from: archive)
+        let people: [Person]
+        if manifest.schemaVersion >= 3 {
+            people = try decodeTable(ArchiveLayout.people, from: archive)
+        } else {
+            // Pre-v3 archives wrote the same rows under the legacy teammates
+            // table name; they restore as Person records with links intact.
+            people = try decodeTable(ArchiveLayout.legacyTeammates, from: archive)
+        }
         let labels: [Label] = try decodeTable(ArchiveLayout.labels, from: archive)
         let overrides: [Override] = try decodeTable(ArchiveLayout.overrides, from: archive)
         let aliases: [IdentityAlias] = try decodeTable(ArchiveLayout.aliases, from: archive)
@@ -189,7 +196,7 @@ public struct ArchiveRestorer: Sendable {
             equipmentConfigurations: equipmentConfigurations,
             weightChecks: weightChecks,
             diveSites: diveSites,
-            teammates: teammates,
+            people: people,
             labels: labels,
             overrides: overrides,
             aliases: aliases,
@@ -228,7 +235,7 @@ public struct ArchiveRestorer: Sendable {
             equipmentConfigurations: try await store.allEquipmentConfigurations(),
             weightChecks: try await store.allWeightChecks(),
             diveSites: try await store.allDiveSites(),
-            teammates: try await store.allTeammates(),
+            people: try await store.allPeople(),
             labels: try await store.allLabels(),
             overrides: try await store.allOverrides(),
             aliases: try await store.allAliases(),
@@ -278,9 +285,9 @@ public struct ArchiveRestorer: Sendable {
                 existing.diveSites.map(\.id),
                 present: Set(archived.diveSites.map(\.id))
             ),
-            teammateIDs: missingIDs(
-                existing.teammates.map(\.id),
-                present: Set(archived.teammates.map(\.id))
+            personIDs: missingIDs(
+                existing.people.map(\.id),
+                present: Set(archived.people.map(\.id))
             ),
             labelIDs: missingIDs(
                 existing.labels.map(\.id),
@@ -346,8 +353,8 @@ public struct ArchiveRestorer: Sendable {
         for id in plan.diveSiteIDs {
             try await store.deleteDiveSite(id: id)
         }
-        for id in plan.teammateIDs {
-            try await store.deleteTeammate(id: id)
+        for id in plan.personIDs {
+            try await store.deletePerson(id: id)
         }
         for id in plan.labelIDs {
             try await store.deleteLabel(id: id)
@@ -379,8 +386,8 @@ public struct ArchiveRestorer: Sendable {
         for site in archived.diveSites {
             try await store.saveDiveSite(site)
         }
-        for teammate in archived.teammates {
-            try await store.saveTeammate(teammate)
+        for person in archived.people {
+            try await store.savePerson(person)
         }
         for computer in archived.diveComputers {
             try await store.saveDiveComputer(computer)

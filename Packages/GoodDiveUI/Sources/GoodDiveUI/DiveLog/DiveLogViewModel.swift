@@ -74,7 +74,7 @@ struct DiveLogPresentation {
     let rows: [DiveLogRowPresentation]
     let labels: [Label]
     let sites: [DiveSite]
-    let teammates: [Teammate]
+    let teammates: [Person]
     /// Computers available to the log filter: every registry record plus any
     /// serial referenced by a source record.
     let computers: [DiveComputer]
@@ -146,7 +146,7 @@ final class DiveLogViewModel {
             let loadedSites = try await store.allDiveSites().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
-            let loadedTeammates = try await store.allTeammates().sorted {
+            let loadedPeople = try await store.allPeople().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let loadedComputers = try await store.allDiveComputers()
@@ -228,7 +228,7 @@ final class DiveLogViewModel {
                     rows: built,
                     labels: loadedLabels,
                     sites: loadedSites,
-                    teammates: loadedTeammates,
+                    teammates: loadedPeople,
                     computers: computerOptions
                 )
             )

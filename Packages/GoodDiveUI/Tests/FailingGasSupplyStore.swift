@@ -178,10 +178,10 @@ struct FailingGasSupplyStore: GoodDiveStore {
         return try await inner.allDiveSites()
     }
     func deleteDiveSite(id: UUID) async throws { try await inner.deleteDiveSite(id: id) }
-    func saveTeammate(_ teammate: Teammate) async throws { try await inner.saveTeammate(teammate) }
-    func teammate(id: UUID) async throws -> Teammate? { try await inner.teammate(id: id) }
-    func allTeammates() async throws -> [Teammate] { try await inner.allTeammates() }
-    func deleteTeammate(id: UUID) async throws { try await inner.deleteTeammate(id: id) }
+    func savePerson(_ person: Person) async throws { try await inner.savePerson(person) }
+    func person(id: UUID) async throws -> Person? { try await inner.person(id: id) }
+    func allPeople() async throws -> [Person] { try await inner.allPeople() }
+    func deletePerson(id: UUID) async throws { try await inner.deletePerson(id: id) }
     func saveLabel(_ label: Label) async throws { try await inner.saveLabel(label) }
     func label(id: UUID) async throws -> Label? { try await inner.label(id: id) }
     func allLabels() async throws -> [Label] {

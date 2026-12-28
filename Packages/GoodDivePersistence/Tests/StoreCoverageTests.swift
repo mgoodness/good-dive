@@ -325,11 +325,11 @@ struct StoreCoverageTests {
         try await store.saveDiveSite(site)
         #expect(try await store.diveSite(id: site.id) == site)
 
-        var teammate = Teammate(id: coverageUUID(412), createdAt: coverageEpoch, name: "Sam", notes: "Buddy")
-        try await store.saveTeammate(teammate)
-        teammate.notes = nil
-        try await store.saveTeammate(teammate)
-        #expect(try await store.teammate(id: teammate.id) == teammate)
+        var person = Person(id: coverageUUID(412), createdAt: coverageEpoch, name: "Sam", notes: "Buddy")
+        try await store.savePerson(person)
+        person.notes = nil
+        try await store.savePerson(person)
+        #expect(try await store.person(id: person.id) == person)
 
         var label = Label(id: coverageUUID(413), createdAt: coverageEpoch, name: "Deep")
         try await store.saveLabel(label)
@@ -396,7 +396,7 @@ struct StoreCoverageTests {
         try await store.deleteAlias(sourceIdentity: alias.sourceIdentity)
         try await store.deleteOverride(id: override.id)
         try await store.deleteLabel(id: label.id)
-        try await store.deleteTeammate(id: teammate.id)
+        try await store.deletePerson(id: person.id)
         try await store.deleteDiveSite(id: site.id)
         try await store.deleteWeightCheck(id: check.id)
         try await store.deleteWeightCheck(id: earlierCheck.id)
@@ -409,7 +409,7 @@ struct StoreCoverageTests {
         try await store.deleteAlias(sourceIdentity: coverageUUID(901))
         try await store.deleteOverride(id: coverageUUID(902))
         try await store.deleteLabel(id: coverageUUID(903))
-        try await store.deleteTeammate(id: coverageUUID(904))
+        try await store.deletePerson(id: coverageUUID(904))
         try await store.deleteDiveSite(id: coverageUUID(905))
         try await store.deleteWeightCheck(id: coverageUUID(906))
         try await store.deleteEquipmentConfiguration(id: coverageUUID(907))
@@ -425,7 +425,7 @@ struct StoreCoverageTests {
         #expect(try await store.allEquipmentConfigurations().isEmpty)
         #expect(try await store.allWeightChecks().isEmpty)
         #expect(try await store.allDiveSites().isEmpty)
-        #expect(try await store.allTeammates().isEmpty)
+        #expect(try await store.allPeople().isEmpty)
         #expect(try await store.allLabels().isEmpty)
         #expect(try await store.allOverrides().isEmpty)
         #expect(try await store.allAliases().isEmpty)
@@ -572,10 +572,10 @@ struct StoreCoverageTests {
         labelRow.id = labelID
         context.insert(labelRow)
 
-        let teammateID = coverageUUID(612)
-        let teammateRow = TeammateEntity()
-        teammateRow.id = teammateID
-        context.insert(teammateRow)
+        let personID = coverageUUID(612)
+        let personRow = PersonEntity()
+        personRow.id = personID
+        context.insert(personRow)
 
         let tombstoneAbsorbed = coverageUUID(613)
         let tombstoneRow = DiveTombstoneEntity()
@@ -611,14 +611,14 @@ struct StoreCoverageTests {
         #expect(try await store.override(id: overrideID)?.source == .userEntered)
         #expect(try await store.override(id: overrideID)?.value == .text(""))
         #expect(try await store.label(id: labelID)?.name == "")
-        #expect(try await store.teammate(id: teammateID)?.name == "")
+        #expect(try await store.person(id: personID)?.name == "")
         #expect(try await store.tombstone(absorbedDiveID: tombstoneAbsorbed) != nil)
         #expect(try await store.settings()?.displayUnitSystem == .metric)
         #expect(try await store.settings()?.bodyMass == nil)
     }
 
     private func makeStoreWithContainer() throws -> (SwiftDataGoodDiveStore, ModelContainer) {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.inMemory()
         let container = try ModelContainer(
             for: schema,

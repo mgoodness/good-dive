@@ -107,7 +107,7 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.allEquipmentConfigurations() == [fixture.equipmentConfiguration])
         #expect(try await freshStore.allWeightChecks().isEmpty)
         #expect(try await freshStore.allDiveSites() == [fixture.site])
-        #expect(try await freshStore.allTeammates() == [fixture.teammate])
+        #expect(try await freshStore.allPeople() == [fixture.person])
         #expect(try await freshStore.allLabels() == [fixture.label])
         #expect(try await freshStore.allOverrides() == [fixture.override])
         #expect(try await freshStore.allAliases() == [fixture.alias])
@@ -167,6 +167,75 @@ struct ArchiveRoundTripTests {
         }
         #expect(try await freshStore.allDiveDerivations() == [record])
     }
+
+    @Test("export writes the people table under the current schema version")
+    func exportWritesPeopleTable() async throws {
+        let store = InMemoryGoodDiveStore()
+        let person = Person(id: archiveUUID(20), createdAt: archiveCreatedAt, name: "Sam")
+        try await store.savePerson(person)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let zip = try ZipArchive.read(data)
+        #expect(zip.entry(named: "tables/people.json") != nil)
+        #expect(zip.entry(named: "tables/teammates.json") == nil)
+
+        let manifestData = try #require(zip.entry(named: "manifest.json"))
+        let manifest = try JSONDecoder().decode(ArchiveManifest.self, from: manifestData)
+        #expect(manifest.schemaVersion == 3)
+        #expect(ArchiveManifest.currentSchemaVersion == 3)
+    }
+
+    @Test("a pre-Person archive restores its teammates table as people with dive links intact")
+    func legacyTeammatesTableRestoresAsPeople() async throws {
+        let personID = archiveUUID(40)
+        let diveID = archiveUUID(41)
+        let source = InMemoryGoodDiveStore()
+        let person = Person(id: personID, createdAt: archiveCreatedAt, name: "Sam", notes: "GUE-F")
+        try await source.savePerson(person)
+        try await source.saveDive(
+            Dive(
+                id: diveID,
+                createdAt: archiveCreatedAt,
+                startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
+                teammateIDs: [personID]
+            )
+        )
+        let data = try await ArchiveExporter().export(
+            from: source,
+            exportedAt: archiveExportDate,
+            appVersion: "2.0.0"
+        )
+        let legacy = try rewriteArchiveEntries(data) { entries in
+            try entries.map { entry in
+                if entry.path == "tables/people.json" {
+                    return ZipEntry(path: "tables/teammates.json", data: entry.data)
+                }
+                if entry.path == "manifest.json" {
+                    let manifest = try JSONDecoder().decode(ArchiveManifest.self, from: entry.data)
+                    let legacyManifest = ArchiveManifest(
+                        schemaVersion: 2,
+                        exportDate: manifest.exportDate,
+                        appVersion: manifest.appVersion
+                    )
+                    return ZipEntry(path: entry.path, data: try JSONEncoder().encode(legacyManifest))
+                }
+                return entry
+            }
+        }
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(legacy, into: freshStore)
+        guard case .restored(let report) = outcome else {
+            Issue.record("Expected the legacy archive to restore")
+            return
+        }
+        #expect(report.schemaVersion == 2)
+        #expect(try await freshStore.allPeople() == [person])
+        #expect(try await freshStore.dive(id: diveID)?.teammateIDs == [personID])
+    }
 }
 
 private func rewriteArchiveEntries(
@@ -180,6 +249,14 @@ private func rewriteArchiveEntries(
 private func removingArchiveEntry(_ data: Data, path: String) throws -> Data {
     try rewriteArchiveEntries(data) { entries in
         entries.filter { $0.path != path }
+    }
+}
+
+private func renamingArchiveEntry(_ data: Data, path: String, to newPath: String) throws -> Data {
+    try rewriteArchiveEntries(data) { entries in
+        entries.map { entry in
+            entry.path == path ? ZipEntry(path: newPath, data: entry.data) : entry
+        }
     }
 }
 
@@ -210,7 +287,7 @@ private struct FullArchiveFixture {
     let equipmentConfiguration: EquipmentConfiguration
     let weightCheck: WeightCheck
     let site: DiveSite
-    let teammate: Teammate
+    let person: Person
     let label: Label
     let override: Override
     let alias: IdentityAlias
@@ -221,7 +298,7 @@ private struct FullArchiveFixture {
 
 private func makeFullFixture() throws -> FullArchiveFixture {
     let siteID = archiveUUID(10)
-    let teammateID = archiveUUID(11)
+    let personID = archiveUUID(11)
     let labelID = archiveUUID(12)
     let configID = archiveUUID(13)
     let weightCheckID = archiveUUID(14)
@@ -239,7 +316,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
             longitude: Decimal(string: "-121.8830")!
         )
     )
-    let teammate = Teammate(id: teammateID, createdAt: archiveCreatedAt, name: "Sam", notes: "GUE-F")
+    let person = Person(id: personID, createdAt: archiveCreatedAt, name: "Sam", notes: "GUE-F")
     let label = Label(id: labelID, createdAt: archiveCreatedAt, name: "Training")
 
     let cylinder = Cylinder(
@@ -313,7 +390,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         name: "Garden Wall",
         diveNumber: 7,
         diveSiteID: siteID,
-        teammateIDs: [teammateID],
+        teammateIDs: [personID],
         labelIDs: [labelID],
         notes: "Clear water, \"very\" clear",
         conditions: DiveConditions(
@@ -416,7 +493,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         equipmentConfiguration: equipmentConfiguration,
         weightCheck: weightCheck,
         site: site,
-        teammate: teammate,
+        person: person,
         label: label,
         override: override,
         alias: alias,
@@ -438,7 +515,7 @@ private func populate(_ store: InMemoryGoodDiveStore, with fixture: FullArchiveF
     try await store.saveEquipmentConfiguration(fixture.equipmentConfiguration)
     try await store.saveWeightCheck(fixture.weightCheck)
     try await store.saveDiveSite(fixture.site)
-    try await store.saveTeammate(fixture.teammate)
+    try await store.savePerson(fixture.person)
     try await store.saveLabel(fixture.label)
     try await store.saveOverride(fixture.override)
     try await store.saveAlias(fixture.alias)
@@ -547,10 +624,12 @@ struct ArchiveDiveComputerTests {
             exportedAt: archiveExportDate,
             appVersion: "1.0.0"
         )
-        // Simulate an archive written before the dive-computers table existed.
-        let withoutRegistry = try removingArchiveEntry(
-            currentArchive,
-            path: "tables/dive-computers.json"
+        // Simulate an archive written before the dive-computers table existed
+        // and before Teammate became Person.
+        let withoutRegistry = try renamingArchiveEntry(
+            try removingArchiveEntry(currentArchive, path: "tables/dive-computers.json"),
+            path: "tables/people.json",
+            to: "tables/teammates.json"
         )
         let v1Manifest = try JSONEncoder().encode(
             ArchiveManifest(

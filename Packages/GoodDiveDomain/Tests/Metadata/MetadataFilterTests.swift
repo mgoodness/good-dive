@@ -156,7 +156,7 @@ struct MetadataFilterTests {
         let service = MetadataService(store: store)
         let site = try await service.createDiveSite(name: "Breakwater", id: makeID("60"), createdAt: referenceDate)
         let otherSite = try await service.createDiveSite(name: "Kelp bed", id: makeID("61"), createdAt: referenceDate)
-        let mate = try await service.createTeammate(name: "Sam", id: makeID("62"), createdAt: referenceDate)
+        let mate = try await service.createPerson(name: "Sam", id: makeID("62"), createdAt: referenceDate)
         let deep = try await service.createLabel(name: "Deep", id: makeID("63"), createdAt: referenceDate)
         let training = try await service.createLabel(name: "Training", id: makeID("64"), createdAt: referenceDate)
 
