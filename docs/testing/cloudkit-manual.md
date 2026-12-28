@@ -144,7 +144,31 @@ each section:
       canonical identity.
 - [ ] Outcome: `________________`
 
-## 6. Reporting
+## 6. Dive deletion (#89, ADR-0017)
+
+> Dive deletion is a hard delete with no tombstone. ADR-0017 records
+> propagation as unverified; record the outcome here and update the ADR.
+
+- [ ] With both devices synced, delete a plain imported dive on Device A.
+      Confirm it disappears from Device B's log and detail, and that its
+      source record and sample chunks are gone on both.
+- [ ] Repeat for a merged dive and a split dive. Confirm the whole derivation
+      group (originals, aliases, tombstones, derivation record) is gone on
+      Device B and nothing resolves a re-import to a missing dive.
+- [ ] Put Device B offline, delete a dive on Device A, then bring B online.
+      Confirm the deletion lands on B and the sync chip settles.
+- [ ] Put Device B offline, delete a dive on Device A, import the same dive
+      on B, then bring B online. Record the outcome (the dive should exist
+      once; reconcile unions duplicates and never deletes).
+- [ ] After deleting a dive on Device A, import it again on A. Confirm it is
+      recreated with the same canonical identity and Device B shows one copy.
+- [ ] Restore an archive exported before the deletion. Confirm the dive
+      returns (ADR-0011: restore never deletes) and syncs without duplicating.
+- [ ] Other dives, Overrides and logbook metadata are unchanged on both
+      devices after each deletion.
+- [ ] Outcome: `________________`
+
+## 7. Reporting
 
 - [ ] Attach app version/build, both device models and OS versions, CloudKit
       environment, and each section's outcome to the release ticket (and link
