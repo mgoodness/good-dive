@@ -34,6 +34,21 @@ struct LocalDateTimeTests {
         #expect(nineAM.startOfDay == LocalDateTime(year: 2026, month: 1, day: 15))
     }
 
+    @Test("Dive and SourceRecord keep the persisted startTime key; pre-change JSON decodes as imported")
+    func legacyKeyDecodes() throws {
+        let dive = Dive(id: UUID(), createdAt: createdAt, startDateTime: nineAM)
+        let json = try JSONEncoder().encode(dive)
+        let object = try #require(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        #expect(object["startTime"] != nil)
+        #expect(object["startDateTime"] == nil)
+        #expect(try JSONDecoder().decode(Dive.self, from: json).startDateTime == nineAM)
+
+        var legacy = object
+        legacy["startTime"] = nineAM.storedWallClock.timeIntervalSinceReferenceDate
+        let legacyData = try JSONSerialization.data(withJSONObject: legacy)
+        #expect(try JSONDecoder().decode(Dive.self, from: legacyData).startDateTime == nineAM)
+    }
+
     @Test("encodes as the stored Date so older archives and stores decode unchanged")
     func codableMatchesDate() throws {
         let stored = Date(timeIntervalSince1970: 1_768_467_600)
@@ -45,11 +60,13 @@ struct LocalDateTimeTests {
         #expect(decoded.first?.storedWallClock == stored)
     }
 
+    private let createdAt = Date(timeIntervalSince1970: 1_800_000_000)
+
     @Test("DiveQuery date bounds select dives by local calendar day")
     func queryByDay() {
-        let morning = Dive(id: UUID(), createdAt: Date(), startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 0, minute: 5))
-        let night = Dive(id: UUID(), createdAt: Date(), startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 23, minute: 55))
-        let nextDay = Dive(id: UUID(), createdAt: Date(), startDateTime: LocalDateTime(year: 2026, month: 1, day: 16))
+        let morning = Dive(id: UUID(), createdAt: createdAt, startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 0, minute: 5))
+        let night = Dive(id: UUID(), createdAt: createdAt, startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 23, minute: 55))
+        let nextDay = Dive(id: UUID(), createdAt: createdAt, startDateTime: LocalDateTime(year: 2026, month: 1, day: 16))
         let query = DiveQuery(
             startDate: LocalDateTime(year: 2026, month: 1, day: 15),
             endDate: LocalDateTime(year: 2026, month: 1, day: 15, hour: 23, minute: 59, second: 59)

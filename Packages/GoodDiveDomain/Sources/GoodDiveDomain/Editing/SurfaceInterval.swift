@@ -48,7 +48,7 @@ public enum SurfaceIntervalCalculator {
         samples: [DiveSample],
         threshold: Depth = InWaterWindow.defaultSurfaceThreshold
     ) -> LocalDateTime? {
-        guard let startTime = dive.startDateTime else { return nil }
+        guard let start = dive.startDateTime else { return nil }
         let window = InWaterWindowCalculator.window(for: samples, threshold: threshold)
         guard let lastSegment = window.segments.last,
               lastSegment.endSampleIndex >= lastSegment.startSampleIndex
@@ -58,7 +58,7 @@ public enum SurfaceIntervalCalculator {
         let index = min(samples.count - 1, lastSegment.endSampleIndex)
         guard index >= 0 else { return nil }
         let offset = TimeInterval(samples[index].timeMilliseconds) / 1_000
-        return startTime.addingTimeInterval(offset)
+        return start.addingTimeInterval(offset)
     }
 
     /// Surface interval for `current` after `previous`, or nil when either

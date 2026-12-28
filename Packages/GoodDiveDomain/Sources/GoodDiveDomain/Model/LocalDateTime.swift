@@ -90,11 +90,11 @@ public struct LocalDateTime: Hashable, Comparable, Sendable, Codable {
         try container.encode(storedWallClock)
     }
 
-    private static var utcCalendar: Calendar {
+    private static let utcCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return calendar
-    }
+    }()
 
     /// `yyyy-MM-dd`.
     public var dateText: String {
