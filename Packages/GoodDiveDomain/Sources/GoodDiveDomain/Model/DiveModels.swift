@@ -83,30 +83,6 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
     /// detect edits made since the derived operation (SPEC §2.1).
     public var logbookRevision: Int
 
-    /// The persisted key stays `startTime` (ADR-0015): archives and stores
-    /// written before the rename decode unchanged.
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case identityKind
-        case sourceRecordIDs
-        case createdAt
-        case startDateTime = "startTime"
-        case unitSystem
-        case waterType
-        case name
-        case diveNumber
-        case diveSiteID
-        case teammateIDs
-        case labelIDs
-        case notes
-        case conditions
-        case entry
-        case weightCarried
-        case equipmentConfigurationID
-        case weightCheckID
-        case logbookRevision
-    }
-
     public init(
         id: UUID,
         identityKind: DiveIdentityKind = .manual,
@@ -190,28 +166,6 @@ public struct SourceRecord: Identifiable, Hashable, Sendable, Codable {
     /// Canonical deterministic UUID (ADR-0002).
     public var id: UUID {
         identity.deterministicUUID
-    }
-
-    /// The persisted key stays `startTime` (ADR-0015): archives and stores
-    /// written before the rename decode unchanged.
-    private enum CodingKeys: String, CodingKey {
-        case computerSerial
-        case fingerprint
-        case rawPNF
-        case createdAt
-        case startDateTime = "startTime"
-        case modelCode
-        case firmwareVersion
-        case firmwareNumber
-        case logversion
-        case sampleIntervalMilliseconds
-        case sourceUnitSystem
-        case densityKilogramsPerCubicMetre
-        case deviceDuration
-        case deviceMaxDepth
-        case deviceAverageDepth
-        case diveNumber
-        case sampleCount
     }
 
     public init(
