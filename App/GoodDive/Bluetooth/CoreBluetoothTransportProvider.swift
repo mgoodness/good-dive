@@ -147,6 +147,7 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
     private var writeContinuations: [CheckedContinuation<Void, Error>] = []
     private var connected = false
     private var closed = false
+    private var lastWriteAt: ContinuousClock.Instant?
 
     func connect(timeout: Duration) async throws {
         let seconds = Double(timeout.components.seconds)
@@ -198,6 +199,7 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
                     continuation.resume(throwing: CoreBluetoothTransportError.notConnected)
                     return
                 }
+                self.lastWriteAt = .now
                 if characteristic.properties.contains(.writeWithoutResponse) {
                     peripheral.writeValue(chunk, for: characteristic, type: .withoutResponse)
                     continuation.resume()
@@ -260,6 +262,22 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
     }
 
     func close() async {
+        // Let the last write reach the computer before the link goes down; it
+        // otherwise never sees the end of the session (#88, WriteFlushPolicy).
+        let wait: Duration = await withCheckedContinuation { continuation in
+            queue.async {
+                let sinceLastWrite = self.lastWriteAt.map { ContinuousClock.now - $0 }
+                let active = !self.closed && self.connected
+                continuation.resume(
+                    returning: active
+                        ? WriteFlushPolicy.remainingWait(sinceLastWrite: sinceLastWrite)
+                        : .zero
+                )
+            }
+        }
+        if wait > .zero {
+            try? await Task.sleep(for: wait)
+        }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async {
                 guard !self.closed else {
