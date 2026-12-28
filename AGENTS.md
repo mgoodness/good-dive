@@ -11,3 +11,7 @@ Default canonical triage labels (`needs-triage`, `needs-info`, `ready-for-agent`
 ### Domain docs
 
 Single-context (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+
+### Prior art
+
+Check `docs/agents/prior-art.md` before a design decision, a `/triage` recommendation or research; cite the sources you used.
