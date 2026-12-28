@@ -295,6 +295,7 @@ Foundation first, then parallel waves; blocking edges in parentheses.
 | [0013](docs/adr/0013-gas-supplies-user-managed-after-import.md) | Gas supplies user-managed after import; deleting a supply removes gaps, retains transmitter, promotes primary |
 | [0014](docs/adr/0014-ai-off-no-pressure-series.md) | AI-off dives have no pressure series or Pressure gaps; Gas supply and manual pressures remain |
 | [0017](docs/adr/0017-dive-deletion-is-a-hard-delete.md) | Dive deletion is a hard delete of the dive and its derivation group; re-import recreates it |
+| [0018](docs/adr/0018-rdbi-serial-is-the-dive-computer-identity.md) | The RDBI serial is the only Dive computer identity source; the PNF final-record serial is not compared |
 
 **Open assumptions / notes for implementation**
 
