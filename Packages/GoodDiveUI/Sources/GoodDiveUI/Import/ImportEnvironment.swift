@@ -45,7 +45,10 @@ public enum ImportSessionDefaults {
         )
         return PipelineImportSession(
             pipeline: pipeline,
-            transportProvider: transportProvider
+            transportProvider: transportProvider,
+            configuration: BleSessionConfiguration(
+                endSessionStrategy: EndSessionStrategy.debugOverride() ?? .immediate
+            )
         )
     }
 }

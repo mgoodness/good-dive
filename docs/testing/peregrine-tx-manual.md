@@ -113,7 +113,28 @@ Record on the release ticket (or issue #44):
 - [ ] Confirm the diagnostics card lists the run as a `clock sync` session.
 - [ ] Outcome: `________________`
 
-## 7. Reporting
+## 7. End-of-session experiment (#88)
+
+> Debug-only. After a Clock sync the computer shows "Wait Cmnd" (3 min), and
+> after an import "Sent Dive" (10 min), so it may never act on the end-of-session
+> WDBI `0x9020`. Switch the end-of-session behaviour with the
+> `GOODDIVE_END_SESSION` environment variable (Xcode scheme) or
+> `defaults write <bundle id> debug.endSessionStrategy <value>`. Unset or an
+> invalid value means the shipped `immediate` behaviour.
+
+Values: `immediate` (write `0x9020`, close at once), `settle:<ms>` (write,
+wait, then close; try `settle:1500`), `readReply` (write, read and record the
+reply, then close; a silent computer costs the 10 s read timeout).
+
+- [ ] Run Clock sync with `settle:1500`. Note whether "Wait Cmnd" clears
+      promptly. If it does, the write was dropped by the immediate close.
+- [ ] Run Clock sync with `readReply`. In the diagnostics card, read the
+      `end-session reply` step: `ok` means the computer accepted `0x9020`;
+      an error code or a timeout is the computer's answer.
+- [ ] Repeat the better variant on an import that downloads a dive.
+- [ ] Outcome: `________________`
+
+## 8. Reporting
 
 - [ ] Record the observed firmware/logversion, app build, host OS, and each
       section outcome on the release ticket.

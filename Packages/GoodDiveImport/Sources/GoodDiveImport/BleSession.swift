@@ -1,5 +1,51 @@
 import Foundation
 
+/// How a session ends after the end-of-session WDBI `0x9020` write.
+///
+/// Experiment for #88: the Peregrine TX stays in "Wait Cmnd" (Clock sync) or
+/// "Sent Dive" (import) after a session, so it may never see or act on the
+/// `0x9020` write. `.immediate` is the shipped behaviour; the others are
+/// switched on from debug settings to tell a dropped write from an ignored one.
+public enum EndSessionStrategy: Equatable, Sendable {
+    /// Write `0x9020` and return at once; the caller then closes the link.
+    case immediate
+    /// Write `0x9020`, then wait so the write can be transmitted before the
+    /// link closes.
+    case settle(milliseconds: Int)
+    /// Write `0x9020`, then read and record the computer's reply (a read
+    /// timeout is recorded, not thrown).
+    case readReply
+
+    /// Parses a debug setting: `immediate`, `settle:<ms>` (ms > 0) or
+    /// `readReply`. Anything else is nil.
+    public init?(debugValue: String) {
+        switch debugValue {
+        case "immediate":
+            self = .immediate
+        case "readReply":
+            self = .readReply
+        default:
+            guard debugValue.hasPrefix("settle:"),
+                  let milliseconds = Int(debugValue.dropFirst("settle:".count)),
+                  milliseconds > 0
+            else { return nil }
+            self = .settle(milliseconds: milliseconds)
+        }
+    }
+
+    /// The strategy chosen by the `GOODDIVE_END_SESSION` environment variable
+    /// or the `debug.endSessionStrategy` default, if either holds a valid
+    /// value; otherwise nil (use the default).
+    public static func debugOverride(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        defaults: UserDefaults = .standard
+    ) -> EndSessionStrategy? {
+        let value = environment["GOODDIVE_END_SESSION"]
+            ?? defaults.string(forKey: "debug.endSessionStrategy")
+        return value.flatMap(EndSessionStrategy.init(debugValue:))
+    }
+}
+
 /// Configuration for a BLE V1 session.
 public struct BleSessionConfiguration: Equatable, Sendable {
     /// Upload-init payload shape; the captured app/firmware variant is the
@@ -14,19 +60,23 @@ public struct BleSessionConfiguration: Equatable, Sendable {
     /// Stop manifest processing at this known fingerprint (incremental
     /// download).
     public var stopFingerprint: UInt32?
+    /// How the session ends after the `0x9020` write (#88 experiment).
+    public var endSessionStrategy: EndSessionStrategy
 
     public init(
         uploadInitVariant: BleV1Commands.UploadInitVariant = .observed,
         maxRetries: Int = 2,
         maxBlocksPerDive: Int = 4096,
         supportedModels: Set<UInt8> = [13],
-        stopFingerprint: UInt32? = nil
+        stopFingerprint: UInt32? = nil,
+        endSessionStrategy: EndSessionStrategy = .immediate
     ) {
         self.uploadInitVariant = uploadInitVariant
         self.maxRetries = maxRetries
         self.maxBlocksPerDive = maxBlocksPerDive
         self.supportedModels = supportedModels
         self.stopFingerprint = stopFingerprint
+        self.endSessionStrategy = endSessionStrategy
     }
 }
 
@@ -287,9 +337,62 @@ public struct BleSession: Sendable {
         )
     }
 
-    /// Sends the end-of-session WDBI `0x9020` write; no response is expected.
+    /// Sends the end-of-session WDBI `0x9020` write. By default no response
+    /// is awaited; `configuration.endSessionStrategy` can wait before the
+    /// caller closes the link or record the computer's reply (#88).
     public func endSession() async throws {
         try await send(BleV1Commands.endSessionRequest())
+        switch configuration.endSessionStrategy {
+        case .immediate:
+            break
+        case let .settle(milliseconds):
+            try await Task.sleep(for: .milliseconds(milliseconds))
+        case .readReply:
+            await recordEndSessionReply()
+        }
+    }
+
+    /// Reads one reply to the `0x9020` write and records it as a step. A
+    /// timeout or NAK is the experiment's answer, so neither is thrown.
+    private func recordEndSessionReply() async {
+        let command = "end-session reply"
+        do {
+            var decoder = SlipStreamDecoder()
+            while true {
+                try Task.checkCancellation()
+                let notification = try await transport.read()
+                let frames = try decoder.feed(BleSegmentation.stripReadPrefix(notification))
+                guard let frame = frames.first else { continue }
+                let payload = try BleV1Packet.decodeResponse(frame)
+                let id = BleV1Commands.DataItem.endSession.rawValue
+                do {
+                    try BleV1Commands.parseWDBI(payload: payload, id: id)
+                    await observer?.recordStep(
+                        BleSessionStep(
+                            command: command, outcome: .ok,
+                            requestBytes: 0, responseBytes: payload.count, errorCode: nil
+                        )
+                    )
+                } catch {
+                    await observer?.recordStep(
+                        BleSessionStep(
+                            command: command, outcome: .error,
+                            requestBytes: 0, responseBytes: payload.count,
+                            errorCode: Self.errorCode(for: error)
+                        )
+                    )
+                }
+                return
+            }
+        } catch {
+            await observer?.recordStep(
+                BleSessionStep(
+                    command: command, outcome: .error,
+                    requestBytes: 0, responseBytes: 0,
+                    errorCode: Self.errorCode(for: error)
+                )
+            )
+        }
     }
 
     /// Reads the computer's clock as local wall-clock seconds since 1970.
