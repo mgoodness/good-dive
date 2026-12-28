@@ -47,6 +47,21 @@ struct AppShellView: View {
         }
     }
 
+    @ToolbarContentBuilder
+    private var syncStatusToolbarItem: some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            // Liquid Glass toolbars otherwise wrap the chip in a shared capsule.
+            ToolbarItem(placement: .status) {
+                SyncStatusChip(status: model.syncStatus)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .status) {
+                SyncStatusChip(status: model.syncStatus)
+            }
+        }
+    }
+
     @ViewBuilder
     private var sectionContent: some View {
         switch model.selectedSection {
@@ -65,9 +80,7 @@ struct AppShellView: View {
 
     @ToolbarContentBuilder
     private var shellToolbar: some ToolbarContent {
-        ToolbarItem(placement: .status) {
-            SyncStatusChip(status: model.syncStatus)
-        }
+        syncStatusToolbarItem
         ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 model.select(.importDives)
