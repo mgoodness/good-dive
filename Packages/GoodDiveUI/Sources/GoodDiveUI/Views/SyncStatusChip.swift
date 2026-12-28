@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Subtle, non-blocking sync-status chip shown in the sidebar and toolbar
+/// Subtle, non-blocking sync-status chip shown as the toolbar status item
 /// (SPEC §6.4).
 public struct SyncStatusChip: View {
     public let status: SyncStatus

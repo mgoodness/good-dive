@@ -65,8 +65,10 @@ struct AppShellView: View {
 
     @ToolbarContentBuilder
     private var shellToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
+        ToolbarItem(placement: .status) {
             SyncStatusChip(status: model.syncStatus)
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 model.select(.importDives)
             } label: {
@@ -138,10 +140,6 @@ private struct SidebarView: View {
             }
 
             Spacer(minLength: 8)
-
-            SyncStatusChip(status: model.syncStatus, compact: !layout.showsLabels)
-                .padding(.horizontal, layout.showsLabels ? 4 : 0)
-                .padding(.bottom, 6)
         }
         .padding(.horizontal, layout.showsLabels ? 10 : 6)
         .padding(.top, layout.showsLabels ? 8 : 10)
