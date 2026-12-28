@@ -103,7 +103,7 @@ struct DomainModelTests {
             notes: "Current pushed us off the wall",
             conditions: DiveConditions(
                 weather: "Sunny",
-                visibility: "20 m",
+                visibility: UnitConversion.depth(20, in: .metres),
                 airTemperature: UnitConversion.temperature(Decimal(78), in: .fahrenheit)
             ),
             entry: .boat,

@@ -456,7 +456,7 @@ struct StoreCoverageTests {
             notes: "Notes",
             conditions: DiveConditions(
                 weather: "Sunny",
-                visibility: "20 m",
+                visibility: UnitConversion.depth(20, in: .metres),
                 airTemperature: UnitConversion.temperature(Decimal(80), in: .fahrenheit)
             ),
             entry: .boat,

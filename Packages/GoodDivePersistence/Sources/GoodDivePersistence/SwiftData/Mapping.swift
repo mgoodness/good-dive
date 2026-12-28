@@ -76,7 +76,7 @@ extension DiveRecord {
         labelIDsData = encodeJSON(dive.labelIDs)
         notes = dive.notes
         conditionsWeather = dive.conditions.weather
-        conditionsVisibility = dive.conditions.visibility
+        conditionsVisibilityData = dive.conditions.visibility.map { encodeJSON($0) }
         conditionsAirTemperatureData = dive.conditions.airTemperature.map { encodeJSON($0) }
         entryRaw = dive.entry?.rawValue
         weightCarriedData = dive.weightCarried.map { encodeJSON($0) }
@@ -103,7 +103,7 @@ extension DiveRecord {
             notes: notes,
             conditions: DiveConditions(
                 weather: conditionsWeather,
-                visibility: conditionsVisibility,
+                visibility: decodeJSON(Depth.self, from: conditionsVisibilityData),
                 airTemperature: decodeJSON(Temperature.self, from: conditionsAirTemperatureData)
             ),
             entry: entryRaw.flatMap(Entry.init(rawValue:)),

@@ -46,7 +46,7 @@ struct DiveLogbookFieldsTests {
         dive.notes = "Current pushed us off the wall"
         dive.conditions = DiveConditions(
             weather: "Sunny",
-            visibility: "20 m",
+            visibility: UnitConversion.depth(20, in: .metres),
             airTemperature: air
         )
         dive.entry = .boat
@@ -62,7 +62,7 @@ struct DiveLogbookFieldsTests {
         #expect(stored?.diveNumber == 42)
         #expect(stored?.notes == "Current pushed us off the wall")
         #expect(stored?.conditions.weather == "Sunny")
-        #expect(stored?.conditions.visibility == "20 m")
+        #expect(stored?.conditions.visibility == UnitConversion.depth(20, in: .metres))
         #expect(stored?.conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))
         #expect(stored?.entry == .boat)
         #expect(stored?.diveSiteID == site.id)

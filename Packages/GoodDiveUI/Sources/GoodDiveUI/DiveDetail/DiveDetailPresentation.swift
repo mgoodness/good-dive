@@ -89,7 +89,7 @@ struct LogbookPresentation: Hashable, Sendable {
     let labels: [String]
     let notes: String?
     let weather: String?
-    let visibility: String?
+    let visibilityText: String?
     let airTemperatureText: String?
     let entryText: String?
     let equipmentName: String?

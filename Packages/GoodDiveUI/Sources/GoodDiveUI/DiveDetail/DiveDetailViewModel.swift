@@ -282,6 +282,9 @@ final class DiveDetailViewModel {
             let airTemperatureText = loaded.conditions.airTemperature.map { temperature in
                 DiveDisplayFormat.temperature(temperature, in: displayUnitSystem)
             }
+            let visibilityText = loaded.conditions.visibility.map { visibility in
+                DiveDisplayFormat.depth(visibility, in: displayUnitSystem)
+            }
             let loadedLogbook = LogbookPresentation(
                 name: nonBlank(loaded.name),
                 diveNumberText: loaded.diveNumber.map(String.init),
@@ -292,7 +295,7 @@ final class DiveDetailViewModel {
                 labels: loaded.labelIDs.compactMap { labelByID[$0]?.name },
                 notes: nonBlank(loaded.notes),
                 weather: nonBlank(loaded.conditions.weather),
-                visibility: nonBlank(loaded.conditions.visibility),
+                visibilityText: visibilityText,
                 airTemperatureText: airTemperatureText,
                 entryText: loaded.entry.map(DiveDisplayFormat.entry),
                 equipmentName: loaded.equipmentConfigurationID

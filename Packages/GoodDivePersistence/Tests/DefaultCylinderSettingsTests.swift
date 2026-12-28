@@ -53,5 +53,15 @@ struct DefaultCylinderSettingsTests {
         )
         #expect(diveRow.toDomain().conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))
     }
+
+    @Test("dive rows carrying a legacy free-text visibility load without it")
+    func legacyVisibilityRow() {
+        let diveRow = DiveRecord()
+        diveRow.conditionsVisibility = "15 m"
+        #expect(diveRow.toDomain().conditions.visibility == nil)
+
+        diveRow.conditionsVisibilityData = try? JSONEncoder().encode(Depth(millimetres: 15_000))
+        #expect(diveRow.toDomain().conditions.visibility == Depth(millimetres: 15_000))
+    }
 }
 #endif

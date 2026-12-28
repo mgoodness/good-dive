@@ -308,11 +308,26 @@ struct DiveLogbookEditorView: View {
                     .multilineTextAlignment(.leading)
                     .focused($focusedField, equals: .weather)
             }
-            EditorDialogField("Visibility", hint: "Optional") {
-                TextField("Visibility", text: $form.draft.visibility, prompt: Text("15 m"))
+            EditorDialogField(
+                "Visibility",
+                hint: "Optional",
+                validationMessage: form.visibilityValidationMessage
+            ) {
+                HStack(spacing: 8) {
+                    TextField(
+                        "Visibility",
+                        text: $form.draft.visibility,
+                        prompt: Text(form.visibilityPlaceholder)
+                    )
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
                     .focused($focusedField, equals: .visibility)
+                    Text(form.visibilityUnitSymbol)
+                        .foregroundStyle(.secondary)
+                }
             }
             EditorDialogField(
                 "Air temperature",
@@ -323,7 +338,7 @@ struct DiveLogbookEditorView: View {
                     TextField(
                         "Air temperature",
                         text: $form.draft.airTemperature,
-                        prompt: Text("22")
+                        prompt: Text(form.airTemperaturePlaceholder)
                     )
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
@@ -447,7 +462,7 @@ struct DiveLogbookEditorView: View {
                     TextField(
                         "Start pressure",
                         text: $form.draft.startPressureText,
-                        prompt: Text("200")
+                        prompt: Text(form.startPressurePlaceholder)
                     )
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
@@ -468,7 +483,7 @@ struct DiveLogbookEditorView: View {
                     TextField(
                         "End pressure",
                         text: $form.draft.endPressureText,
-                        prompt: Text("50")
+                        prompt: Text(form.endPressurePlaceholder)
                     )
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
@@ -499,7 +514,7 @@ struct DiveLogbookEditorView: View {
                     TextField(
                         "Average depth",
                         text: $form.draft.averageDepthText,
-                        prompt: Text("18")
+                        prompt: Text(form.averageDepthPlaceholder)
                     )
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)

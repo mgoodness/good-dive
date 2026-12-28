@@ -10,17 +10,30 @@ public enum Entry: String, Codable, Sendable, CaseIterable {
 /// Good Dive-owned logbook conditions on a dive (SPEC §2.4).
 public struct DiveConditions: Hashable, Sendable, Codable {
     public var weather: String?
-    public var visibility: String?
+    /// Horizontal visibility as a canonical distance (ADR-0009); entered and
+    /// displayed in the Display unit.
+    public var visibility: Depth?
     public var airTemperature: Temperature?
 
     public init(
         weather: String? = nil,
-        visibility: String? = nil,
+        visibility: Depth? = nil,
         airTemperature: Temperature? = nil
     ) {
         self.weather = weather
         self.visibility = visibility
         self.airTemperature = airTemperature
+    }
+
+    private enum CodingKeys: String, CodingKey { case weather, visibility, airTemperature }
+
+    /// Decodes conditions, ignoring an older free-text `visibility` string
+    /// (no such data exists to convert; ADR-0009).
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        weather = try container.decodeIfPresent(String.self, forKey: .weather)
+        visibility = try? container.decodeIfPresent(Depth.self, forKey: .visibility)
+        airTemperature = try container.decodeIfPresent(Temperature.self, forKey: .airTemperature)
     }
 }
 

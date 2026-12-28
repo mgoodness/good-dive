@@ -39,4 +39,23 @@ struct LegacyEnteredShapeTests {
         let data = try JSONEncoder().encode(conditions)
         #expect(try JSONDecoder().decode(DiveConditions.self, from: data) == conditions)
     }
+
+    @Test("visibility round-trips as canonical millimetres")
+    func visibilityRoundTrips() throws {
+        let conditions = DiveConditions(visibility: UnitConversion.depth(50, in: .feet))
+        let data = try JSONEncoder().encode(conditions)
+        let decoded = try JSONDecoder().decode(DiveConditions.self, from: data)
+        #expect(decoded == conditions)
+        #expect(decoded.visibility == Depth(millimetres: 15_240))
+    }
+
+    @Test("a legacy free-text visibility string is ignored without failing the decode")
+    func legacyVisibilityStringIgnored() throws {
+        let conditions = try decode(DiveConditions.self, """
+        {"weather":"Sunny","visibility":"15 m","airTemperature":{"centidegreesCelsius":2000}}
+        """)
+        #expect(conditions.visibility == nil)
+        #expect(conditions.weather == "Sunny")
+        #expect(conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))
+    }
 }

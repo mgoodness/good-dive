@@ -326,7 +326,7 @@ struct DiveDetailContentView: View {
         if let weather = logbook.weather {
             parts.append(weather)
         }
-        if let visibility = logbook.visibility {
+        if let visibility = logbook.visibilityText {
             parts.append("Visibility \(visibility)")
         }
         if let temperature = logbook.airTemperatureText {

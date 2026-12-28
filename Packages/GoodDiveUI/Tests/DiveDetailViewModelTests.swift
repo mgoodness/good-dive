@@ -61,7 +61,7 @@ struct DiveDetailViewModelTests {
         dive.notes = "Great dive"
         dive.conditions = DiveConditions(
             weather: "Sunny",
-            visibility: "20 m",
+            visibility: UnitConversion.depth(20, in: .metres),
             airTemperature: Temperature(centidegreesCelsius: 2_400)
         )
         dive.entry = .boat
@@ -128,7 +128,7 @@ struct DiveDetailViewModelTests {
         #expect(logbook.labels == ["Training"])
         #expect(logbook.notes == "Great dive")
         #expect(logbook.weather == "Sunny")
-        #expect(logbook.visibility == "20 m")
+        #expect(logbook.visibilityText == "20 m")
         #expect(logbook.airTemperatureText == "24 °C")
         #expect(logbook.entryText == "Boat")
 

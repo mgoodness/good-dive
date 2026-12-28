@@ -58,7 +58,7 @@ struct DiveDetailLogbookTests {
         draft.diveNumber = "7"
         draft.notes = "  Updated notes  "
         draft.weather = "Cloudy"
-        draft.visibility = "15 m"
+        draft.visibility = "15"
         draft.airTemperature = "25"
         draft.entry = .shore
         draft.equipmentConfigurationID = config.id
@@ -73,7 +73,7 @@ struct DiveDetailLogbookTests {
         #expect(persisted.diveNumber == 7)
         #expect(persisted.notes == "Updated notes")
         #expect(persisted.conditions.weather == "Cloudy")
-        #expect(persisted.conditions.visibility == "15 m")
+        #expect(persisted.conditions.visibility == UnitConversion.depth(15, in: .metres))
         #expect(persisted.conditions.airTemperature == Temperature(centidegreesCelsius: 2_500))
         #expect(persisted.entry == .shore)
         #expect(persisted.equipmentConfigurationID == config.id)
@@ -632,5 +632,98 @@ struct DiveDetailLogbookTests {
         let duplicateLabel = await model.createLabel(name: "deep")
         #expect(duplicateLabel == nil)
         #expect(model.errorMessage != nil)
+    }
+
+    @Test("Visibility follows the Display unit for input and output and stores canonical only",
+          arguments: [(UnitSystem.metric, "15", "15 m"), (UnitSystem.imperial, "50", "50 ft")])
+    func visibilityFollowsDisplayUnit(
+        system: UnitSystem,
+        input: String,
+        expectedText: String
+    ) async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5502,
+            start: diveUITestReference,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            displayUnitSystem: system,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+
+        var draft = model.logbookDraft
+        draft.visibility = input
+        #expect(await model.saveLogbook(draft) == true)
+
+        let persisted = try #require(try await store.dive(id: imported.diveID))
+        let expected = UnitConversion.depth(Decimal(string: input)!, in: system.depthUnit)
+        #expect(persisted.conditions.visibility == expected)
+        #expect(try diveDetailContent(model).logbook.visibilityText == expectedText)
+        #expect(model.logbookDraft.visibility == input)
+    }
+
+    @Test("Changing the Display unit re-renders visibility and leaves the stored value unchanged")
+    func visibilityRerendersInOtherUnit() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5503,
+            start: diveUITestReference,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)]
+        )
+        var dive = imported.dive
+        dive.conditions = DiveConditions(visibility: Depth(millimetres: 15_240))
+        var bundle = imported.bundle
+        bundle.dive = dive
+        _ = try await store.upsertImportedBundle(bundle)
+
+        for (system, text, draftText) in [(UnitSystem.metric, "15.2 m", "15.2"), (.imperial, "50 ft", "50")] {
+            let model = DiveDetailViewModel(
+                store: store,
+                editingService: DiveEditingService(store: store),
+                diveID: imported.diveID,
+                displayUnitSystem: system,
+                calendar: diveUITestCalendar(),
+                locale: diveUITestLocale(),
+                now: { diveUITestReference }
+            )
+            await model.reload()
+            #expect(try diveDetailContent(model).logbook.visibilityText == text)
+            #expect(model.logbookDraft.visibility == draftText)
+        }
+        let stored = try #require(try await store.dive(id: imported.diveID))
+        #expect(stored.conditions.visibility == Depth(millimetres: 15_240))
+    }
+
+    @Test("Non-numeric visibility is rejected without writing")
+    func invalidVisibilityRejected() async throws {
+        let store = InMemoryGoodDiveStore()
+        let imported = try diveUITestBundle(
+            fingerprint: 0x5504,
+            start: diveUITestReference,
+            samples: [diveUITestSample(0, depthMetres: 10, pressure: 200)]
+        )
+        _ = try await store.upsertImportedBundle(imported.bundle)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: imported.diveID,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale(),
+            now: { diveUITestReference }
+        )
+        await model.reload()
+        var draft = model.logbookDraft
+        draft.visibility = "clear"
+        #expect(await model.saveLogbook(draft) == false)
+        #expect(model.errorMessage != nil)
+        #expect(try await store.dive(id: imported.diveID)?.conditions.visibility == nil)
     }
 }

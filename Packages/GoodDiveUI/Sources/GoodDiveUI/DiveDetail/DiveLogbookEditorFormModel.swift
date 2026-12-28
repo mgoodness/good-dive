@@ -19,10 +19,41 @@ final class DiveLogbookEditorFormModel {
         draft.inputUnitSystem.temperatureUnit.symbol
     }
 
+    var visibilityUnitSymbol: String {
+        draft.inputUnitSystem.depthUnit.symbol
+    }
+
+    var visibilityPlaceholder: String {
+        draft.inputUnitSystem == .metric ? "15" : "50"
+    }
+
+    var airTemperaturePlaceholder: String {
+        draft.inputUnitSystem == .metric ? "22" : "72"
+    }
+
+    var startPressurePlaceholder: String {
+        draft.inputUnitSystem == .metric ? "200" : "3000"
+    }
+
+    var endPressurePlaceholder: String {
+        draft.inputUnitSystem == .metric ? "50" : "750"
+    }
+
+    var averageDepthPlaceholder: String {
+        draft.inputUnitSystem == .metric ? "18" : "60"
+    }
+
+    var visibilityValidationMessage: String? {
+        DiveLogbookValidation.visibilityIssue(draft.visibility)?.message
+    }
+
     var validationIssues: [DiveLogbookEditorValidationIssue] {
         var issues: [DiveLogbookEditorValidationIssue] = []
         if diveNumberValidationMessage != nil {
             issues.append(.invalidDiveNumber)
+        }
+        if visibilityValidationMessage != nil {
+            issues.append(.invalidVisibility)
         }
         if airTemperatureValidationMessage != nil {
             issues.append(.invalidAirTemperature)

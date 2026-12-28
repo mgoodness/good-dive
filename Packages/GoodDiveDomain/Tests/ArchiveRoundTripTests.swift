@@ -286,7 +286,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         notes: "Clear water, \"very\" clear",
         conditions: DiveConditions(
             weather: "Sunny",
-            visibility: "15 m",
+            visibility: UnitConversion.depth(15, in: .metres),
             airTemperature: UnitConversion.temperature(Decimal(18), in: .celsius)
         ),
         entry: .boat,

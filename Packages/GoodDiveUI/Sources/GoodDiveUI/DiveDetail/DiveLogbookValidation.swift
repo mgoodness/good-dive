@@ -5,6 +5,7 @@ import GoodDiveDomain
 /// (SPEC §2.4, §5.2; ADR-0007).
 enum DiveLogbookEditorValidationIssue: String, Hashable, Sendable {
     case invalidDiveNumber
+    case invalidVisibility
     case invalidAirTemperature
     case invalidStartPressure
     case invalidEndPressure
@@ -20,6 +21,8 @@ enum DiveLogbookEditorValidationIssue: String, Hashable, Sendable {
         switch self {
         case .invalidDiveNumber:
             return "Dive number must be a whole number"
+        case .invalidVisibility:
+            return "Visibility must be a positive number"
         case .invalidAirTemperature:
             return "Air temperature must be a number"
         case .invalidStartPressure:
@@ -56,6 +59,10 @@ enum DiveLogbookValidation {
         let value = trimmed(text)
         guard !value.isEmpty else { return nil }
         return parseDiveNumber(value) == nil ? .invalidDiveNumber : nil
+    }
+
+    static func visibilityIssue(_ text: String) -> DiveLogbookEditorValidationIssue? {
+        positiveDecimalIssue(text, issue: .invalidVisibility)
     }
 
     static func airTemperatureIssue(_ text: String) -> DiveLogbookEditorValidationIssue? {

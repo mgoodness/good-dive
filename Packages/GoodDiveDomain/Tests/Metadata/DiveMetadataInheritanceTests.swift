@@ -61,7 +61,7 @@ struct DiveMetadataInheritanceTests {
             notes: "Earliest notes",
             conditions: DiveConditions(
                 weather: "  ",
-                visibility: "Good",
+                visibility: UnitConversion.depth(30, in: .metres),
                 airTemperature: nil
             ),
             entry: nil,
@@ -80,7 +80,7 @@ struct DiveMetadataInheritanceTests {
             notes: "Absorbed notes",
             conditions: DiveConditions(
                 weather: "Sunny",
-                visibility: "Poor",
+                visibility: UnitConversion.depth(5, in: .metres),
                 airTemperature: UnitConversion.temperature(Decimal(70), in: .fahrenheit)
             ),
             entry: .boat,
@@ -95,7 +95,7 @@ struct DiveMetadataInheritanceTests {
         #expect(metadata.diveSiteID == site)
         #expect(metadata.notes == "Earliest notes")
         #expect(metadata.conditions.weather == "Sunny")
-        #expect(metadata.conditions.visibility == "Good")
+        #expect(metadata.conditions.visibility == UnitConversion.depth(30, in: .metres))
         #expect(metadata.conditions.airTemperature == UnitConversion.temperature(Decimal(70), in: .fahrenheit))
         #expect(metadata.entry == .boat)
         #expect(metadata.equipmentConfigurationID == config)
@@ -256,7 +256,7 @@ struct DiveMetadataInheritanceTests {
             teammateIDs: [teammate],
             labelIDs: [label],
             notes: "Original notes",
-            conditions: DiveConditions(weather: "Sunny", visibility: "20 m"),
+            conditions: DiveConditions(weather: "Sunny", visibility: UnitConversion.depth(20, in: .metres)),
             entry: .shore
         )
 

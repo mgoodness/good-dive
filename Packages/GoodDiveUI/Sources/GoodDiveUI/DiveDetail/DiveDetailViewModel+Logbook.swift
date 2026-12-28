@@ -26,7 +26,9 @@ extension DiveDetailViewModel {
         draft.labelIDs = Set(dive.labelIDs)
         draft.notes = dive.notes ?? ""
         draft.weather = dive.conditions.weather ?? ""
-        draft.visibility = dive.conditions.visibility ?? ""
+        draft.visibility = dive.conditions.visibility.map {
+            DiveDisplayFormat.depthValue($0, in: displayUnitSystem)
+        } ?? ""
         draft.airTemperature = dive.conditions.airTemperature.map {
             DiveDisplayFormat.formatted(
                 UnitConversion.displayTemperature(
@@ -93,6 +95,13 @@ extension DiveDetailViewModel {
             errorMessage = issue.message
             return false
         }
+        if let issue = DiveLogbookValidation.visibilityIssue(draft.visibility) {
+            errorMessage = issue.message
+            return false
+        }
+        let parsedVisibility = DiveLogbookValidation.parsePositiveDecimal(draft.visibility).map {
+            UnitConversion.depth($0, in: draft.inputUnitSystem.depthUnit)
+        }
         let parsedTemperature = DiveLogbookValidation.parseAirTemperature(draft.airTemperature).map {
             UnitConversion.temperature($0, in: draft.inputUnitSystem.temperatureUnit)
         }
@@ -125,7 +134,7 @@ extension DiveDetailViewModel {
         updated.notes = nonBlank(draft.notes)
         updated.conditions = DiveConditions(
             weather: nonBlank(draft.weather),
-            visibility: nonBlank(draft.visibility),
+            visibility: parsedVisibility,
             airTemperature: parsedTemperature
         )
         updated.startDateTime = DiveStartCorrection.resolved(draft: draft.startDateTime, baseline: importedStart)

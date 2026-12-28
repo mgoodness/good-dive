@@ -104,7 +104,7 @@ struct DiveLogbookEditorFormTests {
         draft.labelIDs = [labelID]
         draft.notes = "Notes"
         draft.weather = "Sunny"
-        draft.visibility = "20 m"
+        draft.visibility = "20"
         draft.airTemperature = "24"
         draft.entry = .boat
         draft.equipmentConfigurationID = equipmentID
@@ -129,5 +129,35 @@ struct DiveLogbookEditorFormTests {
         #expect(DiveLogbookEditorFormModel(draft: draft).temperatureUnitSymbol == "°C")
         draft.inputUnitSystem = .imperial
         #expect(DiveLogbookEditorFormModel(draft: draft).temperatureUnitSymbol == "°F")
+    }
+
+    @Test("Visibility unit symbol and placeholders follow the draft's Display unit")
+    func placeholdersFollowDisplayUnit() {
+        var draft = DiveLogbookDraft()
+        draft.inputUnitSystem = .metric
+        var form = DiveLogbookEditorFormModel(draft: draft)
+        #expect(form.visibilityUnitSymbol == "m")
+        #expect(form.visibilityPlaceholder == "15")
+        #expect(form.airTemperaturePlaceholder == "22")
+        #expect(form.startPressurePlaceholder == "200")
+        #expect(form.endPressurePlaceholder == "50")
+        #expect(form.averageDepthPlaceholder == "18")
+        draft.inputUnitSystem = .imperial
+        form = DiveLogbookEditorFormModel(draft: draft)
+        #expect(form.visibilityUnitSymbol == "ft")
+        #expect(form.visibilityPlaceholder == "50")
+        #expect(form.airTemperaturePlaceholder == "72")
+        #expect(form.startPressurePlaceholder == "3000")
+        #expect(form.endPressurePlaceholder == "750")
+        #expect(form.averageDepthPlaceholder == "60")
+    }
+
+    @Test("Non-numeric visibility is a validation issue")
+    func visibilityValidation() {
+        var draft = DiveLogbookDraft()
+        draft.visibility = "clear"
+        #expect(DiveLogbookEditorFormModel(draft: draft).visibilityValidationMessage != nil)
+        draft.visibility = "15"
+        #expect(DiveLogbookEditorFormModel(draft: draft).visibilityValidationMessage == nil)
     }
 }

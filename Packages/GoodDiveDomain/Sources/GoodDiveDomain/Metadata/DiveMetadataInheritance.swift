@@ -167,7 +167,7 @@ public enum DiveMetadataInheritance {
             notes: firstNonBlank(ordered.map(\.notes)),
             conditions: DiveConditions(
                 weather: firstNonBlank(ordered.map(\.conditions.weather)),
-                visibility: firstNonBlank(ordered.map(\.conditions.visibility)),
+                visibility: firstNonNil(ordered.map(\.conditions.visibility)),
                 airTemperature: firstNonNil(ordered.map(\.conditions.airTemperature))
             ),
             entry: firstNonNil(ordered.map(\.entry)),

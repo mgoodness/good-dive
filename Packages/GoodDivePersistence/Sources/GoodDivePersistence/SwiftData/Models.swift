@@ -35,7 +35,11 @@ final class DiveRecord {
     var labelIDsData: Data = Data()
     var notes: String?
     var conditionsWeather: String?
+    /// Legacy free-text visibility; no longer read or written (ADR-0009). Kept so
+    /// the CloudKit schema stays additive.
     var conditionsVisibility: String?
+    /// JSON-encoded canonical `Depth`; additive optional attribute (no schema bump).
+    var conditionsVisibilityData: Data?
     var conditionsAirTemperatureData: Data?
     var entryRaw: String?
     /// JSON-encoded `WeightCarried`; additive optional attribute (no schema bump).
