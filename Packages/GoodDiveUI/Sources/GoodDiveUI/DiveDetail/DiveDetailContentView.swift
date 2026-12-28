@@ -138,6 +138,28 @@ struct DiveDetailContentView: View {
                 Text("Delete “\(supply.cylinderDisplayName)”? The source record and its readings are kept.")
             }
         }
+        .confirmationDialog(
+            "Delete dive?",
+            isPresented: Binding(
+                get: { model.pendingDeletion != nil },
+                set: { if !$0 { model.cancelDeletion() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                Task { await model.confirmDeletion() }
+            }
+            Button("Cancel", role: .cancel) {
+                model.cancelDeletion()
+            }
+        } message: {
+            if let plan = model.pendingDeletion {
+                Text(plan.confirmationMessage)
+            }
+        }
+        .onChange(of: model.didDeleteDive) { _, deleted in
+            if deleted { onBack() }
+        }
         .alert(
             "Discard edits?",
             isPresented: Binding(
@@ -211,6 +233,13 @@ struct DiveDetailContentView: View {
                     }
                     .buttonStyle(.bordered)
                 }
+
+                Button("Delete…", role: .destructive) {
+                    Task { await model.requestDeletion() }
+                }
+                .buttonStyle(.bordered)
+                .disabled(!model.canEditLogbook)
+                .accessibilityIdentifier("dive-detail-delete")
             }
 
             if let reloadErrorMessage = model.reloadErrorMessage {

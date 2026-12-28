@@ -80,6 +80,7 @@ struct DiveLogPresentation {
 final class DiveLogViewModel {
     @ObservationIgnored let store: any GoodDiveStore
     @ObservationIgnored let editingService: DiveEditingService
+    @ObservationIgnored let deletionService: DiveDeletionService
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored let locale: Locale
     @ObservationIgnored let now: () -> Date
@@ -96,6 +97,8 @@ final class DiveLogViewModel {
     private(set) var statusMessage: String?
     private(set) var isSelectingForMerge = false
     private(set) var selectedDiveIDs: Set<UUID> = []
+    /// Deletion awaiting the diver's confirmation (GLOSSARY "Dive deletion").
+    private(set) var pendingDeletion: DiveDeletionPlan?
 
     var canCreateManualDive: Bool { state.content != nil }
     var canFilter: Bool { state.content != nil }
@@ -115,6 +118,7 @@ final class DiveLogViewModel {
     ) {
         self.store = store
         self.editingService = editingService
+        self.deletionService = DiveDeletionService(store: store)
         self.displayUnitSystem = displayUnitSystem
         self.filter = filter
         self.calendar = calendar
@@ -318,6 +322,38 @@ final class DiveLogViewModel {
         } catch {
             errorMessage = "Could not merge dives: \(error.localizedDescription)"
             return nil
+        }
+    }
+
+    // MARK: Dive deletion (GLOSSARY "Dive deletion"; ADR-0017)
+
+    /// Asks the diver to confirm deleting `diveID`; nothing is deleted yet.
+    func requestDeletion(of diveID: UUID) async {
+        guard state.content != nil else { return }
+        do {
+            pendingDeletion = try await deletionService.plan(for: diveID)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not delete dive: \(error.localizedDescription)"
+        }
+    }
+
+    func cancelDeletion() {
+        pendingDeletion = nil
+    }
+
+    /// Deletes the pending dive (and its derivation group) and reloads the log.
+    func confirmDeletion() async {
+        guard let plan = pendingDeletion else { return }
+        pendingDeletion = nil
+        do {
+            try await deletionService.deleteDive(id: plan.requestedDiveID)
+            selectedDiveIDs.remove(plan.requestedDiveID)
+            errorMessage = nil
+            statusMessage = "Dive deleted"
+            await reload()
+        } catch {
+            errorMessage = "Could not delete dive: \(error.localizedDescription)"
         }
     }
 }

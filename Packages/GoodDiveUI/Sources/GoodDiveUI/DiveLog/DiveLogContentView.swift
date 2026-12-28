@@ -69,6 +69,11 @@ struct DiveLogContentView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Delete…", role: .destructive) {
+                                        Task { await model.requestDeletion(of: row.diveID) }
+                                    }
+                                }
                                 .accessibilityIdentifier("dive-log-row-\(row.diveID.uuidString)")
                             }
                         }
@@ -76,6 +81,25 @@ struct DiveLogContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
+            }
+        }
+        .confirmationDialog(
+            "Delete dive?",
+            isPresented: Binding(
+                get: { model.pendingDeletion != nil },
+                set: { if !$0 { model.cancelDeletion() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                Task { await model.confirmDeletion() }
+            }
+            Button("Cancel", role: .cancel) {
+                model.cancelDeletion()
+            }
+        } message: {
+            if let plan = model.pendingDeletion {
+                Text(plan.confirmationMessage)
             }
         }
         .task {

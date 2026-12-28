@@ -154,4 +154,36 @@ extension DiveDetailViewModel {
             errorMessage = "Could not merge dives: \(error.localizedDescription)"
         }
     }
+
+    // MARK: Dive deletion (GLOSSARY "Dive deletion"; ADR-0017)
+
+    /// Asks the diver to confirm deleting this dive; nothing is deleted yet.
+    func requestDeletion() async {
+        guard state.content != nil, !isWorking else { return }
+        do {
+            pendingDeletion = try await deletionService.plan(for: diveID)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not delete dive: \(error.localizedDescription)"
+        }
+    }
+
+    func cancelDeletion() {
+        pendingDeletion = nil
+    }
+
+    /// Deletes the dive and its derivation group; the screen then leaves.
+    func confirmDeletion() async {
+        guard pendingDeletion != nil, !isWorking else { return }
+        pendingDeletion = nil
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await deletionService.deleteDive(id: diveID)
+            errorMessage = nil
+            didDeleteDive = true
+        } catch {
+            errorMessage = "Could not delete dive: \(error.localizedDescription)"
+        }
+    }
 }

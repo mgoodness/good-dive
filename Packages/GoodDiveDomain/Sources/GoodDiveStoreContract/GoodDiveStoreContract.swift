@@ -730,6 +730,94 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.overrides(targetID: targetID).map(\.id) == [late.id])
     }
 
+    /// Dive deletion removes the dive with its source record, chunks,
+    /// overrides, gas supplies and gaps, keeps shared transmitters and other
+    /// dives, and leaves nothing that would stop a re-import recreating it.
+    public func diveDeletionAllowsReimport() async throws {
+        let store = try await makeStore()
+        let doomed = Self.makeBundle(fingerprint: 0x0000_0005)
+        var kept = Self.makeBundle(
+            fingerprint: 0x0000_0006,
+            createdAt: Self.date(7_200)
+        )
+        // makeBundle ids its gas rows by constant; give the bystander its own.
+        kept.gasSupplies = kept.gasSupplies.map {
+            GasSupply(
+                id: Self.uuid("30"),
+                diveID: $0.diveID,
+                sourceRecordID: $0.sourceRecordID,
+                role: $0.role,
+                gasMix: $0.gasMix,
+                cylinderSet: $0.cylinderSet,
+                createdAt: $0.createdAt
+            )
+        }
+        kept.pressureGaps = []
+        _ = try await store.upsertImportedBundle(doomed)
+        _ = try await store.upsertImportedBundle(kept)
+        let override = Override(
+            id: Self.uuid("E5"),
+            targetID: doomed.dive.id,
+            fieldKey: "diveNumber",
+            value: .number(Decimal(9)),
+            recordedAt: Self.date(1)
+        )
+        try await store.saveOverride(override)
+
+        try await DiveDeletionService(store: store).deleteDive(id: doomed.dive.id)
+
+        #expect(try await store.dive(id: doomed.dive.id) == nil)
+        #expect(try await store.sourceRecord(id: doomed.sourceRecord.id) == nil)
+        #expect(try await store.sampleChunks(sourceRecordID: doomed.sourceRecord.id).isEmpty)
+        #expect(try await store.gasSupplies(diveID: doomed.dive.id).isEmpty)
+        #expect(try await store.override(id: override.id) == nil)
+        #expect(try await store.transmitter(id: Self.uuid("22")) != nil)
+        #expect(try await store.dive(id: kept.dive.id) != nil)
+        #expect(try await store.sampleChunks(sourceRecordID: kept.sourceRecord.id).count == 2)
+        #expect(try await store.gasSupplies(diveID: kept.dive.id).count == 1)
+
+        try await DiveDeletionService(store: store).deleteDive(id: doomed.dive.id)
+        #expect(try await store.upsertImportedBundle(doomed) == .inserted)
+        #expect(try await store.dive(id: doomed.dive.id)?.id == doomed.dive.id)
+    }
+
+    /// Deleting a merged dive removes its derivation group, so a re-import
+    /// recreates the absorbed original instead of resolving to a dive that is
+    /// gone.
+    public func mergedDiveDeletionRemovesGroup() async throws {
+        let store = try await makeStore()
+        var bundles: [SourceRecordBundle] = []
+        for (index, fingerprint) in [UInt32(0x0000_0007), 0x0000_0008].enumerated() {
+            var bundle = Self.makeBundle(
+                fingerprint: fingerprint,
+                createdAt: Self.date(TimeInterval(index * 120))
+            )
+            bundle.sampleChunks = try SampleSeriesCodec.encode(
+                [DiveSample(timeMilliseconds: 10_000, depth: Depth(millimetres: 5_000))],
+                sourceRecordID: bundle.sourceRecord.id
+            )
+            bundle.gasSupplies = []
+            bundle.pressureGaps = []
+            bundle.transmitters = []
+            bundles.append(bundle)
+            _ = try await store.upsertImportedBundle(bundle)
+        }
+        let merged = try await DiveEditingService(store: store)
+            .merge(diveIDs: bundles.map(\.dive.id)).mergedDive
+
+        try await DiveDeletionService(store: store).deleteDive(id: merged.id)
+
+        #expect(try await store.allDives().isEmpty)
+        #expect(try await store.allSourceRecords().isEmpty)
+        #expect(try await store.allAliases().isEmpty)
+        #expect(try await store.allTombstones().isEmpty)
+        #expect(try await store.allDiveDerivations().isEmpty)
+        for bundle in bundles {
+            #expect(try await store.upsertImportedBundle(bundle) == .inserted)
+        }
+        #expect(try await store.dives().count == 2)
+    }
+
     /// Settings round-trip through save, update and fetch.
     public func settingsRoundTrip() async throws {
         let store = try await makeStore()

@@ -72,6 +72,16 @@ struct InMemoryPersistenceContractTests {
         try await contract.derivationRecordsCRUD()
     }
 
+    @Test("dive deletion allows reimport")
+    func diveDeletionAllowsReimport() async throws {
+        try await contract.diveDeletionAllowsReimport()
+    }
+
+    @Test("merged dive deletion removes the derivation group")
+    func mergedDiveDeletionRemovesGroup() async throws {
+        try await contract.mergedDiveDeletionRemovesGroup()
+    }
+
     @Test("settings round-trip")
     func settingsRoundTrip() async throws {
         try await contract.settingsRoundTrip()

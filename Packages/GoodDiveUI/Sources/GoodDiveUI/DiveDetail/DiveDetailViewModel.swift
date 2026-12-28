@@ -13,6 +13,7 @@ import Observation
 final class DiveDetailViewModel {
     @ObservationIgnored let store: any GoodDiveStore
     @ObservationIgnored let editingService: DiveEditingService
+    @ObservationIgnored let deletionService: DiveDeletionService
     @ObservationIgnored let diveID: UUID
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored let locale: Locale
@@ -42,6 +43,10 @@ final class DiveDetailViewModel {
 
     var pendingUndoConfirmation: UndoConfirmationPresentation?
     var replacementDiveID: UUID?
+    /// Deletion awaiting the diver's confirmation (GLOSSARY "Dive deletion").
+    var pendingDeletion: DiveDeletionPlan?
+    /// Set once the dive is deleted so the screen can return to the log.
+    var didDeleteDive = false
     var isWorking = false
 
     init(
@@ -57,6 +62,7 @@ final class DiveDetailViewModel {
     ) {
         self.store = store
         self.editingService = editingService
+        self.deletionService = DiveDeletionService(store: store)
         self.diveID = diveID
         self.displayUnitSystem = displayUnitSystem
         self.defaultCylinder = defaultCylinder
