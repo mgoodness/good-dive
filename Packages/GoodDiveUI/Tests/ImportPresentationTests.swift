@@ -6,42 +6,42 @@ import GoodDiveImport
 
 @Suite("Import presentation")
 struct ImportPresentationTests {
-    @Test("Dive labels show number and start, or the start alone")
-    func diveLabels() {
+    @Test("Dive names show number and start, or the start alone")
+    func diveNames() {
         let started = LocalDateTime(year: 2026, month: 12, day: 27, hour: 14, minute: 5)
         #expect(
-            ImportPresentation.labelText(ImportDiveLabel(number: 88, startedAt: started))
+            ImportPresentation.nameText(ImportDiveName(number: 88, startedAt: started))
                 == "Dive #88 · 27 Dec 14:05"
         )
         #expect(
-            ImportPresentation.labelText(ImportDiveLabel(number: nil, startedAt: started))
+            ImportPresentation.nameText(ImportDiveName(number: nil, startedAt: started))
                 == "27 Dec 14:05"
         )
     }
 
-    @Test("Skipped entries show their label, never the serial or fingerprint")
-    func skippedLabelAndReason() {
+    @Test("Skipped entries show their name, never the serial or fingerprint")
+    func skippedNameAndReason() {
         let identity = SourceRecordIdentity(
             computerSerial: DiveComputerSerial("00000000"),
             fingerprint: PNFFingerprint(rawValue: 0x0102_0304)
         )
         let started = LocalDateTime(year: 2026, month: 12, day: 27, hour: 14, minute: 5)
-        let labelled = ImportSkippedDive(
+        let named = ImportSkippedDive(
             identity: identity,
             fingerprint: identity.fingerprint.rawValue,
             reason: "Already imported",
-            label: ImportDiveLabel(number: 88, startedAt: started)
+            name: ImportDiveName(number: 88, startedAt: started)
         )
-        let text = ImportPresentation.skippedLabelText(labelled)
+        let text = ImportPresentation.skippedNameText(named)
         #expect(text == "Dive #88 · 27 Dec 14:05")
         #expect(!text.contains("00000000"))
         #expect(!text.contains(identity.fingerprint.hexString))
 
         let fingerprintOnly = ImportSkippedDive(identity: nil, fingerprint: 0x0102_0304, reason: "Corrupt log")
-        #expect(ImportPresentation.skippedLabelText(fingerprintOnly) == "15 Jul 16:57")
+        #expect(ImportPresentation.skippedNameText(fingerprintOnly) == "15 Jul 16:57")
 
         let unknown = ImportSkippedDive(identity: nil, fingerprint: nil, reason: "Corrupt log")
-        #expect(ImportPresentation.skippedLabelText(unknown) == "Unknown dive")
+        #expect(ImportPresentation.skippedNameText(unknown) == "Unknown dive")
     }
 
     @Test("Summary line reports imported, refreshed and skipped counts")

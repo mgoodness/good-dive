@@ -29,8 +29,8 @@ struct ImportProgressTests {
             return try PNFDecoder.decode(data)
         }
         let fingerprints = parsedDives.map(\.timestampUnix)
-        let labels = parsedDives.map {
-            ImportDiveLabel(
+        let names = parsedDives.map {
+            ImportDiveName(
                 number: $0.diveNumber,
                 startedAt: LocalDateTime(wallClockSeconds: TimeInterval($0.timestampUnix))
             )
@@ -54,9 +54,9 @@ struct ImportProgressTests {
             .readingManifest,
             .manifestLoaded(diveCount: 2),
             .diveStarted(index: 1, total: 2, identity: identities[0]),
-            .diveFinished(index: 1, total: 2, identity: identities[0], label: labels[0], outcome: .imported),
+            .diveFinished(index: 1, total: 2, identity: identities[0], name: names[0], outcome: .imported),
             .diveStarted(index: 2, total: 2, identity: identities[1]),
-            .diveFinished(index: 2, total: 2, identity: identities[1], label: labels[1], outcome: .imported),
+            .diveFinished(index: 2, total: 2, identity: identities[1], name: names[1], outcome: .imported),
         ])
 
         let secondRecorder = ProgressRecorder()
@@ -70,9 +70,9 @@ struct ImportProgressTests {
             .readingManifest,
             .manifestLoaded(diveCount: 2),
             .diveStarted(index: 1, total: 2, identity: identities[0]),
-            .diveFinished(index: 1, total: 2, identity: identities[0], label: labels[0], outcome: .skipped(reason: "Already imported")),
+            .diveFinished(index: 1, total: 2, identity: identities[0], name: names[0], outcome: .skipped(reason: "Already imported")),
             .diveStarted(index: 2, total: 2, identity: identities[1]),
-            .diveFinished(index: 2, total: 2, identity: identities[1], label: labels[1], outcome: .skipped(reason: "Already imported")),
+            .diveFinished(index: 2, total: 2, identity: identities[1], name: names[1], outcome: .skipped(reason: "Already imported")),
         ])
     }
 
@@ -97,16 +97,16 @@ struct ImportProgressTests {
         ) { await recorder.record($0) }
 
         let expected = parsed.map {
-            ImportDiveLabel(
+            ImportDiveName(
                 number: $0.diveNumber,
                 startedAt: LocalDateTime(wallClockSeconds: TimeInterval($0.timestampUnix))
             )
         }
-        #expect(second.summary.skipped.map(\.label) == expected)
-        let finishedLabels = await recorder.events.compactMap { event -> ImportDiveLabel? in
-            if case .diveFinished(_, _, _, let label, _) = event { return label }
+        #expect(second.summary.skipped.map(\.name) == expected)
+        let finishedNames = await recorder.events.compactMap { event -> ImportDiveName? in
+            if case .diveFinished(_, _, _, let name, _) = event { return name }
             return nil
         }
-        #expect(finishedLabels == expected)
+        #expect(finishedNames == expected)
     }
 }

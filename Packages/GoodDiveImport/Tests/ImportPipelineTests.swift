@@ -391,7 +391,7 @@ struct ImportPipelineTests {
                 identity: corruptIdentity,
                 fingerprint: 0xDEAD_BEEF,
                 reason: "Corrupt log",
-                label: ImportDiveLabel(
+                name: ImportDiveName(
                     number: nil,
                     startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0xDEAD_BEEF))
                 )
@@ -793,9 +793,9 @@ struct ImportPipelineTests {
         #expect(result.summary.refreshed == 0)
         #expect(result.summary.skipped.map(\.fingerprint) == [0x1111_1111, 0x2222_2222])
         #expect(result.summary.skipped.map(\.reason) == ["Corrupt log", "Corrupt log"])
-        #expect(result.summary.skipped.map(\.label) == [
-            ImportDiveLabel(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x1111_1111))),
-            ImportDiveLabel(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x2222_2222))),
+        #expect(result.summary.skipped.map(\.name) == [
+            ImportDiveName(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x1111_1111))),
+            ImportDiveName(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x2222_2222))),
         ])
         #expect(result.summary.skipped.allSatisfy { $0.identity?.computerSerial == DiveComputerSerial("00000000") })
         let storedRecords = try await store.allSourceRecords()
@@ -887,8 +887,8 @@ struct ImportPipelineTests {
         #expect(result.summary.skipped.map(\.identity) == [dive21Identity])
         #expect(result.summary.skipped.map(\.reason) == ["Resolved to derived dive"])
         let parsed21 = try PNFDecoder.decode(dive21Data)
-        #expect(result.summary.skipped.map(\.label) == [
-            ImportDiveLabel(
+        #expect(result.summary.skipped.map(\.name) == [
+            ImportDiveName(
                 number: parsed21.diveNumber,
                 startedAt: LocalDateTime(wallClockSeconds: TimeInterval(parsed21.timestampUnix))
             ),

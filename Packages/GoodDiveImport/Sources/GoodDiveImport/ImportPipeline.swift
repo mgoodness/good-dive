@@ -64,18 +64,18 @@ public struct ImportSkippedDive: Equatable, Sendable {
     public let reason: String
     /// Diver-readable name for the Import screen; `identity` and `fingerprint`
     /// stay for diagnostics.
-    public let label: ImportDiveLabel?
+    public let name: ImportDiveName?
 
     public init(
         identity: SourceRecordIdentity?,
         fingerprint: UInt32? = nil,
         reason: String,
-        label: ImportDiveLabel? = nil
+        name: ImportDiveName? = nil
     ) {
         self.identity = identity
         self.fingerprint = fingerprint
         self.reason = reason
-        self.label = label
+        self.name = name
     }
 
     /// Canonical deterministic UUID when the identity is known.
@@ -227,8 +227,8 @@ public struct ImportPipeline: Sendable {
                         identity: item.identityHint,
                         fingerprint: item.identityHint?.fingerprint.rawValue,
                         reason: "Corrupt log",
-                        label: item.identityHint.map {
-                            ImportDiveLabel(number: nil, fingerprint: $0.fingerprint)
+                        name: item.identityHint.map {
+                            ImportDiveName(number: nil, fingerprint: $0.fingerprint)
                         }
                     )
                 )
@@ -243,7 +243,7 @@ public struct ImportPipeline: Sendable {
                             identity: identity,
                             fingerprint: identity.fingerprint.rawValue,
                             reason: "Already imported",
-                            label: ImportDiveLabel(
+                            name: ImportDiveName(
                                 number: existing.diveNumber,
                                 fingerprint: identity.fingerprint
                             )
@@ -271,7 +271,7 @@ public struct ImportPipeline: Sendable {
                             identity: identity,
                             fingerprint: identity.fingerprint.rawValue,
                             reason: "Resolved to derived dive",
-                            label: ImportDiveLabel(
+                            name: ImportDiveName(
                                 number: parsed.diveNumber,
                                 fingerprint: identity.fingerprint
                             )
@@ -364,7 +364,7 @@ public struct ImportPipeline: Sendable {
                     .diveStarted(index: index, total: total, identity: identity)
                 )
                 if let existing = try await store.sourceRecord(id: identity.deterministicUUID) {
-                    let label = ImportDiveLabel(
+                    let diveName = ImportDiveName(
                         number: existing.diveNumber,
                         fingerprint: identity.fingerprint
                     )
@@ -373,7 +373,7 @@ public struct ImportPipeline: Sendable {
                             identity: identity,
                             fingerprint: entry.fingerprint,
                             reason: "Already imported",
-                            label: label
+                            name: diveName
                         )
                     )
                     await onProgress?(
@@ -381,14 +381,14 @@ public struct ImportPipeline: Sendable {
                             index: index,
                             total: total,
                             identity: identity,
-                            label: label,
+                            name: diveName,
                             outcome: .skipped(reason: "Already imported")
                         )
                     )
                     continue
                 }
 
-                let corruptLabel = ImportDiveLabel(number: nil, fingerprint: identity.fingerprint)
+                let corruptName = ImportDiveName(number: nil, fingerprint: identity.fingerprint)
                 let downloaded: BleDownloadedDive
                 do {
                     downloaded = try await session.downloadDive(
@@ -410,7 +410,7 @@ public struct ImportPipeline: Sendable {
                             identity: identity,
                             fingerprint: entry.fingerprint,
                             reason: "Corrupt log",
-                            label: corruptLabel
+                            name: corruptName
                         )
                     )
                     await onProgress?(
@@ -418,7 +418,7 @@ public struct ImportPipeline: Sendable {
                             index: index,
                             total: total,
                             identity: identity,
-                            label: corruptLabel,
+                            name: corruptName,
                             outcome: .skipped(reason: "Corrupt log")
                         )
                     )
@@ -438,7 +438,7 @@ public struct ImportPipeline: Sendable {
                             identity: identity,
                             fingerprint: entry.fingerprint,
                             reason: "Corrupt log",
-                            label: corruptLabel
+                            name: corruptName
                         )
                     )
                     await onProgress?(
@@ -446,7 +446,7 @@ public struct ImportPipeline: Sendable {
                             index: index,
                             total: total,
                             identity: identity,
-                            label: corruptLabel,
+                            name: corruptName,
                             outcome: .skipped(reason: "Corrupt log")
                         )
                     )
@@ -471,7 +471,7 @@ public struct ImportPipeline: Sendable {
                         index: index,
                         total: total,
                         identity: identity,
-                        label: ImportDiveLabel(
+                        name: ImportDiveName(
                             number: downloaded.parsedDive.diveNumber,
                             fingerprint: identity.fingerprint
                         ),
@@ -611,7 +611,7 @@ public struct ImportPipeline: Sendable {
                     identity: bundle.sourceRecord.identity,
                     fingerprint: bundle.sourceRecord.fingerprint.rawValue,
                     reason: "Resolved to derived dive",
-                    label: ImportDiveLabel(
+                    name: ImportDiveName(
                         number: downloaded.parsedDive.diveNumber,
                         fingerprint: bundle.sourceRecord.fingerprint
                     )

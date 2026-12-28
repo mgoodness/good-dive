@@ -7,20 +7,20 @@ import GoodDiveImport
 public enum ImportPresentation {
     /// Diver-readable dive name: "Dive #88 · 27 Dec 14:05", or the date alone
     /// when the computer reported no number.
-    public static func labelText(_ label: ImportDiveLabel) -> String {
-        let start = startText(label.startedAt)
-        guard let number = label.number else { return start }
+    public static func nameText(_ name: ImportDiveName) -> String {
+        let start = startText(name.startedAt)
+        guard let number = name.number else { return start }
         return "Dive #\(number) · \(start)"
     }
 
-    /// Label for a skipped dive; falls back to the date decoded from the
+    /// Name for a skipped dive; falls back to the date decoded from the
     /// fingerprint, then to "Unknown dive". Never the serial or fingerprint.
-    public static func skippedLabelText(_ skipped: ImportSkippedDive) -> String {
-        if let label = skipped.label {
-            return labelText(label)
+    public static func skippedNameText(_ skipped: ImportSkippedDive) -> String {
+        if let name = skipped.name {
+            return nameText(name)
         }
         if let fingerprint = skipped.fingerprint {
-            return labelText(ImportDiveLabel(number: nil, fingerprint: PNFFingerprint(rawValue: fingerprint)))
+            return nameText(ImportDiveName(number: nil, fingerprint: PNFFingerprint(rawValue: fingerprint)))
         }
         return "Unknown dive"
     }
