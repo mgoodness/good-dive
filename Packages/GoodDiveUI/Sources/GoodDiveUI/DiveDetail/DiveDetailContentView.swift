@@ -16,6 +16,7 @@ struct DiveDetailContentView: View {
     private let hasExplicitDefaultCylinder: Bool
     private let onBack: () -> Void
     private let onOpenDive: (UUID) -> Void
+    private let onDeleted: (Set<UUID>) -> Void
 
     init(
         store: any GoodDiveStore,
@@ -25,7 +26,8 @@ struct DiveDetailContentView: View {
         defaultCylinder: DefaultCylinder = .fallback,
         hasExplicitDefaultCylinder: Bool = false,
         onBack: @escaping () -> Void,
-        onOpenDive: @escaping (UUID) -> Void
+        onOpenDive: @escaping (UUID) -> Void,
+        onDeleted: ((Set<UUID>) -> Void)? = nil
     ) {
         _model = State(
             initialValue: DiveDetailViewModel(
@@ -42,6 +44,7 @@ struct DiveDetailContentView: View {
         self.hasExplicitDefaultCylinder = hasExplicitDefaultCylinder
         self.onBack = onBack
         self.onOpenDive = onOpenDive
+        self.onDeleted = onDeleted ?? { _ in onBack() }
     }
 
     var body: some View {
@@ -159,7 +162,7 @@ struct DiveDetailContentView: View {
             }
         }
         .onChange(of: model.didDeleteDive) { _, deleted in
-            if deleted { onBack() }
+            if deleted { onDeleted(model.deletedDiveIDs) }
         }
         .alert(
             "Discard edits?",

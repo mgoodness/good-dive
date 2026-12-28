@@ -342,6 +342,20 @@ final class DiveLogViewModel {
         pendingDeletion = nil
     }
 
+    /// Drops rows for deleted dives at once. A reload recomputes every row's
+    /// summary and would leave a deleted dive visible while it runs.
+    func removeRows(for diveIDs: Set<UUID>) {
+        guard let content = state.content else { return }
+        loadState.publishIfLoaded(
+            DiveLogPresentation(
+                rows: content.rows.filter { !diveIDs.contains($0.diveID) },
+                labels: content.labels,
+                sites: content.sites,
+                teammates: content.teammates
+            )
+        )
+    }
+
     /// Deletes the confirmed dive (and its derivation group) and reloads the
     /// log. Takes the plan the diver confirmed because the dialog clears
     /// `pendingDeletion` as it dismisses.
@@ -352,19 +366,7 @@ final class DiveLogViewModel {
             selectedDiveIDs.remove(plan.requestedDiveID)
             errorMessage = nil
             statusMessage = "Dive deleted"
-            // Drop the rows now; the reload recomputes every row's summary and
-            // would otherwise leave the deleted dive visible while it runs.
-            if let content = state.content {
-                let removed = Set(plan.dives.map(\.id)).union([plan.requestedDiveID])
-                loadState.publishIfLoaded(
-                    DiveLogPresentation(
-                        rows: content.rows.filter { !removed.contains($0.diveID) },
-                        labels: content.labels,
-                        sites: content.sites,
-                        teammates: content.teammates
-                    )
-                )
-            }
+            removeRows(for: Set(plan.dives.map(\.id)).union([plan.requestedDiveID]))
             await reload()
         } catch {
             errorMessage = "Could not delete dive: \(error.localizedDescription)"

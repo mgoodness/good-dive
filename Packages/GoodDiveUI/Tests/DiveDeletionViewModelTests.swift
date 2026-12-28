@@ -110,9 +110,21 @@ struct DiveDeletionViewModelTests {
         await model.confirmDeletion(plan)
 
         #expect(model.didDeleteDive)
+        #expect(model.deletedDiveIDs == [first.diveID])
         #expect(model.errorMessage == nil)
         #expect(try await store.dive(id: first.diveID) == nil)
         #expect(try await store.dive(id: second.diveID) != nil)
+    }
+
+    @Test("Log: removing deleted rows updates the list without a reload")
+    func logRemovesRowsWithoutReload() async throws {
+        let (store, first, second) = try await makeStoreWithTwoDives()
+        let model = logModel(store)
+        await model.reload()
+
+        model.removeRows(for: [first.diveID])
+
+        #expect(try loadedRows(model).map(\.diveID) == [second.diveID])
     }
 
     private func loadedRows(_ model: DiveLogViewModel) throws -> [DiveLogRowPresentation] {

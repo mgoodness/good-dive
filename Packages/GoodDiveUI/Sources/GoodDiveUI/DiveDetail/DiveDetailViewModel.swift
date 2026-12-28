@@ -47,6 +47,8 @@ final class DiveDetailViewModel {
     var pendingDeletion: DiveDeletionPlan?
     /// Set once the dive is deleted so the screen can return to the log.
     var didDeleteDive = false
+    /// Dives removed by the deletion (the whole group for merged and split dives).
+    var deletedDiveIDs: Set<UUID> = []
     var isWorking = false
 
     init(

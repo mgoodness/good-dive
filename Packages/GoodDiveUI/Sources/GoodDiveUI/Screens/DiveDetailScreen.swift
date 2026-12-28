@@ -25,7 +25,11 @@ public struct DiveDetailScreen: View {
                 defaultCylinder: settings.defaultCylinder,
                 hasExplicitDefaultCylinder: settings.hasExplicitDefaultCylinder,
                 onBack: { shell.returnToDiveLog() },
-                onOpenDive: { id in shell.openDive(id: id) }
+                onOpenDive: { id in shell.openDive(id: id) },
+                onDeleted: { ids in
+                    shell.diveLogModel.removeRows(for: ids)
+                    shell.returnToDiveLog()
+                }
             )
         }
     }

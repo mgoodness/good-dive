@@ -183,6 +183,7 @@ extension DiveDetailViewModel {
         do {
             try await deletionService.deleteDive(id: diveID)
             errorMessage = nil
+            deletedDiveIDs = Set(plan.dives.map(\.id)).union([plan.requestedDiveID])
             didDeleteDive = true
         } catch {
             errorMessage = "Could not delete dive: \(error.localizedDescription)"
