@@ -296,7 +296,9 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         }
 
         let existingDives = try fetchAll(DiveRecord.self, in: context).filter { $0.id == bundle.dive.id }
-        let existingRecord = try fetchAll(SourceRecordEntity.self, in: context).contains { $0.id == recordID }
+        let previousRecord = try fetchAll(SourceRecordEntity.self, in: context).first { $0.id == recordID }
+        let previousImportedStart = previousRecord?.startTime.map(LocalDateTime.init(storedWallClock:))
+        let existingRecord = previousRecord != nil
         let isRefresh = !existingDives.isEmpty || existingRecord
         guard isRefresh || bundle.dive.sourceRecordIDs.contains(recordID) else {
             throw GoodDiveStoreError.invalidBundle(
@@ -311,9 +313,12 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
             var updated = existing.toDomain()
             let combined = updated.sourceRecordIDs + bundle.dive.sourceRecordIDs + [recordID]
             updated.sourceRecordIDs = Array(Set(combined)).sorted { $0.uuidString < $1.uuidString }
-            if let incomingStart = bundle.dive.startDateTime {
-                updated.startDateTime = incomingStart
-            }
+            // A corrected Dive start is kept (ADR-0015).
+            updated.startDateTime = DiveStartCorrection.afterReimport(
+                current: updated.startDateTime,
+                previousImported: previousImportedStart,
+                incoming: bundle.dive.startDateTime
+            )
             if updated.waterType == nil {
                 updated.waterType = bundle.dive.waterType
             }

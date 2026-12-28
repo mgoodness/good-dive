@@ -33,6 +33,8 @@ struct DiveDetailPresentation {
     let linkedWeightCheck: WeightCheck?
     /// Water type the dive computer reported (density 1000/1020/1030), read-only.
     let importedWaterType: WaterType?
+    /// The computer's original Dive start (ADR-0015); nil when the dive has none.
+    let importedStart: LocalDateTime?
 }
 
 /// Provenance row for an Override applied to a dive, source record or supply.
@@ -187,6 +189,9 @@ struct DiveLogbookDraft: Hashable, Sendable {
     var inputUnitSystem: UnitSystem = .metric
     /// Diver-chosen Water type; nil keeps (or reverts to) the imported value.
     var waterTypeOverride: WaterType?
+    /// The Dive start in the editor; nil clears it (back to the imported start,
+    /// or to no start when the dive has no imported baseline).
+    var startDateTime: LocalDateTime?
     var startPressureText: String = ""
     var endPressureText: String = ""
     var durationText: String = ""

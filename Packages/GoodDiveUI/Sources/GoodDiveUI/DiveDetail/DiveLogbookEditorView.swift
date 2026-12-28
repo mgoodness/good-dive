@@ -91,6 +91,7 @@ struct DiveLogbookEditorView: View {
                     #endif
                     .focused($focusedField, equals: .diveNumber)
             }
+            diveStartField
             EditorDialogField("Dive site") {
                 Picker("Dive site", selection: $form.draft.diveSiteID) {
                     Text("None").tag(Optional<UUID>.none)
@@ -121,6 +122,61 @@ struct DiveLogbookEditorView: View {
                     .buttonStyle(.bordered)
                     .disabled(trimmed(newSiteName).isEmpty)
                     .accessibilityLabel("Add dive site")
+                }
+            }
+        }
+    }
+
+    /// Dive start (ADR-0015): a zone-free local date-time. The picker renders the
+    /// stored wall clock through a fixed UTC calendar so it never shifts with the
+    /// device's zone; the computer's original reading sits beneath it.
+    private var diveStartField: some View {
+        @Bindable var form = form
+        let imported = model.importedStart
+        return EditorDialogField(
+            "Dive start (local time)",
+            hint: nil
+        ) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let start = form.draft.startDateTime {
+                    HStack(spacing: 8) {
+                        DatePicker(
+                            "Dive start (local time)",
+                            selection: Binding(
+                                get: { start.storedWallClock },
+                                set: { form.draft.startDateTime = LocalDateTime(storedWallClock: $0) }
+                            ),
+                            displayedComponents: [.date, .hourAndMinute]
+                        )
+                        .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
+                        .labelsHidden()
+                        if imported == nil {
+                            Button("Clear") { form.draft.startDateTime = nil }
+                                .buttonStyle(.bordered)
+                                .accessibilityLabel("Clear dive start")
+                        }
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        Text("Not set")
+                            .foregroundStyle(.secondary)
+                        Button("Set start") {
+                            form.draft.startDateTime = LocalDateTime(instant: Date(), in: .current)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Set dive start")
+                    }
+                }
+                if let imported {
+                    HStack(spacing: 8) {
+                        Text("Computer recorded \(DiveDisplayFormat.dateTime(imported))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("Revert") { form.draft.startDateTime = imported }
+                            .buttonStyle(.link)
+                            .disabled(form.draft.startDateTime == imported)
+                            .accessibilityLabel("Revert dive start to computer reading")
+                    }
                 }
             }
         }

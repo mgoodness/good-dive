@@ -126,7 +126,8 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         }
 
         let existingDive = diveStorage[bundle.dive.id]
-        let existingRecord = sourceRecordStorage[recordID] != nil
+        let previousRecord = sourceRecordStorage[recordID]
+        let existingRecord = previousRecord != nil
         let isRefresh = existingDive != nil || existingRecord
 
         guard isRefresh || bundle.dive.sourceRecordIDs.contains(recordID) else {
@@ -147,9 +148,12 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
             // Overrides and createdAt are preserved (ADR-0003).
             let combined = existing.sourceRecordIDs + bundle.dive.sourceRecordIDs + [recordID]
             existing.sourceRecordIDs = Array(Set(combined)).sorted { $0.uuidString < $1.uuidString }
-            if let incomingStart = bundle.dive.startDateTime {
-                existing.startDateTime = incomingStart
-            }
+            // A corrected Dive start is kept (ADR-0015).
+            existing.startDateTime = DiveStartCorrection.afterReimport(
+                current: existing.startDateTime,
+                previousImported: previousRecord?.startDateTime,
+                incoming: bundle.dive.startDateTime
+            )
             if existing.waterType == nil {
                 existing.waterType = bundle.dive.waterType
             }

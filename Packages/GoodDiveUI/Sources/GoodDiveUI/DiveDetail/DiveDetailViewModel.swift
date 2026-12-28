@@ -105,6 +105,8 @@ final class DiveDetailViewModel {
     var linkedWeightCheck: WeightCheck? { content?.linkedWeightCheck }
     /// Water type the dive computer reported; nil when absent or unmappable.
     var importedWaterType: WaterType? { content?.importedWaterType }
+    /// The dive computer's original start, read-only provenance for the editor.
+    var importedStart: LocalDateTime? { content?.importedStart }
 
     // MARK: Action availability (loaded state only)
 
@@ -391,7 +393,8 @@ final class DiveDetailViewModel {
                 activeOverrides: overrides,
                 gasSupplies: supplies,
                 linkedWeightCheck: linkedCheck,
-                importedWaterType: loadedImportedWaterType
+                importedWaterType: loadedImportedWaterType,
+                importedStart: DiveStartCorrection.baseline(for: loaded, sourceRecords: sourceRecords)
             )
             loadState.succeed(presentation)
             errorMessage = nil

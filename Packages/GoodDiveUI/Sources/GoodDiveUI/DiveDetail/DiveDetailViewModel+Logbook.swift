@@ -37,6 +37,7 @@ extension DiveDetailViewModel {
                 maxFractionDigits: 2
             )
         } ?? ""
+        draft.startDateTime = dive.startDateTime
         draft.entry = dive.entry
         draft.equipmentConfigurationID = dive.equipmentConfigurationID
         draft.weightCheckID = dive.weightCheckID
@@ -121,6 +122,7 @@ extension DiveDetailViewModel {
             visibility: nonBlank(draft.visibility),
             airTemperature: parsedTemperature
         )
+        updated.startDateTime = DiveStartCorrection.resolved(draft: draft.startDateTime, baseline: importedStart)
         updated.entry = draft.entry
         updated.equipmentConfigurationID = draft.equipmentConfigurationID
         updated.weightCheckID = draft.weightCheckID

@@ -27,6 +27,11 @@ struct InMemoryPersistenceContractTests {
         try await contract.sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook()
     }
 
+    @Test("re-import keeps a corrected dive start")
+    func reimportKeepsCorrectedDiveStart() async throws {
+        try await contract.reimportKeepsCorrectedDiveStart()
+    }
+
     @Test("source record bundle commits atomically and rejects invalid chunks")
     func sourceRecordBundleCommitsAtomicallyAndRejectsInvalidChunks() async throws {
         try await contract.sourceRecordBundleCommitsAtomicallyAndRejectsInvalidChunks()

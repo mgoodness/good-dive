@@ -320,6 +320,44 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.overrides(targetID: recordID).count == 1)
     }
 
+    /// Re-import follows the computer only while the Dive start is still the
+    /// previously imported value; a corrected start is kept (ADR-0015).
+    public func reimportKeepsCorrectedDiveStart() async throws {
+        let store = try await makeStore()
+        let bundle = Self.makeBundle()
+        let recordID = bundle.sourceRecord.id
+        _ = try await store.upsertImportedBundle(bundle)
+
+        // Unedited: a refreshed record start is followed.
+        var moved = bundle
+        let movedStart = Self.start(3_600)
+        moved.sourceRecord.startDateTime = movedStart
+        moved.dive.startDateTime = movedStart
+        _ = try await store.upsertImportedBundle(moved)
+        #expect(try await store.dive(id: recordID)?.startDateTime == movedStart)
+
+        // Corrected: the correction survives a further re-import.
+        var corrected = try #require(try await store.dive(id: recordID))
+        let correctedStart = Self.start(7_200)
+        corrected.startDateTime = correctedStart
+        try await store.saveDive(corrected)
+        var again = bundle
+        again.sourceRecord.startDateTime = Self.start(10_800)
+        again.dive.startDateTime = Self.start(10_800)
+        _ = try await store.upsertImportedBundle(again)
+        #expect(try await store.dive(id: recordID)?.startDateTime == correctedStart)
+
+        // Reverting to the imported value tracks the computer again.
+        var reverted = try #require(try await store.dive(id: recordID))
+        reverted.startDateTime = Self.start(10_800)
+        try await store.saveDive(reverted)
+        var last = bundle
+        last.sourceRecord.startDateTime = Self.start(14_400)
+        last.dive.startDateTime = Self.start(14_400)
+        _ = try await store.upsertImportedBundle(last)
+        #expect(try await store.dive(id: recordID)?.startDateTime == Self.start(14_400))
+    }
+
     /// An invalid bundle throws before writing anything, leaving the store
     /// unchanged (per-dive atomic commit).
     public func sourceRecordBundleCommitsAtomicallyAndRejectsInvalidChunks() async throws {
