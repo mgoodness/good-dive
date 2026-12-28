@@ -31,11 +31,13 @@ public extension EnvironmentValues {
 
 public enum ImportSessionDefaults {
     /// Builds the production session driver over `ImportPipeline` and an
-    /// app-layer BLE transport provider.
+    /// app-layer BLE transport provider. Imports run a **Clock sync** first
+    /// when `AppSettings.syncComputerClockOnImport` is on.
     public static func makeSessionDriver(
         store: any GoodDiveStore,
         transportProvider: any BleTransportProvider,
         diagnosticsLog: ImportDiagnosticsLog,
+        localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() },
         now: @escaping ImportPipeline.Clock = { Date() }
     ) -> any ImportSessionDriver {
         let pipeline = ImportPipeline(
@@ -49,6 +51,9 @@ public enum ImportSessionDefaults {
             configuration: BleSessionConfiguration(
                 endSessionStrategy: EndSessionStrategy.debugOverride() ?? .immediate
             ),
+            localSeconds: localSeconds,
+            // Read when each import starts, so a Settings change applies to the next one.
+            syncClockOnImport: { (try? await store.settings())?.syncComputerClockOnImport ?? false },
             now: now
         )
     }

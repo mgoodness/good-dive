@@ -11,6 +11,7 @@ public struct PipelineImportSession: ImportSessionDriver {
     public let configuration: BleSessionConfiguration
     public let context: ImportRunContext
     private let localSeconds: @Sendable () -> UInt32
+    private let syncClockOnImport: @Sendable () async -> Bool
     private let now: @Sendable () -> Date
 
     public init(
@@ -19,9 +20,11 @@ public struct PipelineImportSession: ImportSessionDriver {
         configuration: BleSessionConfiguration = BleSessionConfiguration(),
         context: ImportRunContext = ImportRunContext(),
         localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() },
+        syncClockOnImport: @escaping @Sendable () async -> Bool = { false },
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.localSeconds = localSeconds
+        self.syncClockOnImport = syncClockOnImport
         self.now = now
         self.pipeline = pipeline
         self.transportProvider = transportProvider
@@ -105,11 +108,13 @@ public struct PipelineImportSession: ImportSessionDriver {
             await transport.close()
             return ImportResult(wasCancelled: true)
         }
+        let autoClockSync: (@Sendable () -> UInt32)? = await syncClockOnImport() ? localSeconds : nil
         return try await pipeline.run(
             transport: transport,
             configuration: configuration,
             context: context,
-            onProgress: onProgress
+            onProgress: onProgress,
+            autoClockSync: autoClockSync
         )
     }
 }

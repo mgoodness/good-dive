@@ -1,11 +1,14 @@
 import Foundation
 import GoodDiveDomain
 
-/// Newer-firmware warning emitted when a known computer reports a newer
-/// logversion than this build understands (ADR-0012).
+/// Non-blocking import warning: a newer-firmware notice when a known computer
+/// reports a newer logversion than this build understands (ADR-0012), or a
+/// failed automatic **Clock sync** (#83).
 public struct ImportWarning: Equatable, Sendable {
     public enum Kind: String, Equatable, Sendable {
         case newerFirmware
+        /// The automatic **Clock sync** at the start of an import failed (#83).
+        case clockSyncFailed
     }
 
     public let kind: Kind

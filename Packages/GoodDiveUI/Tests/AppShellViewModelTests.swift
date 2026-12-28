@@ -190,6 +190,21 @@ struct AppShellViewModelTests {
         #expect(model.settings.defaultPlanningSCR == nil)
     }
 
+    @Test("Sync computer clock on import defaults off and persists when toggled")
+    func syncComputerClockOnImportPersists() async throws {
+        let store = InMemoryGoodDiveStore()
+        let model = AppShellViewModel(store: store)
+        await model.load()
+        #expect(model.settings.syncComputerClockOnImport == false)
+
+        await model.setSyncComputerClockOnImport(true)
+        #expect(model.settings.syncComputerClockOnImport == true)
+        #expect(try await store.settings()?.syncComputerClockOnImport == true)
+
+        await model.setSyncComputerClockOnImport(false)
+        #expect(try await store.settings()?.syncComputerClockOnImport == false)
+    }
+
     @Test("Default cylinder edits persist and mark an explicit choice")
     func defaultCylinderEditsPersist() async throws {
         let store = InMemoryGoodDiveStore()

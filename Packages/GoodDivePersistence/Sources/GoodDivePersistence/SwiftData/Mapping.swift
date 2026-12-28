@@ -452,6 +452,7 @@ extension AppSettingsEntity {
         defaultCylinderPresetRaw = settings.defaultCylinder.preset.rawValue
         defaultCylinderCountRaw = settings.defaultCylinder.count.rawValue
         defaultCylinderExplicit = settings.hasExplicitDefaultCylinder
+        syncComputerClockOnImport = settings.syncComputerClockOnImport
         schemaVersion = goodDiveCurrentSchemaVersion
     }
 
@@ -465,7 +466,8 @@ extension AppSettingsEntity {
                 preset: CylinderPreset(rawValue: defaultCylinderPresetRaw) ?? .twelveLitre,
                 count: CylinderCount(rawValue: defaultCylinderCountRaw) ?? .single
             ),
-            hasExplicitDefaultCylinder: defaultCylinderExplicit
+            hasExplicitDefaultCylinder: defaultCylinderExplicit,
+            syncComputerClockOnImport: syncComputerClockOnImport
         )
     }
 }

@@ -226,6 +226,20 @@ struct EquipmentAndMetadataModelTests {
         #expect(decodedCylinder.hasExplicitDefaultCylinder == false)
     }
 
+    @Test("app settings clock sync on import defaults off, decodes missing key as false and round-trips")
+    func appSettingsClockSyncOnImport() throws {
+        #expect(AppSettings().syncComputerClockOnImport == false)
+
+        var settings = AppSettings()
+        settings.syncComputerClockOnImport = true
+        #expect(try roundTrip(settings) == settings)
+        #expect(try roundTrip(settings).syncComputerClockOnImport == true)
+
+        let legacyJSON = Data(#"{"teamSize":3}"#.utf8)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: legacyJSON)
+        #expect(decoded.syncComputerClockOnImport == false)
+    }
+
     @Test("identity aliases and tombstones derive deterministic record IDs")
     func aliasAndTombstoneRecords() throws {
         let absorbedID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!

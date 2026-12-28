@@ -265,6 +265,8 @@ final class AppSettingsEntity {
     /// True once the user explicitly picked a default cylinder in Settings;
     /// legacy rows default to `false` so the Gas plan keeps its unit default.
     var defaultCylinderExplicit: Bool = false
+    /// Runs a **Clock sync** at the start of every import (#83); legacy rows are off.
+    var syncComputerClockOnImport: Bool = false
     var schemaVersion: Int = 1
 
     init() {}

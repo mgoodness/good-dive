@@ -156,6 +156,11 @@ struct ImportView: View {
             }
             Text(ImportPresentation.summaryLine(summary))
                 .font(.callout)
+            if let note = ImportPresentation.autoClockSyncNote(model.lastClockSync) {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if !model.lastWarnings.isEmpty {
                 ForEach(Array(model.lastWarnings.enumerated()), id: \.offset) { _, warning in
                     Text(warning.message)

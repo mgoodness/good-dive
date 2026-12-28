@@ -48,16 +48,26 @@ public enum ImportPresentation {
         case .syncing:
             return "Clock sync in progress…"
         case .succeeded(let localSeconds):
-            // Local wall-clock seconds read as UTC fields give the local time.
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone(secondsFromGMT: 0)
-            formatter.dateFormat = "HH:mm"
-            let time = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(localSeconds)))
-            return "Clock sync complete — dive computer set to \(time), this device's local time"
+            return "Clock sync complete — dive computer set to \(localTimeText(localSeconds)), this device's local time"
         case .failed(let failure):
             return failure.message
         }
+    }
+
+    /// Short success note for the import's automatic **Clock sync**; `nil` when
+    /// it did not run or failed (a failure is a warning, not a note).
+    public static func autoClockSyncNote(_ outcome: ImportClockSyncOutcome?) -> String? {
+        guard case .synced(let localSeconds) = outcome else { return nil }
+        return "Computer clock synced to \(localTimeText(localSeconds)), this device's local time"
+    }
+
+    /// Local wall-clock seconds read as UTC fields give the local time.
+    private static func localTimeText(_ localSeconds: UInt32) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(localSeconds)))
     }
 
     /// One-line diagnostics session row for the local diagnostics list.

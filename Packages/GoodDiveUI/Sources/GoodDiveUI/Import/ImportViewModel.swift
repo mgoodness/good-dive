@@ -39,6 +39,8 @@ public final class ImportViewModel {
     public private(set) var environmentState: ImportEnvironmentState = .ready
     public private(set) var lastSummary: ImportSummary?
     public private(set) var lastWarnings: [ImportWarning] = []
+    /// Outcome of the last import's automatic **Clock sync**; `nil` when it did not run.
+    public private(set) var lastClockSync: ImportClockSyncOutcome?
     public private(set) var liveSkipped: [ImportSkippedDive] = []
     public private(set) var manifestDiveCount: Int = 0
     public private(set) var diagnosticsSessions: [ImportDiagnosticsSession] = []
@@ -212,6 +214,7 @@ public final class ImportViewModel {
         liveSummary = ImportSummary()
         liveSkipped = []
         lastWarnings = []
+        lastClockSync = nil
         manifestDiveCount = 0
         phase = .connecting
         do {
@@ -220,6 +223,7 @@ public final class ImportViewModel {
             }
             lastSummary = result.summary
             lastWarnings = result.warnings
+            lastClockSync = result.clockSync
             liveSkipped = result.summary.skipped
             phase = .completed(summary: result.summary, wasCancelled: result.wasCancelled)
         } catch let failure as ImportFailure {

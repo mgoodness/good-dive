@@ -160,6 +160,23 @@ public struct SettingsScreen: View {
                 .accessibilityIdentifier("settings-default-cylinder")
             }
 
+
+            SettingsCard(title: "Import") {
+                Toggle(
+                    "Sync computer clock on import",
+                    isOn: Binding(
+                        get: { settings.syncComputerClockOnImport },
+                        set: { enabled in
+                            Task { await shell.setSyncComputerClockOnImport(enabled) }
+                        }
+                    )
+                )
+                .accessibilityIdentifier("settings-sync-computer-clock-on-import")
+                Text("Sets the computer's clock to this device's local time at the start of each import.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             SettingsCard(title: "Sync & backup") {
                 SettingsRow(label: "iCloud sync", value: shell.syncStatus.settingsDetail)
                 if let lastSynced = shell.syncStatus.lastSynced {

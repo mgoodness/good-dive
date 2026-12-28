@@ -98,22 +98,34 @@ public struct ImportSummary: Equatable, Sendable {
     }
 }
 
+
+/// Outcome of the automatic **Clock sync** an import ran at its start.
+public enum ImportClockSyncOutcome: Equatable, Sendable {
+    case synced(localSeconds: UInt32)
+    case failed(ClockSyncFailure)
+}
+
 /// Result of an import pass.
 public struct ImportResult: Equatable, Sendable {
     public var summary: ImportSummary
     public var warnings: [ImportWarning]
     public var wasCancelled: Bool
+    /// `nil` when the import did not request a **Clock sync**.
+    public var clockSync: ImportClockSyncOutcome?
 
     public init(
         summary: ImportSummary = ImportSummary(),
         warnings: [ImportWarning] = [],
-        wasCancelled: Bool = false
+        wasCancelled: Bool = false,
+        clockSync: ImportClockSyncOutcome? = nil
     ) {
         self.summary = summary
         self.warnings = warnings
         self.wasCancelled = wasCancelled
+        self.clockSync = clockSync
     }
 }
+
 
 /// Non-sensitive context recorded in local import diagnostics.
 public struct ImportRunContext: Equatable, Sendable {
@@ -264,11 +276,17 @@ public struct ImportPipeline: Sendable {
     /// disconnects throw the matching `ImportFailure`. Cancelling the task
     /// stops cleanly, keeps completed dives, discards any partial dive and
     /// returns a result with `wasCancelled == true`.
+    ///
+    /// Passing `autoClockSync` runs a **Clock sync** over this session right
+    /// after the handshake and before the manifest: the closure supplies the
+    /// local wall-clock seconds, read immediately before the write. A failed
+    /// sync is a non-blocking warning; the import continues.
     public func run(
         transport: any BleTransport,
         configuration: BleSessionConfiguration = BleSessionConfiguration(),
         context: ImportRunContext = ImportRunContext(),
-        onProgress: (@Sendable (ImportProgressEvent) async -> Void)? = nil
+        onProgress: (@Sendable (ImportProgressEvent) async -> Void)? = nil,
+        autoClockSync: (@Sendable () -> UInt32)? = nil
     ) async throws -> ImportResult {
         let collector = ImportStepCollector()
         let session = BleSession(
@@ -289,6 +307,28 @@ public struct ImportPipeline: Sendable {
             diagnostics.deviceSerial = device.serialString
             diagnostics.deviceModel = Int(device.model)
             diagnostics.firmware = device.firmwareString
+            if let autoClockSync {
+                try Task.checkCancellation()
+                let seconds = autoClockSync()
+                do {
+                    try await session.writeClock(localSeconds: seconds)
+                    result.clockSync = .synced(localSeconds: seconds)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    let failure = ClockSyncFailure.map(error)
+                    result.clockSync = .failed(failure)
+                    result.warnings.append(
+                        ImportWarning(
+                            kind: .clockSyncFailed,
+                            identity: nil,
+                            logversion: nil,
+                            firmwareVersion: nil,
+                            message: failure.message
+                        )
+                    )
+                }
+            }
             let manifest = try await session.fetchManifest(
                 stopFingerprint: configuration.stopFingerprint
             )

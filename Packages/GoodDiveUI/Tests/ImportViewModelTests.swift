@@ -337,6 +337,40 @@ struct ImportViewModelTests {
         #expect(await session.progressEvents == events)
     }
 
+    @Test("Automatic clock sync outcome is surfaced with a short note, and a failure as a warning")
+    func automaticClockSyncOutcomeIsSurfaced() async {
+        let failure = ClockSyncFailure.rejected(code: "nak")
+        let warning = ImportWarning(
+            kind: .clockSyncFailed,
+            identity: nil,
+            logversion: nil,
+            firmwareVersion: nil,
+            message: failure.message
+        )
+        let session = ScriptedImportSession(steps: [
+            .success(ImportResult(clockSync: .synced(localSeconds: 0x6B31_84FB))),
+            .success(ImportResult(warnings: [warning], clockSync: .failed(failure))),
+            .success(ImportResult()),
+        ])
+        let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
+        await model.load()
+
+        model.startImport()
+        await model.waitForImportCompletion()
+        #expect(model.lastClockSync == .synced(localSeconds: 0x6B31_84FB))
+        #expect(ImportPresentation.autoClockSyncNote(model.lastClockSync) == "Computer clock synced to 21:36, this device's local time")
+
+        model.startImport()
+        await model.waitForImportCompletion()
+        #expect(model.lastClockSync == .failed(failure))
+        #expect(model.lastWarnings == [warning])
+        #expect(ImportPresentation.autoClockSyncNote(model.lastClockSync) == nil)
+
+        model.startImport()
+        await model.waitForImportCompletion()
+        #expect(model.lastClockSync == nil)
+    }
+
     @Test("Disconnect reports imported count and Retry runs another fresh pass")
     func disconnectReportsImportedCountAndRetry() async {
         let session = ScriptedImportSession(steps: [

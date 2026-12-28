@@ -91,6 +91,9 @@ public struct AppSettings: Hashable, Sendable, Codable {
     public var teamSize: Int
     public var defaultCylinder: DefaultCylinder
     public var hasExplicitDefaultCylinder: Bool
+    /// When on, every import first runs a **Clock sync** (#83). Off by default;
+    /// older archives and synced settings without the key decode as `false`.
+    public var syncComputerClockOnImport: Bool
 
     public init(
         displayUnitSystem: UnitSystem = .metric,
@@ -98,7 +101,8 @@ public struct AppSettings: Hashable, Sendable, Codable {
         defaultPlanningSCR: SCR? = nil,
         teamSize: Int = 2,
         defaultCylinder: DefaultCylinder = .fallback,
-        hasExplicitDefaultCylinder: Bool = false
+        hasExplicitDefaultCylinder: Bool = false,
+        syncComputerClockOnImport: Bool = false
     ) {
         self.displayUnitSystem = displayUnitSystem
         self.bodyMass = bodyMass
@@ -106,6 +110,7 @@ public struct AppSettings: Hashable, Sendable, Codable {
         self.teamSize = teamSize
         self.defaultCylinder = defaultCylinder
         self.hasExplicitDefaultCylinder = hasExplicitDefaultCylinder
+        self.syncComputerClockOnImport = syncComputerClockOnImport
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -115,6 +120,7 @@ public struct AppSettings: Hashable, Sendable, Codable {
         case teamSize
         case defaultCylinder
         case hasExplicitDefaultCylinder
+        case syncComputerClockOnImport
     }
 
     public init(from decoder: any Decoder) throws {
@@ -133,6 +139,10 @@ public struct AppSettings: Hashable, Sendable, Codable {
         hasExplicitDefaultCylinder = try container.decodeIfPresent(
             Bool.self,
             forKey: .hasExplicitDefaultCylinder
+        ) ?? false
+        syncComputerClockOnImport = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .syncComputerClockOnImport
         ) ?? false
     }
 }

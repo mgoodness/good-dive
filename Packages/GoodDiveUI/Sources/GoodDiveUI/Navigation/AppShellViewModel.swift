@@ -218,6 +218,16 @@ public final class AppShellViewModel {
         }
     }
 
+
+    /// Turns the automatic **Clock sync** at the start of each import on or off.
+    public func setSyncComputerClockOnImport(_ enabled: Bool) async {
+        await mutateSettings { current in
+            var updated = current
+            updated.syncComputerClockOnImport = enabled
+            return updated
+        }
+    }
+
     private func mutateSettings(_ transform: (AppSettings) -> AppSettings) async {
         let updated = transform(settings)
         do {
