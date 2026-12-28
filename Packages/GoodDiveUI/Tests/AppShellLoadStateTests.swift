@@ -80,8 +80,10 @@ struct SettingsPreLoadRenderTests {
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("Display units"))
-        #expect(!text.contains("Team size default"))
+        #expect(!text.contains("Body mass"))
+        #expect(!text.contains("Team size"))
         #expect(!text.contains("Default cylinder"))
+        #expect(!text.contains("Sync clock on import"))
         #expect(!text.contains("iCloud sync"))
         #expect(!text.contains("Dive sites"))
     }

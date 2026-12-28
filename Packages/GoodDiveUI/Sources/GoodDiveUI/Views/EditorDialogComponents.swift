@@ -206,19 +206,30 @@ public enum EditorDialogFieldLayout: Sendable {
 }
 
 /// Shared label-then-control row grid for editor dialogs.
-struct EditorDialogRow<Content: View>: View {
-    let label: String
+struct EditorDialogRow<Label: View, Content: View>: View {
+    let label: Label
     @ViewBuilder let content: () -> Content
+
+    init(@ViewBuilder label: () -> Label, @ViewBuilder content: @escaping () -> Content) {
+        self.label = label()
+        self.content = content
+    }
 
     var body: some View {
         // Fixed trailing-aligned label column keeps the label-to-control gap
         // consistent across rows, hints and pickers.
         HStack(alignment: .firstTextBaseline, spacing: EditorDialogMetrics.rowSpacing) {
-            Text(label)
+            label
                 .frame(width: EditorDialogMetrics.rowLabelWidth, alignment: .trailing)
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+extension EditorDialogRow where Label == Text {
+    init(label: String, @ViewBuilder content: @escaping () -> Content) {
+        self.init(label: { Text(label) }, content: content)
     }
 }
 

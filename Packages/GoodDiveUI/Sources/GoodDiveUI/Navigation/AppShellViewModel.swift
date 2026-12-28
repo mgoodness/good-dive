@@ -365,6 +365,14 @@ public final class AppShellViewModel {
         planningSCRUnitSystem.scrUnitSymbol
     }
 
+    /// Hint under the Planning SCR field naming GUE's default in the field's
+    /// unit system (ADR-0004: per-system constants, never converted).
+    public var planningSCRDefaultHint: String {
+        let unitSystem = planningSCRUnitSystem
+        let defaultValue = GUEConstants.forUnitSystem(unitSystem).defaultPlanningSCR
+        return "GUE default: \(Self.format(defaultValue)) \(unitSystem.scrUnitSymbol)"
+    }
+
     /// Unit symbol shown beside the body-mass field.
     public var bodyMassUnitSymbol: String {
         settings.displayUnitSystem.massUnit.symbol

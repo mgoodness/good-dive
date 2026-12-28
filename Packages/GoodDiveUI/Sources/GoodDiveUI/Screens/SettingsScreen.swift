@@ -20,9 +20,24 @@ public struct SettingsScreen: View {
 
     public var body: some View {
         LoadStateView(state: shell.state) { settings in
-            ScrollView {
-                settingsContent(settings)
+            Form {
+                SettingsFormContent(
+                    settings: settings,
+                    bodyMassText: $bodyMassText,
+                    planningSCRText: $planningSCRText,
+                    restoreMode: $restoreMode,
+                    onRename: { computer in
+                        renameComputerText = computer.name ?? ""
+                        renamingComputer = computer
+                    },
+                    onPresentRestoreImporter: {
+                        isRestoreImporterPresented = true
+                    }
+                )
             }
+            #if os(macOS)
+            .formStyle(.grouped)
+            #endif
         }
         .task {
             if shell.state.content == nil {
@@ -92,12 +107,59 @@ public struct SettingsScreen: View {
         }
     }
 
-    private func settingsContent(_ settings: AppSettings) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Settings")
-                .font(.title2.bold())
+    private func syncTextFields() {
+        bodyMassText = shell.bodyMassDisplayText
+        planningSCRText = shell.planningSCRDisplayText
+    }
+}
 
-            SettingsCard(title: "Units & profile") {
+/// The Settings sections, matching the house `EditorDialogField` row style
+/// used by the Edit logbook dialog (SPEC §6.2).
+struct SettingsFormContent: View {
+    let settings: AppSettings
+    @Binding var bodyMassText: String
+    @Binding var planningSCRText: String
+    @Binding var restoreMode: ArchiveRestoreMode
+    let onRename: (DiveComputerSettingsRow) -> Void
+    let onPresentRestoreImporter: () -> Void
+
+    @Environment(AppShellViewModel.self) private var shell
+
+    var body: some View {
+        errorSections
+        unitsAndProfileSection
+        importSection
+        diveComputersSection
+        iCloudSyncSection
+        archiveSection
+    }
+
+    // MARK: Errors
+
+    @ViewBuilder
+    private var errorSections: some View {
+        if let reloadErrorMessage = shell.reloadErrorMessage {
+            Section {
+                EditorDialogErrorBanner(message: reloadErrorMessage)
+            }
+        }
+        if let errorMessage = shell.errorMessage {
+            Section {
+                EditorDialogErrorBanner(message: errorMessage)
+            }
+        }
+        if let diveComputersErrorMessage = shell.diveComputersErrorMessage {
+            Section {
+                EditorDialogErrorBanner(message: diveComputersErrorMessage)
+            }
+        }
+    }
+
+    // MARK: Units & profile
+
+    private var unitsAndProfileSection: some View {
+        Section("Units & profile") {
+            EditorDialogField("Display units") {
                 Picker(
                     "Display units",
                     selection: Binding(
@@ -111,52 +173,60 @@ public struct SettingsScreen: View {
                     Text("Imperial").tag(UnitSystem.imperial)
                 }
                 .pickerStyle(.segmented)
+            }
 
-                HStack {
-                    Text("Diver body mass (optional)")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    TextField("Optional", text: $bodyMassText)
+            EditorDialogField("Body mass", hint: "Optional") {
+                HStack(spacing: 8) {
+                    TextField("Body mass", text: $bodyMassText)
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
                         .onChange(of: bodyMassText) { _, newText in
                             updateBodyMass(newText)
                         }
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 110)
-                    #if os(iOS)
-                    .keyboardType(.decimalPad)
-                    #endif
+                        #if os(iOS)
+                        .keyboardType(.decimalPad)
+                        #endif
                     Text(shell.bodyMassUnitSymbol)
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
+            }
 
-                HStack {
-                    Text("Default planning SCR")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    TextField("GUE default", text: $planningSCRText)
+            EditorDialogField("Planning SCR", hint: shell.planningSCRDefaultHint) {
+                HStack(spacing: 8) {
+                    TextField("Planning SCR", text: $planningSCRText)
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
                         .onChange(of: planningSCRText) { _, newText in
                             updatePlanningSCR(newText)
                         }
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 90)
-                    #if os(iOS)
-                    .keyboardType(.decimalPad)
-                    #endif
+                        #if os(iOS)
+                        .keyboardType(.decimalPad)
+                        #endif
                     Text(shell.planningSCRUnitSymbol)
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
+            }
 
-                Stepper(
-                    "Team size default: \(settings.teamSize)",
-                    value: Binding(
-                        get: { settings.teamSize },
-                        set: { newValue in
-                            Task { await shell.setTeamSize(newValue) }
-                        }
-                    ),
-                    in: 1...12
-                )
+            EditorDialogField("Team size", hint: "Divers on the team, including you") {
+                HStack(spacing: 8) {
+                    Text("\(settings.teamSize)")
+                        .monospacedDigit()
+                    Stepper(
+                        "Team size",
+                        value: Binding(
+                            get: { settings.teamSize },
+                            set: { newValue in
+                                Task { await shell.setTeamSize(newValue) }
+                            }
+                        ),
+                        in: 1...12
+                    )
+                }
+            }
 
+            EditorDialogField("Default cylinder") {
                 Picker(
                     "Default cylinder",
                     selection: Binding(
@@ -184,11 +254,16 @@ public struct SettingsScreen: View {
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("settings-default-cylinder")
             }
+        }
+    }
 
+    // MARK: Import
 
-            SettingsCard(title: "Import") {
+    private var importSection: some View {
+        Section {
+            EditorDialogField("Sync clock on import") {
                 Toggle(
-                    "Sync computer clock on import",
+                    "Sync clock on import",
                     isOn: Binding(
                         get: { settings.syncComputerClockOnImport },
                         set: { enabled in
@@ -197,146 +272,120 @@ public struct SettingsScreen: View {
                     )
                 )
                 .accessibilityIdentifier("settings-sync-computer-clock-on-import")
-                Text("Sets the computer's clock to this device's local time at the start of each import.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
-
-            SettingsCard(title: "Dive computers") {
-                if shell.diveComputers.isEmpty {
-                    Text("No dive computers yet.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(shell.diveComputers.enumerated()), id: \.element.id) {
-                        index, computer in
-                        if index > 0 {
-                            Divider()
-                        }
-                        diveComputerRow(computer)
-                    }
-                }
-                if let errorMessage = shell.diveComputersErrorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-            }
-
-            SettingsCard(title: "Sync & backup") {
-                SettingsRow(label: "iCloud sync", value: shell.syncStatus.settingsDetail)
-                if let lastSynced = shell.syncStatus.lastSynced {
-                    SettingsRow(
-                        label: "Last synced",
-                        value: lastSynced.formatted(date: .abbreviated, time: .shortened)
-                    )
-                }
-                SettingsRow(label: "Account", value: shell.syncStatus.accountSummary)
-                SettingsRow(label: "Export archive", value: "versioned zip (JSON + raw PNF)")
-
-                HStack(spacing: 10) {
-                    Button("Export archive…") {
-                        Task { await shell.exportArchive() }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(shell.isExporting)
-
-                    if shell.isExporting {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                }
-
-                if let message = shell.exportMessage {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Divider()
-
-                Picker("Restore mode", selection: $restoreMode) {
-                    Text("Merge (keep existing)").tag(ArchiveRestoreMode.merge)
-                    Text("Replace (delete extras)").tag(ArchiveRestoreMode.replace)
-                }
-                .pickerStyle(.segmented)
-
-                HStack(spacing: 10) {
-                    Button("Restore archive…") {
-                        isRestoreImporterPresented = true
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(shell.isRestoring)
-
-                    if shell.isRestoring {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                }
-
-                if let message = shell.restoreMessage {
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let reloadErrorMessage = shell.reloadErrorMessage {
-                LoadErrorView(message: reloadErrorMessage)
-            }
-            if let errorMessage = shell.errorMessage {
-                Text(errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-    }
-
-    private func diveComputerRow(_ computer: DiveComputerSettingsRow) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(computer.displayName)
-                        .font(.callout.weight(.semibold))
-                    if computer.name != nil {
-                        Text(computer.serial.displayLabel)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 8)
-                Button("Rename") {
-                    renameComputerText = computer.name ?? ""
-                    renamingComputer = computer
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("dive-computer-rename-\(computer.serial.rawValue)")
-                Button("Forget name") {
-                    Task { await shell.forgetDiveComputerName(computer.serial) }
-                }
-                .buttonStyle(.bordered)
-                .disabled(!computer.canForgetName)
-                .accessibilityIdentifier("dive-computer-forget-\(computer.serial.rawValue)")
-            }
-            Text(diveComputerDetailText(computer))
-                .font(.caption)
+        } header: {
+            Text("Import")
+        } footer: {
+            Text("Sets the computer's clock to this device's local time at the start of each import.")
                 .foregroundStyle(.secondary)
         }
     }
 
-    private func diveComputerDetailText(_ computer: DiveComputerSettingsRow) -> String {
-        let model = computer.model ?? "—"
-        let firmware = computer.firmware.map { "Firmware \($0)" } ?? "Firmware —"
-        let lastSeen = computer.lastSeenText.map { "Last seen \($0)" } ?? "Last seen —"
-        return "Model \(model) · \(firmware) · \(lastSeen) · \(computer.diveCountText)"
+    // MARK: Dive computers
+
+    private var diveComputersSection: some View {
+        Section("Dive computers") {
+            if shell.diveComputers.isEmpty {
+                Text("No dive computers yet.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(shell.diveComputers) { computer in
+                    SettingsDiveComputerRow(
+                        computer: computer,
+                        onRename: { onRename(computer) },
+                        onForget: {
+                            Task { await shell.forgetDiveComputerName(computer.serial) }
+                        }
+                    )
+                }
+            }
+        }
     }
 
-    private func syncTextFields() {
-        bodyMassText = shell.bodyMassDisplayText
-        planningSCRText = shell.planningSCRDisplayText
+    // MARK: iCloud sync
+
+    private var iCloudSyncSection: some View {
+        Section("iCloud sync") {
+            EditorDialogRow(label: "iCloud sync") {
+                Text(shell.syncStatus.settingsDetail)
+            }
+            if let lastSynced = shell.syncStatus.lastSynced {
+                EditorDialogRow(label: "Last synced") {
+                    Text(lastSynced.formatted(date: .abbreviated, time: .shortened))
+                }
+            }
+            EditorDialogRow(label: "Account") {
+                Text(shell.syncStatus.accountSummary)
+            }
+        }
     }
+
+    // MARK: Archive
+
+    private var archiveSection: some View {
+        Section("Archive") {
+            EditorDialogRow(label: "") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 10) {
+                        Button("Export archive…") {
+                            Task { await shell.exportArchive() }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(shell.isExporting)
+
+                        if shell.isExporting {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    Text("Versioned zip: JSON + raw PNF")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let message = shell.exportMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            EditorDialogField("Restore mode") {
+                Picker("Restore mode", selection: $restoreMode) {
+                    Text("Merge").tag(ArchiveRestoreMode.merge)
+                    Text("Replace").tag(ArchiveRestoreMode.replace)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            EditorDialogRow(label: "") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 10) {
+                        Button("Restore archive…") {
+                            onPresentRestoreImporter()
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(shell.isRestoring)
+
+                        if shell.isRestoring {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    if let message = shell.restoreMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Input handling
 
     private func updateBodyMass(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -361,39 +410,43 @@ public struct SettingsScreen: View {
     }
 }
 
-struct SettingsCard<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
+/// One Dive computer row in Settings: the shared dialog row grid with the
+/// name (or "Unnamed") and optional serial caption in the label column.
+struct SettingsDiveComputerRow: View {
+    let computer: DiveComputerSettingsRow
+    let onRename: () -> Void
+    let onForget: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
-            content
+        EditorDialogRow(label: {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(computer.settingsLabel)
+                if let serialCaption = computer.serialCaption {
+                    Text(serialCaption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Button("Rename", action: onRename)
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("dive-computer-rename-\(computer.serial.rawValue)")
+                    Button("Forget", action: onForget)
+                        .buttonStyle(.bordered)
+                        .disabled(!computer.canForgetName)
+                        .accessibilityIdentifier("dive-computer-forget-\(computer.serial.rawValue)")
+                }
+                Text(computer.modelFirmwareText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(computer.lastSeenDiveCountText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color.secondary.opacity(0.06))
-        )
-    }
-}
-
-struct SettingsRow: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .multilineTextAlignment(.trailing)
-        }
-        .font(.callout)
     }
 }

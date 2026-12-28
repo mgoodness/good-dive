@@ -16,10 +16,26 @@ struct DiveComputerSettingsRow: Identifiable, Hashable, Sendable {
     var firmware: String? { DiveComputer.normalizedName(computer.firmware) }
     var lastSeen: Date? { computer.lastSeen }
 
-    /// Forget name is enabled only while a name is set.
+    /// Forget is enabled only while a name is set.
     var canForgetName: Bool { name != nil }
 
     var diveCountText: String {
         diveCount == 1 ? "1 dive" : "\(diveCount) dives"
+    }
+
+    /// Settings row label: the chosen name, or "Unnamed" when unnamed.
+    var settingsLabel: String { name ?? "Unnamed" }
+
+    /// Serial caption shown under the name in Settings only when named.
+    var serialCaption: String? { name == nil ? nil : serial.displayLabel }
+
+    /// First Settings detail line: model and firmware.
+    var modelFirmwareText: String {
+        "Model \(model ?? "—") · Firmware \(firmware ?? "—")"
+    }
+
+    /// Second Settings detail line: last seen and dive count.
+    var lastSeenDiveCountText: String {
+        "Last seen \(lastSeenText ?? "—") · \(diveCountText)"
     }
 }
