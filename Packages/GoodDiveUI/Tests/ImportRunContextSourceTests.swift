@@ -39,9 +39,14 @@ private func completedImportEvents(serial: String = "00000000") throws -> [FakeB
     return try deviceEvents(handshake + payloads)
 }
 
+private enum ConnectOutcome: Sendable {
+    case transport(FakeBleTransport)
+    case failure(ImportFailure)
+    case cancelled
+}
+
 private struct StubBleCentral: BleCentral {
-    let transport: FakeBleTransport?
-    let connectError: ImportFailure?
+    let outcome: ConnectOutcome
 
     func environmentState() async -> ImportEnvironmentState { .ready }
 
@@ -50,8 +55,14 @@ private struct StubBleCentral: BleCentral {
     }
 
     func connect(identifier: String, timeout: Duration) async throws -> any BleTransport {
-        if let connectError { throw connectError }
-        return transport ?? FakeBleTransport()
+        switch outcome {
+        case .transport(let transport):
+            return transport
+        case .failure(let failure):
+            throw failure
+        case .cancelled:
+            throw CancellationError()
+        }
     }
 
     func openBluetoothSettings() async {}
@@ -104,7 +115,7 @@ struct ImportRunContextSourceTests {
         let transport = FakeBleTransport(events: try completedImportEvents())
         let session = ImportSessionDefaults.makeSessionDriver(
             store: store,
-            central: StubBleCentral(transport: transport, connectError: nil),
+            central: StubBleCentral(outcome: .transport(transport)),
             diagnosticsLog: log,
             context: testContext,
             now: { fixedDate }
@@ -132,7 +143,7 @@ struct ImportRunContextSourceTests {
         let log = ImportDiagnosticsLog()
         let session = ImportSessionDefaults.makeSessionDriver(
             store: InMemoryGoodDiveStore(),
-            central: StubBleCentral(transport: nil, connectError: .connectionTimeout),
+            central: StubBleCentral(outcome: .failure(.connectionTimeout)),
             diagnosticsLog: log,
             context: testContext,
             now: { fixedDate }
@@ -147,6 +158,30 @@ struct ImportRunContextSourceTests {
 
         let entry = try #require(await log.latestSession())
         #expect(entry.outcome == .failed)
+        #expect(entry.appVersion == testContext.appVersion)
+        #expect(entry.osVersion == testContext.osVersion)
+        #expect(entry.deviceName == testContext.deviceName)
+        let text = await log.exportText()
+        #expect(text.contains("App: 1.2.3 (456); OS: Version 18.0 (Build 22A3354)"))
+        #expect(text.contains("Device: name=Michael's Studio"))
+    }
+
+    @Test("The production session driver supplies the context to a pre-pipeline connect cancel")
+    func connectCancelRecordsSuppliedContext() async throws {
+        let log = ImportDiagnosticsLog()
+        let session = ImportSessionDefaults.makeSessionDriver(
+            store: InMemoryGoodDiveStore(),
+            central: StubBleCentral(outcome: .cancelled),
+            diagnosticsLog: log,
+            context: testContext,
+            now: { fixedDate }
+        )
+
+        let result = try await session.runImport { _ in }
+
+        #expect(result.wasCancelled)
+        let entry = try #require(await log.latestSession())
+        #expect(entry.outcome == .cancelled)
         #expect(entry.appVersion == testContext.appVersion)
         #expect(entry.osVersion == testContext.osVersion)
         #expect(entry.deviceName == testContext.deviceName)

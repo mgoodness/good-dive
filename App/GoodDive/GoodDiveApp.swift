@@ -11,10 +11,12 @@ struct GoodDiveApp: App {
     private let store: any GoodDiveStore
     private let reconcileObserver: ReconcileObserver
     private let syncMonitor: CloudKitSyncMonitor
+    private let importContext: ImportRunContext
 
     init() {
         let resolved = GoodDiveAppStore.make()
         self.store = resolved.store
+        self.importContext = ImportRunContextSource.current().context
         // Post-v1 (UI hidden, #69): one-shot purges of stored Weight checks and
         // Equipment configurations. Remove each with its purge enum when the
         // feature returns.
@@ -73,7 +75,7 @@ struct GoodDiveApp: App {
                 syncStatus: syncMonitor.currentStatus,
                 syncStatusUpdates: syncMonitor.updates,
                 importCentral: CoreBluetoothCentral(),
-                importContext: ImportRunContextSource.current().context
+                importContext: importContext
             )
         }
     }
