@@ -80,9 +80,11 @@ struct ImportScreenRenderTests {
         await promptModel.load()
         promptModel.startImport()
         await promptSession.waitUntilNameRequested()
-        while promptModel.namingComputerSerial == nil {
+        for _ in 0..<10_000 {
+            if promptModel.namingComputerSerial != nil { break }
             await Task.yield()
         }
+        #expect(promptModel.namingComputerSerial == serial)
         #expect(promptModel.computerDisplayName == "Serial 00000000")
         let promptPresentation = try #require(promptModel.state.content)
         let promptHosting = NSHostingView(

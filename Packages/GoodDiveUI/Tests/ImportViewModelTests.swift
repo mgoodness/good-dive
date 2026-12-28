@@ -601,9 +601,11 @@ struct ImportViewModelTests {
     }
 
     private func waitForNamePrompt(_ model: ImportViewModel) async {
-        while model.namingComputerSerial == nil {
+        for _ in 0..<10_000 {
+            if model.namingComputerSerial != nil { return }
             await Task.yield()
         }
+        Issue.record("Computer name prompt did not open")
     }
 
     @Test("Pre-cancelled import task returns cancelled without connecting")
