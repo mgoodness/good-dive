@@ -19,10 +19,10 @@ struct DiveLogbookFieldsTests {
     func logbookFieldsEditable() async throws {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(id: makeID("01"), createdAt: referenceDate, name: "Breakwater")
-        let teammate = Teammate(id: makeID("02"), createdAt: referenceDate, name: "Sam")
+        let teammate = Person(id: makeID("02"), createdAt: referenceDate, name: "Sam")
         let label = Label(id: makeID("03"), createdAt: referenceDate, name: "Training")
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(teammate)
         try await store.saveLabel(label)
 
         let diveID = makeID("04")

@@ -15,7 +15,7 @@ private func swiftReconcileUUID(_ value: Int) -> UUID {
 @Suite("SwiftData row-aware reconcile")
 struct SwiftDataReconcileTests {
     private func makeStore() throws -> (SwiftDataGoodDiveStore, ModelContainer) {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.inMemory()
         let container = try ModelContainer(
             for: schema,

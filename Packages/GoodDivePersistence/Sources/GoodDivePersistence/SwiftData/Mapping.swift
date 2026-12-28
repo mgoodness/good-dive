@@ -7,8 +7,8 @@ import GoodDiveDomain
 /// Optional/defaulted fields added after v1 decode absent as their default and
 /// keep this version (ADR-0011); bump it with a new `VersionedSchema` and
 /// `SchemaMigrationPlan` stage only for breaking changes older clients cannot
-/// safely ignore.
-let goodDiveCurrentSchemaVersion = 1
+/// safely ignore. It is 2 since `TeammateEntity` became `PersonEntity`.
+let goodDiveCurrentSchemaVersion = 2
 let goodDiveSettingsRecordID = UUID(uuidString: "00000000-0000-0000-0000-0000000005E7")!
 
 func encodeJSON<T: Encodable>(_ value: T) -> Data {
@@ -385,17 +385,17 @@ extension DiveSiteEntity {
     }
 }
 
-extension TeammateEntity {
-    func apply(_ teammate: Teammate) {
-        id = teammate.id
-        createdAt = teammate.createdAt
-        name = teammate.name
-        notes = teammate.notes
+extension PersonEntity {
+    func apply(_ person: Person) {
+        id = person.id
+        createdAt = person.createdAt
+        name = person.name
+        notes = person.notes
         schemaVersion = goodDiveCurrentSchemaVersion
     }
 
-    func toDomain() -> Teammate {
-        Teammate(id: id, createdAt: createdAt, name: name, notes: notes)
+    func toDomain() -> Person {
+        Person(id: id, createdAt: createdAt, name: name, notes: notes)
     }
 }
 

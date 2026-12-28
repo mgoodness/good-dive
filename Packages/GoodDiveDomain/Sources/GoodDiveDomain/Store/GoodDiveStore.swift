@@ -231,10 +231,10 @@ public protocol GoodDiveStore: Sendable {
     func allDiveSites() async throws -> [DiveSite]
     func deleteDiveSite(id: UUID) async throws
 
-    func saveTeammate(_ teammate: Teammate) async throws
-    func teammate(id: UUID) async throws -> Teammate?
-    func allTeammates() async throws -> [Teammate]
-    func deleteTeammate(id: UUID) async throws
+    func savePerson(_ person: Person) async throws
+    func person(id: UUID) async throws -> Person?
+    func allPeople() async throws -> [Person]
+    func deletePerson(id: UUID) async throws
 
     func saveLabel(_ label: Label) async throws
     func label(id: UUID) async throws -> Label?

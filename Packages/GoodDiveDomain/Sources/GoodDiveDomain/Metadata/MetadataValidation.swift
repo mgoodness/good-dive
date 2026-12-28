@@ -3,7 +3,7 @@ import Foundation
 /// Reusable metadata entities whose names are validated by the metadata model.
 public enum MetadataEntityKind: String, Sendable, Codable, CaseIterable {
     case diveSite
-    case teammate
+    case person
     case label
 }
 
@@ -73,7 +73,7 @@ public enum MetadataPropagation {
         return updated
     }
 
-    public static func removingTeammate(id: UUID, in dive: Dive) -> Dive? {
+    public static func removingPerson(id: UUID, in dive: Dive) -> Dive? {
         guard dive.teammateIDs.contains(id) else { return nil }
         var updated = dive
         updated.teammateIDs.removeAll { $0 == id }

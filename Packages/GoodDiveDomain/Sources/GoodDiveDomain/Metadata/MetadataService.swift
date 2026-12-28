@@ -58,47 +58,47 @@ public struct MetadataService: Sendable {
         try await store.deleteDiveSite(id: id)
     }
 
-    // MARK: Teammates
+    // MARK: People
 
-    public func createTeammate(
+    public func createPerson(
         name: String,
         notes: String? = nil,
         id: UUID = UUID(),
         createdAt: Date = Date()
-    ) async throws -> Teammate {
+    ) async throws -> Person {
         try await create {
-            Teammate(
+            Person(
                 id: id,
                 createdAt: createdAt,
-                name: try MetadataRules.requireName(name, for: .teammate),
+                name: try MetadataRules.requireName(name, for: .person),
                 notes: MetadataRules.optionalText(notes)
             )
         } save: { value in
-            try await store.saveTeammate(value)
+            try await store.savePerson(value)
         }
     }
 
-    public func updateTeammate(_ teammate: Teammate) async throws -> Teammate {
-        try await requireExisting(.teammate, id: teammate.id) { try await store.teammate(id: $0) }
-        var validated = teammate
-        validated.name = try MetadataRules.requireName(teammate.name, for: .teammate)
-        validated.notes = MetadataRules.optionalText(teammate.notes)
-        try await store.saveTeammate(validated)
+    public func updatePerson(_ person: Person) async throws -> Person {
+        try await requireExisting(.person, id: person.id) { try await store.person(id: $0) }
+        var validated = person
+        validated.name = try MetadataRules.requireName(person.name, for: .person)
+        validated.notes = MetadataRules.optionalText(person.notes)
+        try await store.savePerson(validated)
         return validated
     }
 
-    public func renameTeammate(id: UUID, to newName: String) async throws -> Teammate {
-        guard var teammate = try await store.teammate(id: id) else {
-            throw MetadataValidationError.notFound(entity: .teammate, id: id)
+    public func renamePerson(id: UUID, to newName: String) async throws -> Person {
+        guard var person = try await store.person(id: id) else {
+            throw MetadataValidationError.notFound(entity: .person, id: id)
         }
-        teammate.name = try MetadataRules.requireName(newName, for: .teammate)
-        try await store.saveTeammate(teammate)
-        return teammate
+        person.name = try MetadataRules.requireName(newName, for: .person)
+        try await store.savePerson(person)
+        return person
     }
 
-    public func deleteTeammate(id: UUID) async throws {
-        try await propagate { MetadataPropagation.removingTeammate(id: id, in: $0) }
-        try await store.deleteTeammate(id: id)
+    public func deletePerson(id: UUID) async throws {
+        try await propagate { MetadataPropagation.removingPerson(id: id, in: $0) }
+        try await store.deletePerson(id: id)
     }
 
     // MARK: Labels

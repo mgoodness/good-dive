@@ -139,7 +139,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.allEquipmentConfigurations().isEmpty)
         #expect(try await store.allWeightChecks().isEmpty)
         #expect(try await store.allDiveSites().isEmpty)
-        #expect(try await store.allTeammates().isEmpty)
+        #expect(try await store.allPeople().isEmpty)
         #expect(try await store.allLabels().isEmpty)
         #expect(try await store.allOverrides().isEmpty)
         #expect(try await store.allAliases().isEmpty)
@@ -698,13 +698,13 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.weightCheck(forDiveID: diveID) == nil)
 
         let site = DiveSite(id: Self.uuid("C0"), createdAt: Self.date(0), name: "Site", location: "Bay")
-        let teammate = Teammate(id: Self.uuid("C1"), createdAt: Self.date(0), name: "Sam")
+        let person = Person(id: Self.uuid("C1"), createdAt: Self.date(0), name: "Sam")
         let label = Label(id: Self.uuid("C2"), createdAt: Self.date(0), name: "Deep")
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(person)
         try await store.saveLabel(label)
         #expect(try await store.diveSite(id: site.id) == site)
-        #expect(try await store.teammate(id: teammate.id) == teammate)
+        #expect(try await store.person(id: person.id) == person)
         #expect(try await store.label(id: label.id) == label)
 
         var renamedLabel = label
@@ -717,21 +717,21 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             createdAt: Self.date(0),
             startDateTime: Self.start(0),
             diveSiteID: site.id,
-            teammateIDs: [teammate.id],
+            teammateIDs: [person.id],
             labelIDs: [label.id]
         )
         try await store.saveDive(dive)
         #expect(try await store.dive(id: diveID)?.labelIDs == [label.id])
         #expect(try await store.dives(matching: DiveQuery(labelIDs: [label.id])).map(\.id) == [diveID])
         #expect(try await store.dives(matching: DiveQuery(diveSiteID: site.id)).map(\.id) == [diveID])
-        #expect(try await store.dives(matching: DiveQuery(teammateID: teammate.id)).map(\.id) == [diveID])
+        #expect(try await store.dives(matching: DiveQuery(teammateID: person.id)).map(\.id) == [diveID])
 
         try await store.deleteDiveSite(id: site.id)
-        try await store.deleteTeammate(id: teammate.id)
+        try await store.deletePerson(id: person.id)
         try await store.deleteLabel(id: label.id)
         try await store.deleteEquipmentConfiguration(id: configuration.id)
         #expect(try await store.allDiveSites().isEmpty)
-        #expect(try await store.allTeammates().isEmpty)
+        #expect(try await store.allPeople().isEmpty)
         #expect(try await store.allLabels().isEmpty)
         #expect(try await store.allEquipmentConfigurations().isEmpty)
     }

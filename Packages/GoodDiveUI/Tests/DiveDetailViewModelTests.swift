@@ -10,7 +10,7 @@ struct DiveDetailViewModelTests {
     func detailPresentation() async throws {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
-        let teammate = Teammate(createdAt: diveUITestReference, name: "Alex")
+        let teammate = Person(createdAt: diveUITestReference, name: "Alex")
         let label = Label(createdAt: diveUITestReference, name: "Training")
         let config = EquipmentConfiguration(
             id: UUID(),
@@ -24,7 +24,7 @@ struct DiveDetailViewModelTests {
             exposureSuit: ExposureSuit(kind: .drysuit, undergarment: Undergarment(name: "Warm"))
         )
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(teammate)
         try await store.saveLabel(label)
         try await store.saveEquipmentConfiguration(config)
 

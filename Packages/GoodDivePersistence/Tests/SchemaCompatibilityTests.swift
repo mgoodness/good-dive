@@ -5,15 +5,23 @@ import Testing
 
 @Suite("SwiftData schema CloudKit compatibility")
 struct SchemaCompatibilityTests {
-    private let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+    private let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
 
-    @Test("versioned schema v1 exposes every persistence entity")
+    @Test("versioned schema v2 exposes every persistence entity and a migration stage from v1")
     func versionedSchemaExposesEveryEntity() {
         #expect(GoodDiveSchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
-        #expect(GoodDiveMigrationPlan.schemas.count == 1)
-        #expect(GoodDiveMigrationPlan.stages.isEmpty)
-        #expect(schema.entities.count == GoodDiveSchemaV1.models.count)
+        #expect(GoodDiveSchemaV2.versionIdentifier == Schema.Version(2, 0, 0))
+        #expect(GoodDiveMigrationPlan.schemas.count == 2)
+        #expect(GoodDiveMigrationPlan.stages.count == 1)
+        #expect(schema.entities.count == GoodDiveSchemaV2.models.count)
         #expect(schema.entities.count >= 16)
+        #expect(schema.entities.contains { $0.name == "PersonEntity" })
+        #expect(!schema.entities.contains { $0.name == "TeammateEntity" })
+        // v1 is frozen and still addresses the pre-rename entity so a shipped
+        // store can be read and migrated forward.
+        let v1Schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        #expect(v1Schema.entities.contains { $0.name == "TeammateEntity" })
+        #expect(!v1Schema.entities.contains { $0.name == "PersonEntity" })
     }
 
     @Test("every stored attribute is optional or defaulted and none are unique")

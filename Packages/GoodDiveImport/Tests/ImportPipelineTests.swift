@@ -957,18 +957,18 @@ struct ImportPipelineTests {
         let fixture = try FixtureLoader.loadTranscript()
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(id: UUID(), createdAt: Self.fixedDate, name: "Secret Site")
-        let teammate = Teammate(id: UUID(), createdAt: Self.fixedDate, name: "Alice Secret")
+        let person = Person(id: UUID(), createdAt: Self.fixedDate, name: "Alice Secret")
         let noteDive = Dive(
             id: UUID(),
             createdAt: Self.fixedDate,
             startDateTime: LocalDateTime(storedWallClock: Self.fixedDate),
             name: "Secret dive name",
             diveSiteID: site.id,
-            teammateIDs: [teammate.id],
+            teammateIDs: [person.id],
             notes: "secret notes about the wreck"
         )
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(person)
         try await store.saveDive(noteDive)
 
         let log = ImportDiagnosticsLog()
