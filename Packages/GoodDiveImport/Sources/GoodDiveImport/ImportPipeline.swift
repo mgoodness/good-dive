@@ -451,6 +451,54 @@ public struct ImportPipeline: Sendable {
         }
     }
 
+    /// Records a connect attempt that failed before the pipeline created its
+    /// own diagnostics session, mapped to the matching failure error code.
+    public func recordConnectFailure(
+        kind: ImportDiagnosticsKind,
+        context: ImportRunContext = ImportRunContext(),
+        startedAt: Date,
+        error: Error
+    ) async {
+        guard let diagnosticsLog else { return }
+        let failureCode: String
+        switch kind {
+        case .clockSync:
+            failureCode = ClockSyncFailure.map(error).errorCode
+        case .importSession:
+            failureCode = ImportFailureMapper.map(error, importedCount: 0).errorCode
+        }
+        await diagnosticsLog.append(
+            ImportDiagnosticsRecorder.preStepSession(
+                kind: kind,
+                startedAt: startedAt,
+                endedAt: now(),
+                context: context,
+                outcome: .failed,
+                failureCode: failureCode
+            )
+        )
+    }
+
+    /// Records a connect attempt cancelled before the pipeline created its own
+    /// diagnostics session.
+    public func recordCancelledConnect(
+        kind: ImportDiagnosticsKind,
+        context: ImportRunContext = ImportRunContext(),
+        startedAt: Date
+    ) async {
+        guard let diagnosticsLog else { return }
+        await diagnosticsLog.append(
+            ImportDiagnosticsRecorder.preStepSession(
+                kind: kind,
+                startedAt: startedAt,
+                endedAt: now(),
+                context: context,
+                outcome: .cancelled,
+                failureCode: nil
+            )
+        )
+    }
+
     /// Runs one manual **Clock sync** over a freshly connected transport:
     /// handshake (refusing any model but a supported Peregrine TX), clock
     /// write, end-session, close. The transport is closed on every exit path

@@ -226,6 +226,30 @@ actor ImportStepCollector: BleSessionObserver {
 }
 
 enum ImportDiagnosticsRecorder {
+    /// Entry for a connect attempt that ended before any BLE step ran: no
+    /// steps, byte counts or device identity were observed.
+    static func preStepSession(
+        kind: ImportDiagnosticsKind,
+        startedAt: Date,
+        endedAt: Date,
+        context: ImportRunContext,
+        outcome: ImportDiagnosticsOutcome,
+        failureCode: String?
+    ) -> ImportDiagnosticsSession {
+        ImportDiagnosticsSession(
+            kind: kind,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            appVersion: context.appVersion,
+            osVersion: context.osVersion,
+            deviceName: context.deviceName,
+            steps: [],
+            totalBytesReceived: 0,
+            errorCodes: failureCode.map { [$0] } ?? [],
+            outcome: outcome
+        )
+    }
+
     static func finalized(
         _ initial: ImportDiagnosticsSession,
         collector: ImportStepCollector,

@@ -48,7 +48,8 @@ public enum ImportSessionDefaults {
             transportProvider: transportProvider,
             configuration: BleSessionConfiguration(
                 endSessionStrategy: EndSessionStrategy.debugOverride() ?? .immediate
-            )
+            ),
+            now: now
         )
     }
 }

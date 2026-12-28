@@ -11,15 +11,18 @@ public struct PipelineImportSession: ImportSessionDriver {
     public let configuration: BleSessionConfiguration
     public let context: ImportRunContext
     private let localSeconds: @Sendable () -> UInt32
+    private let now: @Sendable () -> Date
 
     public init(
         pipeline: ImportPipeline,
         transportProvider: any BleTransportProvider,
         configuration: BleSessionConfiguration = BleSessionConfiguration(),
         context: ImportRunContext = ImportRunContext(),
-        localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() }
+        localSeconds: @escaping @Sendable () -> UInt32 = { LocalWallClock.seconds() },
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.localSeconds = localSeconds
+        self.now = now
         self.pipeline = pipeline
         self.transportProvider = transportProvider
         self.configuration = configuration
@@ -36,14 +39,27 @@ public struct PipelineImportSession: ImportSessionDriver {
 
     public func syncClock() async throws -> ClockSyncResult {
         try Task.checkCancellation()
+        let startedAt = now()
         let transport: any BleTransport
         do {
             transport = try await transportProvider.connect()
         } catch {
             if Task.isCancelled || error is CancellationError {
+                await pipeline.recordCancelledConnect(
+                    kind: .clockSync,
+                    context: context,
+                    startedAt: startedAt
+                )
                 throw CancellationError()
             }
-            throw ClockSyncFailure.map(error)
+            let failure = ClockSyncFailure.map(error)
+            await pipeline.recordConnectFailure(
+                kind: .clockSync,
+                context: context,
+                startedAt: startedAt,
+                error: error
+            )
+            throw failure
         }
         return try await pipeline.syncClock(
             transport: transport,
@@ -60,13 +76,25 @@ public struct PipelineImportSession: ImportSessionDriver {
             return ImportResult(wasCancelled: true)
         }
         await onProgress(.connecting)
+        let startedAt = now()
         let transport: any BleTransport
         do {
             transport = try await transportProvider.connect()
         } catch {
             if Task.isCancelled || error is CancellationError {
+                await pipeline.recordCancelledConnect(
+                    kind: .importSession,
+                    context: context,
+                    startedAt: startedAt
+                )
                 return ImportResult(wasCancelled: true)
             }
+            await pipeline.recordConnectFailure(
+                kind: .importSession,
+                context: context,
+                startedAt: startedAt,
+                error: error
+            )
             throw error
         }
         if Task.isCancelled {
