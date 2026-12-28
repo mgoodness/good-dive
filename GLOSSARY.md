@@ -14,6 +14,10 @@ _Avoid_: Log, record
 The immutable computer-recorded dive as imported — raw samples and device fields — that derived dives reference.
 _Avoid_: Raw dive, imported dive (for the internal record)
 
+**Dive computer**:
+A physical Shearwater unit identified by its serial, optionally given a user-chosen name; each **Source record** comes from exactly one.
+_Avoid_: Device, computer (bare), unit
+
 **In-water window**:
 The portion of a **Dive**'s samples deeper than the 0.75 m surface threshold, over which duration, average depth, temperature and SCR are computed.
 _Avoid_: Bottom time
