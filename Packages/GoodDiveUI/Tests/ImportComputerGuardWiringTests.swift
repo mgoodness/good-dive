@@ -89,8 +89,28 @@ struct ImportComputerGuardWiringTests {
         #expect(try await store.allDiveComputers().isEmpty)
         #expect(await transport.isClosed)
         let written = try await commands(in: transport)
-        #expect(written.count == 4)
-        #expect(written.allSatisfy { $0.first == 0x22 })
+        #expect(written.count == 5)
+        #expect(written.dropLast().allSatisfy { $0.first == 0x22 })
+        #expect(!written.contains { $0.first == 0x35 })
+        #expect(written.last == [0x2E, 0x90, 0x20, 0x00])
+    }
+
+    @Test("Cancelling the naming prompt ends the session so the computer leaves its command state")
+    func cancellingNamePromptEndsSession() async throws {
+        let store = InMemoryGoodDiveStore()
+        let transport = FakeBleTransport(events: try handshakeEvents(serial: "00000000"))
+        let session = makeSession(store: store, transport: transport)
+
+        let result = try await session.runImport(
+            onProgress: { _ in },
+            requestComputerName: { _ in nil }
+        )
+
+        #expect(result.wasCancelled)
+        let written = try await commands(in: transport)
+        #expect(written.last == [0x2E, 0x90, 0x20, 0x00])
+        #expect(try await store.allDiveComputers().isEmpty)
+        #expect(await transport.isClosed)
     }
 
     @Test("Known named serial proceeds to the manifest with no prompt and refreshes metadata")

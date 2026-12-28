@@ -1226,6 +1226,10 @@ struct ImportPipelineTests {
         #expect(try await store.dives().count == 1)
         let closed = await transport.isClosed
         #expect(closed)
+        let endSessionWrite = try BleSegmentation.encodeWrites(
+            frame: SLIP.encode(try BleV1Packet.encodeRequest(payload: BleV1Commands.endSessionRequest()))
+        )[0]
+        #expect(await transport.writes.last == endSessionWrite)
         let session = try #require(await log.latestSession())
         #expect(session.outcome == .cancelled)
     }
@@ -1601,8 +1605,10 @@ struct ImportPipelineTests {
             let frames = try decoder.feed(BleSegmentation.stripReadPrefix(chunk))
             return [UInt8](try #require(frames.first).dropFirst(4))
         }
-        #expect(commands.count == 4)
-        #expect(commands.allSatisfy { $0.first == 0x22 })
+        #expect(commands.count == 5)
+        #expect(commands.dropLast().allSatisfy { $0.first == 0x22 })
+        #expect(!commands.contains { $0.first == 0x35 })
+        #expect(commands.last == [0x2E, 0x90, 0x20, 0x00])
     }
 
     @Test func unknownSerialNamedImportCompletesAndRegistryHoldsTheName() async throws {

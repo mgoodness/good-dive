@@ -32,56 +32,56 @@ Record on the release ticket (or issue #44):
 
 ## 1. Scan
 
-- [ ] Open the Import flow and start a scan.
-- [ ] Confirm the Peregrine TX is discovered with its advertised Shearwater
+- [x] Open the Import flow and start a scan.
+- [x] Confirm the Peregrine TX is discovered with its advertised Shearwater
       serial service / local name (`Peregrine` / `Peregrine TX` as reported)
       and a changing RSSI; nearby unrelated BLE devices are ignored.
-- [ ] With only this computer in range, confirm no picker appears and no
+- [x] With only this computer in range, confirm no picker appears and no
       **Prefer** toggle is shown: one match connects on its own, now after the
       ~2 s scan settle window (#87).
-- [ ] Turn Bluetooth off (or deny permission) and confirm the UI shows a
+- [x] Turn Bluetooth off (or deny permission) and confirm the UI shows a
       recoverable state with a retry path, not a crash or silent spinner.
-- [ ] Restore Bluetooth/permission and confirm scanning recovers.
+- [x] Restore Bluetooth/permission and confirm scanning recovers.
 - [ ] Outcome: `________________`
 
 ## 2. Connect
 
-- [ ] Connect to the discovered device and confirm GATT service discovery and
+- [x] Connect to the discovered device and confirm GATT service discovery and
       notification subscription on the Shearwater serial service
       (`FE25C237-0ECE-443C-B0AA-E02033E7029D`).
-- [ ] Confirm the handshake reads RDBI `0x8010` serial, `0x8011` firmware,
+- [x] Confirm the handshake reads RDBI `0x8010` serial, `0x8011` firmware,
       `0x8060` model (`13` for Peregrine TX), and `0x8021` log-upload base
       address (`0x80000000`).
-- [ ] Confirm an unsupported/unknown model or malformed response would be
+- [x] Confirm an unsupported/unknown model or malformed response would be
       refused with no partial import (if a safe negative test is available;
       otherwise verify the identity shown matches the physical device).
-- [ ] Confirm disconnect during handshake surfaces a clear recovery state.
+- [x] Confirm disconnect during handshake surfaces a clear recovery state.
 - [ ] Outcome: `________________`
 
 ## 3. Manifest
 
-- [ ] Fetch the manifest page (`0x35` observed 9-byte upload-init variant and
+- [x] Fetch the manifest page (`0x35` observed 9-byte upload-init variant and
       `0x36` block reads, honouring the device-reported max response length,
       expected `0x82` = 130 bytes for manifests).
-- [ ] Confirm the manifest lists the expected dives (fingerprint + address)
+- [x] Confirm the manifest lists the expected dives (fingerprint + address)
       and reports deleted slots if any; opaque trailing bytes do not break
       parsing.
-- [ ] On a incremental re-check, confirm the known-fingerprint stop skips
+- [x] On a incremental re-check, confirm the known-fingerprint stop skips
       already-seen entries while still discovering new manifest entries.
-- [ ] Exit the manifest upload (`0x37` → `77 00`) and confirm the session
+- [x] Exit the manifest upload (`0x37` → `77 00`) and confirm the session
       remains healthy for dive download.
 - [ ] Outcome: `________________`
 
 ## 4. Download
 
-- [ ] Download one dive: confirm compressed upload-init (`0x35 10 24 ...`),
+- [x] Download one dive: confirm compressed upload-init (`0x35 10 24 ...`),
       block numbering from 1, per-block LRE/XOR decode, and final decompressed
       PNF stream parse; verify depth/duration/sample count, final PNF model
       byte 13, and canonical identity (serial + fingerprint) look correct in
       the UI.
-- [ ] Confirm block size honours the device-reported max response (`0x92` =
+- [x] Confirm block size honours the device-reported max response (`0x92` =
       146 bytes for dives) and completes without protocol errors.
-- [ ] Download the full set of new dives; then run the import again and
+- [x] Download the full set of new dives; then run the import again and
       confirm it is idempotent (0 new dives, existing records untouched).
 - [ ] If cancellation or disconnect is safe to test (e.g. cancel after the
       first completed dive), confirm completed dives remain saved and the
@@ -146,7 +146,9 @@ to `immediate`, `settle:<ms>` (extra wait inside the session) or `readReply`
       import: the Import screen prompts to name the computer and shows
       "Serial …" (never the advertised name).
 - [ ] **Cancel** the prompt: the session disconnects cleanly with nothing
-      downloaded or written (no new dive, no registry record).
+      downloaded or written (no new dive, no registry record), and the
+      computer returns to its normal screen rather than staying in
+      "Wait Cmnd".
 - [ ] Retry and name it (e.g. "My Peregrine TX"): the import completes and
       Settings → Dive computers shows the record with name, serial, model,
       firmware, last-seen and dive count.

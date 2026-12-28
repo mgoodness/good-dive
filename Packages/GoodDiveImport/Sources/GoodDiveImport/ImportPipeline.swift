@@ -326,9 +326,14 @@ public struct ImportPipeline: Sendable {
             deviceName: context.deviceName
         )
         var result = ImportResult()
+        // Once the handshake reads the device info the computer is in a session
+        // and must be released with the end-of-session write, even when the
+        // import is cancelled or fails (#88).
+        var sessionStarted = false
         do {
             await onProgress?(.readingManifest)
             let device = try await session.fetchDeviceInfo()
+            sessionStarted = true
             diagnostics.deviceSerial = device.serialString
             diagnostics.deviceModel = Int(device.model)
             diagnostics.firmware = device.firmwareString
@@ -512,7 +517,9 @@ public struct ImportPipeline: Sendable {
                     )
                 )
             }
-            if !result.wasCancelled {
+            if result.wasCancelled {
+                try? await session.endSession()
+            } else {
                 try await session.endSession()
             }
             await transport.close()
@@ -526,6 +533,9 @@ public struct ImportPipeline: Sendable {
             await diagnosticsLog?.append(diagnostics)
             return result
         } catch is CancellationError {
+            if sessionStarted {
+                try? await session.endSession()
+            }
             await transport.close()
             result.wasCancelled = true
             diagnostics = await ImportDiagnosticsRecorder.finalized(
@@ -538,6 +548,9 @@ public struct ImportPipeline: Sendable {
             await diagnosticsLog?.append(diagnostics)
             return result
         } catch {
+            if sessionStarted {
+                try? await session.endSession()
+            }
             await transport.close()
             let failure = ImportFailureMapper.map(
                 error,

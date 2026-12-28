@@ -340,8 +340,12 @@ public struct BleSession: Sendable {
     /// Sends the end-of-session WDBI `0x9020` write. By default no response
     /// is awaited; `configuration.endSessionStrategy` can wait before the
     /// caller closes the link or record the computer's reply (#88).
+    ///
+    /// This is cleanup, so it bypasses the task's cancellation state: a
+    /// cancelled import still has to release the computer, which otherwise
+    /// stays in its command state ("Wait Cmnd") until it times out.
     public func endSession() async throws {
-        try await send(BleV1Commands.endSessionRequest())
+        try await send(BleV1Commands.endSessionRequest(), honoringCancellation: false)
         switch configuration.endSessionStrategy {
         case .immediate:
             break
@@ -495,11 +499,13 @@ public struct BleSession: Sendable {
         }
     }
 
-    private func send(_ payload: Data) async throws {
+    private func send(_ payload: Data, honoringCancellation: Bool = true) async throws {
         let command = Self.commandDescription(payload)
         do {
-            try await withRetries {
-                try Task.checkCancellation()
+            try await withRetries(honoringCancellation: honoringCancellation) {
+                if honoringCancellation {
+                    try Task.checkCancellation()
+                }
                 let packet = try BleV1Packet.encodeRequest(payload: payload)
                 let writes = try BleSegmentation.encodeWrites(frame: SLIP.encode(packet))
                 for chunk in writes {
@@ -567,10 +573,15 @@ public struct BleSession: Sendable {
         return "error"
     }
 
-    private func withRetries<T>(_ body: () async throws -> T) async throws -> T {
+    private func withRetries<T>(
+        honoringCancellation: Bool = true,
+        _ body: () async throws -> T
+    ) async throws -> T {
         var retriesUsed = 0
         while true {
-            try Task.checkCancellation()
+            if honoringCancellation {
+                try Task.checkCancellation()
+            }
             do {
                 return try await body()
             } catch BleV1Error.timeout {
