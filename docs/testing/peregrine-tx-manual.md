@@ -102,7 +102,18 @@ Record on the release ticket (or issue #44):
       and confirm disconnect is clean; no lingering scan/connection.
 - [ ] Outcome: `________________`
 
-## 6. Reporting
+## 6. Clock sync
+
+- [ ] Note the dive computer's displayed clock, then run **Sync computer clock**
+      from the Import screen and confirm the inline success status.
+- [ ] Confirm the dive computer's clock now shows this device's local time
+      (minute resolution) and keeps advancing after a reconnect.
+- [ ] Run it while the dive computer is out of range and confirm the plain
+      connection-timeout message, with the last import summary untouched.
+- [ ] Confirm the diagnostics card lists the run as a `clock sync` session.
+- [ ] Outcome: `________________`
+
+## 7. Reporting
 
 - [ ] Record the observed firmware/logversion, app build, host OS, and each
       section outcome on the release ticket.

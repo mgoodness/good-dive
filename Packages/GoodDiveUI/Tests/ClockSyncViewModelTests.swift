@@ -52,7 +52,7 @@ struct ClockSyncViewModelTests {
         #expect(model.phase == phaseBefore)
         #expect(model.lastSummary == summary)
         #expect(model.failureMessage == nil)
-        #expect(ImportPresentation.clockSyncMessage(model.clockSyncStatus) == "Computer clock set to 21:36 — this device's local time")
+        #expect(ImportPresentation.clockSyncMessage(model.clockSyncStatus) == "Clock sync complete — dive computer set to 21:36, this device's local time")
     }
 
     @Test("Failure shows its plain message inline and never touches the import summary or phase")
@@ -83,7 +83,7 @@ struct ClockSyncViewModelTests {
         let bad = ImportPresentation.clockSyncMessage(.failed(.disconnected))
         #expect(ok != bad)
         #expect(ImportPresentation.clockSyncMessage(.idle) == nil)
-        #expect(ImportPresentation.clockSyncMessage(.syncing) == "Syncing computer clock…")
+        #expect(ImportPresentation.clockSyncMessage(.syncing) == "Clock sync in progress…")
     }
 
     @Test("Sync is refused while an import is running and the import is undisturbed")

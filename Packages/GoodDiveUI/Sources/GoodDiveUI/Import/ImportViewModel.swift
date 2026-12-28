@@ -71,7 +71,7 @@ public final class ImportViewModel {
     }
 
     public var canSyncClock: Bool {
-        environmentState == .ready && !isRunning && !isSyncingClock
+        canStartImport
     }
 
     public var isRunning: Bool {

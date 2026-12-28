@@ -39,17 +39,17 @@ public enum ClockSyncFailure: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .busy:
-            return "An import is running — wait for it to finish before syncing the clock"
+            return "An import is running — wait for it to finish before a Clock sync"
         case .unsupportedModel(let model):
-            return "Unsupported device: unrecognised model \(model); the clock was not changed"
+            return "Unsupported dive computer: unrecognised model \(model); the Clock sync did not run"
         case .connectionTimeout:
             return ImportFailure.connectTimeoutGuidance
         case .sessionTimeout:
-            return "The computer stopped responding — the clock may not have been set. Try again"
+            return "The dive computer stopped responding — the Clock sync may not have finished. Try again"
         case .disconnected:
-            return "Connection lost — the clock may not have been set. Try again"
+            return "Connection lost — the Clock sync may not have finished. Try again"
         case .rejected:
-            return "The computer rejected the clock update — the clock was not changed"
+            return "The dive computer rejected the Clock sync — its clock was not changed"
         }
     }
 

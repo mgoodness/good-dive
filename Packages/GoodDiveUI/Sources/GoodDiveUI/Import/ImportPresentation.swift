@@ -46,7 +46,7 @@ public enum ImportPresentation {
         case .idle:
             return nil
         case .syncing:
-            return "Syncing computer clock…"
+            return "Clock sync in progress…"
         case .succeeded(let localSeconds):
             // Local wall-clock seconds read as UTC fields give the local time.
             let formatter = DateFormatter()
@@ -54,7 +54,7 @@ public enum ImportPresentation {
             formatter.timeZone = TimeZone(secondsFromGMT: 0)
             formatter.dateFormat = "HH:mm"
             let time = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(localSeconds)))
-            return "Computer clock set to \(time) — this device's local time"
+            return "Clock sync complete — dive computer set to \(time), this device's local time"
         case .failed(let failure):
             return failure.message
         }
@@ -66,7 +66,7 @@ public enum ImportPresentation {
         let outcome = session.outcome?.rawValue ?? "incomplete"
         let stepCount = session.steps.count
         let steps = stepCount == 1 ? "1 step" : "\(stepCount) steps"
-        let kind = session.kind == .clockSync ? "clock sync · " : ""
+        let kind = session.kind == .importSession ? "" : "\(session.kind.rawValue) · "
         return "\(formatter.string(from: session.startedAt)) · \(kind)\(outcome) · \(steps)"
     }
 }

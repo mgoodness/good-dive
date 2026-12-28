@@ -93,8 +93,8 @@ struct ImportView: View {
     }
 
     private var clockSyncCard: some View {
-        ImportCard(title: "Computer clock") {
-            Text("Set the computer's clock to this device's current local time. Do this before diving if you changed time zones.")
+        ImportCard(title: "Clock sync") {
+            Text("Clock sync writes this device's current local time to the dive computer. Run it before diving if you changed time zones.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
