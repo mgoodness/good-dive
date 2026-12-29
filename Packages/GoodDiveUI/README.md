@@ -99,9 +99,9 @@ fields. This is a global rule new screens must follow:
   `Presentation` visible and never re-enters `.initialLoading`.
 - Views render the shared `LoadStateView` (in `Views/LoadState.swift`) around
   their content, consuming the loaded presentation non-optionally. It shows the
-  shared `LoadingView` (`ProgressView` with the "Loading…" accessibility label
-  and `loading-state` identifier), the explicit `LoadErrorView` for `.failed`,
-  or the content closure for `.loaded`.
+  shared `LoadingView` (a spinner above a drawn "Loading…" `Text`, one combined
+  accessibility element carrying the `loading-state` identifier), the explicit
+  `LoadErrorView` for `.failed`, or the content closure for `.loaded`.
 - While `.initialLoading`, never render default or empty field values (`—`,
   empty logbook/pickers, "0 dives", default settings, empty recent-dives copy)
   and never enable field actions (Edit logbook, gas-supply edits, weight-check

@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Lets a single commit be re-run on demand, which is how an intermittent
+  # failure on the macOS runner gets a failure rate instead of a coin flip.
+  workflow_dispatch:
 
 permissions:
   contents: read
