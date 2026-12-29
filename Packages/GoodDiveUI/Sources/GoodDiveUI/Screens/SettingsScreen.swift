@@ -126,6 +126,7 @@ struct SettingsFormContent: View {
         unitsAndProfileSection
         importSection
         peopleSection
+        operatorsSection
         diveComputersSection
         iCloudSyncSection
         archiveSection
@@ -270,6 +271,23 @@ struct SettingsFormContent: View {
             Text("People")
         } footer: {
             Text("Create, rename and delete reusable teammates without editing a dive.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Operators
+
+    private var operatorsSection: some View {
+        Section {
+            Button("Manage operators") {
+                shell.openOperators()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("settings-manage-operators")
+        } header: {
+            Text("Operators")
+        } footer: {
+            Text("Create, edit and delete dive shops, resorts and liveaboards.")
                 .foregroundStyle(.secondary)
         }
     }

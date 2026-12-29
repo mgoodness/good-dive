@@ -271,6 +271,60 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.dive(id: dive.id)?.ownRole == nil)
     }
 
+    @Test("operator records export and restore with their type, location and notes")
+    func operatorRecordsRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let shop = Operator(
+            id: archiveUUID(50),
+            createdAt: archiveCreatedAt,
+            name: "Monterey Dive Shop",
+            type: .diveShop,
+            location: "Monterey, CA",
+            notes: "Fills Nitrox"
+        )
+        let bare = Operator(id: archiveUUID(51), createdAt: archiveCreatedAt, name: "Blue Water")
+        try await store.saveOperator(shop)
+        try await store.saveOperator(bare)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let zip = try ZipArchive.read(data)
+        #expect(zip.entry(named: "tables/operators.json") != nil)
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        #expect(try await freshStore.allOperators() == [shop, bare])
+    }
+
+    @Test("an archive written before the operators table restores with no operators")
+    func archiveWithoutOperatorTableRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(id: archiveUUID(52), createdAt: archiveCreatedAt)
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let withoutOperators = try removingArchiveEntry(data, path: "tables/operators.json")
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(withoutOperators, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await target.allOperators().isEmpty)
+        #expect(try await target.allDives() == [dive])
+    }
+
     @Test("export writes the people table under the current schema version")
     func exportWritesPeopleTable() async throws {
         let store = InMemoryGoodDiveStore()

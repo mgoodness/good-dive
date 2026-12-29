@@ -70,6 +70,11 @@ struct SwiftDataContractTests {
         try await contract.equipmentWeightChecksAndMetadataCRUD()
     }
 
+    @Test("operator records support CRUD")
+    func operatorRecordsCRUD() async throws {
+        try await contract.operatorRecordsCRUD()
+    }
+
     @Test("overrides persist across reimport")
     func overridesPersistAcrossReimport() async throws {
         try await contract.overridesPersistAcrossReimport()

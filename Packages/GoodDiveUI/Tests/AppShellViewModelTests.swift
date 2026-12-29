@@ -174,6 +174,23 @@ struct AppShellViewModelTests {
         #expect(model.screen == .section(.settings))
     }
 
+    @Test("Operator management is pushed from Settings and back returns to Settings")
+    func pushesOperatorManagement() {
+        let model = AppShellViewModel(store: InMemoryGoodDiveStore())
+        #expect(model.selectedSection == .diveLog)
+
+        model.openOperators()
+
+        #expect(model.selectedSection == .settings)
+        #expect(model.path == [.manageOperators])
+        #expect(model.screen == .manageOperators)
+        #expect(model.highlightedSection == .settings)
+
+        model.navigateBack()
+        #expect(model.path.isEmpty)
+        #expect(model.screen == .section(.settings))
+    }
+
     @Test("Settings edits persist through the store")
     func persistsSettingsEdits() async throws {
         let store = InMemoryGoodDiveStore()

@@ -39,6 +39,9 @@ public enum GoodDiveSchemaV1: VersionedSchema {
 /// The one breaking change from v1: `TeammateEntity` became `PersonEntity`, so
 /// a Person can hold the Teammate, Dive leader or Instructor role on a Dive.
 /// Dive references are unchanged — `teammateIDsData` holds Person IDs.
+///
+/// Additive entities added after v1 stay on v2 (ADR-0011): `OperatorEntity`
+/// (#107) is a new optional root record that older stores simply lack.
 public enum GoodDiveSchemaV2: VersionedSchema {
     public static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
 
@@ -56,6 +59,7 @@ public enum GoodDiveSchemaV2: VersionedSchema {
             WeightCheckEntity.self,
             DiveSiteEntity.self,
             PersonEntity.self,
+            OperatorEntity.self,
             LabelEntity.self,
             OverrideEntity.self,
             IdentityAliasEntity.self,

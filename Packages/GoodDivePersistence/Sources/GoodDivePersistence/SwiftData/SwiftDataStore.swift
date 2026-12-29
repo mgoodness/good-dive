@@ -803,6 +803,38 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         try context.save()
     }
 
+    public func saveOperator(_ diveOperator: Operator) async throws {
+        let context = makeContext()
+        try upsert(
+            OperatorEntity.self,
+            in: context,
+            matching: { $0.id == diveOperator.id },
+            update: { $0.apply(diveOperator) },
+            make: { OperatorEntity() }
+        )
+        try context.save()
+    }
+
+    public func `operator`(id: UUID) async throws -> Operator? {
+        let context = makeContext()
+        return try fetchAll(OperatorEntity.self, in: context)
+            .first { $0.id == id }?
+            .toDomain()
+    }
+
+    public func allOperators() async throws -> [Operator] {
+        let context = makeContext()
+        return try fetchAll(OperatorEntity.self, in: context)
+            .map { $0.toDomain() }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteOperator(id: UUID) async throws {
+        let context = makeContext()
+        try deleteAll(OperatorEntity.self, in: context) { $0.id == id }
+        try context.save()
+    }
+
     public func saveLabel(_ label: Label) async throws {
         let context = makeContext()
         try upsert(

@@ -4,6 +4,7 @@ import Foundation
 public enum MetadataEntityKind: String, Sendable, Codable, CaseIterable {
     case diveSite
     case person
+    case `operator`
     case label
 }
 

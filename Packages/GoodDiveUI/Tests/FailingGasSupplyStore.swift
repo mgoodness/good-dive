@@ -182,6 +182,12 @@ struct FailingGasSupplyStore: GoodDiveStore {
     func person(id: UUID) async throws -> Person? { try await inner.person(id: id) }
     func allPeople() async throws -> [Person] { try await inner.allPeople() }
     func deletePerson(id: UUID) async throws { try await inner.deletePerson(id: id) }
+    func saveOperator(_ diveOperator: Operator) async throws {
+        try await inner.saveOperator(diveOperator)
+    }
+    func `operator`(id: UUID) async throws -> Operator? { try await inner.operator(id: id) }
+    func allOperators() async throws -> [Operator] { try await inner.allOperators() }
+    func deleteOperator(id: UUID) async throws { try await inner.deleteOperator(id: id) }
     func saveLabel(_ label: Label) async throws { try await inner.saveLabel(label) }
     func label(id: UUID) async throws -> Label? { try await inner.label(id: id) }
     func allLabels() async throws -> [Label] {

@@ -49,6 +49,14 @@ struct SwiftDataArchiveTests {
             labelIDs: [label.id],
             notes: "Restored through SwiftData"
         )
+        let diveOperator = Operator(
+            id: swiftDataArchiveUUID(3),
+            createdAt: swiftDataArchiveCreatedAt,
+            name: "Monterey Dive Shop",
+            type: .diveShop,
+            location: "Monterey, CA",
+            notes: "Fills Nitrox"
+        )
         let override = Override(
             id: swiftDataArchiveUUID(2),
             targetID: dive.id,
@@ -67,6 +75,7 @@ struct SwiftDataArchiveTests {
         try await source.saveSourceRecord(record)
         try await source.saveSampleChunk(chunk)
         try await source.saveLabel(label)
+        try await source.saveOperator(diveOperator)
         try await source.saveDive(dive)
         try await source.saveOverride(override)
         try await source.saveSettings(settings)
@@ -92,6 +101,7 @@ struct SwiftDataArchiveTests {
         #expect(try await target.sampleChunks(sourceRecordID: record.id) == [chunk])
         #expect(try await target.allDives() == [dive])
         #expect(try await target.allLabels() == [label])
+        #expect(try await target.allOperators() == [diveOperator])
         #expect(try await target.allOverrides() == [override])
         #expect(try await target.settings() == settings)
 

@@ -415,6 +415,29 @@ extension PersonEntity {
     }
 }
 
+extension OperatorEntity {
+    func apply(_ diveOperator: Operator) {
+        id = diveOperator.id
+        createdAt = diveOperator.createdAt
+        name = diveOperator.name
+        typeRawValue = diveOperator.type?.rawValue
+        location = diveOperator.location
+        notes = diveOperator.notes
+        schemaVersion = goodDiveCurrentSchemaVersion
+    }
+
+    func toDomain() -> Operator {
+        Operator(
+            id: id,
+            createdAt: createdAt,
+            name: name,
+            type: typeRawValue.flatMap(OperatorType.init(rawValue:)),
+            location: location,
+            notes: notes
+        )
+    }
+}
+
 extension LabelEntity {
     func apply(_ label: Label) {
         id = label.id

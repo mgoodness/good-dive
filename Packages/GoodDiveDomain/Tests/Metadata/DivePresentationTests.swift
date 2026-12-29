@@ -116,13 +116,18 @@ struct DivePresentationTests {
         #expect(rowD.siteName == nil)
     }
 
-    @Test("leadership and Own role have stable user-facing names")
+    @Test("leadership, Own role and Operator type have stable user-facing names")
     func roleDisplayNames() {
         #expect(DiveLeadershipRole.diveLeader.displayName == "Dive leader")
         #expect(DiveLeadershipRole.instructor.displayName == "Instructor")
         #expect(OwnRole.diveLeader.displayName == "Dive leader")
         #expect(OwnRole.instructor.displayName == "Instructor")
         #expect(OwnRole.student.displayName == "Student")
+        #expect(OperatorType.diveShop.displayName == "Dive shop")
+        #expect(OperatorType.resort.displayName == "Resort")
+        #expect(OperatorType.liveaboard.displayName == "Liveaboard")
+        #expect(OperatorType.other.displayName == "Other")
+        #expect(OperatorType.allCases.count == 4)
     }
 
     @Test("list and detail groupings follow the spec order without legacy strings")

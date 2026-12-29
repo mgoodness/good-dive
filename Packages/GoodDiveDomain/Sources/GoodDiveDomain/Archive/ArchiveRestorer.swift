@@ -93,6 +93,7 @@ public struct ArchiveRestorer: Sendable {
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
         let people: [Person]
+        let operators: [Operator]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -114,6 +115,7 @@ public struct ArchiveRestorer: Sendable {
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
         let people: [Person]
+        let operators: [Operator]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -178,6 +180,9 @@ public struct ArchiveRestorer: Sendable {
             // table name; they restore as Person records with links intact.
             people = try decodeTable(ArchiveLayout.legacyTeammates, from: archive)
         }
+        // The operators table is additive (ADR-0011): archives written before
+        // #107 simply omit it and restore with no Operator records.
+        let operators: [Operator] = try decodeOptionalTable(ArchiveLayout.operators, from: archive)
         let labels: [Label] = try decodeTable(ArchiveLayout.labels, from: archive)
         let overrides: [Override] = try decodeTable(ArchiveLayout.overrides, from: archive)
         let aliases: [IdentityAlias] = try decodeTable(ArchiveLayout.aliases, from: archive)
@@ -197,6 +202,7 @@ public struct ArchiveRestorer: Sendable {
             weightChecks: weightChecks,
             diveSites: diveSites,
             people: people,
+            operators: operators,
             labels: labels,
             overrides: overrides,
             aliases: aliases,
@@ -214,6 +220,17 @@ public struct ArchiveRestorer: Sendable {
         } catch {
             throw ArchiveError.invalidTable(path, reason: String(describing: error))
         }
+    }
+
+    /// Decodes an additive table that archives written before its ticket omit;
+    /// an absent entry restores as an empty collection, a malformed one is
+    /// still an error.
+    private func decodeOptionalTable<T: Decodable>(
+        _ path: String,
+        from archive: ZipArchive
+    ) throws -> [T] {
+        guard archive.entry(named: path) != nil else { return [] }
+        return try decodeTable(path, from: archive)
     }
 
     private func readExisting(from store: any GoodDiveStore) async throws -> ExistingSnapshot {
@@ -236,6 +253,7 @@ public struct ArchiveRestorer: Sendable {
             weightChecks: try await store.allWeightChecks(),
             diveSites: try await store.allDiveSites(),
             people: try await store.allPeople(),
+            operators: try await store.allOperators(),
             labels: try await store.allLabels(),
             overrides: try await store.allOverrides(),
             aliases: try await store.allAliases(),
@@ -288,6 +306,10 @@ public struct ArchiveRestorer: Sendable {
             personIDs: missingIDs(
                 existing.people.map(\.id),
                 present: Set(archived.people.map(\.id))
+            ),
+            operatorIDs: missingIDs(
+                existing.operators.map(\.id),
+                present: Set(archived.operators.map(\.id))
             ),
             labelIDs: missingIDs(
                 existing.labels.map(\.id),
@@ -356,6 +378,9 @@ public struct ArchiveRestorer: Sendable {
         for id in plan.personIDs {
             try await store.deletePerson(id: id)
         }
+        for id in plan.operatorIDs {
+            try await store.deleteOperator(id: id)
+        }
         for id in plan.labelIDs {
             try await store.deleteLabel(id: id)
         }
@@ -388,6 +413,9 @@ public struct ArchiveRestorer: Sendable {
         }
         for person in archived.people {
             try await store.savePerson(person)
+        }
+        for diveOperator in archived.operators {
+            try await store.saveOperator(diveOperator)
         }
         for computer in archived.diveComputers {
             try await store.saveDiveComputer(computer)

@@ -56,6 +56,18 @@ public extension OwnRole {
     }
 }
 
+public extension OperatorType {
+    /// User-facing Operator type name (GLOSSARY: Operator type).
+    var displayName: String {
+        switch self {
+        case .diveShop: "Dive shop"
+        case .resort: "Resort"
+        case .liveaboard: "Liveaboard"
+        case .other: "Other"
+        }
+    }
+}
+
 public extension TankGasState {
     /// User-facing Tank gas state label, converting an explicit pressure into
     /// the user's display unit system (ADR-0009).
