@@ -125,6 +125,7 @@ struct SettingsFormContent: View {
         errorSections
         unitsAndProfileSection
         importSection
+        peopleSection
         diveComputersSection
         iCloudSyncSection
         archiveSection
@@ -252,6 +253,23 @@ struct SettingsFormContent: View {
             Text("Import")
         } footer: {
             Text("Sets the computer's clock to this device's local time at the start of each import.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: People
+
+    private var peopleSection: some View {
+        Section {
+            Button("Manage people") {
+                shell.openPeople()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("settings-manage-people")
+        } header: {
+            Text("People")
+        } footer: {
+            Text("Create, rename and delete reusable teammates without editing a dive.")
                 .foregroundStyle(.secondary)
         }
     }

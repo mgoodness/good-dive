@@ -85,10 +85,13 @@ public enum AppSection: String, CaseIterable, Hashable, Identifiable, Sendable {
 public enum AppRoute: Hashable, Sendable {
     /// Dive detail pushed from the dive log (SPEC §6.2).
     case diveDetail(id: UUID)
+    /// Person management pushed from Settings (ticket #105).
+    case managePeople
 
     public var screen: AppScreen {
         switch self {
         case let .diveDetail(id): .diveDetail(id: id)
+        case .managePeople: .managePeople
         }
     }
 }
@@ -97,12 +100,14 @@ public enum AppRoute: Hashable, Sendable {
 public enum AppScreen: Hashable, Sendable {
     case section(AppSection)
     case diveDetail(id: UUID)
+    case managePeople
 
     /// The section whose sidebar/tab item should be highlighted.
     public var highlightedSection: AppSection {
         switch self {
         case let .section(section): section
         case .diveDetail: .diveLog
+        case .managePeople: .settings
         }
     }
 }

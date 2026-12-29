@@ -159,6 +159,17 @@ public final class AppShellViewModel {
         }
     }
 
+    /// Pushes the Person management surface from Settings (ticket #105).
+    public func openPeople() {
+        if selectedSection != .settings {
+            selectedSection = .settings
+            path = []
+        }
+        if path.last != .managePeople {
+            path.append(.managePeople)
+        }
+    }
+
     /// Pops the top route, if any.
     public func navigateBack() {
         if !path.isEmpty {
