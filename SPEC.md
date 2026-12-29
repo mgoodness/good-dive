@@ -300,6 +300,7 @@ Foundation first, then parallel waves; blocking edges in parentheses.
 | [0017](docs/adr/0017-dive-deletion-is-a-hard-delete.md) | Dive deletion is a hard delete of the dive and its derivation group; re-import recreates it |
 | [0018](docs/adr/0018-rdbi-serial-is-the-dive-computer-identity.md) | The RDBI serial is the only Dive computer identity source; the PNF final-record serial is not compared |
 | [0019](docs/adr/0019-dive-roles-operators-and-trips.md) | Dive leader/Instructor as one Person role, Own role, Operator live-inherited from Trip with Dive override, flat Trip |
+| [0020](docs/adr/0020-surface-positions-belong-to-the-dive.md) | Surface positions belong to the Dive (ordered records with accuracy, role and source); Dive site coordinates stay separate; PNF GNSS parsed but not surfaced |
 
 **Open assumptions / notes for implementation**
 

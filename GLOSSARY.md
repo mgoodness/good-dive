@@ -109,6 +109,28 @@ _Avoid_: Tag
 How a dive entered the water — Shore, Boat, or Other.
 _Avoid_: Platform, mode
 
+### Location
+
+**Surface position**:
+A point on the water's surface associated with a **Dive**, recorded by the diver or derived from a **Surface track**: coordinates, the reported horizontal accuracy, and when it was recorded. It is the only position a **Dive** can carry, because a fix needs the sky.
+_Avoid_: GPS point, fix, waypoint, location
+
+**Entry position**:
+The **Surface position** where a **Dive** entered the water; optional, at most one per **Dive**.
+_Avoid_: Start point, entry GPS
+
+**Exit position**:
+The **Surface position** where a **Dive** ended; optional, at most one per **Dive**.
+_Avoid_: End point, exit GPS
+
+**Surface track**:
+A recorded series of **Surface position**s across a diving day, from which **Entry position**s and **Exit position**s are derived by their timestamps; no link to a **Dive** is stored.
+_Avoid_: GPS track, route, path
+
+**Dive site coordinates**:
+The optional single position naming where a **Dive site** is, entered by hand or taken from the current location; a **Dive site** never takes its position from a **Dive**'s **Surface position**.
+_Avoid_: Site GPS, spot position
+
 ### Imported dives
 
 **Gas supply**:
