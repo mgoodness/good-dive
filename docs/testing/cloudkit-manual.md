@@ -58,7 +58,7 @@ each section:
 - [ ] Open CloudKit Console for the Good Dive container and select the
       **Production** environment (not Development).
 - [ ] Confirm every record type and field in the deployed production schema
-      matches the current `GoodDiveSchemaV1` SwiftData models (including the
+      matches the current `GoodDiveSchemaV2` SwiftData models (including the
       `schemaVersion` root attribute, optional/defaulted attributes, and
       relationship inverses). Compare against the schema report from the
       build's tests.

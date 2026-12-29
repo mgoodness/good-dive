@@ -15,7 +15,7 @@ The **v1 specification is implemented** on `main` (all build tickets resolved; s
 - **GUE gas planning** — SCR and planning SCR (default, recent-dive 75th-percentile aggregate, or override); CAT Minimum Gas with GUE's per-unit-system constants (never converted between systems); All/Half/Thirds gas rules, minimum fill, team gas matching, cylinder/gas-mix presets (including Triox 30/30 and 21/35), the 2021 standard-gas reference, and per-cylinder-set planning tables.
 - **Weighting** — equipment configurations, water types and weight checks; recommendations from the median of the latest 3 neutral anchor checks plus sourced deltas (water type, gas mass, manufacturer buoyancy specs); unknown changes withhold a number and prompt for a new check rather than using generic charts; offline pre-dive lookup.
 - **Wetnotes print** — Avery 5388 3×5" notecard printing (3 cards per US Letter portrait sheet at 100% scale), one cylinder-set table per card, no footer, grouped turn-pressure headers.
-- **Storage & sync** — canonical SI fixed-point units, SwiftData + CloudKit behind a `GoodDiveStore` seam (optional relationships, no unique constraints, additive schema), deterministic identities from computer serial + PNF fingerprint, a deterministic reconcile pass, and a versioned full-fidelity zip export/restore archive with byte-exact PNF files.
+- **Storage & sync** — canonical SI fixed-point units, SwiftData + CloudKit behind a `GoodDiveStore` seam (optional relationships, no unique constraints, additive schema), deterministic identities from computer serial + PNF fingerprint, a deterministic reconcile pass, and a versioned full-fidelity zip export/restore archive with byte-exact PNF files. Schema changes stay free — additive or renaming — until CloudKit is enabled ([#91](https://github.com/mgoodness/good-dive/issues/91)), which freezes the model to additive-only changes; a logbook written by an older build is rebuilt once through the archive, and one that cannot be opened shows an unavailable-logbook screen instead of a substitute store.
 
 **Out of scope for v1**: other dive computers, decompression/CNS/OTU planning, dive-site maps/GPS/photos/social features, non-GUE gas rules, saved gas plans, firmware flashing, and a public App Store release.
 
@@ -37,8 +37,8 @@ Packages/
                          metadata, dive editing (split/merge, in-water window), archive, store protocol
   GoodDiveImport/        pure Swift: PNF decoder, LRE/XOR, manifest parser, BLE V1 client + session,
                          import pipeline, diagnostics, fixtures (observed + synthetic + transcripts)
-  GoodDivePersistence/   SwiftData models, CloudKit-compatible schema, migrations, reconcile,
-                         SwiftDataGoodDiveStore
+  GoodDivePersistence/   SwiftData models, CloudKit-compatible schema, one archive rebaseline for
+                         pre-rename logbooks, reconcile, SwiftDataGoodDiveStore
   GoodDiveUI/            shared SwiftUI app shell (Variant A navigation), screens and view models
 docs/
   adr/                   architecture decision records 0001–0014
