@@ -65,6 +65,8 @@ public struct DiveQuery: Hashable, Sendable, Codable {
     public var leaderPersonID: UUID?
     /// Matches dives whose leadership relationship is this Person as Instructor.
     public var instructorPersonID: UUID?
+    /// Matches dives linked to this Trip (GLOSSARY: Trip; ADR-0019).
+    public var tripID: UUID?
     /// Matches dives with a source record from this computer; manual dives
     /// match no computer.
     public var computerSerial: DiveComputerSerial?
@@ -81,6 +83,7 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         teammateID: UUID? = nil,
         leaderPersonID: UUID? = nil,
         instructorPersonID: UUID? = nil,
+        tripID: UUID? = nil,
         computerSerial: DiveComputerSerial? = nil,
         startDate: LocalDateTime? = nil,
         endDate: LocalDateTime? = nil,
@@ -91,6 +94,7 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         self.teammateID = teammateID
         self.leaderPersonID = leaderPersonID
         self.instructorPersonID = instructorPersonID
+        self.tripID = tripID
         self.computerSerial = computerSerial
         self.startDate = startDate
         self.endDate = endDate
@@ -251,6 +255,11 @@ public protocol GoodDiveStore: Sendable {
     func `operator`(id: UUID) async throws -> Operator?
     func allOperators() async throws -> [Operator]
     func deleteOperator(id: UUID) async throws
+
+    func saveTrip(_ trip: Trip) async throws
+    func trip(id: UUID) async throws -> Trip?
+    func allTrips() async throws -> [Trip]
+    func deleteTrip(id: UUID) async throws
 
     func saveLabel(_ label: Label) async throws
     func label(id: UUID) async throws -> Label?

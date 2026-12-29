@@ -325,6 +325,71 @@ struct ArchiveRoundTripTests {
         #expect(try await target.allDives() == [dive])
     }
 
+    @Test("trip records and their dive links export and restore")
+    func tripRecordsRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let shop = Operator(id: archiveUUID(59), createdAt: archiveCreatedAt, name: "Sea of Cortez Divers")
+        try await store.saveOperator(shop)
+        let start = LocalDate(year: 2026, month: 1, day: 15)
+        let end = LocalDate(year: 2026, month: 1, day: 22)
+        let trip = Trip(
+            id: archiveUUID(60),
+            createdAt: archiveCreatedAt,
+            name: "Baja 2026",
+            startDay: start,
+            endDay: end,
+            operatorID: shop.id,
+            location: "Sea of Cortez",
+            notes: "Liveaboard week"
+        )
+        let bare = Trip(id: archiveUUID(61), createdAt: archiveCreatedAt, name: "Weekend")
+        let linked = Dive(id: archiveUUID(62), createdAt: archiveCreatedAt, tripID: trip.id)
+        try await store.saveTrip(trip)
+        try await store.saveTrip(bare)
+        try await store.saveDive(linked)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let zip = try ZipArchive.read(data)
+        #expect(zip.entry(named: "tables/trips.json") != nil)
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        #expect(try await freshStore.allTrips() == [trip, bare])
+        #expect(try await freshStore.dive(id: linked.id)?.tripID == trip.id)
+    }
+
+    @Test("an archive written before the trips table restores with no trips and unlinked dives")
+    func archiveWithoutTripTableRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let trip = Trip(id: archiveUUID(63), createdAt: archiveCreatedAt, name: "Baja 2026")
+        let dive = Dive(id: archiveUUID(64), createdAt: archiveCreatedAt, tripID: trip.id)
+        try await store.saveTrip(trip)
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let withoutTrips = try removingArchiveEntry(data, path: "tables/trips.json")
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(withoutTrips, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await target.allTrips().isEmpty)
+        #expect(try await target.allDives() == [dive])
+    }
+
     @Test("export writes the people table under the current schema version")
     func exportWritesPeopleTable() async throws {
         let store = InMemoryGoodDiveStore()

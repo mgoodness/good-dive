@@ -94,6 +94,7 @@ public struct ArchiveRestorer: Sendable {
         let diveSites: [DiveSite]
         let people: [Person]
         let operators: [Operator]
+        let trips: [Trip]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -116,6 +117,7 @@ public struct ArchiveRestorer: Sendable {
         let diveSites: [DiveSite]
         let people: [Person]
         let operators: [Operator]
+        let trips: [Trip]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -183,6 +185,9 @@ public struct ArchiveRestorer: Sendable {
         // The operators table is additive (ADR-0011): archives written before
         // #107 simply omit it and restore with no Operator records.
         let operators: [Operator] = try decodeOptionalTable(ArchiveLayout.operators, from: archive)
+        // The trips table is additive (ADR-0011): archives written before
+        // #108 simply omit it and restore with no Trip records.
+        let trips: [Trip] = try decodeOptionalTable(ArchiveLayout.trips, from: archive)
         let labels: [Label] = try decodeTable(ArchiveLayout.labels, from: archive)
         let overrides: [Override] = try decodeTable(ArchiveLayout.overrides, from: archive)
         let aliases: [IdentityAlias] = try decodeTable(ArchiveLayout.aliases, from: archive)
@@ -203,6 +208,7 @@ public struct ArchiveRestorer: Sendable {
             diveSites: diveSites,
             people: people,
             operators: operators,
+            trips: trips,
             labels: labels,
             overrides: overrides,
             aliases: aliases,
@@ -254,6 +260,7 @@ public struct ArchiveRestorer: Sendable {
             diveSites: try await store.allDiveSites(),
             people: try await store.allPeople(),
             operators: try await store.allOperators(),
+            trips: try await store.allTrips(),
             labels: try await store.allLabels(),
             overrides: try await store.allOverrides(),
             aliases: try await store.allAliases(),
@@ -310,6 +317,10 @@ public struct ArchiveRestorer: Sendable {
             operatorIDs: missingIDs(
                 existing.operators.map(\.id),
                 present: Set(archived.operators.map(\.id))
+            ),
+            tripIDs: missingIDs(
+                existing.trips.map(\.id),
+                present: Set(archived.trips.map(\.id))
             ),
             labelIDs: missingIDs(
                 existing.labels.map(\.id),
@@ -381,6 +392,9 @@ public struct ArchiveRestorer: Sendable {
         for id in plan.operatorIDs {
             try await store.deleteOperator(id: id)
         }
+        for id in plan.tripIDs {
+            try await store.deleteTrip(id: id)
+        }
         for id in plan.labelIDs {
             try await store.deleteLabel(id: id)
         }
@@ -416,6 +430,9 @@ public struct ArchiveRestorer: Sendable {
         }
         for diveOperator in archived.operators {
             try await store.saveOperator(diveOperator)
+        }
+        for trip in archived.trips {
+            try await store.saveTrip(trip)
         }
         for computer in archived.diveComputers {
             try await store.saveDiveComputer(computer)

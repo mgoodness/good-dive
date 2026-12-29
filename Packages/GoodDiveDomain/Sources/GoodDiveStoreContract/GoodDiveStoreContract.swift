@@ -379,6 +379,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         edited.notes = "Keep me"
         edited.labelIDs = [Self.uuid("71")]
         edited.diveSiteID = Self.uuid("72")
+        edited.tripID = Self.uuid("73")
         edited.logbookRevision = 2
         // Weight carried and a Water type Override are Good Dive-owned and must
         // survive re-import (SPEC §3).
@@ -423,6 +424,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(storedDive?.notes == "Keep me")
         #expect(storedDive?.labelIDs == [Self.uuid("71")])
         #expect(storedDive?.diveSiteID == Self.uuid("72"))
+        #expect(storedDive?.tripID == Self.uuid("73"))
         #expect(storedDive?.logbookRevision == 2)
         #expect(storedDive?.weightCarried == edited.weightCarried)
         #expect(storedDive?.waterType == .brackish)
@@ -845,6 +847,59 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         try await store.deleteOperator(id: shop.id)
         #expect(try await store.operator(id: shop.id) == nil)
         #expect(try await store.allOperators() == [bare])
+    }
+
+    /// Trips support CRUD and a Dive references at most one Trip by stable id.
+    public func tripRecordsCRUD() async throws {
+        let store = try await makeStore()
+        #expect(try await store.allTrips().isEmpty)
+
+        let start = LocalDate(year: 2026, month: 1, day: 15)
+        let end = LocalDate(year: 2026, month: 1, day: 22)
+        let trip = Trip(
+            id: Self.uuid("F1"),
+            createdAt: Self.date(0),
+            name: "Baja 2026",
+            startDay: start,
+            endDay: end,
+            operatorID: Self.uuid("F2"),
+            location: "Sea of Cortez",
+            notes: "Liveaboard week"
+        )
+        let bare = Trip(id: Self.uuid("F3"), createdAt: Self.date(10), name: "Weekend")
+        try await store.saveTrip(bare)
+        try await store.saveTrip(trip)
+
+        #expect(try await store.trip(id: trip.id) == trip)
+        #expect(try await store.trip(id: bare.id) == bare)
+        #expect(try await store.trip(id: bare.id)?.startDay == nil)
+        #expect(try await store.trip(id: bare.id)?.endDay == nil)
+        #expect(try await store.allTrips().map(\.id) == [trip.id, bare.id])
+
+        var edited = trip
+        edited.name = "Baja 2027"
+        edited.endDay = nil
+        edited.operatorID = nil
+        edited.location = nil
+        try await store.saveTrip(edited)
+        #expect(try await store.trip(id: trip.id) == edited)
+        #expect(try await store.allTrips().map(\.name) == ["Baja 2027", "Weekend"])
+
+        // A Dive holds at most one Trip and the link clears by setting it to nil.
+        let diveID = Self.uuid("F4")
+        var dive = Dive(id: diveID, createdAt: Self.date(0), tripID: trip.id)
+        try await store.saveDive(dive)
+        #expect(try await store.dive(id: diveID)?.tripID == trip.id)
+        dive.tripID = bare.id
+        try await store.saveDive(dive)
+        #expect(try await store.dive(id: diveID)?.tripID == bare.id)
+        dive.tripID = nil
+        try await store.saveDive(dive)
+        #expect(try await store.dive(id: diveID)?.tripID == nil)
+
+        try await store.deleteTrip(id: trip.id)
+        #expect(try await store.trip(id: trip.id) == nil)
+        #expect(try await store.allTrips() == [bare])
     }
 
     /// Overrides round-trip ordered by recorded time and survive a bundle

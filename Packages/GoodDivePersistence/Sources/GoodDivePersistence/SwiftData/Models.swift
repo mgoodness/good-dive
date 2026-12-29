@@ -52,6 +52,9 @@ final class DiveRecord {
     var leadershipRoleRaw: String?
     var leadershipPersonID: UUID?
     var ownRoleRaw: String?
+    /// The one optional Trip link; additive optional attribute (no schema bump).
+    /// Nil when the dive is not grouped.
+    var tripID: UUID?
     var logbookRevision: Int = 0
     var schemaVersion: Int = 1
 
@@ -233,6 +236,23 @@ final class OperatorEntity {
     var name: String = ""
     /// Raw value of the optional closed `OperatorType`; nil when unset.
     var typeRawValue: String?
+    var location: String?
+    var notes: String?
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class TripEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    /// JSON-encoded canonical `LocalDate`; additive optional attributes.
+    var startDayData: Data?
+    var endDayData: Data?
+    /// One optional Operator reference by stable id.
+    var operatorID: UUID?
     var location: String?
     var notes: String?
     var schemaVersion: Int = 1

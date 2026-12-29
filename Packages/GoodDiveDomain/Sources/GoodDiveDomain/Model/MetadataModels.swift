@@ -96,6 +96,44 @@ public struct Operator: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
+/// A reusable, flat grouping of Dives: a trimmed required name, optional start
+/// and end Local date days, one optional Operator, optional location text and
+/// notes (GLOSSARY: Trip; ADR-0019).
+///
+/// A Trip is deliberately flat: no parent/side-trip link, no multi-part
+/// structure. Its dates are stored rather than derived from member Dives, and
+/// it supplies no defaults to them.
+public struct Trip: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public var createdAt: Date
+    public var name: String
+    public var startDay: LocalDate?
+    public var endDay: LocalDate?
+    public var operatorID: UUID?
+    public var location: String?
+    public var notes: String?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        name: String,
+        startDay: LocalDate? = nil,
+        endDay: LocalDate? = nil,
+        operatorID: UUID? = nil,
+        location: String? = nil,
+        notes: String? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.name = name
+        self.startDay = startDay
+        self.endDay = endDay
+        self.operatorID = operatorID
+        self.location = location
+        self.notes = notes
+    }
+}
+
 /// A flat, user-defined classification label applied to dives for filtering and
 /// querying (GLOSSARY: Label; ADR-0007). Case-insensitive uniqueness and
 /// rename/delete semantics are owned by the metadata model (#37).

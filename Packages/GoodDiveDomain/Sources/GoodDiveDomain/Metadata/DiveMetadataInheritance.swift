@@ -18,6 +18,9 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
     /// existed still decode (synthesised `Codable` needs `decodeIfPresent`).
     public var leadership: DiveLeadership?
     public var ownRole: OwnRole?
+    /// Optional so derivation records and archives written before Trips
+    /// existed still decode; also kept optional for the same Codable reason.
+    public var tripID: UUID?
 
     public init(
         name: String? = nil,
@@ -32,7 +35,8 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         equipmentConfigurationID: UUID? = nil,
         weightCheckID: UUID? = nil,
         leadership: DiveLeadership? = nil,
-        ownRole: OwnRole? = nil
+        ownRole: OwnRole? = nil,
+        tripID: UUID? = nil
     ) {
         self.name = name
         self.diveNumber = diveNumber
@@ -47,6 +51,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         self.weightCheckID = weightCheckID
         self.leadership = leadership
         self.ownRole = ownRole
+        self.tripID = tripID
     }
 
     /// Captures the metadata fields of `dive`.
@@ -64,7 +69,8 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
             equipmentConfigurationID: dive.equipmentConfigurationID,
             weightCheckID: dive.weightCheckID,
             leadership: dive.leadership,
-            ownRole: dive.ownRole
+            ownRole: dive.ownRole,
+            tripID: dive.tripID
         )
     }
 
@@ -85,6 +91,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         updated.weightCheckID = weightCheckID
         updated.leadership = leadership
         updated.ownRole = ownRole
+        updated.tripID = tripID
         return updated
     }
 }
@@ -187,7 +194,8 @@ public enum DiveMetadataInheritance {
             equipmentConfigurationID: firstNonNil(ordered.map(\.equipmentConfigurationID)),
             weightCheckID: firstNonNil(ordered.map(\.weightCheckID)),
             leadership: firstNonNil(ordered.map(\.leadership)),
-            ownRole: firstNonNil(ordered.map(\.ownRole))
+            ownRole: firstNonNil(ordered.map(\.ownRole)),
+            tripID: firstNonNil(ordered.map(\.tripID))
         )
     }
 

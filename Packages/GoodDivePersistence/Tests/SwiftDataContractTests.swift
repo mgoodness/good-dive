@@ -75,6 +75,11 @@ struct SwiftDataContractTests {
         try await contract.operatorRecordsCRUD()
     }
 
+    @Test("trip records support CRUD and dive links")
+    func tripRecordsCRUD() async throws {
+        try await contract.tripRecordsCRUD()
+    }
+
     @Test("overrides persist across reimport")
     func overridesPersistAcrossReimport() async throws {
         try await contract.overridesPersistAcrossReimport()
