@@ -76,7 +76,11 @@ struct SettingsPreLoadRenderTests {
         let view = SettingsScreen()
             .environment(shell)
             .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 900, height: 1400),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("Display units"))

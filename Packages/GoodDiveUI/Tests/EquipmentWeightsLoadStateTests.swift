@@ -101,7 +101,11 @@ struct EquipmentWeightsPreLoadRenderTests {
         let view = EquipmentAndWeightsContent(store: store)
             .environment(shell)
             .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1200))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 900, height: 1200),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("Equipment configurations"))

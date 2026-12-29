@@ -106,7 +106,11 @@ struct GasPlanPreLoadRenderTests {
         let view = GasPlanScreen()
             .environment(shell)
             .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 1000, height: 1200))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 1000, height: 1200),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("No dives with a valid SCR in this unit system yet."))
@@ -122,7 +126,11 @@ struct GasPlanPreLoadRenderTests {
         let view = GasPlanScreen()
             .environment(shell)
             .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 1000, height: 1200))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 1000, height: 1200),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("Gas plan"))

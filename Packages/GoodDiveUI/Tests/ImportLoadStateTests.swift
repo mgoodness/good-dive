@@ -74,7 +74,11 @@ struct ImportPreLoadRenderTests {
         let screen = ImportScreen()
             .environment(\.importSessionDriver, ScriptedImportSession(environment: .ready))
             .environment(\.importDiagnosticsLog, ImportDiagnosticsLog())
-        let text = renderedPDFText(screen, size: CGSize(width: 700, height: 900))
+        let text = renderedPDFText(
+            screen,
+            size: CGSize(width: 700, height: 900),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("Scan for computer"))

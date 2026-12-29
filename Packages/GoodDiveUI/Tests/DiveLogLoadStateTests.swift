@@ -117,7 +117,11 @@ struct DiveLogPreLoadRenderTests {
             displayUnitSystem: .metric,
             onOpenDive: { _ in }
         )
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 700))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 900, height: 700),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("0 dives"))

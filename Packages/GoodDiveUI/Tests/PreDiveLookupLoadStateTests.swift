@@ -109,7 +109,11 @@ struct PreDiveLookupPreLoadRenderTests {
         let store = InMemoryGoodDiveStore()
         let view = PreDiveWeightLookupPanel()
             .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 600, height: 500))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 600, height: 500),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("Select configuration"))

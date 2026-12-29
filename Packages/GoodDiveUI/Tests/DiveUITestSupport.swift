@@ -59,6 +59,28 @@ func diveUITestGasSupplyDraft() -> DiveGasSupplyDraft {
     )
 }
 
+/// Retries `render` until `isComplete` accepts a frame, calling `between`
+/// before each retry, and returns the last frame either way.
+///
+/// `renderedPDFText` uses it for the macOS runner's incomplete `ImageRenderer`
+/// frames (empty, or missing an AppKit-backed control). It is a plain loop so
+/// the retry rule can be tested without rendering anything.
+@MainActor
+func retriedFrames(
+    attempts: Int,
+    between pause: () -> Void,
+    render: () -> String,
+    until isComplete: (String) -> Bool
+) -> String {
+    var text = ""
+    for _ in 0..<attempts {
+        text = render()
+        if isComplete(text) { return text }
+        pause()
+    }
+    return text
+}
+
 #if os(macOS)
 /// Source-level access for the one claim a headless render cannot make: a
 /// `.menu` `Picker`'s `.accessibilityIdentifier`.
@@ -218,24 +240,45 @@ func dialogHost<Content: View>(_ dialog: Content) -> NSSize {
     return hosting.fittingSize
 }
 
-/// Renders `view` to a PDF and returns its extracted text.
+/// Renders `view` to a PDF and returns its extracted text once `expected`
+/// appears.
 ///
-/// `ImageRenderer` can produce an empty first frame for views that contain a
-/// `ProgressView` (observed on the macOS CI runner), so an empty result is
-/// retried with a fresh renderer before giving up.
+/// `ImageRenderer` on the macOS CI runner can produce a frame that drops an
+/// AppKit-backed control while still drawing the surrounding `Text`, so an
+/// empty frame is not the only incomplete one: a `ProgressView` loading screen
+/// can render its header and omit the loading label. A test that requires that
+/// label retries until it appears instead of trusting the first non-empty
+/// frame; after `attempts` a genuinely missing label still fails the caller's
+/// assertion.
 @MainActor
 func renderedPDFText<Content: View>(
     _ view: Content,
     size: CGSize,
-    attempts: Int = 5
+    showing expected: String,
+    attempts: Int = 10
 ) -> String {
-    var text = ""
-    for _ in 0..<attempts {
-        text = renderPDFTextOnce(view, size: size)
-        if !text.isEmpty { break }
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
-    }
-    return text
+    renderedPDFText(view, size: size, attempts: attempts) { $0.contains(expected) }
+}
+
+/// Renders `view` to a PDF and returns its extracted text.
+///
+/// `ImageRenderer` can produce an empty first frame for views that contain a
+/// `ProgressView` (observed on the macOS CI runner), so an empty result is
+/// retried with a fresh renderer before giving up. `until` decides when a
+/// frame is complete; the default accepts the first non-empty frame.
+@MainActor
+func renderedPDFText<Content: View>(
+    _ view: Content,
+    size: CGSize,
+    attempts: Int = 5,
+    until isComplete: (String) -> Bool = { !$0.isEmpty }
+) -> String {
+    retriedFrames(
+        attempts: attempts,
+        between: { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) },
+        render: { renderPDFTextOnce(view, size: size) },
+        until: isComplete
+    )
 }
 
 @MainActor

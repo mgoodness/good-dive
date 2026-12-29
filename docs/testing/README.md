@@ -86,9 +86,19 @@ that, and which part depends on the OS:
 Which options a menu lists is data, so `DiveLogViewModelTests` covers the
 people, Trip and Operator lists and `OperatorFormTests.offersEveryType` covers
 every Operator type. The menu's own reset copy (`All trips`, `Choose a trip`)
-is a `Text` literal with no other source of truth, so nothing asserts it. Keep
-`renderedPDFText`'s retry loop: it tolerates an empty first frame from
-`ProgressView`.
+is a `Text` literal with no other source of truth, so nothing asserts it.
+
+### Incomplete frames
+
+An `ImageRenderer` frame can be **incomplete without being empty**: on the
+macOS CI runner it has dropped an AppKit-backed `ProgressView` while still
+drawing the surrounding `Text`, so a loading screen's header appeared in the
+PDF text and its "Loading…" label did not (#115). A test that requires the
+loading label therefore renders through `renderedPDFText(_:size:showing:)`,
+which retries until the required text appears and only then lets the
+assertion run; the plain `renderedPDFText(_:size:)` still retries just an empty
+frame, which is what a test asserting *absence* wants. `retriedFrames` is the
+loop both use, so `RenderFrameRetryTests` pins the rule without a renderer.
 
 ## QA pass record
 

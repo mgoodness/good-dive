@@ -73,7 +73,11 @@ struct LoadStateViewRenderTests {
         let view = LoadStateView(state: LoadState<String>.initialLoading) { value in
             Text(value)
         }
-        let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 600, height: 400),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
     }

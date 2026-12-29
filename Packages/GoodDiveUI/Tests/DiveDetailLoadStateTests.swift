@@ -157,7 +157,11 @@ struct DiveDetailPreLoadRenderTests {
             onBack: {},
             onOpenDive: { _ in }
         )
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
+        let text = renderedPDFText(
+            view,
+            size: CGSize(width: 900, height: 1400),
+            showing: LoadingView.accessibilityLabel
+        )
 
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("Edit logbook"))
