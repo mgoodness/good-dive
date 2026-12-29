@@ -78,16 +78,28 @@ struct LoadStateStore<Content> {
 }
 
 /// Shared loading view with a stable accessibility label and identifier.
+///
+/// The caption is a plain `Text`, not `ProgressView(_:)`'s label. On macOS a
+/// `ProgressView`'s label is drawn by the AppKit-backed spinner, so whether it
+/// reaches a headless `ImageRenderer` depends on the OS version and on what
+/// other renders are in flight, which made every load-state render test
+/// intermittently red on the macOS 26 CI runner. A `Text` is drawn content on
+/// every OS; the combined accessibility element still carries the same label
+/// and identifier, so VoiceOver sees no change.
 struct LoadingView: View {
     static let accessibilityLabel = "Loading…"
     static let accessibilityIdentifier = "loading-state"
 
     var body: some View {
-        ProgressView(Self.accessibilityLabel)
-            .accessibilityLabel(Self.accessibilityLabel)
-            .accessibilityIdentifier(Self.accessibilityIdentifier)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding()
+        VStack {
+            ProgressView()
+            Text(Self.accessibilityLabel)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Self.accessibilityLabel)
+        .accessibilityIdentifier(Self.accessibilityIdentifier)
     }
 }
 
