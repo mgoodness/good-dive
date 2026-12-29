@@ -17,8 +17,15 @@ Teammate → Person rename (#104), so it stamps the v1 model hashes with a
 
 - **Provenance:** written from `main` at commit
   `b42458e2d82902d3a3304a3d0bc94508852bec5b` (pre-#104) through that build's
-  own `SwiftDataGoodDiveStore.local(url:)`, using the throwaway
-  `LegacyFixtureGenerator` test in a scratch worktree.
+  own `SwiftDataGoodDiveStore.local(url:)`, driven by a throwaway
+  `LegacyFixtureGenerator` test that is deliberately not in the repo: it only
+  compiles against `main` before the rename, so keeping it here would mean
+  keeping the retired schema alive forever.
+- **SHA-256:** `f492c06f7a2ed7e81649d314a43360a79abe6155d8376df18bc5bddc638eb61f`.
+  Diff it against a copied fixture before believing a migration change: a store
+  edited by hand would test a shape no build ever wrote. Regenerating it means
+  repeating the steps above on a fresh `main` worktree and updating this hash
+  in the same commit, so the change is reviewable.
 - **Shape:** a single `.store` file. The connection was closed, the WAL
   checkpointed (`PRAGMA wal_checkpoint(TRUNCATE)`) and the empty `-wal`/`-shm`
   siblings removed, so the fixture is one self-contained file.

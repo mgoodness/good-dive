@@ -66,5 +66,6 @@ public struct LogbookUnavailableView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .padding(40)
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("logbook-unavailable")
     }
 }

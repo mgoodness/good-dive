@@ -77,9 +77,14 @@ enum StoreRebaseline {
         /// Written before the Teammate → Person rename: it still holds a
         /// `TeammateEntity` the current schema no longer maps.
         case preRename
-        /// A store this build can open with the current schema, or a file that
-        /// is not a logbook at all.
-        case other
+        /// A store this build can open with the current schema, including a
+        /// zero-byte file left by an initialisation that never completed.
+        case current
+        /// The file exists but its metadata could not be read, so nothing is
+        /// known about what it holds. Treated as unopenable rather than as a
+        /// logbook: opening it is the one path that could infer an empty person
+        /// table and drop the old teammate table silently.
+        case unknown
     }
 
     /// Reads the entity set a store carries without opening, migrating or
@@ -93,7 +98,12 @@ enum StoreRebaseline {
     /// each stored entity name to its hash — and a store that still carries the
     /// old entity is rebuilt before anything opens it.
     static func state(of storeURL: URL) -> StoreState {
-        guard FileManager.default.fileExists(atPath: storeURL.path) else { return .absent }
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: storeURL.path) else { return .absent }
+        // A zero-byte file is an initialisation that never completed; the
+        // current schema creates the tables in it, as it always has.
+        let size = (try? fileManager.attributesOfItem(atPath: storeURL.path))?[.size] as? Int ?? 0
+        if size == 0 { return .current }
         guard
             let metadata = try? NSPersistentStoreCoordinator.metadataForPersistentStore(
                 type: .sqlite,
@@ -101,9 +111,9 @@ enum StoreRebaseline {
             ),
             let hashes = metadata[NSStoreModelVersionHashesKey] as? [String: Any]
         else {
-            return .other
+            return .unknown
         }
-        return hashes.keys.contains(legacyEntityName) ? .preRename : .other
+        return hashes.keys.contains(legacyEntityName) ? .preRename : .current
     }
 
     // MARK: - Rebuild
@@ -147,7 +157,7 @@ enum StoreRebaseline {
                     options: ArchiveRestoreOptions(mode: .merge, now: now)
                 )
             } catch {
-                throw RebaselineError.rebuildFailed(String(describing: error))
+                throw RebaselineError.rebuildFailed(error.localizedDescription)
             }
             return store
         } catch {
@@ -195,7 +205,7 @@ enum StoreRebaseline {
             try adoptTeammatesAsPeople(in: context)
             store = SwiftDataGoodDiveStore(container: container)
         } catch {
-            throw RebaselineError.unreadableStore(String(describing: error))
+            throw RebaselineError.unreadableStore(error.localizedDescription)
         }
         do {
             return try await ArchiveExporter().export(
@@ -204,7 +214,7 @@ enum StoreRebaseline {
                 appVersion: archiveAppVersion
             )
         } catch {
-            throw RebaselineError.rebuildFailed(String(describing: error))
+            throw RebaselineError.rebuildFailed(error.localizedDescription)
         }
     }
 

@@ -26,7 +26,8 @@ public enum GoodDiveStoreFactory {
         storeURL: URL,
         now: Date = Date()
     ) async -> GoodDiveStoreSetup {
-        if StoreRebaseline.state(of: storeURL) == .preRename {
+        switch StoreRebaseline.state(of: storeURL) {
+        case .preRename:
             do {
                 let store = try await StoreRebaseline.rebuild(storeURL: storeURL, now: now)
                 // Local-only for this launch: the rebuilt store sits at the same
@@ -35,6 +36,15 @@ public enum GoodDiveStoreFactory {
             } catch {
                 return unavailable(error)
             }
+        case .unknown:
+            // The file is there but says nothing about what it holds. Opening it
+            // is the one path that could drop the retired teammate table
+            // without a word, so refuse and say so instead.
+            return .unavailable(
+                reason: "The logbook could not be opened: its contents could not be read."
+            )
+        case .absent, .current:
+            break
         }
         if cloudKitCapable {
             do {

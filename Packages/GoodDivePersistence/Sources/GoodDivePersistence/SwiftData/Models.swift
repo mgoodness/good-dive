@@ -15,9 +15,10 @@ import GoodDiveDomain
 //
 // Additive-compatibility rule (ADR-0011): new optional/defaulted attributes may
 // be added without bumping `goodDiveCurrentSchemaVersion` — existing rows and
-// older archives decode them with their default. Bump the schema version and
-// add a `SchemaMigrationPlan` stage only for changes older clients cannot
-// safely ignore (renames, removals, required non-defaulted fields).
+// older archives decode them with their default. A change older clients cannot
+// safely ignore (a rename, a removal, a required non-defaulted field) bumps the
+// version and is carried by an archive rebaseline; there is no
+// `SchemaMigrationPlan` stage and none should be added — ADR-0019, #112.
 
 @Model
 final class DiveRecord {

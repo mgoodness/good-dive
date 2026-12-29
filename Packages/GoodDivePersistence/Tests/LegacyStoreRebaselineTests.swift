@@ -22,6 +22,7 @@ struct LegacyStoreRebaselineTests {
     private let siteID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
     private let personID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000002")!
     private let trainingLabelID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000003")!
+    private let caveLabelID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000004")!
     private let reference = Date(timeIntervalSince1970: 1_700_000_000)
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let serial = DiveComputerSerial("LEGACY-0001")
@@ -55,6 +56,15 @@ struct LegacyStoreRebaselineTests {
         #expect(try await store.allPeople().count == 1)
         #expect(dive1.teammateIDs == [personID])
         #expect(try await store.person(id: try #require(dive1.teammateIDs.first)) != nil)
+
+        // The second dive carries links of its own, and loses none of them: a
+        // rebuild that only preserved the first row would pass every assertion
+        // above.
+        let dive2 = try #require(dives.first { $0.name == "Legacy Dive 2" })
+        #expect(dive2.notes == nil)
+        #expect(dive2.teammateIDs == [personID])
+        #expect(dive2.diveSiteID == siteID)
+        #expect(Set(dive2.labelIDs) == Set([trainingLabelID, caveLabelID]))
 
         // Labels, site and dive computer registry.
         #expect(try await store.allLabels().map(\.name).sorted() == ["Cave", "Training"])
@@ -143,8 +153,13 @@ struct LegacyStoreRebaselineTests {
         let garbage = Data(repeating: 0x42, count: 4_096)
         try garbage.write(to: storeURL)
 
+        // Unreadable metadata is its own state, not "some other store": the
+        // open path must refuse rather than let the current schema infer an
+        // empty person table over a file it cannot account for.
+        #expect(StoreRebaseline.state(of: storeURL) == .unknown)
+
         let reason = try unavailable(await makeSetup(storeURL))
-        #expect(!reason.isEmpty)
+        #expect(reason.contains("could not be read"))
         // No substitute store, no backup and no write: the file is exactly as
         // it was, so a later launch can still recover it.
         #expect(try Data(contentsOf: storeURL) == garbage)
