@@ -17,10 +17,11 @@ Status: implementation-ready draft derived from the wayfinder map **Good Dive v1
 - GUE gas planning: SCR, Planning SCR, Minimum Gas (CAT), gas rules, minimum fill, team gas matching, per-cylinder-set planning tables, GUE 2021 standard-gas reference, wetnotes 3×5 notecard printing.
 - Equipment configurations and weight checks with empirical-anchor + delta weight recommendations (in-app only, no print). **Post-v1 (UI hidden):** the Equipment & weights section, Weight checks, the Settings body mass field, and Equipment configuration card/link in dive detail and the logbook editor are unreachable in v1 (#67, #69), and one-shot launch purges remove stored Weight checks and Equipment configurations (clearing Dive links); per-dive weight is recorded as Weight carried.
 - SwiftData + CloudKit sync with multi-device reconcile; canonical SI fixed-point storage; versioned export/restore archive.
+- **Added to v1 after the baseline** — not yet built, and specified in their own issues until they land here: GPS tracking on **Dive site** with surface entry/exit fixes (#26), **Dive site** surface conditions/weather import (#53), multi-edit of dive logs (#60), notable profile points and ranges (#64), and course/certification metadata (#101).
 
 **Out of scope for v1**
 
-- Public App Store release, multi-user accounts, onboarding flows, broad localization; other dive computers; decompression planning, CNS/OTU tracking, stage/decompression gas schedules; dive-site maps, GPS tracking, photos, social/sharing, buddy signatures; non-GUE gas rules (Half+200 / Half+15 bar), pre-2017 GUE method, cave gas rules, multi-gas/deco gas-switch planning; Shearwater Cloud `.db` file import (BLE-only); saved gas plans; weight recommendation print output; firmware flashing (tracked post-v1 in issue #22).
+- Public App Store release, multi-user accounts, onboarding flows, broad localization; other dive computers; decompression planning, CNS/OTU tracking, stage/decompression gas schedules; dive-site maps, photos, social/sharing, buddy signatures; non-GUE gas rules (Half+200 / Half+15 bar), pre-2017 GUE method, cave gas rules, multi-gas/deco gas-switch planning; Shearwater Cloud `.db` file import (BLE-only); saved gas plans; weight recommendation print output; firmware flashing (tracked post-v1 in issue #22).
 
 ---
 
@@ -294,6 +295,8 @@ Foundation first, then parallel waves; blocking edges in parentheses.
 | [0012](docs/adr/0012-import-failure-policy.md) | Import per-dive atomic, strict identity, tolerant additive fields |
 | [0013](docs/adr/0013-gas-supplies-user-managed-after-import.md) | Gas supplies user-managed after import; deleting a supply removes gaps, retains transmitter, promotes primary |
 | [0014](docs/adr/0014-ai-off-no-pressure-series.md) | AI-off dives have no pressure series or Pressure gaps; Gas supply and manual pressures remain |
+| [0015](docs/adr/0015-dive-start-is-local-date-time.md) | Dive start is a local date-time; no time-zone conversion, no computer-reported UTC offset |
+| [0016](docs/adr/0016-dive-computer-registry.md) | Dive computers are a registry keyed by serial: name/model/firmware/last-seen, dives reference the bare serial |
 | [0017](docs/adr/0017-dive-deletion-is-a-hard-delete.md) | Dive deletion is a hard delete of the dive and its derivation group; re-import recreates it |
 | [0018](docs/adr/0018-rdbi-serial-is-the-dive-computer-identity.md) | The RDBI serial is the only Dive computer identity source; the PNF final-record serial is not compared |
 | [0019](docs/adr/0019-dive-roles-operators-and-trips.md) | Dive leader/Instructor as one Person role, Own role, Operator live-inherited from Trip with Dive override, flat Trip |

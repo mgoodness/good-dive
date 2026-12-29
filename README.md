@@ -8,6 +8,8 @@ The complete v1 behaviour is specified in [`SPEC.md`](SPEC.md); vocabulary is de
 
 The **v1 specification is implemented** on `main` (all build tickets resolved; see [`docs/testing/qa-pass.md`](docs/testing/qa-pass.md) for the QA record). It is a personal, sideloaded app — not an App Store product — and on-device release gates (CloudKit production schema and a physical Peregrine TX smoke test) remain manual.
 
+Further v1 scope added after the baseline (#26 GPS tracking, #53 dive-site conditions import, #60 multi-edit, #64 profile highlights, #101 course metadata) is not built yet; it is tracked as issues and enters [`SPEC.md`](SPEC.md) as it lands.
+
 ## What it does
 
 - **Direct BLE import** from the Peregrine TX, foreground and user-initiated: pure-Swift SLIP/V1 protocol client, LRE + XOR decompression, and a 32-byte PNF record decoder. Manifest-driven incremental download, per-dive atomic commits, idempotent retry, imported/refreshed/skipped summary, local diagnostics (no personal data), and explicit Bluetooth permission states.
@@ -17,7 +19,7 @@ The **v1 specification is implemented** on `main` (all build tickets resolved; s
 - **Wetnotes print** — Avery 5388 3×5" notecard printing (3 cards per US Letter portrait sheet at 100% scale), one cylinder-set table per card, no footer, grouped turn-pressure headers.
 - **Storage & sync** — canonical SI fixed-point units, SwiftData + CloudKit behind a `GoodDiveStore` seam (optional relationships, no unique constraints, additive schema), deterministic identities from computer serial + PNF fingerprint, a deterministic reconcile pass, and a versioned full-fidelity zip export/restore archive with byte-exact PNF files.
 
-**Out of scope for v1**: other dive computers, decompression/CNS/OTU planning, dive-site maps/GPS/photos/social features, non-GUE gas rules, saved gas plans, firmware flashing, and a public App Store release.
+**Out of scope for v1**: other dive computers, decompression/CNS/OTU planning, dive-site maps/photos/social features, non-GUE gas rules, saved gas plans, firmware flashing, and a public App Store release.
 
 ## Requirements
 
