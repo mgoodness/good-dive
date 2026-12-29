@@ -1,0 +1,51 @@
+name: release-please
+
+# release-please reads the Conventional Commits on main and opens a release PR;
+# merging that PR creates the version tag, the GitHub release and the changelog
+# entry. Nothing about the version is edited by hand — see
+# docs/agents/releases.md for the flow and why each setting is what it is.
+#
+# It has to push the release branch and the tag as a GitHub App rather than as
+# `GITHUB_TOKEN`: a push or PR authored by `GITHUB_TOKEN` cannot trigger another
+# workflow run, so anything that later triggers on `v*` would never fire — with
+# no failed run to notice (the "loop-trap"). An App token also keeps the release
+# PR out of the manual "Approve and run" gate.
+on:
+  push:
+    branches: [main]
+
+# The App token below carries every permission this job needs; the default
+# token gets nothing.
+permissions: {}
+
+# Never let two runs race on the same branch: a cancelled release run could
+# leave the release PR half-updated.
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-latest
+    steps:
+      # The shared personal-repo App, installed and its credentials wired by
+      # `scripts/setup-release-please-app.sh`. Scoped to exactly what
+      # release-please does: push the release branch and tag (contents), open
+      # and label the release PR (pull requests, issues).
+      - name: Mint App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Run release-please
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
