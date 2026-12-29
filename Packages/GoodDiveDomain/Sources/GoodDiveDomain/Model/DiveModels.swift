@@ -134,6 +134,9 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
     /// The diver's own part in the dive; nil is an ordinary recreational dive
     /// (GLOSSARY: Own role; ADR-0019).
     public var ownRole: OwnRole?
+    /// The Trip this dive belongs to; at most one, nil when not grouped
+    /// (GLOSSARY: Trip; ADR-0019).
+    public var tripID: UUID?
     /// Incremented whenever derived logbook fields change; lets Unmerge/Unsplit
     /// detect edits made since the derived operation (SPEC §2.1).
     public var logbookRevision: Int
@@ -159,6 +162,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         weightCheckID: UUID? = nil,
         leadership: DiveLeadership? = nil,
         ownRole: OwnRole? = nil,
+        tripID: UUID? = nil,
         logbookRevision: Int = 0
     ) {
         self.id = id
@@ -181,6 +185,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         self.weightCheckID = weightCheckID
         self.leadership = leadership
         self.ownRole = ownRole
+        self.tripID = tripID
         self.logbookRevision = logbookRevision
     }
 }

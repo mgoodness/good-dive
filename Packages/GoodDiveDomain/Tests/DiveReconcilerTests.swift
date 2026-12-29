@@ -59,6 +59,28 @@ struct DiveReconcilerTests {
         #expect(winner.ownRole == .diveLeader)
     }
 
+    @Test("the Trip link follows the winning row and is never unioned")
+    func tripFollowsWinner() {
+        let sharedSource = reconcileUUID(203)
+        let earlyID = reconcileUUID(204)
+        let lateID = reconcileUUID(205)
+        let winnerTrip = reconcileUUID(212)
+        let loserTrip = reconcileUUID(213)
+        var early = makeDive(id: earlyID, sources: [sharedSource], createdAt: reconcileEpoch)
+        early.tripID = winnerTrip
+        var late = makeDive(
+            id: lateID,
+            sources: [sharedSource],
+            createdAt: reconcileEpoch.addingTimeInterval(10)
+        )
+        late.tripID = loserTrip
+
+        let result = DiveReconciler.reconcile(dives: [late, early], now: reconcileNow)
+        let winner = result.dives[0]
+        #expect(winner.id == earlyID)
+        #expect(winner.tripID == winnerTrip)
+    }
+
     @Test("earliest createdAt wins and keeps its scalar metadata")
     func earliestCreatedAtWinsScalarLWW() {
         let sharedSource = reconcileUUID(100)

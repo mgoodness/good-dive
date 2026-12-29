@@ -5,6 +5,7 @@ public enum MetadataEntityKind: String, Sendable, Codable, CaseIterable {
     case diveSite
     case person
     case `operator`
+    case trip
     case label
 }
 
@@ -16,6 +17,8 @@ public enum MetadataValidationError: Error, Equatable, Sendable {
     case duplicateLabelName(String)
     /// An entity targeted by rename/update does not exist.
     case notFound(entity: MetadataEntityKind, id: UUID)
+    /// A Trip's start day is after its end day; only checked when both are set.
+    case endBeforeStart
 }
 
 /// Pure validation and normalisation rules for metadata entities (SPEC §2.4).
@@ -34,6 +37,15 @@ public enum MetadataRules {
         guard let text else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Rejects a Trip whose start day is after its end day. Either day may be
+    /// unset; only a known pair is ordered.
+    public static func validatedTripDays(startDay: LocalDate?, endDay: LocalDate?) throws {
+        guard let startDay, let endDay else { return }
+        guard startDay <= endDay else {
+            throw MetadataValidationError.endBeforeStart
+        }
     }
 
     /// Case-insensitive comparison key for label uniqueness.
@@ -94,6 +106,21 @@ public enum MetadataPropagation {
         var updated = dive
         updated.labelIDs.removeAll { $0 == id }
         updated.logbookRevision += 1
+        return updated
+    }
+
+    public static func clearingTrip(id: UUID, in dive: Dive) -> Dive? {
+        guard dive.tripID == id else { return nil }
+        var updated = dive
+        updated.tripID = nil
+        updated.logbookRevision += 1
+        return updated
+    }
+
+    public static func clearingOperator(id: UUID, in trip: Trip) -> Trip? {
+        guard trip.operatorID == id else { return nil }
+        var updated = trip
+        updated.operatorID = nil
         return updated
     }
 }

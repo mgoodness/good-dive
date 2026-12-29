@@ -27,6 +27,7 @@ struct DiveDetailPresentation {
     let mergeChoices: [MergeDiveChoice]
     let allSites: [DiveSite]
     let allPeople: [Person]
+    let allTrips: [Trip]
     let allLabels: [Label]
     let allEquipmentConfigurations: [EquipmentConfiguration]
     let allWeightChecks: [WeightCheck]
@@ -92,6 +93,8 @@ struct LogbookPresentation: Hashable, Sendable {
     let leadershipText: String?
     /// The diver's own part; nil for an ordinary recreational dive.
     let ownRoleText: String?
+    /// The Trip grouping shown by name; nil when the Dive is not grouped.
+    let tripName: String?
     let labels: [String]
     let notes: String?
     let weather: String?
@@ -186,6 +189,8 @@ struct DiveLogbookDraft: Hashable, Sendable {
     var leadershipPersonID: UUID?
     /// The diver's own part; nil is an ordinary recreational dive.
     var ownRole: OwnRole?
+    /// The one optional Trip link; nil when the Dive is not grouped.
+    var tripID: UUID?
     var labelIDs: Set<UUID> = []
     var notes: String = ""
     var weather: String = ""

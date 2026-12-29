@@ -49,6 +49,9 @@ struct DiveLogContentView: View {
                     if model.isSelectingForMerge {
                         mergeBar
                     }
+                    if model.isSelectingForTrip {
+                        tripBar(content)
+                    }
 
                     if content.rows.isEmpty {
                         emptyState
@@ -58,18 +61,25 @@ struct DiveLogContentView: View {
                                 Button {
                                     if model.isSelectingForMerge {
                                         model.toggleMergeSelection(row.diveID)
+                                    } else if model.isSelectingForTrip {
+                                        model.toggleTripSelection(row.diveID)
                                     } else {
                                         onOpenDive(row.diveID)
                                     }
                                 } label: {
                                     DiveLogRowView(
                                         row: row,
-                                        isSelecting: model.isSelectingForMerge,
+                                        isSelecting: model.isSelectingForMerge || model.isSelectingForTrip,
                                         isSelected: model.selectedDiveIDs.contains(row.diveID)
                                     )
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu {
+                                    if row.tripID != nil {
+                                        Button("Remove from Trip") {
+                                            Task { await model.removeFromTrip(row.diveID) }
+                                        }
+                                    }
                                     Button("Delete…", role: .destructive) {
                                         Task { await model.requestDeletion(of: row.diveID) }
                                     }
@@ -134,12 +144,25 @@ struct DiveLogContentView: View {
             .buttonStyle(.borderedProminent)
             .disabled(!model.canCreateManualDive)
             .accessibilityIdentifier("dive-log-new-dive")
-            if !content.rows.isEmpty || model.isSelectingForMerge {
-                Button(model.isSelectingForMerge ? "Cancel" : "Select") {
-                    model.setMergeSelectionMode(!model.isSelectingForMerge)
+            if !content.rows.isEmpty || model.isSelectingForMerge || model.isSelectingForTrip {
+                if model.isSelectingForMerge || model.isSelectingForTrip {
+                    Button("Cancel") {
+                        model.cancelSelection()
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Cancel dive selection")
+                } else {
+                    Button("Add to Trip") {
+                        model.setTripSelectionMode(true)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("dive-log-add-to-trip")
+                    Button("Select") {
+                        model.setMergeSelectionMode(true)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Select dives to merge")
                 }
-                .buttonStyle(.bordered)
-                .accessibilityLabel(model.isSelectingForMerge ? "Cancel merge selection" : "Select dives to merge")
             }
         }
     }
@@ -189,6 +212,7 @@ struct DiveLogContentView: View {
             HStack(spacing: 12) {
                 leaderPicker(content)
                 instructorPicker(content)
+                tripPicker(content)
             }
 
             HStack(spacing: 10) {
@@ -336,6 +360,25 @@ struct DiveLogContentView: View {
         .accessibilityIdentifier("dive-log-filter-instructor")
     }
 
+    private func tripPicker(_ content: DiveLogPresentation) -> some View {
+        Picker(
+            "Trip",
+            selection: Binding(
+                get: { model.filter.tripID },
+                set: { newValue in
+                    Task { await model.setTrip(newValue) }
+                }
+            )
+        ) {
+            Text("All trips").tag(Optional<UUID>.none)
+            ForEach(content.trips) { trip in
+                Text(trip.name).tag(Optional(trip.id))
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("dive-log-filter-trip")
+    }
+
     private func computerPicker(_ content: DiveLogPresentation) -> some View {
         Picker(
             "Computer",
@@ -377,13 +420,45 @@ struct DiveLogContentView: View {
         )
     }
 
+    private func tripBar(_ content: DiveLogPresentation) -> some View {
+        HStack {
+            Text("\(model.selectedDiveIDs.count) selected")
+                .font(.callout)
+            Spacer()
+            Picker(
+                "Trip",
+                selection: Binding(
+                    get: { model.tripSelectionTripID },
+                    set: { model.setTripSelectionTrip($0) }
+                )
+            ) {
+                Text("Choose a trip").tag(Optional<UUID>.none)
+                ForEach(content.trips) { trip in
+                    Text(trip.name).tag(Optional(trip.id))
+                }
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("dive-log-trip-picker")
+            Button("Add to Trip") {
+                Task { await model.addSelectedToTrip() }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.canAddSelectionToTrip || model.tripSelectionTripID == nil)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.accentColor.opacity(0.10))
+        )
+    }
+
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(model.filter.isActive ? "No dives match these filters" : "No dives yet")
                 .font(.headline)
             Text(
                 model.filter.isActive
-                    ? "Adjust or clear the label, site, teammate, computer and date filters."
+                    ? "Adjust or clear the label, site, teammate, leader, instructor, trip, computer and date filters."
                     : "Import dives from your dive computer to fill the log."
             )
             .font(.callout)

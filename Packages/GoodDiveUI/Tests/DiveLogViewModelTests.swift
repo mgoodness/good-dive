@@ -437,4 +437,166 @@ struct DiveLogViewModelTests {
         #expect(try loadedLogContent(model).rows.map(\.diveID) == [id])
         #expect(model.errorMessage == nil)
     }
+
+    @Test("The log filters by Trip, combining with the existing filters")
+    func tripFilter() async throws {
+        let store = InMemoryGoodDiveStore()
+        let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
+        try await store.saveDiveSite(site)
+        let baja = Trip(createdAt: diveUITestReference, name: "Baja 2026")
+        let redSea = Trip(createdAt: diveUITestReference, name: "Red Sea")
+        try await store.saveTrip(baja)
+        try await store.saveTrip(redSea)
+
+        var inBaja = diveUITestDive(
+            name: "Baja wall",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
+        )
+        inBaja.diveSiteID = site.id
+        inBaja.tripID = baja.id
+        var inRedSea = diveUITestDive(
+            name: "Red Sea reef",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 10, 0))
+        )
+        inRedSea.tripID = redSea.id
+        var loose = diveUITestDive(
+            name: "Loose dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 11, 0))
+        )
+        loose.diveSiteID = site.id
+        for dive in [inBaja, inRedSea, loose] {
+            try await store.saveDive(dive)
+        }
+
+        let model = DiveLogViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+        #expect(try loadedLogContent(model).rows.count == 3)
+        #expect(try loadedLogContent(model).trips.map(\.name) == ["Baja 2026", "Red Sea"])
+        #expect(try loadedLogContent(model).rows.first { $0.diveID == inBaja.id }?.tripID == baja.id)
+        #expect(try loadedLogContent(model).rows.first { $0.diveID == inBaja.id }?.tripName == "Baja 2026")
+
+        await model.setTrip(baja.id)
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [inBaja.id])
+        #expect(model.filter.isActive)
+
+        // Combines with the site filter.
+        await model.setSite(site.id)
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [inBaja.id])
+        await model.setTrip(redSea.id)
+        #expect(try loadedLogContent(model).rows.isEmpty)
+        await model.setSite(nil)
+        #expect(try loadedLogContent(model).rows.map(\.diveID) == [inRedSea.id])
+
+        await model.clearFilters()
+        #expect(try loadedLogContent(model).rows.count == 3)
+        #expect(model.filter.tripID == nil)
+    }
+
+    @Test("The log filter maps a Trip selection onto the Dive query")
+    func tripFilterQuery() {
+        let trip = UUID()
+        let calendar = diveUITestCalendar()
+        #expect(DiveLogFilter(tripID: trip).query(calendar: calendar).tripID == trip)
+        #expect(DiveLogFilter().query(calendar: calendar).tripID == nil)
+    }
+
+    @Test("Selected dives can be added to a Trip and a Dive removed from its Trip")
+    func addToTripAndRemove() async throws {
+        let store = InMemoryGoodDiveStore()
+        let trip = Trip(createdAt: diveUITestReference, name: "Baja 2026")
+        try await store.saveTrip(trip)
+        let first = diveUITestDive(
+            name: "First",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
+        )
+        let second = diveUITestDive(
+            name: "Second",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 16, 9, 0))
+        )
+        let untouched = diveUITestDive(
+            name: "Untouched",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 17, 9, 0))
+        )
+        for dive in [first, second, untouched] {
+            try await store.saveDive(dive)
+        }
+
+        let model = DiveLogViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        model.setTripSelectionMode(true)
+        #expect(model.isSelectingForTrip)
+        model.toggleTripSelection(first.id)
+        model.toggleTripSelection(second.id)
+        #expect(model.selectedDiveIDs == [first.id, second.id])
+        #expect(model.canAddSelectionToTrip)
+
+        // No Trip chosen yet is an error, not a silent no-op.
+        #expect(await model.addSelectedToTrip() == false)
+        #expect(model.errorMessage != nil)
+
+        model.setTripSelectionTrip(trip.id)
+        #expect(await model.addSelectedToTrip() == true)
+        #expect(try await store.dive(id: first.id)?.tripID == trip.id)
+        #expect(try await store.dive(id: second.id)?.tripID == trip.id)
+        #expect(try await store.dive(id: first.id)?.logbookRevision == 1)
+        #expect(try await store.dive(id: second.id)?.logbookRevision == 1)
+        #expect(try await store.dive(id: untouched.id)?.tripID == nil)
+        #expect(!model.isSelectingForTrip)
+        #expect(model.selectedDiveIDs.isEmpty)
+        #expect(model.statusMessage?.contains("Added 2") == true)
+        #expect(model.errorMessage == nil)
+
+        // Removing a Dive from its Trip keeps the Dive and bumps its revision.
+        #expect(await model.removeFromTrip(first.id) == true)
+        #expect(try await store.dive(id: first.id)?.tripID == nil)
+        #expect(try await store.dive(id: first.id)?.logbookRevision == 2)
+        #expect(try await store.dive(id: first.id) != nil)
+        #expect(try await store.dive(id: second.id)?.tripID == trip.id)
+        #expect(try loadedLogContent(model).rows.first { $0.diveID == first.id }?.tripID == nil)
+
+        // Removing a Dive that has no Trip is a successful no-op.
+        #expect(await model.removeFromTrip(untouched.id) == true)
+        #expect(try await store.dive(id: untouched.id)?.logbookRevision == 0)
+    }
+
+    @Test("Merge and Trip selection are mutually exclusive and share one selection")
+    func selectionModesAreExclusive() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(
+            name: "Dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
+        )
+        try await store.saveDive(dive)
+        let model = DiveLogViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        model.setMergeSelectionMode(true)
+        model.toggleMergeSelection(dive.id)
+        #expect(model.selectedDiveIDs == [dive.id])
+
+        model.setTripSelectionMode(true)
+        #expect(!model.isSelectingForMerge)
+        #expect(model.isSelectingForTrip)
+        #expect(model.selectedDiveIDs.isEmpty)
+
+        model.cancelSelection()
+        #expect(!model.isSelectingForTrip)
+        #expect(model.selectedDiveIDs.isEmpty)
+    }
 }

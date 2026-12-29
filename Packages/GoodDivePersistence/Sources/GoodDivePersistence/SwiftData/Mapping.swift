@@ -85,6 +85,7 @@ extension DiveRecord {
         leadershipRoleRaw = dive.leadership?.role.rawValue
         leadershipPersonID = dive.leadership?.personID
         ownRoleRaw = dive.ownRole?.rawValue
+        tripID = dive.tripID
         logbookRevision = dive.logbookRevision
         schemaVersion = goodDiveCurrentSchemaVersion
     }
@@ -115,6 +116,7 @@ extension DiveRecord {
             weightCheckID: weightCheckID,
             leadership: toDomainLeadership(),
             ownRole: ownRoleRaw.flatMap(OwnRole.init(rawValue:)),
+            tripID: tripID,
             logbookRevision: logbookRevision
         )
     }
@@ -432,6 +434,33 @@ extension OperatorEntity {
             createdAt: createdAt,
             name: name,
             type: typeRawValue.flatMap(OperatorType.init(rawValue:)),
+            location: location,
+            notes: notes
+        )
+    }
+}
+
+extension TripEntity {
+    func apply(_ trip: Trip) {
+        id = trip.id
+        createdAt = trip.createdAt
+        name = trip.name
+        startDayData = trip.startDay.map { encodeJSON($0) }
+        endDayData = trip.endDay.map { encodeJSON($0) }
+        operatorID = trip.operatorID
+        location = trip.location
+        notes = trip.notes
+        schemaVersion = goodDiveCurrentSchemaVersion
+    }
+
+    func toDomain() -> Trip {
+        Trip(
+            id: id,
+            createdAt: createdAt,
+            name: name,
+            startDay: decodeJSON(LocalDate.self, from: startDayData),
+            endDay: decodeJSON(LocalDate.self, from: endDayData),
+            operatorID: operatorID,
             location: location,
             notes: notes
         )

@@ -835,6 +835,38 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         try context.save()
     }
 
+    public func saveTrip(_ trip: Trip) async throws {
+        let context = makeContext()
+        try upsert(
+            TripEntity.self,
+            in: context,
+            matching: { $0.id == trip.id },
+            update: { $0.apply(trip) },
+            make: { TripEntity() }
+        )
+        try context.save()
+    }
+
+    public func trip(id: UUID) async throws -> Trip? {
+        let context = makeContext()
+        return try fetchAll(TripEntity.self, in: context)
+            .first { $0.id == id }?
+            .toDomain()
+    }
+
+    public func allTrips() async throws -> [Trip] {
+        let context = makeContext()
+        return try fetchAll(TripEntity.self, in: context)
+            .map { $0.toDomain() }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteTrip(id: UUID) async throws {
+        let context = makeContext()
+        try deleteAll(TripEntity.self, in: context) { $0.id == id }
+        try context.save()
+    }
+
     public func saveLabel(_ label: Label) async throws {
         let context = makeContext()
         try upsert(

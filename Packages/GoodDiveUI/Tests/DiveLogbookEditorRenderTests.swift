@@ -187,6 +187,42 @@ struct DiveLogbookEditorRenderTests {
         #expect(model.allPeople.map(\.name) == ["Coach"])
     }
 
+    @Test("A dive linked to a Trip opens the editor with its Trip and shows it on detail")
+    func rendersTripLink() async throws {
+        let store = InMemoryGoodDiveStore()
+        let trip = Trip(
+            createdAt: diveUITestReference,
+            name: "Baja 2026",
+            startDay: LocalDate(year: 2026, month: 1, day: 15),
+            endDay: LocalDate(year: 2026, month: 1, day: 22)
+        )
+        try await store.saveTrip(trip)
+        var dive = diveUITestDive(
+            name: "Trip dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
+        )
+        dive.tripID = trip.id
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height > 0)
+        #expect(hosting.fittingSize.height <= 720)
+
+        #expect(model.logbookDraft.tripID == trip.id)
+        #expect(model.allTrips.map(\.name) == ["Baja 2026"])
+        #expect(try diveDetailContent(model).logbook.tripName == "Baja 2026")
+    }
+
     @Test("Cancel: an abandoned edit leaves the stored Dive and the next editor render unchanged")
     func cancelRender() async throws {
         var dive = diveUITestDive(name: "Cancel", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))

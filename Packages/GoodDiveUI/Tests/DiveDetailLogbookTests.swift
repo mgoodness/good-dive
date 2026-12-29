@@ -634,6 +634,82 @@ struct DiveDetailLogbookTests {
         #expect(model.errorMessage != nil)
     }
 
+    @Test("Logbook editor links a Dive to one Trip, changes it, and clears it")
+    func saveTripLink() async throws {
+        let store = InMemoryGoodDiveStore()
+        let first = Trip(
+            createdAt: diveUITestReference,
+            name: "Baja 2026",
+            startDay: LocalDate(year: 2026, month: 1, day: 15),
+            endDay: LocalDate(year: 2026, month: 1, day: 22)
+        )
+        let second = Trip(createdAt: diveUITestReference, name: "Red Sea")
+        try await store.saveTrip(first)
+        try await store.saveTrip(second)
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        #expect(model.logbookDraft.tripID == nil)
+        #expect(model.allTrips.map(\.name) == ["Baja 2026", "Red Sea"])
+        #expect(try diveDetailContent(model).logbook.tripName == nil)
+
+        var draft = model.logbookDraft
+        draft.tripID = first.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.tripID == first.id)
+        #expect(try await store.dive(id: dive.id)?.logbookRevision == 1)
+        #expect(model.logbookDraft.tripID == first.id)
+        #expect(try diveDetailContent(model).logbook.tripName == "Baja 2026")
+
+        // Changing the link keeps the Dive on exactly one Trip.
+        draft = model.logbookDraft
+        draft.tripID = second.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.tripID == second.id)
+        #expect(try await store.dive(id: dive.id)?.logbookRevision == 2)
+        #expect(try diveDetailContent(model).logbook.tripName == "Red Sea")
+
+        // Clearing the link works and bumps the revision again.
+        draft = model.logbookDraft
+        draft.tripID = nil
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.tripID == nil)
+        #expect(try await store.dive(id: dive.id)?.logbookRevision == 3)
+        #expect(try diveDetailContent(model).logbook.tripName == nil)
+    }
+
+    @Test("Logbook editor can create a Trip inline")
+    func createTripInline() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        let trip = await model.createTrip(name: "  Baja 2026 ")
+        #expect(trip?.name == "Baja 2026")
+        #expect(model.allTrips.contains { $0.name == "Baja 2026" })
+        #expect(model.errorMessage == nil)
+
+        let blank = await model.createTrip(name: "   ")
+        #expect(blank == nil)
+        #expect(model.errorMessage != nil)
+    }
+
     @Test("Visibility follows the Display unit for input and output and stores canonical only",
           arguments: [(UnitSystem.metric, "15", "15 m"), (UnitSystem.imperial, "50", "50 ft")])
     func visibilityFollowsDisplayUnit(

@@ -13,6 +13,8 @@ struct DiveLogFilter: Hashable, Sendable {
     /// Matches dives whose Instructor is this Person; distinct from `leaderID`
     /// and from `teammateID` (GLOSSARY: Dive leader, Instructor; ADR-0019).
     var instructorID: UUID?
+    /// Matches dives linked to this Trip (GLOSSARY: Trip; ADR-0019).
+    var tripID: UUID?
     /// Matches dives from this computer; manual dives match no computer.
     var computerSerial: DiveComputerSerial?
     /// Inclusive first calendar day of the date filter.
@@ -26,6 +28,7 @@ struct DiveLogFilter: Hashable, Sendable {
             || teammateID != nil
             || leaderID != nil
             || instructorID != nil
+            || tripID != nil
             || computerSerial != nil
             || startDay != nil
             || endDay != nil
@@ -48,6 +51,7 @@ struct DiveLogFilter: Hashable, Sendable {
             teammateID: teammateID,
             leaderPersonID: leaderID,
             instructorPersonID: instructorID,
+            tripID: tripID,
             computerSerial: computerSerial,
             startDate: startDate,
             endDate: endDate
@@ -74,6 +78,9 @@ struct DiveLogRowPresentation: Identifiable, Hashable, Sendable {
     let computerName: String?
     /// Shown for same-day dives with a preceding dive.
     let surfaceIntervalText: String?
+    /// The Trip this Dive belongs to, if any, for the log's Trip actions.
+    let tripID: UUID?
+    let tripName: String?
 
     var id: UUID { diveID }
 }
@@ -84,6 +91,8 @@ struct DiveLogPresentation {
     let labels: [Label]
     let sites: [DiveSite]
     let teammates: [Person]
+    /// Trips available to the log filter and the Add-to-Trip action.
+    let trips: [Trip]
     /// Computers available to the log filter: every registry record plus any
     /// serial referenced by a source record.
     let computers: [DiveComputer]
@@ -114,7 +123,10 @@ final class DiveLogViewModel {
     private(set) var errorMessage: String?
     private(set) var statusMessage: String?
     private(set) var isSelectingForMerge = false
+    private(set) var isSelectingForTrip = false
     private(set) var selectedDiveIDs: Set<UUID> = []
+    /// The Trip the diver chose for the pending Add-to-Trip action.
+    private(set) var tripSelectionTripID: UUID?
     /// Deletion awaiting the diver's confirmation (GLOSSARY "Dive deletion").
     private(set) var pendingDeletion: DiveDeletionPlan?
 
@@ -123,6 +135,10 @@ final class DiveLogViewModel {
 
     var canMergeSelection: Bool {
         state.content != nil && selectedDiveIDs.count >= 2
+    }
+
+    var canAddSelectionToTrip: Bool {
+        state.content != nil && !selectedDiveIDs.isEmpty
     }
 
     init(
@@ -158,6 +174,10 @@ final class DiveLogViewModel {
             let loadedPeople = try await store.allPeople().sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
+            let loadedTrips = try await store.allTrips().sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            let tripNames = Dictionary(uniqueKeysWithValues: loadedTrips.map { ($0.id, $0.name) })
             let loadedComputers = try await store.allDiveComputers()
             let computerBySerial = Dictionary(
                 uniqueKeysWithValues: loadedComputers.map { ($0.serial, $0) }
@@ -228,7 +248,9 @@ final class DiveLogViewModel {
                         computerName: computerName,
                         surfaceIntervalText: intervalByDive[dive.id].map(
                             DiveDisplayFormat.duration(seconds:)
-                        )
+                        ),
+                        tripID: dive.tripID,
+                        tripName: dive.tripID.flatMap { tripNames[$0] }
                     )
                 )
             }
@@ -238,6 +260,7 @@ final class DiveLogViewModel {
                     labels: loadedLabels,
                     sites: loadedSites,
                     teammates: loadedPeople,
+                    trips: loadedTrips,
                     computers: computerOptions
                 )
             )
@@ -286,6 +309,12 @@ final class DiveLogViewModel {
     func setInstructor(_ personID: UUID?) async {
         guard canFilter else { return }
         filter.instructorID = personID
+        await reload()
+    }
+
+    func setTrip(_ tripID: UUID?) async {
+        guard canFilter else { return }
+        filter.tripID = tripID
         await reload()
     }
 
@@ -344,17 +373,107 @@ final class DiveLogViewModel {
 
     func setMergeSelectionMode(_ active: Bool) {
         isSelectingForMerge = active
-        if !active {
-            selectedDiveIDs = []
-        }
+        if active { isSelectingForTrip = false }
+        selectedDiveIDs = []
+    }
+
+    /// Enters or leaves multi-select for **Add to Trip**; merge and trip
+    /// selection share one selection set and are mutually exclusive.
+    func setTripSelectionMode(_ active: Bool) {
+        isSelectingForTrip = active
+        if active { isSelectingForMerge = false }
+        selectedDiveIDs = []
+        if !active { tripSelectionTripID = nil }
+    }
+
+    func setTripSelectionTrip(_ tripID: UUID?) {
+        tripSelectionTripID = tripID
+    }
+
+    func cancelSelection() {
+        isSelectingForMerge = false
+        isSelectingForTrip = false
+        selectedDiveIDs = []
+        tripSelectionTripID = nil
     }
 
     func toggleMergeSelection(_ diveID: UUID) {
         guard state.content != nil, isSelectingForMerge else { return }
+        toggleSelection(diveID)
+    }
+
+    func toggleTripSelection(_ diveID: UUID) {
+        guard state.content != nil, isSelectingForTrip else { return }
+        toggleSelection(diveID)
+    }
+
+    private func toggleSelection(_ diveID: UUID) {
         if selectedDiveIDs.contains(diveID) {
             selectedDiveIDs.remove(diveID)
         } else {
             selectedDiveIDs.insert(diveID)
+        }
+    }
+
+    /// Links every selected Dive to `tripSelectionTripID`, bumping each changed
+    /// Dive's `logbookRevision`. The Dive's other fields are untouched.
+    @discardableResult
+    func addSelectedToTrip() async -> Bool {
+        guard state.content != nil else { return false }
+        guard let tripID = tripSelectionTripID else {
+            errorMessage = "Choose a trip"
+            return false
+        }
+        guard !selectedDiveIDs.isEmpty else {
+            errorMessage = "Select at least one dive"
+            return false
+        }
+        do {
+            var changed = 0
+            for diveID in selectedDiveIDs {
+                guard var dive = try await store.dive(id: diveID) else { continue }
+                guard dive.tripID != tripID else { continue }
+                dive.tripID = tripID
+                dive.logbookRevision += 1
+                try await store.saveDive(dive)
+                changed += 1
+            }
+            errorMessage = nil
+            statusMessage = "Added \(changed) dives to the trip"
+            isSelectingForTrip = false
+            selectedDiveIDs = []
+            tripSelectionTripID = nil
+            await reload()
+            return true
+        } catch {
+            errorMessage = "Could not add dives to the trip: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    /// Removes a Dive from its Trip without deleting it, bumping the revision.
+    @discardableResult
+    func removeFromTrip(_ diveID: UUID) async -> Bool {
+        guard state.content != nil else { return false }
+        do {
+            guard var dive = try await store.dive(id: diveID) else {
+                errorMessage = "Dive not found"
+                return false
+            }
+            guard dive.tripID != nil else {
+                errorMessage = nil
+                return true
+            }
+            dive.tripID = nil
+            dive.logbookRevision += 1
+            try await store.saveDive(dive)
+            errorMessage = nil
+            statusMessage = "Removed from the trip"
+            await reload()
+            return true
+        } catch {
+            errorMessage = "Could not remove the dive from its trip: \(error.localizedDescription)"
+            return false
         }
     }
 
@@ -406,6 +525,7 @@ final class DiveLogViewModel {
                 labels: content.labels,
                 sites: content.sites,
                 teammates: content.teammates,
+                trips: content.trips,
                 computers: content.computers
             )
         )

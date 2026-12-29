@@ -191,6 +191,23 @@ struct AppShellViewModelTests {
         #expect(model.screen == .section(.settings))
     }
 
+    @Test("Trip management is pushed from Settings and back returns to Settings")
+    func pushesTripManagement() {
+        let model = AppShellViewModel(store: InMemoryGoodDiveStore())
+        #expect(model.selectedSection == .diveLog)
+
+        model.openTrips()
+
+        #expect(model.selectedSection == .settings)
+        #expect(model.path == [.manageTrips])
+        #expect(model.screen == .manageTrips)
+        #expect(model.highlightedSection == .settings)
+
+        model.navigateBack()
+        #expect(model.path.isEmpty)
+        #expect(model.screen == .section(.settings))
+    }
+
     @Test("Settings edits persist through the store")
     func persistsSettingsEdits() async throws {
         let store = InMemoryGoodDiveStore()

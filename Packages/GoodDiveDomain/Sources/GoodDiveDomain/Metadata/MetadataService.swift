@@ -144,11 +144,74 @@ public struct MetadataService: Sendable {
         return diveOperator
     }
 
-    /// Deletes the Operator record. Nothing references an Operator in this
-    /// version, so the delete has no propagation; Trip and Dive unlink rules
-    /// arrive with their reference tickets (#108, #109).
+    /// Deletes the Operator record and clears every Trip that referenced it.
+    /// Dives keep any explicit Operator override (#109 owns that unlink).
     public func deleteOperator(id: UUID) async throws {
+        for trip in try await store.allTrips() {
+            if let updated = MetadataPropagation.clearingOperator(id: id, in: trip) {
+                try await store.saveTrip(updated)
+            }
+        }
         try await store.deleteOperator(id: id)
+    }
+
+    // MARK: Trips
+
+    public func createTrip(
+        name: String,
+        startDay: LocalDate? = nil,
+        endDay: LocalDate? = nil,
+        operatorID: UUID? = nil,
+        location: String? = nil,
+        notes: String? = nil,
+        id: UUID = UUID(),
+        createdAt: Date = Date()
+    ) async throws -> Trip {
+        try MetadataRules.validatedTripDays(startDay: startDay, endDay: endDay)
+        return try await create {
+            Trip(
+                id: id,
+                createdAt: createdAt,
+                name: try MetadataRules.requireName(name, for: .trip),
+                startDay: startDay,
+                endDay: endDay,
+                operatorID: operatorID,
+                location: MetadataRules.optionalText(location),
+                notes: MetadataRules.optionalText(notes)
+            )
+        } save: { value in
+            try await store.saveTrip(value)
+        }
+    }
+
+    public func updateTrip(_ trip: Trip) async throws -> Trip {
+        try await requireExisting(.trip, id: trip.id) { try await store.trip(id: $0) }
+        var validated = trip
+        validated.name = try MetadataRules.requireName(trip.name, for: .trip)
+        validated.location = MetadataRules.optionalText(trip.location)
+        validated.notes = MetadataRules.optionalText(trip.notes)
+        try MetadataRules.validatedTripDays(
+            startDay: validated.startDay,
+            endDay: validated.endDay
+        )
+        try await store.saveTrip(validated)
+        return validated
+    }
+
+    public func renameTrip(id: UUID, to newName: String) async throws -> Trip {
+        guard var trip = try await store.trip(id: id) else {
+            throw MetadataValidationError.notFound(entity: .trip, id: id)
+        }
+        trip.name = try MetadataRules.requireName(newName, for: .trip)
+        try await store.saveTrip(trip)
+        return trip
+    }
+
+    /// Deletes the Trip record and clears its link on every Dive, bumping those
+    /// dives' `logbookRevision`. Dives are never deleted or otherwise changed.
+    public func deleteTrip(id: UUID) async throws {
+        try await propagate { MetadataPropagation.clearingTrip(id: id, in: $0) }
+        try await store.deleteTrip(id: id)
     }
 
     // MARK: Labels

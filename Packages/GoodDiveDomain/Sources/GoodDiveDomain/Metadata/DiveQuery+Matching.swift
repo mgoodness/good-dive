@@ -38,6 +38,9 @@ public extension DiveQuery {
         if let instructorPersonID, dive.leadership != DiveLeadership(role: .instructor, personID: instructorPersonID) {
             return false
         }
+        if let tripID, dive.tripID != tripID {
+            return false
+        }
         if let computerSerial, !computerSerials.contains(computerSerial) {
             return false
         }

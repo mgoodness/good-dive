@@ -181,6 +181,17 @@ public final class AppShellViewModel {
         }
     }
 
+    /// Pushes the Trip management surface from Settings (ticket #108).
+    public func openTrips() {
+        if selectedSection != .settings {
+            selectedSection = .settings
+            path = []
+        }
+        if path.last != .manageTrips {
+            path.append(.manageTrips)
+        }
+    }
+
     /// Pops the top route, if any.
     public func navigateBack() {
         if !path.isEmpty {
