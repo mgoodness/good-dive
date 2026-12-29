@@ -18,21 +18,31 @@
 # Applying needs repo-admin, so a token without it fails here, not silently.
 set -euo pipefail
 
+usage() {
+    echo "usage: $(basename "$0") [--dry-run]" >&2
+    exit 2
+}
+
 gh_cmd=gh
 if command -v gh-personal >/dev/null 2>&1; then
     gh_cmd=gh-personal
 fi
 
 dry_run=false
-if [ "${1:-}" = "--dry-run" ]; then
-    dry_run=true
+case "${1:-}" in
+'') ;;
+--dry-run) dry_run=true ;;
+*) usage ;;
+esac
+if [ $# -gt 1 ]; then
+    usage
 fi
 
 repo=$("$gh_cmd" repo view --json nameWithOwner --jq .nameWithOwner)
-ruleset_file="$(cd "$(dirname "$0")/.." && pwd)/.github/rulesets/protect-main.json"
+ruleset_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.github/rulesets/protect-main.json"
 
 api() { # api <gh api arguments...>
-    if $dry_run; then
+    if [ "$dry_run" = true ]; then
         # stderr, so a caller's `>/dev/null` cannot hide the plan in a dry run.
         printf 'would run: %s api %s\n' "$gh_cmd" "$*" >&2
     else
@@ -43,18 +53,30 @@ api() { # api <gh api arguments...>
 # One flat object of every setting this script owns, so before/after is a diff
 # of two snapshots rather than a claim.
 snapshot() {
-    local repo_json actions_json workflow_json rulesets_json immutable_json
+    local repo_json actions_json workflow_json immutable_json fixes_json alerts_code rules_json
     repo_json=$("$gh_cmd" api "repos/${repo}")
     actions_json=$("$gh_cmd" api "repos/${repo}/actions/permissions")
     workflow_json=$("$gh_cmd" api "repos/${repo}/actions/permissions/workflow")
-    rulesets_json=$("$gh_cmd" api "repos/${repo}/rulesets")
-    immutable_json=$("$gh_cmd" api "repos/${repo}/immutable-releases" || echo '{"enabled":false}')
+    immutable_json=$("$gh_cmd" api "repos/${repo}/immutable-releases")
+    fixes_json=$("$gh_cmd" api "repos/${repo}/automated-security-fixes")
+    # No GET returns a body for vulnerability alerts, so read the status code
+    # instead: 204 is enabled, 404 is disabled.
+    alerts_code=$("$gh_cmd" api -i "repos/${repo}/vulnerability-alerts" 2>/dev/null |
+        awk 'NR == 1 { print $2 }' || true)
+    # The rulesets list omits what each ruleset enforces, so every one is read
+    # back: its rules and bypass actors are the part worth auditing.
+    rules_json=$("$gh_cmd" api "repos/${repo}/rulesets" --jq '.[].id' |
+        while read -r id; do "$gh_cmd" api "repos/${repo}/rulesets/${id}"; done |
+        jq -s '[.[] | {name, enforcement, rules: [.rules[].type], bypass_actors: (.bypass_actors | length)}]
+               | sort_by(.name)')
     jq -n \
         --argjson repo "$repo_json" \
         --argjson actions "$actions_json" \
         --argjson workflow "$workflow_json" \
-        --argjson rulesets "$rulesets_json" \
-        --argjson immutable "$immutable_json" '
+        --argjson rulesets "$rules_json" \
+        --argjson immutable "$immutable_json" \
+        --argjson fixes "$fixes_json" \
+        --arg alerts "$alerts_code" '
         {
           allow_merge_commit: $repo.allow_merge_commit,
           allow_squash_merge: $repo.allow_squash_merge,
@@ -65,12 +87,14 @@ snapshot() {
           squash_merge_commit_message: $repo.squash_merge_commit_message,
           immutable_releases: $immutable.enabled,
           dependabot_security_updates: $repo.security_and_analysis.dependabot_security_updates.status,
+          vulnerability_alerts: (if $alerts == "204" then "enabled" elif $alerts == "404" then "disabled" else "unknown: \($alerts)" end),
+          automated_security_fixes: $fixes.enabled,
           secret_scanning: $repo.security_and_analysis.secret_scanning.status,
           secret_scanning_push_protection: $repo.security_and_analysis.secret_scanning_push_protection.status,
           default_workflow_permissions: $workflow.default_workflow_permissions,
           can_approve_pull_request_reviews: $workflow.can_approve_pull_request_reviews,
           sha_pinning_required: $actions.sha_pinning_required,
-          rulesets: ($rulesets | map(.name) | sort)
+          rulesets: $rulesets
         }'
 }
 
@@ -113,15 +137,11 @@ api -X PUT "repos/${repo}/immutable-releases" >/dev/null
 # 5. Every action is pinned to a commit SHA already, so make that a rule rather
 #    than a habit. Read-modify-write: a bare PUT would reset `enabled` and
 #    `allowed_actions`.
-if $dry_run; then
-    echo "would run: ${gh_cmd} api repos/${repo}/actions/permissions --jq '{enabled, allowed_actions, sha_pinning_required: true}' | ${gh_cmd} api -X PUT repos/${repo}/actions/permissions --input -"
-else
-    "$gh_cmd" api "repos/${repo}/actions/permissions" \
-        --jq '{enabled, allowed_actions, sha_pinning_required: true}' |
-          "$gh_cmd" api -X PUT "repos/${repo}/actions/permissions" --input - >/dev/null
-fi
+permissions_json=$("$gh_cmd" api "repos/${repo}/actions/permissions" \
+    --jq '{enabled, allowed_actions, sha_pinning_required: true}')
+api -X PUT "repos/${repo}/actions/permissions" --input - <<<"$permissions_json" >/dev/null
 
-if $dry_run; then
+if [ "$dry_run" = true ]; then
     echo
     echo "before -- nothing applied under --dry-run:"
     jq . <<<"$before"
@@ -133,7 +153,11 @@ after=$(snapshot)
 jq -r -n \
     --argjson before "$before" \
     --argjson after "$after" '
+    def show:
+      if type == "array" and length > 0 and (.[0] | type) == "object"
+      then map(.name + "[" + (.rules | join(",")) + "|bypass=" + (.bypass_actors | tostring) + "]") | join("; ")
+      else tostring end;
     (["setting", "before", "after"] | @tsv),
     (($before | keys[]) as $key
-     | [$key, ($before[$key] | tostring), ($after[$key] | tostring)]
+     | [$key, ($before[$key] | show), ($after[$key] | show)]
      | @tsv)' | column -t -s $'\t'

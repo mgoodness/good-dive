@@ -6,9 +6,9 @@
 #   scripts/watch-ci.sh main         # a branch
 #
 # Exits 0 when no job failed, 1 when any did, 2 on timeout. A skipped job (a
-# workflow whose `if:` did not apply to this PR) is not a failure. Polling is
-# what an agent should not be doing by hand: this collapses a 30-call loop into
-# one call that returns when there is something to say.
+# workflow whose `if:` did not apply to this PR) and a neutral one are not
+# failures. Polling is what an agent should not be doing by hand: this collapses
+# a 30-call loop into one call that returns when there is something to say.
 set -uo pipefail
 
 target="${1:?usage: watch-ci.sh <pr-number|branch> [timeout-seconds]}"
