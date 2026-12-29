@@ -1,0 +1,25 @@
+# Dependency updates for the one set of versions this repo pins: the GitHub
+# Actions commit SHAs in .github/workflows/.
+#
+# Swift packages are deliberately absent. Every dependency in
+# Packages/*/Package.swift is a local `path:` reference with no version to move,
+# so Dependabot's `swift` ecosystem would have nothing to open, and the Xcode
+# project references no packages either. Add a `swift` entry with
+# `directories: ["/Packages/*"]` in the same change that adds the first external
+# package.
+#
+# Cooldown keeps a fresh release from becoming a PR on the day it lands
+# (zizmor's dependabot-cooldown audit wants >= 7 days); security updates ignore
+# it and arrive immediately. Grouping keeps one Actions bump from splitting into
+# several PRs competing for the same merge.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]

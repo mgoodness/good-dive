@@ -103,6 +103,8 @@ bash scripts/check-coverage.sh GoodDivePersistence  # ≥90% (incl. SwiftData on
 
 All actions are pinned to full commit SHAs. The required check passes only when both runners succeed. Golden snapshots are updated only via the reviewed-diff **Golden snapshots** workflow (`GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1`), documented in [`docs/testing/golden-snapshots.md`](docs/testing/golden-snapshots.md).
 
+`main` is gated by the `protect-main` ruleset: `swift test` is required, changes arrive through a PR, history is linear (squash only), and force-pushes and branch deletion are rejected. The PR title becomes the squashed commit, so it must read as a Conventional Commit. Merge settings, the dependency bot and the apply script are recorded in [`docs/agents/repo-hardening.md`](docs/agents/repo-hardening.md).
+
 Swift formatting is part of the required check: the macOS job runs `swift format lint --strict --recursive Packages App`, configured by [`.swift-format`](.swift-format), and `prek.toml` runs the same lint on staged files. Style is a check, not a review opinion.
 
 Waiting on a run by hand is the slow way round:
@@ -126,7 +128,7 @@ scripts/ci-failures.sh       # only the ✘ / error lines from the latest run, p
 | [`GLOSSARY.md`](GLOSSARY.md) | Canonical terms and the synonyms to avoid |
 | [`docs/adr/`](docs/adr/) | Why the architecture and calculations are the way they are (14 ADRs) |
 | [`docs/testing/`](docs/testing/) | Test gates, QA record, golden snapshots and manual checklists |
-| [`docs/agents/`](docs/agents/) | Issue-tracker, triage-label and domain-doc conventions for contributors/agents |
+| [`docs/agents/`](docs/agents/) | Issue-tracker, triage-label, domain-doc and repo-gating conventions for contributors/agents |
 | [`Packages/GoodDiveUI/README.md`](Packages/GoodDiveUI/README.md) | Navigation model, routes and environment seams of the shared UI package |
 
 ## Data, privacy and licensing notes
