@@ -46,6 +46,12 @@ final class DiveRecord {
     var weightCarriedData: Data?
     var equipmentConfigurationID: UUID?
     var weightCheckID: UUID?
+    /// Leadership role raw value plus its Person id; additive optional
+    /// attributes (no schema bump). One optional relationship, so a Dive can
+    /// never hold both a Dive leader and an Instructor (ADR-0019).
+    var leadershipRoleRaw: String?
+    var leadershipPersonID: UUID?
+    var ownRoleRaw: String?
     var logbookRevision: Int = 0
     var schemaVersion: Int = 1
 

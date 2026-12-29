@@ -129,6 +129,8 @@ public enum DiveDetailField: String, Sendable, Codable, CaseIterable {
     // Logbook
     case diveNumber
     case teammates
+    case leadership
+    case ownRole
     case conditions
     case entry
     case labels
@@ -157,7 +159,7 @@ public enum DiveDetailLayout {
         case .header:
             return [.name, .site, .date, .duration, .maxDepth]
         case .logbook:
-            return [.diveNumber, .teammates, .conditions, .entry, .labels, .notes]
+            return [.diveNumber, .teammates, .leadership, .ownRole, .conditions, .entry, .labels, .notes]
         case .equipmentAndWeightCheck:
             return [.equipmentConfiguration, .weightCheck]
         case .derivedValues:

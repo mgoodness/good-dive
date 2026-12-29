@@ -337,6 +337,8 @@ struct DiveDetailContentView: View {
                 "Teammates",
                 logbook.teammates.isEmpty ? "—" : logbook.teammates.joined(separator: ", ")
             )
+            fieldRow("Leadership", logbook.leadershipText ?? "—")
+            fieldRow("Own role", logbook.ownRoleText ?? "—")
             fieldRow(
                 "Labels",
                 logbook.labels.isEmpty ? "—" : logbook.labels.joined(separator: ", ")

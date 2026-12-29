@@ -69,6 +69,11 @@ struct DiveSplitTests {
             name: "Original",
             notes: "Shared",
             entry: .boat,
+            leadership: DiveLeadership(
+                role: .instructor,
+                personID: UUID(uuidString: "00000000-0000-0000-0000-0000000000c2")!
+            ),
+            ownRole: .diveLeader,
             logbookRevision: 2
         )
         let events = [
@@ -111,6 +116,11 @@ struct DiveSplitTests {
         #expect(plan.secondHalfDive.notes == "Shared")
         #expect(plan.firstHalfDive.logbookRevision == 2)
         #expect(plan.secondHalfDive.logbookRevision == 2)
+        // Both halves keep the correlation context the split inherited.
+        #expect(plan.firstHalfDive.leadership == original.leadership)
+        #expect(plan.secondHalfDive.leadership == original.leadership)
+        #expect(plan.firstHalfDive.ownRole == .diveLeader)
+        #expect(plan.secondHalfDive.ownRole == .diveLeader)
 
         #expect(plan.firstHalfSamples.map(\.timeMilliseconds) == [10_000, 20_000, 30_000])
         #expect(plan.secondHalfSamples.map(\.timeMilliseconds) == [0, 10_000, 20_000])

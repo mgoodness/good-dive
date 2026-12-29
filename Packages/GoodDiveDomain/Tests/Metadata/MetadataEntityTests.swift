@@ -181,6 +181,63 @@ struct MetadataEntityTests {
         try await service.deletePerson(id: makeID("FE"))
     }
 
+    @Test("deleting a person unlinks them as Dive leader or Instructor, and renaming keeps the reference")
+    func deletingPersonClearsLeadership() async throws {
+        let store = InMemoryGoodDiveStore()
+        let service = MetadataService(store: store)
+        let leader = try await service.createPerson(name: "  Guide  ", id: makeID("71"), createdAt: referenceDate)
+        let instructor = try await service.createPerson(name: "Coach", id: makeID("72"), createdAt: referenceDate)
+        let bystander = try await service.createPerson(name: "Buddy", id: makeID("73"), createdAt: referenceDate)
+
+        let ledDiveID = makeID("74")
+        let taughtDiveID = makeID("75")
+        let bystanderDiveID = makeID("76")
+        try await store.saveDive(Dive(
+            id: ledDiveID,
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
+            teammateIDs: [leader.id, bystander.id],
+            leadership: DiveLeadership(role: .diveLeader, personID: leader.id),
+            ownRole: .student
+        ))
+        try await store.saveDive(Dive(
+            id: taughtDiveID,
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(-60)),
+            leadership: DiveLeadership(role: .instructor, personID: instructor.id)
+        ))
+        try await store.saveDive(Dive(
+            id: bystanderDiveID,
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(-120)),
+            teammateIDs: [leader.id]
+        ))
+
+        // Renaming a Person keeps every dive reference; dives resolve by stable UUID.
+        _ = try await service.renamePerson(id: instructor.id, to: "  Coach Smith ")
+        #expect(try await store.person(id: instructor.id)?.name == "Coach Smith")
+        #expect(try await store.dive(id: taughtDiveID)?.leadership == DiveLeadership(role: .instructor, personID: instructor.id))
+
+        // Deleting the Dive leader unlinks both the leadership and the teammate role,
+        // bumping the revision once for the dive metadata change.
+        try await service.deletePerson(id: leader.id)
+        let led = try await store.dive(id: ledDiveID)
+        #expect(led?.leadership == nil)
+        #expect(led?.teammateIDs == [bystander.id])
+        #expect(led?.logbookRevision == 1)
+        // Own role is the diver's own part, never derived from leadership.
+        #expect(led?.ownRole == .student)
+        #expect(try await store.dive(id: bystanderDiveID)?.teammateIDs == [])
+        #expect(try await store.dive(id: bystanderDiveID)?.logbookRevision == 1)
+
+        // The Instructor is a separate Person and stays linked until deleted.
+        #expect(try await store.dive(id: taughtDiveID)?.leadership?.personID == instructor.id)
+        #expect(try await store.dive(id: taughtDiveID)?.logbookRevision == 0)
+        try await service.deletePerson(id: instructor.id)
+        #expect(try await store.dive(id: taughtDiveID)?.leadership == nil)
+        #expect(try await store.dive(id: taughtDiveID)?.logbookRevision == 1)
+    }
+
     @Test("deleting a dive site unlinks it from every dive")
     func deletingSiteUnlinks() async throws {
         let store = InMemoryGoodDiveStore()

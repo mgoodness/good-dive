@@ -10,6 +10,7 @@ struct DiveLogbookEditorView: View {
     @State private var addFailureMessage: String?
     @State private var newSiteName = ""
     @State private var newTeammateName = ""
+    @State private var newLeaderName = ""
     @State private var newLabelName = ""
     @FocusState private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
@@ -53,6 +54,7 @@ struct DiveLogbookEditorView: View {
             }
         ) {
             diveSection
+            leadershipSection
             peopleAndLabelsSection
             conditionsAndEntrySection
             weightCarriedSection
@@ -177,6 +179,70 @@ struct DiveLogbookEditorView: View {
                             #endif
                             .disabled(form.draft.startDateTime == imported)
                             .accessibilityLabel("Revert dive start to computer reading")
+                    }
+                }
+            }
+        }
+    }
+
+    /// One optional leadership relationship plus the diver's Own role
+    /// (GLOSSARY: Dive leader, Instructor, Own role; ADR-0019).
+    private var leadershipSection: some View {
+        @Bindable var form = form
+        return Section("Leadership & own role") {
+            EditorDialogField(
+                "Leadership",
+                hint: "One Dive leader or one Instructor"
+            ) {
+                Picker("Leadership", selection: $form.draft.leadershipRole) {
+                    Text("None").tag(DiveLeadershipRole?.none)
+                    ForEach(DiveLeadershipRole.allCases, id: \.self) { role in
+                        Text(role.displayName).tag(Optional(role))
+                    }
+                }
+            }
+            if let role = form.draft.leadershipRole {
+                EditorDialogField(
+                    role.displayName,
+                    validationMessage: form.leadershipPersonValidationMessage
+                ) {
+                    Picker(role.displayName, selection: $form.draft.leadershipPersonID) {
+                        Text("Choose a person").tag(Optional<UUID>.none)
+                        ForEach(model.allPeople) { person in
+                            Text(person.name).tag(Optional(person.id))
+                        }
+                    }
+                }
+                EditorDialogRow(label: "New person name") {
+                    HStack(spacing: 8) {
+                        TextField("New person name", text: $newLeaderName)
+                            .textFieldStyle(.roundedBorder)
+                            .labelsHidden()
+                            .accessibilityLabel("New person name")
+                            .onChange(of: newLeaderName) { _, _ in addFailureMessage = nil }
+                        Button("Add") {
+                            let name = newLeaderName
+                            Task {
+                                if let person = await model.createPerson(name: name) {
+                                    form.draft.leadershipPersonID = person.id
+                                    newLeaderName = ""
+                                    addFailureMessage = nil
+                                } else {
+                                    addFailureMessage = model.errorMessage ?? "Could not create person."
+                                }
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(trimmed(newLeaderName).isEmpty)
+                        .accessibilityLabel("Add \(role.displayName) person")
+                    }
+                }
+            }
+            EditorDialogField("Own role", hint: "Optional") {
+                Picker("Own role", selection: $form.draft.ownRole) {
+                    Text("Ordinary dive").tag(OwnRole?.none)
+                    ForEach(OwnRole.allCases, id: \.self) { role in
+                        Text(role.displayName).tag(Optional(role))
                     }
                 }
             }

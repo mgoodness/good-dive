@@ -88,6 +88,10 @@ struct LogbookPresentation: Hashable, Sendable {
     let importedDiveNumberText: String?
     let siteName: String?
     let teammates: [String]
+    /// Leadership relationship rendered as "Instructor · Coach"; nil when unset.
+    let leadershipText: String?
+    /// The diver's own part; nil for an ordinary recreational dive.
+    let ownRoleText: String?
     let labels: [String]
     let notes: String?
     let weather: String?
@@ -176,6 +180,12 @@ struct DiveLogbookDraft: Hashable, Sendable {
     var diveNumber: String = ""
     var diveSiteID: UUID?
     var teammateIDs: Set<UUID> = []
+    /// The chosen leadership role; nil means the dive has no Dive leader or Instructor.
+    var leadershipRole: DiveLeadershipRole?
+    /// The Person who held `leadershipRole`; both must be set to save a relationship.
+    var leadershipPersonID: UUID?
+    /// The diver's own part; nil is an ordinary recreational dive.
+    var ownRole: OwnRole?
     var labelIDs: Set<UUID> = []
     var notes: String = ""
     var weather: String = ""

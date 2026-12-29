@@ -1,8 +1,11 @@
 import Foundation
 
 /// Pure matching rules for `DiveQuery`: labels match when **any** selected
-/// label is present, combined with site, teammate and inclusive date bounds
-/// (SPEC §2.4, §7.3).
+/// label is present, combined with site, teammate, Dive leader, Instructor and
+/// inclusive date bounds (SPEC §2.4, §7.3). The leadership filters are
+/// role-sensitive, so a Person who only led a dive is not matched by the
+/// Instructor filter or the Teammate filter (GLOSSARY: Dive leader,
+/// Instructor, Teammate).
 public extension DiveQuery {
     /// Returns whether `dive` satisfies every active filter. `isTombstoned`
     /// says whether the dive is hidden by a merge tombstone; tombstoned dives
@@ -27,6 +30,12 @@ public extension DiveQuery {
             return false
         }
         if let teammateID, !dive.teammateIDs.contains(teammateID) {
+            return false
+        }
+        if let leaderPersonID, dive.leadership != DiveLeadership(role: .diveLeader, personID: leaderPersonID) {
+            return false
+        }
+        if let instructorPersonID, dive.leadership != DiveLeadership(role: .instructor, personID: instructorPersonID) {
             return false
         }
         if let computerSerial, !computerSerials.contains(computerSerial) {

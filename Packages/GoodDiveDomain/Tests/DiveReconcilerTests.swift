@@ -33,6 +33,32 @@ private func makeDive(
 
 @Suite("Dive reconcile")
 struct DiveReconcilerTests {
+    @Test("leadership and Own role follow the winning row and are never unioned")
+    func leadershipFollowsWinner() {
+        let sharedSource = reconcileUUID(200)
+        let earlyID = reconcileUUID(201)
+        let lateID = reconcileUUID(202)
+        let winnerLeadership = DiveLeadership(role: .diveLeader, personID: reconcileUUID(210))
+        let loserLeadership = DiveLeadership(role: .instructor, personID: reconcileUUID(211))
+
+        var early = makeDive(id: earlyID, sources: [sharedSource], createdAt: reconcileEpoch)
+        early.leadership = winnerLeadership
+        early.ownRole = .diveLeader
+        var late = makeDive(
+            id: lateID,
+            sources: [sharedSource],
+            createdAt: reconcileEpoch.addingTimeInterval(10)
+        )
+        late.leadership = loserLeadership
+        late.ownRole = .student
+
+        let result = DiveReconciler.reconcile(dives: [late, early], now: reconcileNow)
+        let winner = result.dives[0]
+        #expect(winner.id == earlyID)
+        #expect(winner.leadership == winnerLeadership)
+        #expect(winner.ownRole == .diveLeader)
+    }
+
     @Test("earliest createdAt wins and keeps its scalar metadata")
     func earliestCreatedAtWinsScalarLWW() {
         let sharedSource = reconcileUUID(100)

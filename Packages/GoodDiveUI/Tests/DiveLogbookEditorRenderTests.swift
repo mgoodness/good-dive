@@ -151,6 +151,42 @@ struct DiveLogbookEditorRenderTests {
         #expect(logbook.importedWaterTypeText == "EN13319")
     }
 
+    @Test("A dive with leadership and Own role opens the editor at the dialog bounds with them prefilled")
+    func rendersLeadershipSection() async throws {
+        let store = InMemoryGoodDiveStore()
+        let coach = Person(createdAt: diveUITestReference, name: "Coach")
+        try await store.savePerson(coach)
+        var dive = diveUITestDive(
+            name: "Course dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
+        )
+        dive.leadership = DiveLeadership(role: .instructor, personID: coach.id)
+        dive.ownRole = .student
+
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        // With a role chosen the sheet also shows the Person picker and its
+        // inline new-person field, so the bounds cover the expanded section.
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height > 0)
+        #expect(hosting.fittingSize.height <= 720)
+
+        #expect(model.logbookDraft.leadershipRole == .instructor)
+        #expect(model.logbookDraft.leadershipPersonID == coach.id)
+        #expect(model.logbookDraft.ownRole == .student)
+        #expect(model.allPeople.map(\.name) == ["Coach"])
+    }
+
     @Test("Cancel: an abandoned edit leaves the stored Dive and the next editor render unchanged")
     func cancelRender() async throws {
         var dive = diveUITestDive(name: "Cancel", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))

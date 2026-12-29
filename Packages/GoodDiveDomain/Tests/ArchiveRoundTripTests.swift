@@ -168,6 +168,109 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.allDiveDerivations() == [record])
     }
 
+    @Test("leadership, Own role and their undo plan survive archive export and restore")
+    func leadershipRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let guide = Person(id: archiveUUID(50), createdAt: archiveCreatedAt, name: "Guide")
+        try await store.savePerson(guide)
+
+        let leaderLeadership = DiveLeadership(role: .diveLeader, personID: guide.id)
+        let instructorLeadership = DiveLeadership(role: .instructor, personID: guide.id)
+        let primary = Dive(
+            id: archiveUUID(51),
+            createdAt: archiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
+            teammateIDs: [guide.id],
+            leadership: leaderLeadership,
+            ownRole: .instructor
+        )
+        let absorbed = Dive(
+            id: archiveUUID(52),
+            createdAt: archiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime.addingTimeInterval(120)),
+            leadership: instructorLeadership,
+            ownRole: .student
+        )
+        try await store.saveDive(primary)
+        try await store.saveDive(absorbed)
+        let plan = try #require(DiveMetadataInheritance.planMerge(of: [primary, absorbed]))
+        let record = DiveDerivationRecord(
+            mergeRecord: DiveMergeRecord(
+                mergedDiveID: primary.id,
+                orderedSourceDives: [primary, absorbed],
+                metadataPlan: plan,
+                mergedRevision: 0,
+                aliasSourceIdentities: [],
+                createdAt: archiveCreatedAt
+            )
+        )
+        try await store.saveDiveDerivation(record)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "4.0.0"
+        )
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+
+        #expect(try await freshStore.dive(id: primary.id)?.leadership == leaderLeadership)
+        #expect(try await freshStore.dive(id: primary.id)?.ownRole == .instructor)
+        #expect(try await freshStore.dive(id: absorbed.id)?.leadership == instructorLeadership)
+        #expect(try await freshStore.dive(id: absorbed.id)?.ownRole == .student)
+        #expect(try await freshStore.allDiveDerivations() == [record])
+    }
+
+    @Test("an archive written before leadership existed restores with both Dive fields unset")
+    func olderArchiveWithoutLeadershipRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(
+            id: archiveUUID(60),
+            createdAt: archiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
+            leadership: DiveLeadership(role: .instructor, personID: archiveUUID(61)),
+            ownRole: .student
+        )
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "4.0.0"
+        )
+
+        // Simulate a build that predates the fields by dropping the keys the
+        // current writer emits.
+        let zip = try ZipArchive.read(data)
+        let divesEntry = try #require(zip.entry(named: "tables/dives.json"))
+        let rows = try #require(
+            JSONSerialization.jsonObject(with: divesEntry) as? [[String: Any]]
+        )
+        let strippedRows = rows.map { row -> [String: Any] in
+            var stripped = row
+            stripped.removeValue(forKey: "leadership")
+            stripped.removeValue(forKey: "ownRole")
+            return stripped
+        }
+        let legacy = try replacingArchiveEntry(
+            data,
+            path: "tables/dives.json",
+            with: try JSONSerialization.data(withJSONObject: strippedRows, options: [.sortedKeys])
+        )
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(legacy, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await freshStore.dive(id: dive.id)?.leadership == nil)
+        #expect(try await freshStore.dive(id: dive.id)?.ownRole == nil)
+    }
+
     @Test("export writes the people table under the current schema version")
     func exportWritesPeopleTable() async throws {
         let store = InMemoryGoodDiveStore()

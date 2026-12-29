@@ -157,6 +157,108 @@ struct DiveLogViewModelTests {
         #expect(try loadedLogContent(model).sites.map(\.name) == ["Blue Hole"])
         #expect(try loadedLogContent(model).teammates.map(\.name) == ["Alex"])
     }
+    @Test("Log filters by Dive leader and Instructor separately from Teammate")
+    func leadershipFilters() async throws {
+        let store = InMemoryGoodDiveStore()
+        let guide = Person(createdAt: diveUITestReference, name: "Guide")
+        let coach = Person(createdAt: diveUITestReference, name: "Coach")
+        try await store.savePerson(guide)
+        try await store.savePerson(coach)
+
+        var led = diveUITestDive(
+            name: "Led",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
+        )
+        led.teammateIDs = [guide.id]
+        led.leadership = DiveLeadership(role: .diveLeader, personID: guide.id)
+        var taught = diveUITestDive(
+            name: "Taught",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 10, 0))
+        )
+        taught.leadership = DiveLeadership(role: .instructor, personID: coach.id)
+        var social = diveUITestDive(
+            name: "Social",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 11, 0))
+        )
+        social.teammateIDs = [coach.id]
+        for dive in [led, taught, social] {
+            try await store.saveDive(dive)
+        }
+
+        let service = DiveEditingService(store: store)
+        let model = DiveLogViewModel(
+            store: store,
+            editingService: service,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+        #expect(try loadedLogContent(model).rows.count == 3)
+        // Both filters pick from the one shared Person list.
+        #expect(try loadedLogContent(model).teammates.map(\.name) == ["Coach", "Guide"])
+        #expect(!model.filter.isActive)
+
+        func rowIDs() throws -> [UUID] {
+            try loadedLogContent(model).rows.map(\.diveID)
+        }
+
+        await model.setLeader(guide.id)
+        #expect(try rowIDs() == [led.id])
+        #expect(model.filter.isActive)
+
+        // Role-sensitive: coaching a dive does not make the Person its Dive leader.
+        await model.setLeader(coach.id)
+        #expect(try rowIDs().isEmpty)
+
+        await model.setLeader(nil)
+        #expect(try rowIDs().count == 3)
+
+        await model.setInstructor(coach.id)
+        #expect(try rowIDs() == [taught.id])
+
+        await model.setInstructor(guide.id)
+        #expect(try rowIDs().isEmpty)
+
+        // Teammate stays its own filter: a Person can be a Teammate without leading or teaching.
+        await model.setInstructor(nil)
+        await model.setTeammate(coach.id)
+        #expect(try rowIDs() == [social.id])
+
+        await model.setTeammate(nil)
+        await model.setTeammate(guide.id)
+        #expect(try rowIDs() == [led.id])
+
+        // The new filters combine with each other and with the existing ones.
+        await model.setInstructor(coach.id)
+        #expect(try rowIDs().isEmpty)
+        await model.setLeader(guide.id)
+        await model.setInstructor(nil)
+        await model.setTeammate(guide.id)
+        #expect(try rowIDs() == [led.id])
+
+        await model.clearFilters()
+        #expect(try rowIDs().count == 3)
+        #expect(!model.filter.isActive)
+        #expect(model.filter.leaderID == nil)
+        #expect(model.filter.instructorID == nil)
+    }
+
+    @Test("The log filter maps leadership selections onto the Dive query")
+    func leadershipFilterQuery() {
+        let leader = UUID()
+        let instructor = UUID()
+        let calendar = diveUITestCalendar()
+
+        let query = DiveLogFilter(leaderID: leader, instructorID: instructor).query(calendar: calendar)
+        #expect(query.leaderPersonID == leader)
+        #expect(query.instructorPersonID == instructor)
+        #expect(query.teammateID == nil)
+
+        let empty = DiveLogFilter().query(calendar: calendar)
+        #expect(empty.leaderPersonID == nil)
+        #expect(empty.instructorPersonID == nil)
+    }
+
     @Test("Log list merge selection requires two dives and merges into the earliest")
     func mergeSelection() async throws {
         let store = InMemoryGoodDiveStore()

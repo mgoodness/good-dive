@@ -74,9 +74,16 @@ public enum MetadataPropagation {
     }
 
     public static func removingPerson(id: UUID, in dive: Dive) -> Dive? {
-        guard dive.teammateIDs.contains(id) else { return nil }
+        let isTeammate = dive.teammateIDs.contains(id)
+        let isLeader = dive.leadership?.personID == id
+        guard isTeammate || isLeader else { return nil }
         var updated = dive
-        updated.teammateIDs.removeAll { $0 == id }
+        if isTeammate {
+            updated.teammateIDs.removeAll { $0 == id }
+        }
+        if isLeader {
+            updated.leadership = nil
+        }
         updated.logbookRevision += 1
         return updated
     }
