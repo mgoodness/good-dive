@@ -7,21 +7,22 @@ import Testing
 struct SchemaCompatibilityTests {
     private let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
 
-    @Test("versioned schema v2 exposes every persistence entity and a migration stage from v1")
+    @Test("the current schema exposes every persistence entity and declares no migration plan")
     func versionedSchemaExposesEveryEntity() {
-        #expect(GoodDiveSchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
         #expect(GoodDiveSchemaV2.versionIdentifier == Schema.Version(2, 0, 0))
-        #expect(GoodDiveMigrationPlan.schemas.count == 2)
-        #expect(GoodDiveMigrationPlan.stages.count == 1)
         #expect(schema.entities.count == GoodDiveSchemaV2.models.count)
         #expect(schema.entities.count >= 16)
         #expect(schema.entities.contains { $0.name == "PersonEntity" })
         #expect(!schema.entities.contains { $0.name == "TeammateEntity" })
-        // v1 is frozen and still addresses the pre-rename entity so a shipped
-        // store can be read and migrated forward.
-        let v1Schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
-        #expect(v1Schema.entities.contains { $0.name == "TeammateEntity" })
-        #expect(!v1Schema.entities.contains { $0.name == "PersonEntity" })
+        // The rename is delivered by the archive rebaseline, not a stage: an
+        // unfrozen v1 schema cannot produce hashes a shipped store matches
+        // (#112). Only the migration-only superset still addresses the old
+        // entity, and it is deleted once every device has passed through one
+        // launch.
+        let migrationOnlySchema = GoodDiveMigrationSchema.schema()
+        #expect(migrationOnlySchema.entities.contains { $0.name == "TeammateEntity" })
+        #expect(migrationOnlySchema.entities.contains { $0.name == "PersonEntity" })
+        #expect(migrationOnlySchema.entities.count == GoodDiveSchemaV2.models.count + 1)
     }
 
     @Test("every stored attribute is optional or defaulted and none are unique")

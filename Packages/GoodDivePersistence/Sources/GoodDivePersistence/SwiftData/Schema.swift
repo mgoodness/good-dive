@@ -3,46 +3,20 @@ import Foundation
 import SwiftData
 import GoodDiveDomain
 
-/// Frozen SwiftData schema v1 (SPEC §3; ADR-0008, ADR-0011).
+/// The app's SwiftData schema (SPEC §3; ADR-0008, ADR-0011, ADR-0019).
 ///
-/// Never edit this schema: it describes stores already written by shipped
-/// builds. Additive optional/defaulted attributes stay on the current schema;
-/// a rename or removal needs a new `VersionedSchema` and a migration stage.
-public enum GoodDiveSchemaV1: VersionedSchema {
-    public static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
-
-    public static var models: [any PersistentModel.Type] {
-        [
-            DiveRecord.self,
-            SourceRecordEntity.self,
-            DiveComputerEntity.self,
-            SampleChunkEntity.self,
-            GasSupplyEntity.self,
-            TransmitterEntity.self,
-            PressureGapEntity.self,
-            DiveDerivationEntity.self,
-            EquipmentConfigurationEntity.self,
-            WeightCheckEntity.self,
-            DiveSiteEntity.self,
-            TeammateEntity.self,
-            LabelEntity.self,
-            OverrideEntity.self,
-            IdentityAliasEntity.self,
-            DiveTombstoneEntity.self,
-            AppSettingsEntity.self,
-        ]
-    }
-}
-
-/// SwiftData schema v2 (SPEC §3; ADR-0019).
+/// Additive optional/defaulted attributes and entities land here: opening a
+/// store that predates them is SwiftData's own additive inference, so they need
+/// no migration stage. The `2.0.0` identifier is the version a Person-holding
+/// store is stamped with, after `TeammateEntity` became `PersonEntity`
+/// (ADR-0019).
 ///
-/// The one breaking change from v1: `TeammateEntity` became `PersonEntity`, so
-/// a Person can hold the Teammate, Dive leader or Instructor role on a Dive.
-/// Dive references are unchanged — `teammateIDsData` holds Person IDs.
-///
-/// Additive entities added after v1 stay on v2 (ADR-0011): `OperatorEntity`
-/// (#107) and `TripEntity` (#108) are new optional root records that older
-/// stores simply lack.
+/// Deliberately paired with no `SchemaMigrationPlan`: `GoodDiveSchemaV1` was
+/// never frozen, so a store written by a shipped build carries per-entity model
+/// hashes that match no schema this build can declare, and a staged manager
+/// refuses to open it ("Cannot use staged migration with an unknown model
+/// version"). A store that cannot open with this schema is rebuilt through the
+/// archive instead — see `StoreRebaseline` and #112.
 public enum GoodDiveSchemaV2: VersionedSchema {
     public static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
 
@@ -71,65 +45,19 @@ public enum GoodDiveSchemaV2: VersionedSchema {
     }
 }
 
-/// Carries detached v1 teammate rows from `willMigrate` to `didMigrate`.
-private final class TeammateMigrationCarry: @unchecked Sendable {
-    var rows: [LegacyTeammateRow] = []
-}
-
-/// Migration plan from the v1 schema forward. Future additive schema versions
-/// append `lightweight` stages here; CloudKit evolution is additive only.
+/// The migration-only superset: the current models plus the frozen historical
+/// `TeammateEntity` (#112; ADR-0019).
 ///
-/// The v1 → v2 stage is `custom` because it moves rows between entities, which
-/// CloudKit-backed containers cannot run: this rename must land before the
-/// production CloudKit schema is fixed (ADR-0019). A store already synced to
-/// production with `TeammateEntity` would need the additive alternative instead
-/// — a new `PersonEntity` alongside it, migrated in a lightweight stage.
-public enum GoodDiveMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] {
-        [GoodDiveSchemaV1.self, GoodDiveSchemaV2.self]
-    }
-
-    public static var stages: [MigrationStage] {
-        [peopleReplaceTeammates]
-    }
-
-    /// v1 → v2: copy every v1 teammate row into a Person row.
-    ///
-    /// SwiftData has no entity rename, so the old rows are read from the v1
-    /// context and reinserted under the new entity name. IDs are preserved,
-    /// which keeps every Dive's `teammateIDsData` link pointing at the same
-    /// person without rewriting the dive table.
-    static var peopleReplaceTeammates: MigrationStage {
-        let carry = TeammateMigrationCarry()
-        return MigrationStage.custom(
-            fromVersion: GoodDiveSchemaV1.self,
-            toVersion: GoodDiveSchemaV2.self,
-            willMigrate: { context in
-                carry.rows = try context.fetch(FetchDescriptor<TeammateEntity>()).map {
-                    LegacyTeammateRow(
-                        id: $0.id,
-                        createdAt: $0.createdAt,
-                        name: $0.name,
-                        notes: $0.notes
-                    )
-                }
-            },
-            didMigrate: { context in
-                for row in carry.rows {
-                    let entity = PersonEntity()
-                    entity.apply(
-                        Person(
-                            id: row.id,
-                            createdAt: row.createdAt,
-                            name: row.name,
-                            notes: row.notes
-                        )
-                    )
-                    context.insert(entity)
-                }
-                try context.save()
-                carry.rows = []
-            }
+/// Used only to read a store written before the rename so its rows can be
+/// exported through the archive. It is not an app schema and never opens a
+/// store the user works in: the rebuilt store is opened with
+/// `GoodDiveSchemaV2` alone. Delete this enum and `LegacyV1Models.swift` once
+/// every device has passed through one launch.
+enum GoodDiveMigrationSchema {
+    static func schema() -> Schema {
+        Schema(
+            GoodDiveSchemaV2.models + [TeammateEntity.self],
+            version: GoodDiveSchemaV2.versionIdentifier
         )
     }
 }
@@ -149,9 +77,19 @@ public enum GoodDivePersistenceConfiguration {
 
     /// Local on-disk configuration with CloudKit disabled (tests, offline).
     public static func local(url: URL) -> ModelConfiguration {
+        local(url: url, schema: Schema(versionedSchema: GoodDiveSchemaV2.self))
+    }
+
+    /// Local on-disk configuration for the migration-only superset, used to
+    /// read a pre-rename store that the current schema cannot open (#112).
+    static func migrationOnly(url: URL) -> ModelConfiguration {
+        local(url: url, schema: GoodDiveMigrationSchema.schema())
+    }
+
+    private static func local(url: URL, schema: Schema) -> ModelConfiguration {
         ModelConfiguration(
             "GoodDive",
-            schema: Schema(versionedSchema: GoodDiveSchemaV2.self),
+            schema: schema,
             url: url,
             cloudKitDatabase: .none
         )

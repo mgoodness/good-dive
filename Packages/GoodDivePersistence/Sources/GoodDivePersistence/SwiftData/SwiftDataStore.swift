@@ -23,23 +23,23 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
     public static func inMemory() throws -> SwiftDataGoodDiveStore {
         let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.inMemory()
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: GoodDiveMigrationPlan.self,
-            configurations: [configuration]
-        )
+        let container = try ModelContainer(for: schema, configurations: [configuration])
         return SwiftDataGoodDiveStore(container: container)
     }
 
     /// Local on-disk store with CloudKit disabled.
+    ///
+    /// No migration plan: the current schema alone opens a fresh store and any
+    /// store written by a build that only lacked additive models. A store from
+    /// before the Teammate → Person rename must be caught *before* it gets here:
+    /// opening it with this schema does not fail, it infers an empty person
+    /// table and drops the teammate table. `GoodDiveStoreFactory` therefore
+    /// compares the store's metadata first and routes those stores through
+    /// `StoreRebaseline` (#112).
     public static func local(url: URL) throws -> SwiftDataGoodDiveStore {
         let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.local(url: url)
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: GoodDiveMigrationPlan.self,
-            configurations: [configuration]
-        )
+        let container = try ModelContainer(for: schema, configurations: [configuration])
         return SwiftDataGoodDiveStore(container: container)
     }
 
@@ -53,11 +53,7 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
             containerIdentifier: containerIdentifier,
             url: url
         )
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: GoodDiveMigrationPlan.self,
-            configurations: [configuration]
-        )
+        let container = try ModelContainer(for: schema, configurations: [configuration])
         return SwiftDataGoodDiveStore(container: container)
     }
 

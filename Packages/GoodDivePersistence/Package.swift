@@ -31,6 +31,9 @@ let package = Package(
                 .product(name: "GoodDiveStoreContract", package: "GoodDiveDomain"),
             ],
             path: "Tests",
+            resources: [
+                .copy("Fixtures"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]

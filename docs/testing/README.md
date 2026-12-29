@@ -105,6 +105,29 @@ control was handed. The rule lives here because the next person to add a loading
 state, a spinner or a labelled control will otherwise re-derive it from a flaky
 run.
 
+## Schema changes and the pre-rename logbook
+
+The SwiftData model is not frozen yet. CloudKit is still to be enabled (#91),
+and enabling it is what pins the schema to additive-only changes, so until then
+a schema change — additive or a rename — may land (ADR-0008, ADR-0011).
+
+A rename cannot use a staged `SchemaMigrationPlan` here: the old schema was
+never frozen, so a store a shipped build wrote carries per-entity model hashes
+that match no declared version and the staged manager refuses it. Instead the
+logbook is rebuilt once through the export archive — read through a
+migration-only superset schema, teammates adopted as People by ID, store moved
+aside to a timestamped backup, clean store restored from the archive. Only a
+store that still holds the retired entity is rebuilt; everything else opens with
+the current schema alone, and a store that cannot be opened shows the
+unavailable-logbook screen rather than a substitute store (#112).
+
+Any store shape a build has shipped needs a **checked-in fixture** under
+`Packages/GoodDivePersistence/Tests/Fixtures/` with provenance in its README
+(the pattern in `Fixtures/Migration/README.md`). A store written at test time by
+the current model classes always carries the current hashes, so it can never
+test an upgrade — that false green hid the empty-logbook bug this fixture now
+catches.
+
 ## QA pass record
 
 See [qa-pass.md](qa-pass.md) for the issue #45 full-spec QA checklist, golden
