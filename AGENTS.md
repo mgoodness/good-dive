@@ -23,3 +23,7 @@ Check `docs/agents/prior-art.md` before a design decision, a `/triage` recommend
 ### Live store
 
 Touching persistence, migration or the app's launch path, or about to run any build against real data → `docs/agents/live-store.md`. It holds the store paths, the copy-never-open-in-place repro, and the rule that kept the empty-logbook bug from taking the logbook with it.
+
+### Repo gating
+
+`main` is protected: no direct push, PRs only, squash merge, required `swift test`. The PR title becomes the commit on `main`, so it must read as a Conventional Commit. Settings of record, the bypass decision and the audit commands → `docs/agents/repo-hardening.md`; apply changes with `scripts/apply-repo-hardening.sh`.
