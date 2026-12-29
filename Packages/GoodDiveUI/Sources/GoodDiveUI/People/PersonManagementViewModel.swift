@@ -72,7 +72,11 @@ final class PersonManagementViewModel {
                 person.notes = draft.notes
                 _ = try await metadataService.updatePerson(person)
             } else {
-                _ = try await metadataService.createPerson(name: draft.name, notes: draft.notes)
+                _ = try await metadataService.createPerson(
+                    name: draft.name,
+                    notes: draft.notes,
+                    createdAt: form.editingCreatedAt
+                )
             }
             errorMessage = nil
             await reload()

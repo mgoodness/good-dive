@@ -32,9 +32,11 @@ import GoodDiveDomain
 ///
 /// Steps 1–3 run against a scratch copy of the store, so the previous build's
 /// file is never opened, migrated or written before it is safely backed up.
-/// The backup stays beside the store for one launch as a safety net. Everything
-/// here is one-time: a rebuilt store opens with the current schema alone, so a
-/// second launch never reaches this code.
+/// The backup stays beside the store as a named safety net. Nothing deletes it:
+/// a person removes it by hand once the rebuilt logbook looks right, which is
+/// cheaper than a policy that guesses when their data is safe. Everything here
+/// is one-time: a rebuilt store opens with the current schema alone, so a second
+/// launch never reaches this code.
 enum StoreRebaseline {
     /// Where a rebuilt store's predecessor is kept, between the store's stem
     /// and its extension: `GoodDive-pre-rebaseline-20261229-124900.store`.
@@ -80,11 +82,30 @@ enum StoreRebaseline {
         /// A store this build can open with the current schema, including a
         /// zero-byte file left by an initialisation that never completed.
         case current
+        /// A store holding none of this app's entities: another Core Data
+        /// app's file. Opening it could only write into someone else's data.
+        case foreign
         /// The file exists but its metadata could not be read, so nothing is
         /// known about what it holds. Treated as unopenable rather than as a
         /// logbook: opening it is the one path that could infer an empty person
         /// table and drop the old teammate table silently.
         case unknown
+    }
+
+    /// Entity names this app knows, used to recognise a logbook that carries no
+    /// retired teammate row.
+    static var knownEntityNames: Set<String> {
+        Set(GoodDiveSchemaV2.models.map { String(describing: $0) })
+    }
+
+    /// Classifies a store from its `NSStoreModelVersionHashesKey` entity names.
+    /// Pure, so the decision is testable without a real store file.
+    static func classify(entityNames: Set<String>) -> StoreState {
+        if entityNames.contains(legacyEntityName) { return .preRename }
+        // A container initialises an empty store before writing anything; no
+        // entities means nothing to lose.
+        if entityNames.isEmpty { return .current }
+        return entityNames.isDisjoint(with: knownEntityNames) ? .foreign : .current
     }
 
     /// Reads the entity set a store carries without opening, migrating or
@@ -113,7 +134,7 @@ enum StoreRebaseline {
         else {
             return .unknown
         }
-        return hashes.keys.contains(legacyEntityName) ? .preRename : .current
+        return classify(entityNames: Set(hashes.keys))
     }
 
     // MARK: - Rebuild

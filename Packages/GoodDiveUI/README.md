@@ -112,8 +112,9 @@ fields. This is a global rule new screens must follow:
   content visible while refreshing and surfaces any reload failure inline.
 
 All current screens and panels follow this convention: Dive detail, Dive log,
-Settings, Equipment & weights, Pre-dive lookup, Gas plan
-(including its recent-dive SCR load) and Import.
+Settings (including its Person, Operator and Trip management screens),
+Equipment & weights, Pre-dive lookup, Gas plan (including its recent-dive SCR
+load) and Import.
 
 ## Offline previews and platform notes
 
