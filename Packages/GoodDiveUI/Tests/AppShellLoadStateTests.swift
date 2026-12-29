@@ -66,26 +66,26 @@ struct AppShellLoadStateTests {
 }
 
 #if os(macOS)
-@Suite("Settings pre-load render")
-@MainActor
-struct SettingsPreLoadRenderTests {
-    @Test("Pre-load settings renders the shared loading view without default settings fields")
-    func preLoadHidesShellDefaults() {
-        let store = InMemoryGoodDiveStore()
-        let shell = AppShellViewModel(store: store)
-        let view = SettingsScreen()
-            .environment(shell)
-            .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
+    @Suite("Settings pre-load render")
+    @MainActor
+    struct SettingsPreLoadRenderTests {
+        @Test("Pre-load settings renders the shared loading view without default settings fields")
+        func preLoadHidesShellDefaults() {
+            let store = InMemoryGoodDiveStore()
+            let shell = AppShellViewModel(store: store)
+            let view = SettingsScreen()
+                .environment(shell)
+                .environment(\.goodDiveStore, store)
+            let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
 
-        #expect(text.contains(LoadingView.accessibilityLabel))
-        #expect(!text.contains("Display units"))
-        #expect(!text.contains("Body mass"))
-        #expect(!text.contains("Team size"))
-        #expect(!text.contains("Default cylinder"))
-        #expect(!text.contains("Sync clock on import"))
-        #expect(!text.contains("iCloud sync"))
-        #expect(!text.contains("Dive sites"))
+            #expect(text.contains(LoadingView.accessibilityLabel))
+            #expect(!text.contains("Display units"))
+            #expect(!text.contains("Body mass"))
+            #expect(!text.contains("Team size"))
+            #expect(!text.contains("Default cylinder"))
+            #expect(!text.contains("Sync clock on import"))
+            #expect(!text.contains("iCloud sync"))
+            #expect(!text.contains("Dive sites"))
+        }
     }
-}
 #endif

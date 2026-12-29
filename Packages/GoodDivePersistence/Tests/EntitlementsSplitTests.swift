@@ -7,10 +7,10 @@ import Testing
 @Suite("App entitlements split")
 struct EntitlementsSplitTests {
     private static let repoRoot = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent() // GoodDivePersistence
-        .deletingLastPathComponent() // Packages
-        .deletingLastPathComponent() // repo root
+        .deletingLastPathComponent()  // Tests
+        .deletingLastPathComponent()  // GoodDivePersistence
+        .deletingLastPathComponent()  // Packages
+        .deletingLastPathComponent()  // repo root
 
     private static let sandboxKey = "com.apple.security.app-sandbox"
     private static let bluetoothKey = "com.apple.security.device.bluetooth"

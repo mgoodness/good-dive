@@ -205,24 +205,28 @@ public struct AppSettings: Hashable, Sendable, Codable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        displayUnitSystem = try container.decodeIfPresent(
-            UnitSystem.self,
-            forKey: .displayUnitSystem
-        ) ?? .metric
+        displayUnitSystem =
+            try container.decodeIfPresent(
+                UnitSystem.self,
+                forKey: .displayUnitSystem
+            ) ?? .metric
         bodyMass = try container.decodeIfPresent(Mass.self, forKey: .bodyMass)
         defaultPlanningSCR = try container.decodeIfPresent(SCR.self, forKey: .defaultPlanningSCR)
         teamSize = try container.decodeIfPresent(Int.self, forKey: .teamSize) ?? 2
-        defaultCylinder = try container.decodeIfPresent(
-            DefaultCylinder.self,
-            forKey: .defaultCylinder
-        ) ?? .fallback
-        hasExplicitDefaultCylinder = try container.decodeIfPresent(
-            Bool.self,
-            forKey: .hasExplicitDefaultCylinder
-        ) ?? false
-        syncComputerClockOnImport = try container.decodeIfPresent(
-            Bool.self,
-            forKey: .syncComputerClockOnImport
-        ) ?? false
+        defaultCylinder =
+            try container.decodeIfPresent(
+                DefaultCylinder.self,
+                forKey: .defaultCylinder
+            ) ?? .fallback
+        hasExplicitDefaultCylinder =
+            try container.decodeIfPresent(
+                Bool.self,
+                forKey: .hasExplicitDefaultCylinder
+            ) ?? false
+        syncComputerClockOnImport =
+            try container.decodeIfPresent(
+                Bool.self,
+                forKey: .syncComputerClockOnImport
+            ) ?? false
     }
 }

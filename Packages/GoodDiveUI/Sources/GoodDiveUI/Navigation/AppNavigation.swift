@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 #if canImport(UIKit)
-import UIKit
+    import UIKit
 #endif
 
 /// The five top-level destinations of the Variant A shell (SPEC §6.2).
@@ -132,11 +132,11 @@ public enum AppPlatform: Equatable, Hashable, Sendable {
     @MainActor
     public static var current: AppPlatform {
         #if os(macOS)
-        return .macOS
+            return .macOS
         #elseif canImport(UIKit)
-        return UIDevice.current.userInterfaceIdiom == .pad ? .iPad : .iPhone
+            return UIDevice.current.userInterfaceIdiom == .pad ? .iPad : .iPhone
         #else
-        return .macOS
+            return .macOS
         #endif
     }
 }

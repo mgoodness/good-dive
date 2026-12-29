@@ -8,19 +8,19 @@ let package = Package(
         .iOS(.v18),
     ],
     products: [
-        .library(name: "GoodDivePersistence", targets: ["GoodDivePersistence"]),
+        .library(name: "GoodDivePersistence", targets: ["GoodDivePersistence"])
     ],
     dependencies: [
-        .package(path: "../GoodDiveDomain"),
+        .package(path: "../GoodDiveDomain")
     ],
     targets: [
         .target(
             name: "GoodDivePersistence",
             dependencies: [
-                .product(name: "GoodDiveDomain", package: "GoodDiveDomain"),
+                .product(name: "GoodDiveDomain", package: "GoodDiveDomain")
             ],
             swiftSettings: [
-                .swiftLanguageMode(.v6),
+                .swiftLanguageMode(.v6)
             ]
         ),
         .testTarget(
@@ -32,10 +32,10 @@ let package = Package(
             ],
             path: "Tests",
             resources: [
-                .copy("Fixtures"),
+                .copy("Fixtures")
             ],
             swiftSettings: [
-                .swiftLanguageMode(.v6),
+                .swiftLanguageMode(.v6)
             ]
         ),
     ]

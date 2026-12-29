@@ -9,32 +9,32 @@ struct PNFDecoderTests {
         let timestamp: UInt32 = 1_766_486_121
         let stream = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17, units: 1, diveMode: 6, aiMode: 0, gasMask: 0x0001)
-            + [
-                PNFTest.sample(
-                    depthRaw: 82,
-                    decoStopDepthRaw: 30,
-                    timeToSurfaceMinutes: 42,
-                    circuitPPO2: 0,
-                    gasO2: 21,
-                    gasHe: 0,
-                    decoStopTimeMinutes: 5,
-                    statusFlags: 0x12,
-                    temperatureRaw: 74,
-                    setpoint: 0,
-                    cns: 12,
-                    rbt: 0xFA,
-                    tank0Word: 0xFFFF,
-                    tank1Word: 0xFFFF
-                ),
-                PNFTest.sample(
-                    depthRaw: 120,
-                    statusFlags: 0x12,
-                    temperatureRaw: 74,
-                    tank0Word: 0xFFFF,
-                    tank1Word: 0xFFFF
-                ),
-            ]
-            + PNFTest.baseClosing(maxDepthRaw: 510, diveTimeSeconds: 3528)
+                + [
+                    PNFTest.sample(
+                        depthRaw: 82,
+                        decoStopDepthRaw: 30,
+                        timeToSurfaceMinutes: 42,
+                        circuitPPO2: 0,
+                        gasO2: 21,
+                        gasHe: 0,
+                        decoStopTimeMinutes: 5,
+                        statusFlags: 0x12,
+                        temperatureRaw: 74,
+                        setpoint: 0,
+                        cns: 12,
+                        rbt: 0xFA,
+                        tank0Word: 0xFFFF,
+                        tank1Word: 0xFFFF
+                    ),
+                    PNFTest.sample(
+                        depthRaw: 120,
+                        statusFlags: 0x12,
+                        temperatureRaw: 74,
+                        tank0Word: 0xFFFF,
+                        tank1Word: 0xFFFF
+                    ),
+                ]
+                + PNFTest.baseClosing(maxDepthRaw: 510, diveTimeSeconds: 3528)
         )
         let dive = try PNFDecoder.decode(stream)
         // timestamp default in opening0 helper is 1_766_486_121
@@ -81,8 +81,8 @@ struct PNFDecoderTests {
     @Test func metricUnitsAndFreshWater() throws {
         let stream = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17, units: 0)
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.units == .metric)
@@ -90,8 +90,12 @@ struct PNFDecoderTests {
         #expect(dive.waterType == .salt)
 
         let fresh = PNFTest.stream(
-            [PNFTest.opening0(units: 0), PNFTest.opening1(), PNFTest.opening2(), PNFTest.opening3(densityKgM3: 1000), PNFTest.opening4(logVersion: 17), PNFTest.opening5(), PNFTest.opening6(), PNFTest.opening7(), PNFTest.sample()]
-            + PNFTest.baseClosing()
+            [
+                PNFTest.opening0(units: 0), PNFTest.opening1(), PNFTest.opening2(), PNFTest.opening3(densityKgM3: 1000),
+                PNFTest.opening4(logVersion: 17), PNFTest.opening5(), PNFTest.opening6(), PNFTest.opening7(),
+                PNFTest.sample(),
+            ]
+                + PNFTest.baseClosing()
         )
         #expect(try PNFDecoder.decode(fresh).waterType == .fresh)
     }
@@ -99,13 +103,13 @@ struct PNFDecoderTests {
     @Test func rbtReportedOnlyBelowSpecialThreshold() throws {
         let stream = PNFTest.stream(
             PNFTest.baseOpening()
-            + [
-                PNFTest.sample(rbt: 10),
-                PNFTest.sample(rbt: 0xEF),
-                PNFTest.sample(rbt: 0xF0),
-                PNFTest.sample(rbt: 0xFF),
-            ]
-            + PNFTest.baseClosing()
+                + [
+                    PNFTest.sample(rbt: 10),
+                    PNFTest.sample(rbt: 0xEF),
+                    PNFTest.sample(rbt: 0xF0),
+                    PNFTest.sample(rbt: 0xFF),
+                ]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.samples.map(\.rbtMinutes) == [10, 239, nil, nil])
@@ -114,8 +118,8 @@ struct PNFDecoderTests {
     @Test func decodeCompressedBlocksDecompressesThenParses() throws {
         let plain = PNFTest.stream(
             PNFTest.baseOpening()
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let blocks = PNFCompression.compress(plain)
         let dive = try PNFDecoder.decode(compressedBlocks: blocks)
@@ -143,7 +147,7 @@ struct PNFDecoderTests {
         }
 
         var missingClosing = PNFTest.baseClosing()
-        missingClosing.remove(at: 2) // closing 2 (0x22)
+        missingClosing.remove(at: 2)  // closing 2 (0x22)
         let missingClosingStream = PNFTest.stream(PNFTest.baseOpening() + [PNFTest.sample()] + missingClosing)
         #expect(throws: PNFError.missingRequiredRecord(0x22)) {
             try PNFDecoder.decode(missingClosingStream)
@@ -153,8 +157,8 @@ struct PNFDecoderTests {
     @Test func rejectsUnsupportedUnitsFlag() {
         let stream = PNFTest.stream(
             PNFTest.baseOpening(units: 2)
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         #expect(throws: PNFError.unsupportedUnits(2)) {
             try PNFDecoder.decode(stream)

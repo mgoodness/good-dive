@@ -221,7 +221,9 @@ struct BleSessionTests {
             ),
             (
                 "log-upload-non-pnf",
-                try deviceInfoEvents(logUpload: [0x62, 0x80, 0x21, 0x01, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x80]),
+                try deviceInfoEvents(logUpload: [
+                    0x62, 0x80, 0x21, 0x01, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x80,
+                ]),
                 .unsupportedLogFormat(0xC000_0000)
             ),
         ]
@@ -387,12 +389,13 @@ struct BleSessionTests {
         let result = try await session.download()
         #expect(result.dives.count == 1)
         #expect(result.dives[0].entry == entries[1])
-        #expect(result.failures == [
-            BleDiveFailure(
-                entry: entries[0],
-                reason: .compression(.bitCountNotMultipleOfNine(blockIndex: 0, byteCount: 1))
-            ),
-        ])
+        #expect(
+            result.failures == [
+                BleDiveFailure(
+                    entry: entries[0],
+                    reason: .compression(.bitCountNotMultipleOfNine(blockIndex: 0, byteCount: 1))
+                )
+            ])
         let closed = await transport.isClosed
         #expect(closed)
         let writes = await transport.writes
@@ -407,16 +410,18 @@ struct BleSessionTests {
         let page = TranscriptGenerator.manifestPage(entries: [entry])
         let invalidPNF = Data([0x01]) + Data(count: 31)
         let blocks = PNFCompression.compress(invalidPNF, maxTokensPerBlock: 128)
-        let events = try deviceInfoEvents()
+        let events =
+            try deviceInfoEvents()
             + manifestEvents(page: page)
             + diveEvents(blocks: blocks)
         let transport = FakeBleTransport(events: events)
         let session = BleSession(transport: transport)
         let result = try await session.download()
         #expect(result.dives.isEmpty)
-        #expect(result.failures == [
-            BleDiveFailure(entry: entry, reason: .invalidPNF(.missingRequiredRecord(0x10))),
-        ])
+        #expect(
+            result.failures == [
+                BleDiveFailure(entry: entry, reason: .invalidPNF(.missingRequiredRecord(0x10)))
+            ])
     }
 
     @Test func endSessionWritesWdbiWithoutReadingResponse() async throws {
@@ -471,9 +476,10 @@ struct BleSessionTests {
     }
 
     @Test func downloadClosesTransportOnFatalError() async throws {
-        let transport = FakeBleTransport(events: try deviceInfoEvents(
-            serial: [0x62, 0x80, 0x10] + Array("BAD".utf8)
-        ))
+        let transport = FakeBleTransport(
+            events: try deviceInfoEvents(
+                serial: [0x62, 0x80, 0x10] + Array("BAD".utf8)
+            ))
         let session = BleSession(transport: transport)
         await expectError(BleV1Error.malformedRDBI(id: 0x8010)) {
             _ = try await session.download()

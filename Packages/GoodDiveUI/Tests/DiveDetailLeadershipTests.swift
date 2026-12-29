@@ -28,15 +28,16 @@ struct DiveDetailLeadershipTests {
         try await store.savePerson(coach)
 
         let diveID = UUID()
-        try await store.saveDive(Dive(
-            id: diveID,
-            createdAt: diveUITestReference,
-            startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
-            teammateIDs: [guide.id],
-            leadership: DiveLeadership(role: .instructor, personID: coach.id),
-            ownRole: .student,
-            logbookRevision: 2
-        ))
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                createdAt: diveUITestReference,
+                startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
+                teammateIDs: [guide.id],
+                leadership: DiveLeadership(role: .instructor, personID: coach.id),
+                ownRole: .student,
+                logbookRevision: 2
+            ))
 
         let model = makeModel(store: store, diveID: diveID)
         await model.reload()
@@ -83,13 +84,14 @@ struct DiveDetailLeadershipTests {
         let guide = Person(createdAt: diveUITestReference, name: "Guide")
         try await store.savePerson(guide)
         let diveID = UUID()
-        try await store.saveDive(Dive(
-            id: diveID,
-            createdAt: diveUITestReference,
-            startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
-            leadership: DiveLeadership(role: .diveLeader, personID: guide.id),
-            ownRole: .instructor
-        ))
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                createdAt: diveUITestReference,
+                startDateTime: LocalDateTime(storedWallClock: diveUITestReference),
+                leadership: DiveLeadership(role: .diveLeader, personID: guide.id),
+                ownRole: .instructor
+            ))
 
         let model = makeModel(store: store, diveID: diveID)
         await model.reload()
@@ -116,11 +118,12 @@ struct DiveDetailLeadershipTests {
     func roleWithoutPersonIsRejected() async throws {
         let store = InMemoryGoodDiveStore()
         let diveID = UUID()
-        try await store.saveDive(Dive(
-            id: diveID,
-            createdAt: diveUITestReference,
-            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
-        ))
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                createdAt: diveUITestReference,
+                startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
+            ))
 
         let model = makeModel(store: store, diveID: diveID)
         await model.reload()

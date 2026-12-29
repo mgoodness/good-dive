@@ -26,7 +26,8 @@ struct EquipmentWeightsPresentation {
 
     var configurationChecks: [WeightCheck] {
         guard let selectedConfigurationID else { return [] }
-        return checks
+        return
+            checks
             .filter {
                 $0.equipmentConfigurationID == selectedConfigurationID
                     && $0.waterType == selectedWaterType

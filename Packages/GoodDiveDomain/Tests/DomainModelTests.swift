@@ -34,7 +34,11 @@ struct DomainModelTests {
             sampleCount: 372
         )
 
-        #expect(record.id == SourceRecordIdentity(computerSerial: DiveComputerSerial("00000000"), fingerprint: PNFFingerprint(rawValue: 0x6553_F100)).deterministicUUID)
+        #expect(
+            record.id
+                == SourceRecordIdentity(
+                    computerSerial: DiveComputerSerial("00000000"), fingerprint: PNFFingerprint(rawValue: 0x6553_F100)
+                ).deterministicUUID)
         #expect(record.rawPNF == rawPNF)
         #expect(record.deviceDuration == DeviceDuration(seconds: 3_111))
         #expect(try roundTrip(record) == record)

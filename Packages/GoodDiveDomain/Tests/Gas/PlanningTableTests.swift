@@ -10,8 +10,8 @@ struct PlanningTableTests {
 
     private var fixturesRoot: URL {
         var url = URL(fileURLWithPath: #filePath)
-        url.deleteLastPathComponent() // Gas
-        url.deleteLastPathComponent() // Tests
+        url.deleteLastPathComponent()  // Gas
+        url.deleteLastPathComponent()  // Tests
         return url.appendingPathComponent("Fixtures")
     }
 
@@ -76,7 +76,9 @@ struct PlanningTableTests {
         #expect(!row.floorApplied)
     }
 
-    @Test("SPEC AL80 at 100 ft row: MG 1700 psi, usable 1300 psi, consumption 600 psi, max gas time 10 min, turns 1700/2400/2600")
+    @Test(
+        "SPEC AL80 at 100 ft row: MG 1700 psi, usable 1300 psi, consumption 600 psi, max gas time 10 min, turns 1700/2400/2600"
+    )
     func al80WorkedExampleRow() {
         let table = PlanningTableGenerator.generate(
             cylinderSet: CylinderPresetCatalog.cylinderSet(preset: .al80, count: .single),
@@ -113,10 +115,11 @@ struct PlanningTableTests {
                     unitSystem: unitSystem
                 )
                 let count = Decimal(cylinderSet.count.cylinderCount)
-                let waterLitres = UnitConversion.value(
-                    of: cylinderSet.cylinder.waterCapacity,
-                    in: .litres
-                ) * count
+                let waterLitres =
+                    UnitConversion.value(
+                        of: cylinderSet.cylinder.waterCapacity,
+                        in: .litres
+                    ) * count
                 let tankFactor = CylinderPresetCatalog.tankFactor(for: cylinderSet).value
 
                 for row in table.rows {
@@ -134,7 +137,8 @@ struct PlanningTableTests {
                     #expect(row.usableGas >= 0)
 
                     let depthDecimal = Decimal(row.maxDepth)
-                    let ata: Decimal = unitSystem == .metric
+                    let ata: Decimal =
+                        unitSystem == .metric
                         ? depthDecimal / Decimal(10) + Decimal(1)
                         : depthDecimal / Decimal(33) + Decimal(1)
                     let raw5: Decimal
@@ -242,7 +246,9 @@ struct PlanningTableTests {
             Issue.record("\(file): unitSystem expected \(expected.unitSystem) actual \(actual.unitSystem)")
         }
         if expected.preset != actual.preset {
-            Issue.record("\(file): preset expected \(String(describing: expected.preset)) actual \(String(describing: actual.preset))")
+            Issue.record(
+                "\(file): preset expected \(String(describing: expected.preset)) actual \(String(describing: actual.preset))"
+            )
         }
         if expected.planningSCR != actual.planningSCR {
             Issue.record("\(file): planningSCR expected \(expected.planningSCR) actual \(actual.planningSCR)")

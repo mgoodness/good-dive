@@ -98,10 +98,11 @@ struct PreDiveLookupTests {
         #expect(model.recommendation?.lookupState == .withheld)
         #expect(model.recommendation?.headline == "Withheld")
         #expect(model.recommendation?.unknownComponentsText == "Exposure suit")
-        #expect(model.recommendation?.prompts == [
-            "Log a new weight check",
-            "Provide a component offset",
-        ])
+        #expect(
+            model.recommendation?.prompts == [
+                "Log a new weight check",
+                "Provide a component offset",
+            ])
     }
 
     @Test("Lookup withholds cross-water adjustment when diver body mass is missing")
@@ -115,17 +116,20 @@ struct PreDiveLookupTests {
         await model.load()
 
         #expect(model.recommendation?.lookupState == .withheld)
-        #expect(model.recommendation?.detail
-            == "Missing diver body mass — add body mass or log a check in this water type.")
-        #expect(model.recommendation?.prompts == [
-            "Add diver body mass in Settings",
-            "Log a check in this water type",
-        ])
+        #expect(
+            model.recommendation?.detail
+                == "Missing diver body mass — add body mass or log a check in this water type.")
+        #expect(
+            model.recommendation?.prompts == [
+                "Add diver body mass in Settings",
+                "Log a check in this water type",
+            ])
     }
 
     @Test("Nearest configuration with a known component delta is labelled low confidence")
     func lowConfidenceLookup() async throws {
-        let fixture = try await makeStoreWithAnchors(waterType: .salt, weights: [13_500, 14_000, 14_500], suit: .drysuit)
+        let fixture = try await makeStoreWithAnchors(
+            waterType: .salt, weights: [13_500, 14_000, 14_500], suit: .drysuit)
         var anchored = fixture.configuration
         anchored.rig = Rig(backplateMaterial: .stainlessSteel)
         try await fixture.store.saveEquipmentConfiguration(anchored)

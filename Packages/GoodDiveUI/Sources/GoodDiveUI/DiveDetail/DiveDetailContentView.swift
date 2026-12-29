@@ -514,9 +514,10 @@ struct DiveDetailContentView: View {
                 fieldRow("Average depth", averageDepth)
             }
             if let meanTemperature = derived.meanTemperatureText {
-                let value = derived.temperatureRangeText.map {
-                    "\(meanTemperature) (\($0))"
-                } ?? meanTemperature
+                let value =
+                    derived.temperatureRangeText.map {
+                        "\(meanTemperature) (\($0))"
+                    } ?? meanTemperature
                 fieldRow("Temperature", value)
             }
             fieldRow("Surface interval", derived.surfaceIntervalText ?? "—")
@@ -687,9 +688,9 @@ private struct DiveDetailMetricTile: View {
 private struct HideSystemBackButton: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.navigationBarBackButtonHidden(true)
+            content.navigationBarBackButtonHidden(true)
         #else
-        content
+            content
         #endif
     }
 }

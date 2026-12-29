@@ -162,7 +162,7 @@ struct WeightRecommendationSection: View {
         }
         let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
         guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX")),
-              value >= 0
+            value >= 0
         else { return }
         model.setDryGearMass(
             UnitConversion.mass(value, in: presentation.settings.displayUnitSystem.massUnit)

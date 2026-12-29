@@ -90,7 +90,8 @@ struct AppShellViewTests {
             AnyView(SyncStatusChip(status: .localOnly)),
         ]
         for screen in screens {
-            _ = screen
+            _ =
+                screen
                 .environment(model)
                 .environment(\.goodDiveStore, store)
         }
@@ -98,12 +99,13 @@ struct AppShellViewTests {
 
     @Test("Tab bar includes the three primary sections plus Settings, without Equipment & weights")
     func tabBarSections() {
-        #expect(AppSection.tabBarSections == [
-            .diveLog,
-            .gasPlan,
-            .importDives,
-            .settings,
-        ])
+        #expect(
+            AppSection.tabBarSections == [
+                .diveLog,
+                .gasPlan,
+                .importDives,
+                .settings,
+            ])
     }
 }
 

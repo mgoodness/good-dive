@@ -33,15 +33,16 @@ struct DiveLogbookEditorFormTests {
         draft.scrOverrideText = "fast"
         let form = DiveLogbookEditorFormModel(draft: draft)
 
-        #expect(form.validationIssues == [
-            .invalidDiveNumber,
-            .invalidAirTemperature,
-            .invalidStartPressure,
-            .invalidEndPressure,
-            .invalidDuration,
-            .invalidAverageDepth,
-            .invalidSCR,
-        ])
+        #expect(
+            form.validationIssues == [
+                .invalidDiveNumber,
+                .invalidAirTemperature,
+                .invalidStartPressure,
+                .invalidEndPressure,
+                .invalidDuration,
+                .invalidAverageDepth,
+                .invalidSCR,
+            ])
         #expect(form.diveNumberValidationMessage == "Dive number must be a whole number")
         #expect(form.airTemperatureValidationMessage == "Air temperature must be a number")
         #expect(form.startPressureValidationMessage == "Start pressure must be a positive number")
@@ -81,12 +82,13 @@ struct DiveLogbookEditorFormTests {
         draft.averageDepthText = "18.4m"
         let form = DiveLogbookEditorFormModel(draft: draft)
 
-        #expect(form.validationIssues == [
-            .invalidDiveNumber,
-            .invalidAirTemperature,
-            .invalidStartPressure,
-            .invalidAverageDepth,
-        ])
+        #expect(
+            form.validationIssues == [
+                .invalidDiveNumber,
+                .invalidAirTemperature,
+                .invalidStartPressure,
+                .invalidAverageDepth,
+            ])
     }
 
     @Test("Form preserves every logbook and override field in its draft")

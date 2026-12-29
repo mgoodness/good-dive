@@ -4,9 +4,9 @@ import GoodDiveDomain
 @testable import GoodDiveUI
 
 #if os(macOS)
-import AppKit
-import PDFKit
-import SwiftUI
+    import AppKit
+    import PDFKit
+    import SwiftUI
 #endif
 
 @Suite("Shared load state")
@@ -65,38 +65,38 @@ struct LoadStateTests {
 }
 
 #if os(macOS)
-@Suite("Shared load state view render")
-@MainActor
-struct LoadStateViewRenderTests {
-    @Test("Loading state renders the shared loading accessibility label")
-    func rendersLoadingState() {
-        let view = LoadStateView(state: LoadState<String>.initialLoading) { value in
-            Text(value)
+    @Suite("Shared load state view render")
+    @MainActor
+    struct LoadStateViewRenderTests {
+        @Test("Loading state renders the shared loading accessibility label")
+        func rendersLoadingState() {
+            let view = LoadStateView(state: LoadState<String>.initialLoading) { value in
+                Text(value)
+            }
+            let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
+
+            #expect(text.contains(LoadingView.accessibilityLabel))
         }
-        let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
 
-        #expect(text.contains(LoadingView.accessibilityLabel))
-    }
+        @Test("Failed state renders the explicit error message")
+        func rendersFailedState() {
+            let view = LoadStateView(state: LoadState<String>.failed("Could not load data")) { value in
+                Text(value)
+            }
+            let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
 
-    @Test("Failed state renders the explicit error message")
-    func rendersFailedState() {
-        let view = LoadStateView(state: LoadState<String>.failed("Could not load data")) { value in
-            Text(value)
+            #expect(text.contains("Could not load data"))
         }
-        let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
 
-        #expect(text.contains("Could not load data"))
-    }
+        @Test("Loaded state renders the content closure with the loaded presentation")
+        func rendersLoadedState() {
+            let view = LoadStateView(state: LoadState<String>.loaded("Loaded fields")) { value in
+                Text(value)
+            }
+            let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
 
-    @Test("Loaded state renders the content closure with the loaded presentation")
-    func rendersLoadedState() {
-        let view = LoadStateView(state: LoadState<String>.loaded("Loaded fields")) { value in
-            Text(value)
+            #expect(text.contains("Loaded fields"))
+            #expect(!text.contains(LoadingView.accessibilityLabel))
         }
-        let text = renderedPDFText(view, size: CGSize(width: 600, height: 400))
-
-        #expect(text.contains("Loaded fields"))
-        #expect(!text.contains(LoadingView.accessibilityLabel))
     }
-}
 #endif

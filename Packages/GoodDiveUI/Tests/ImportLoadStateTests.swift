@@ -66,20 +66,20 @@ struct ImportLoadStateTests {
 }
 
 #if os(macOS)
-@Suite("Import pre-load render")
-@MainActor
-struct ImportPreLoadRenderTests {
-    @Test("Pre-load import screen renders the shared loading view without scan or diagnostics content")
-    func preLoadHidesImportContent() {
-        let screen = ImportScreen()
-            .environment(\.importSessionDriver, ScriptedImportSession(environment: .ready))
-            .environment(\.importDiagnosticsLog, ImportDiagnosticsLog())
-        let text = renderedPDFText(screen, size: CGSize(width: 700, height: 900))
+    @Suite("Import pre-load render")
+    @MainActor
+    struct ImportPreLoadRenderTests {
+        @Test("Pre-load import screen renders the shared loading view without scan or diagnostics content")
+        func preLoadHidesImportContent() {
+            let screen = ImportScreen()
+                .environment(\.importSessionDriver, ScriptedImportSession(environment: .ready))
+                .environment(\.importDiagnosticsLog, ImportDiagnosticsLog())
+            let text = renderedPDFText(screen, size: CGSize(width: 700, height: 900))
 
-        #expect(text.contains(LoadingView.accessibilityLabel))
-        #expect(!text.contains("Scan for computer"))
-        #expect(!text.contains("Peregrine TX over Bluetooth"))
-        #expect(!text.contains("Diagnostics"))
+            #expect(text.contains(LoadingView.accessibilityLabel))
+            #expect(!text.contains("Scan for computer"))
+            #expect(!text.contains("Peregrine TX over Bluetooth"))
+            #expect(!text.contains("Diagnostics"))
+        }
     }
-}
 #endif

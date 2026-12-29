@@ -3,8 +3,8 @@ import Testing
 import GoodDiveDomain
 @testable import GoodDiveUI
 #if os(macOS)
-import AppKit
-import SwiftUI
+    import AppKit
+    import SwiftUI
 #endif
 
 @Suite("Dive detail gas supply deletion")
@@ -63,7 +63,8 @@ struct DiveDetailGasSupplyDeletionTests {
     @Test("A store failure keeps the supply and reports an error")
     func deleteStoreFailureKeepsSupply() async throws {
         let inner = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Keep on failure", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 2, 1, 9, 0)))
+        let dive = diveUITestDive(
+            name: "Keep on failure", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 2, 1, 9, 0)))
         try await inner.saveDive(dive)
         let supply = GasSupply(
             id: UUID(),
@@ -95,7 +96,8 @@ struct DiveDetailGasSupplyDeletionTests {
     @Test("Deleting the primary supply among several promotes the earliest remaining supply")
     func deletePrimaryPromotesEarliest() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Multi supply", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 2, 1, 9, 0)))
+        let dive = diveUITestDive(
+            name: "Multi supply", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 2, 1, 9, 0)))
         try await store.saveDive(dive)
 
         let earlierStageID = UUID()
@@ -162,30 +164,30 @@ struct DiveDetailGasSupplyDeletionTests {
     }
 
     #if os(macOS)
-    @Test("Dive detail renders a gas supply row with its delete action")
-    func rendersGasSupplyDeleteAction() async throws {
-        let store = InMemoryGoodDiveStore()
-        let imported = try diveUITestBundle(
-            fingerprint: 0x8102,
-            start: diveUITestDate(2026, 2, 1, 9, 0),
-            samples: [
-                diveUITestSample(0, depthMetres: 10, pressure: 200),
-                diveUITestSample(600, depthMetres: 10, pressure: 150),
-            ]
-        )
-        _ = try await store.upsertImportedBundle(imported.bundle)
-        let view = DiveDetailContentView(
-            store: store,
-            editingService: nil,
-            diveID: imported.diveID,
-            displayUnitSystem: .metric,
-            onBack: {},
-            onOpenDive: { _ in }
-        )
-        let host = NSHostingView(rootView: view)
-        host.frame = NSRect(x: 0, y: 0, width: 900, height: 1400)
-        host.layoutSubtreeIfNeeded()
-        #expect(host.fittingSize.width >= 0)
-    }
+        @Test("Dive detail renders a gas supply row with its delete action")
+        func rendersGasSupplyDeleteAction() async throws {
+            let store = InMemoryGoodDiveStore()
+            let imported = try diveUITestBundle(
+                fingerprint: 0x8102,
+                start: diveUITestDate(2026, 2, 1, 9, 0),
+                samples: [
+                    diveUITestSample(0, depthMetres: 10, pressure: 200),
+                    diveUITestSample(600, depthMetres: 10, pressure: 150),
+                ]
+            )
+            _ = try await store.upsertImportedBundle(imported.bundle)
+            let view = DiveDetailContentView(
+                store: store,
+                editingService: nil,
+                diveID: imported.diveID,
+                displayUnitSystem: .metric,
+                onBack: {},
+                onOpenDive: { _ in }
+            )
+            let host = NSHostingView(rootView: view)
+            host.frame = NSRect(x: 0, y: 0, width: 900, height: 1400)
+            host.layoutSubtreeIfNeeded()
+            #expect(host.fittingSize.width >= 0)
+        }
     #endif
 }

@@ -155,7 +155,8 @@ public enum WeightRecommendationEngine {
             deltas.append(
                 WeightDelta(
                     kind: .gasState,
-                    label: "Gas state: \(gasStateLabel(representative.anchor.tankGasState)) → \(gasStateLabel(targetGasState))",
+                    label:
+                        "Gas state: \(gasStateLabel(representative.anchor.tankGasState)) → \(gasStateLabel(targetGasState))",
                     mass: representative.gasDelta
                 )
             )
@@ -182,7 +183,8 @@ public enum WeightRecommendationEngine {
                 spread: spread,
                 unitSystem: options.displayUnitSystem,
                 choices: weights.sorted { $0.grams < $1.grams },
-                message: "Contributing anchors disagree beyond one \(options.displayUnitSystem.rawValue) rounding increment"
+                message:
+                    "Contributing anchors disagree beyond one \(options.displayUnitSystem.rawValue) rounding increment"
             )
         } else {
             disagreement = nil
@@ -371,7 +373,8 @@ public enum WeightRecommendationEngine {
         for configurationID: UUID,
         in overrides: [Override]
     ) -> Mass? {
-        let matching = overrides
+        let matching =
+            overrides
             .filter {
                 $0.targetID == configurationID
                     && $0.fieldKey == recommendationOverrideFieldKey

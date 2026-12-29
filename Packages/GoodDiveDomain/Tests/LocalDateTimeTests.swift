@@ -49,9 +49,14 @@ struct LocalDateTimeTests {
 
     @Test("DiveQuery date bounds select dives by local calendar day")
     func queryByDay() {
-        let morning = Dive(id: UUID(), createdAt: createdAt, startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 0, minute: 5))
-        let night = Dive(id: UUID(), createdAt: createdAt, startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 23, minute: 55))
-        let nextDay = Dive(id: UUID(), createdAt: createdAt, startDateTime: LocalDateTime(year: 2026, month: 1, day: 16))
+        let morning = Dive(
+            id: UUID(), createdAt: createdAt,
+            startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 0, minute: 5))
+        let night = Dive(
+            id: UUID(), createdAt: createdAt,
+            startDateTime: LocalDateTime(year: 2026, month: 1, day: 15, hour: 23, minute: 55))
+        let nextDay = Dive(
+            id: UUID(), createdAt: createdAt, startDateTime: LocalDateTime(year: 2026, month: 1, day: 16))
         let query = DiveQuery(
             startDate: LocalDateTime(year: 2026, month: 1, day: 15),
             endDate: LocalDateTime(year: 2026, month: 1, day: 15, hour: 23, minute: 59, second: 59)
@@ -64,9 +69,9 @@ struct LocalDateTimeTests {
     @Test("no Dive start code path formats through the device zone")
     func noDeviceZoneInSources() throws {
         let packages = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent() // Tests
-            .deletingLastPathComponent() // GoodDiveDomain
-            .deletingLastPathComponent() // Packages
+            .deletingLastPathComponent()  // Tests
+            .deletingLastPathComponent()  // GoodDiveDomain
+            .deletingLastPathComponent()  // Packages
         let forbidden = ["TimeZone.current", "timeZone: .current", "timeZone: TimeZone = .current"]
         var offenders: [String] = []
         for package in ["GoodDiveDomain", "GoodDiveImport", "GoodDivePersistence", "GoodDiveUI"] {

@@ -74,7 +74,9 @@ struct ImportPresentationTests {
                 == "Waiting for computer name…"
         )
         #expect(ImportPresentation.progressDescription(for: .idle) == nil)
-        #expect(ImportPresentation.progressDescription(for: .completed(summary: ImportSummary(), wasCancelled: false)) == nil)
+        #expect(
+            ImportPresentation.progressDescription(for: .completed(summary: ImportSummary(), wasCancelled: false))
+                == nil)
         #expect(ImportPresentation.progressDescription(for: .failed(.connectionTimeout)) == nil)
     }
 
@@ -92,7 +94,8 @@ struct ImportPresentationTests {
             appVersion: "1.0",
             osVersion: "18",
             steps: [
-                ImportDiagnosticsStep(command: "RDBI 0x8010", outcome: "ok", requestBytes: 3, responseBytes: 11, errorCode: nil),
+                ImportDiagnosticsStep(
+                    command: "RDBI 0x8010", outcome: "ok", requestBytes: 3, responseBytes: 11, errorCode: nil)
             ],
             outcome: .completed
         )

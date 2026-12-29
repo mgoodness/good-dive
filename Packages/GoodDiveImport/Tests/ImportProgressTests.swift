@@ -57,15 +57,16 @@ struct ImportProgressTests {
         )
         #expect(first.summary.imported == 2)
         let firstEvents = await firstRecorder.events
-        #expect(firstEvents == [
-            .readingManifest,
-            .computerIdentified(computer),
-            .manifestLoaded(diveCount: 2),
-            .diveStarted(index: 1, total: 2, identity: identities[0]),
-            .diveFinished(index: 1, total: 2, identity: identities[0], name: names[0], outcome: .imported),
-            .diveStarted(index: 2, total: 2, identity: identities[1]),
-            .diveFinished(index: 2, total: 2, identity: identities[1], name: names[1], outcome: .imported),
-        ])
+        #expect(
+            firstEvents == [
+                .readingManifest,
+                .computerIdentified(computer),
+                .manifestLoaded(diveCount: 2),
+                .diveStarted(index: 1, total: 2, identity: identities[0]),
+                .diveFinished(index: 1, total: 2, identity: identities[0], name: names[0], outcome: .imported),
+                .diveStarted(index: 2, total: 2, identity: identities[1]),
+                .diveFinished(index: 2, total: 2, identity: identities[1], name: names[1], outcome: .imported),
+            ])
 
         let secondRecorder = ProgressRecorder()
         let secondTransport = FakeBleTransport(events: transcriptEvents(for: fixture.exchanges))
@@ -76,15 +77,20 @@ struct ImportProgressTests {
         )
         #expect(second.summary.skippedCount == 2)
         let secondEvents = await secondRecorder.events
-        #expect(secondEvents == [
-            .readingManifest,
-            .computerIdentified(computer),
-            .manifestLoaded(diveCount: 2),
-            .diveStarted(index: 1, total: 2, identity: identities[0]),
-            .diveFinished(index: 1, total: 2, identity: identities[0], name: names[0], outcome: .skipped(reason: "Already imported")),
-            .diveStarted(index: 2, total: 2, identity: identities[1]),
-            .diveFinished(index: 2, total: 2, identity: identities[1], name: names[1], outcome: .skipped(reason: "Already imported")),
-        ])
+        #expect(
+            secondEvents == [
+                .readingManifest,
+                .computerIdentified(computer),
+                .manifestLoaded(diveCount: 2),
+                .diveStarted(index: 1, total: 2, identity: identities[0]),
+                .diveFinished(
+                    index: 1, total: 2, identity: identities[0], name: names[0],
+                    outcome: .skipped(reason: "Already imported")),
+                .diveStarted(index: 2, total: 2, identity: identities[1]),
+                .diveFinished(
+                    index: 2, total: 2, identity: identities[1], name: names[1],
+                    outcome: .skipped(reason: "Already imported")),
+            ])
     }
 
     @Test func alreadyImportedSkipUsesStoredAsReportedNumberNotTheEditedDiveNumber() async throws {

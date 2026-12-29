@@ -1,7 +1,7 @@
 import Foundation
 import GoodDiveImport
 #if os(iOS)
-import UIKit
+    import UIKit
 #endif
 
 /// Source of the local import diagnostics context (#95).
@@ -75,11 +75,11 @@ public struct ImportRunContextSource: Sendable {
     @MainActor
     private static func currentDeviceName() -> String? {
         #if os(iOS)
-        return UIDevice.current.name
+            return UIDevice.current.name
         #elseif os(macOS)
-        return Host.current().localizedName
+            return Host.current().localizedName
         #else
-        return nil
+            return nil
         #endif
     }
 }

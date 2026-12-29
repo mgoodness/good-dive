@@ -27,7 +27,8 @@ public enum WeightCheckValidator {
             guard let diveID = check.linkedDiveID else { continue }
             counts[diveID, default: 0] += 1
         }
-        return counts
+        return
+            counts
             .filter { $0.value > 1 }
             .map(\.key)
             .sorted { $0.uuidString < $1.uuidString }

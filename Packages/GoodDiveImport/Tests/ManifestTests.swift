@@ -13,10 +13,11 @@ struct ManifestTests {
         page.append(Data(count: 32 * 3))
 
         let manifest = try PNFManifest.parse(page)
-        #expect(manifest.dives == [
-            PNFManifestDive(fingerprint: 0x6A4E328E, address: 0x00177220),
-            PNFManifestDive(fingerprint: 0x00000001, address: 0x00000040),
-        ])
+        #expect(
+            manifest.dives == [
+                PNFManifestDive(fingerprint: 0x6A4E328E, address: 0x00177220),
+                PNFManifestDive(fingerprint: 0x00000001, address: 0x00000040),
+            ])
         #expect(manifest.deletedCount == 1)
         #expect(manifest.parsedSlotCount == 3)
         #expect(manifest.slotCount == 6)
@@ -38,11 +39,12 @@ struct ManifestTests {
     @Test func fullPageReportsFull() throws {
         var page = Data()
         for index in 0..<48 {
-            page.append(Self.record(
-                header: index == 7 ? 0x5A23 : 0xA5C4,
-                fingerprint: UInt32(index),
-                address: UInt32(index * 32)
-            ))
+            page.append(
+                Self.record(
+                    header: index == 7 ? 0x5A23 : 0xA5C4,
+                    fingerprint: UInt32(index),
+                    address: UInt32(index * 32)
+                ))
         }
         let manifest = try PNFManifest.parse(page)
         #expect(manifest.dives.count == 47)

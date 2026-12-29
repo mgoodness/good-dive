@@ -15,18 +15,19 @@ struct WeightingFixtureTests {
             #expect(allowedBases.contains(entry.basis), "\(entry.file):\(entry.id) basis \(entry.basis)")
         }
         let files = try WeightFixtures.jsonFileNames
-        #expect(files == [
-            "anchor-sets.json",
-            "backplate-buoyancy-specs.json",
-            "canister-light-buoyancy-specs.json",
-            "configurations.json",
-            "cylinder-buoyancy-specs.json",
-            "gas-densities.json",
-            "gas-mass.json",
-            "water-brackish.json",
-            "water-type-deltas.json",
-            "weight-checks.json",
-        ])
+        #expect(
+            files == [
+                "anchor-sets.json",
+                "backplate-buoyancy-specs.json",
+                "canister-light-buoyancy-specs.json",
+                "configurations.json",
+                "cylinder-buoyancy-specs.json",
+                "gas-densities.json",
+                "gas-mass.json",
+                "water-brackish.json",
+                "water-type-deltas.json",
+                "weight-checks.json",
+            ])
         let readme = try String(
             contentsOf: WeightFixtures.rootURL.appendingPathComponent("README.md"),
             encoding: .utf8

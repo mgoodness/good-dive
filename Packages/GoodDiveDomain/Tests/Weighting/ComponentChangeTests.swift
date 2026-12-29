@@ -114,8 +114,13 @@ struct ComponentChangeTests {
         #expect(analysis.deltas.first?.source == .manufacturer)
 
         // Doubles scale the per-cylinder structural buoyancy.
-        let singlePst = config(cylinderSet: makeCylinderSet(name: "PST E7-100", capacityMillilitres: 12_730, pressureMillibars: 237_000, preset: .hp100))
-        let doublesPst = config(cylinderSet: makeCylinderSet(name: "PST E7-100", capacityMillilitres: 12_730, pressureMillibars: 237_000, preset: .hp100, count: .doubles))
+        let singlePst = config(
+            cylinderSet: makeCylinderSet(
+                name: "PST E7-100", capacityMillilitres: 12_730, pressureMillibars: 237_000, preset: .hp100))
+        let doublesPst = config(
+            cylinderSet: makeCylinderSet(
+                name: "PST E7-100", capacityMillilitres: 12_730, pressureMillibars: 237_000, preset: .hp100,
+                count: .doubles))
         #expect(
             ComponentChangeAnalyzer.analyze(from: singlePst, to: doublesPst).totalDelta
                 == Mass(grams: -590)
@@ -187,8 +192,10 @@ struct ComponentChangeTests {
         #expect(suitChange.unknownComponents.contains(.exposureSuit))
         #expect(suitChange.unknownComponents.contains(.undergarment))
 
-        let drysuitA = ExposureSuit(kind: .drysuit, undergarment: Undergarment(name: "Light", thicknessMillimetres: 150))
-        let drysuitB = ExposureSuit(kind: .drysuit, undergarment: Undergarment(name: "Heavy", thicknessMillimetres: 300))
+        let drysuitA = ExposureSuit(
+            kind: .drysuit, undergarment: Undergarment(name: "Light", thicknessMillimetres: 150))
+        let drysuitB = ExposureSuit(
+            kind: .drysuit, undergarment: Undergarment(name: "Heavy", thicknessMillimetres: 300))
         let undergarmentChange = ComponentChangeAnalyzer.analyze(
             from: config(exposureSuit: drysuitA),
             to: config(exposureSuit: drysuitB)

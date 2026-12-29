@@ -210,7 +210,7 @@ struct ProfilePresentationTests {
     @Test("Single in-water sample anchors at the surface one interval earlier")
     func singleInWaterSample() {
         let samples: [DiveSample] = [
-            diveUITestSample(10, depthMetres: 10, pressure: 200),
+            diveUITestSample(10, depthMetres: 10, pressure: 200)
         ]
         let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
 
@@ -382,7 +382,8 @@ struct ProfilePresentationTests {
         #expect(domain?.elapsedMilliseconds(atFraction: 0.5) == 20_000)
         #expect(domain?.elapsedMilliseconds(atFraction: -1) == 0)
         #expect(domain?.elapsedMilliseconds(atFraction: 2) == 40_000)
-        #expect(profile.depthAxisTicks(unitSystem: .metric).map(\.depth.millimetres) == [0, 2_500, 5_000, 7_500, 10_000])
+        #expect(
+            profile.depthAxisTicks(unitSystem: .metric).map(\.depth.millimetres) == [0, 2_500, 5_000, 7_500, 10_000])
     }
 
     @Test("Empty profile has no domain and no axis ticks")
@@ -423,7 +424,7 @@ struct ProfilePresentationTests {
     @Test("Time axis ticks work for a single-sample dive")
     func timeAxisTicksSingleSample() {
         let samples: [DiveSample] = [
-            diveUITestSample(10, depthMetres: 10, pressure: 200),
+            diveUITestSample(10, depthMetres: 10, pressure: 200)
         ]
         let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
         let ticks = profile.timeAxisTicks()
@@ -475,7 +476,7 @@ struct ProfilePresentationTests {
     @Test("Pressure axis ticks handle a single pressure reading")
     func pressureAxisTicksSingleReading() {
         let samples: [DiveSample] = [
-            diveUITestSample(0, depthMetres: 10, pressure: 200),
+            diveUITestSample(0, depthMetres: 10, pressure: 200)
         ]
         let profile = DiveProfilePresentation.build(samples: samples, storedGaps: [])
         let ticks = profile.pressureAxisTicks(unitSystem: .metric)

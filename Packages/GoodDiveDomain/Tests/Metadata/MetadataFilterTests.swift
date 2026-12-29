@@ -10,7 +10,10 @@ private func makeID(_ suffix: String) -> UUID {
 
 @Suite("Log list query and filter combinations")
 struct MetadataFilterTests {
-    private func makeDives() -> (dives: [Dive], ids: (siteA: UUID, siteB: UUID, mateA: UUID, mateB: UUID, labelA: UUID, labelB: UUID, labelC: UUID)) {
+    private func makeDives() -> (
+        dives: [Dive],
+        ids: (siteA: UUID, siteB: UUID, mateA: UUID, mateB: UUID, labelA: UUID, labelB: UUID, labelC: UUID)
+    ) {
         let siteA = makeID("01")
         let siteB = makeID("02")
         let mateA = makeID("11")
@@ -55,8 +58,14 @@ struct MetadataFilterTests {
         let labelC = fixture.ids.labelC
 
         #expect(fixture.dives.filter { DiveQuery(labelIDs: [labelA]).matches($0) }.map(\.id) == [makeID("31")])
-        #expect(fixture.dives.filter { DiveQuery(labelIDs: [labelA, labelC]).matches($0) }.map(\.id) == [makeID("31"), makeID("33")])
-        #expect(fixture.dives.filter { DiveQuery(labelIDs: [labelB]).matches($0) }.map(\.id) == [makeID("31"), makeID("32")])
+        #expect(
+            fixture.dives.filter { DiveQuery(labelIDs: [labelA, labelC]).matches($0) }.map(\.id) == [
+                makeID("31"), makeID("33"),
+            ])
+        #expect(
+            fixture.dives.filter { DiveQuery(labelIDs: [labelB]).matches($0) }.map(\.id) == [
+                makeID("31"), makeID("32"),
+            ])
         #expect(fixture.dives.filter { DiveQuery(labelIDs: [makeID("FF")]).matches($0) }.isEmpty)
         // Empty label filter does not filter.
         #expect(DiveQuery().matches(fixture.dives[0]))
@@ -155,9 +164,10 @@ struct MetadataFilterTests {
         #expect(ids(DiveQuery(operatorID: otherOperator)) == [ungrouped.id])
         #expect(ids(DiveQuery(operatorID: makeID("65"))).isEmpty)
         // An ungrouped dive with no override matches no Operator filter.
-        #expect(DiveQuery(operatorID: tripOperator).matches(
-            Dive(id: makeID("74"), createdAt: referenceDate)
-        ) == false)
+        #expect(
+            DiveQuery(operatorID: tripOperator).matches(
+                Dive(id: makeID("74"), createdAt: referenceDate)
+            ) == false)
 
         // The filter combines with the existing filters.
         #expect(ids(DiveQuery(diveSiteID: makeID("01"), operatorID: tripOperator)) == [inheriting.id])
@@ -182,22 +192,32 @@ struct MetadataFilterTests {
         #expect(ids(DiveQuery(diveSiteID: siteA)) == [makeID("31"), makeID("33")])
         #expect(ids(DiveQuery(diveSiteID: siteB)) == [makeID("32")])
         #expect(ids(DiveQuery(teammateID: mateB)) == [makeID("32"), makeID("33")])
-        #expect(ids(DiveQuery(startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)))) == [makeID("32"), makeID("33")])
-        #expect(ids(DiveQuery(endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)))) == [makeID("31"), makeID("32")])
-        #expect(ids(DiveQuery(
-            startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)),
-            endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(7_200))
-        )) == [makeID("32"), makeID("33")])
+        #expect(
+            ids(DiveQuery(startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)))) == [
+                makeID("32"), makeID("33"),
+            ])
+        #expect(
+            ids(DiveQuery(endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)))) == [
+                makeID("31"), makeID("32"),
+            ])
+        #expect(
+            ids(
+                DiveQuery(
+                    startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(3_600)),
+                    endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(7_200))
+                )) == [makeID("32"), makeID("33")])
 
         #expect(ids(DiveQuery(labelIDs: [labelA, labelB], diveSiteID: siteA)) == [makeID("31")])
         #expect(ids(DiveQuery(labelIDs: [labelB], teammateID: mateB)) == [makeID("32")])
-        #expect(ids(DiveQuery(
-            labelIDs: [labelB, labelC],
-            diveSiteID: siteA,
-            teammateID: mateA,
-            startDate: LocalDateTime(storedWallClock: referenceDate),
-            endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(7_200))
-        )) == [makeID("31"), makeID("33")])
+        #expect(
+            ids(
+                DiveQuery(
+                    labelIDs: [labelB, labelC],
+                    diveSiteID: siteA,
+                    teammateID: mateA,
+                    startDate: LocalDateTime(storedWallClock: referenceDate),
+                    endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(7_200))
+                )) == [makeID("31"), makeID("33")])
     }
 
     @Test("date bounds exclude dives with no start time")
@@ -246,7 +266,8 @@ struct MetadataFilterTests {
 
     @Test("tombstoned dives are hidden unless explicitly included")
     func tombstoneFilter() {
-        let dive = Dive(id: makeID("50"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
+        let dive = Dive(
+            id: makeID("50"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         #expect(!DiveQuery().matches(dive, isTombstoned: true))
         #expect(DiveQuery().matches(dive, isTombstoned: false))
         #expect(DiveQuery(includeTombstoned: true).matches(dive, isTombstoned: true))
@@ -292,19 +313,21 @@ struct MetadataFilterTests {
         let labelMatches = try await store.dives(matching: DiveQuery(labelIDs: [deep.id, training.id]))
         #expect(labelMatches.map(\.id) == [dive3.id, dive2.id, dive1.id])
 
-        let combined = try await store.dives(matching: DiveQuery(
-            labelIDs: [training.id],
-            diveSiteID: site.id,
-            teammateID: mate.id
-        ))
+        let combined = try await store.dives(
+            matching: DiveQuery(
+                labelIDs: [training.id],
+                diveSiteID: site.id,
+                teammateID: mate.id
+            ))
         #expect(combined.map(\.id) == [dive1.id])
 
-        let dateRange = try await store.dives(matching: DiveQuery(
-            labelIDs: [deep.id],
-            diveSiteID: site.id,
-            startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(500)),
-            endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(2_500))
-        ))
+        let dateRange = try await store.dives(
+            matching: DiveQuery(
+                labelIDs: [deep.id],
+                diveSiteID: site.id,
+                startDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(500)),
+                endDate: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(2_500))
+            ))
         #expect(dateRange.map(\.id) == [dive3.id])
 
         // Deleting a label removes it from dives, so filtering by it yields nothing.

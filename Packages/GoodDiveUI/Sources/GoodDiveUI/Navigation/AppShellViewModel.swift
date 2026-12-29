@@ -264,7 +264,6 @@ public final class AppShellViewModel {
         }
     }
 
-
     /// Turns the automatic **Clock sync** at the start of each import on or off.
     public func setSyncComputerClockOnImport(_ enabled: Bool) async {
         await mutateSettings { current in
@@ -432,8 +431,8 @@ public final class AppShellViewModel {
     /// Performs the pending replace-mode restore after explicit confirmation.
     public func confirmPendingRestore() async {
         guard let data = pendingRestoreData,
-              pendingRestoreConfirmation != nil,
-              !isRestoring
+            pendingRestoreConfirmation != nil,
+            !isRestoring
         else { return }
         isRestoring = true
         defer { isRestoring = false }

@@ -269,19 +269,24 @@ extension DiveDetailViewModel {
                 return false
             }
             let baseline = gasSupplyDraft(for: supply)
-            let capacityUnchanged = DiveLogbookValidation.trimmed(draft.waterCapacityText)
+            let capacityUnchanged =
+                DiveLogbookValidation.trimmed(draft.waterCapacityText)
                 == DiveLogbookValidation.trimmed(baseline.waterCapacityText)
-            let pressureUnchanged = DiveLogbookValidation.trimmed(draft.ratedPressureText)
+            let pressureUnchanged =
+                DiveLogbookValidation.trimmed(draft.ratedPressureText)
                 == DiveLogbookValidation.trimmed(baseline.ratedPressureText)
             let existingCylinder = supply.cylinderSet.cylinder
-            let waterCapacity = capacityUnchanged
+            let waterCapacity =
+                capacityUnchanged
                 ? existingCylinder.waterCapacity
                 : parsedWaterCapacity
-            let ratedPressure = pressureUnchanged
+            let ratedPressure =
+                pressureUnchanged
                 ? existingCylinder.ratedPressure
                 : UnitConversion.pressure(pressureValue, in: displayUnitSystem.pressureUnit)
             let descriptor = CylinderPresetCatalog.cylinder(for: draft.preset)
-            let matchesPreset = draft.preset != .custom
+            let matchesPreset =
+                draft.preset != .custom
                 && abs(waterCapacity.millilitres - descriptor.waterCapacity.millilitres)
                     <= WeightingConstants.capacityToleranceMillilitres
                 && abs(ratedPressure.millibars - descriptor.ratedPressure.millibars)
@@ -389,10 +394,12 @@ extension DiveDetailViewModel {
         guard canEditGasSupplies, isGasSupplyChooserPresented else { return nil }
         let selection = offeredGasSupplyChooserSelection(gasSupplyChooserSelection)
         gasSupplyChooserSelection = selection
-        guard let supplyID = await addGasSupply(
-            preset: selection.preset,
-            count: selection.count
-        ) else {
+        guard
+            let supplyID = await addGasSupply(
+                preset: selection.preset,
+                count: selection.count
+            )
+        else {
             return nil
         }
         isGasSupplyChooserPresented = false
@@ -458,7 +465,8 @@ extension DiveDetailViewModel {
     }
 
     func makeWeightCheckForm() -> WeightCheckFormModel {
-        let configurationID = linkedWeightCheck?.equipmentConfigurationID
+        let configurationID =
+            linkedWeightCheck?.equipmentConfigurationID
             ?? dive?.equipmentConfigurationID
             ?? allEquipmentConfigurations.first?.id
         let waterType = linkedWeightCheck?.waterType ?? dive?.waterType ?? .fresh

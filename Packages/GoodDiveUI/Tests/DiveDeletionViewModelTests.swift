@@ -11,10 +11,13 @@ struct DiveDeletionViewModelTests {
         diveUITestSample(600, depthMetres: 10, pressure: 150),
     ]
 
-    private func makeStoreWithTwoDives() async throws -> (InMemoryGoodDiveStore, DiveUITestImported, DiveUITestImported) {
+    private func makeStoreWithTwoDives() async throws -> (InMemoryGoodDiveStore, DiveUITestImported, DiveUITestImported)
+    {
         let store = InMemoryGoodDiveStore()
-        let first = try diveUITestBundle(fingerprint: 0x9101, start: diveUITestDate(2026, 3, 1, 9, 0), samples: Self.samples)
-        let second = try diveUITestBundle(fingerprint: 0x9102, start: diveUITestDate(2026, 3, 1, 9, 30), samples: Self.samples)
+        let first = try diveUITestBundle(
+            fingerprint: 0x9101, start: diveUITestDate(2026, 3, 1, 9, 0), samples: Self.samples)
+        let second = try diveUITestBundle(
+            fingerprint: 0x9102, start: diveUITestDate(2026, 3, 1, 9, 30), samples: Self.samples)
         _ = try await store.upsertImportedBundle(first.bundle)
         _ = try await store.upsertImportedBundle(second.bundle)
         return (store, first, second)

@@ -228,13 +228,16 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         try await store.saveDive(dive2)
 
         #expect(try await store.dives(matching: DiveQuery(labelIDs: [label1])).map(\.id) == [dive1ID])
-        #expect(try await store.dives(matching: DiveQuery(labelIDs: [label1, label2])).map(\.id) == [dive2ID, dive1ID])
+        #expect(
+            try await store.dives(matching: DiveQuery(labelIDs: [label1, label2])).map(\.id) == [dive2ID, dive1ID])
         #expect(try await store.dives(matching: DiveQuery(labelIDs: [label3])).isEmpty)
         #expect(try await store.dives(matching: DiveQuery(diveSiteID: site1)).map(\.id) == [dive1ID])
         #expect(try await store.dives(matching: DiveQuery(teammateID: teammate2)).map(\.id) == [dive2ID])
         #expect(try await store.dives(matching: DiveQuery(startDate: Self.start(50))).map(\.id) == [dive2ID])
         #expect(try await store.dives(matching: DiveQuery(endDate: Self.start(50))).map(\.id) == [dive1ID])
-        #expect(try await store.dives(matching: DiveQuery(labelIDs: [label2], teammateID: teammate2)).map(\.id) == [dive2ID])
+        #expect(
+            try await store.dives(matching: DiveQuery(labelIDs: [label2], teammateID: teammate2)).map(\.id) == [dive2ID]
+        )
 
         try await store.saveTombstone(
             DiveTombstone(absorbedDiveID: dive1ID, mergedIntoDiveID: dive2ID, createdAt: Self.date(200))
@@ -293,25 +296,28 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
 
         let ledDiveID = Self.uuid("71")
         let taughtDiveID = Self.uuid("72")
-        try await store.saveDive(Dive(
-            id: ledDiveID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(),
-            teammateIDs: [guide],
-            leadership: DiveLeadership(role: .diveLeader, personID: guide),
-            ownRole: .diveLeader
-        ))
-        try await store.saveDive(Dive(
-            id: taughtDiveID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(100),
-            leadership: DiveLeadership(role: .instructor, personID: coach),
-            ownRole: .student
-        ))
+        try await store.saveDive(
+            Dive(
+                id: ledDiveID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(),
+                teammateIDs: [guide],
+                leadership: DiveLeadership(role: .diveLeader, personID: guide),
+                ownRole: .diveLeader
+            ))
+        try await store.saveDive(
+            Dive(
+                id: taughtDiveID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(100),
+                leadership: DiveLeadership(role: .instructor, personID: coach),
+                ownRole: .student
+            ))
 
         #expect(try await store.dive(id: ledDiveID)?.leadership == DiveLeadership(role: .diveLeader, personID: guide))
         #expect(try await store.dive(id: ledDiveID)?.ownRole == .diveLeader)
-        #expect(try await store.dive(id: taughtDiveID)?.leadership == DiveLeadership(role: .instructor, personID: coach))
+        #expect(
+            try await store.dive(id: taughtDiveID)?.leadership == DiveLeadership(role: .instructor, personID: coach))
         #expect(try await store.dive(id: taughtDiveID)?.ownRole == .student)
 
         // The single relationship cannot hold both roles: switching replaces it.
@@ -324,14 +330,18 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         // Dive leader and Instructor filters are role-sensitive and distinct
         // from the Teammate filter.
         #expect(try await store.dives(matching: DiveQuery(leaderPersonID: guide)).isEmpty)
-        #expect(try await store.dives(matching: DiveQuery(instructorPersonID: coach)).map(\.id) == [taughtDiveID, ledDiveID])
+        #expect(
+            try await store.dives(matching: DiveQuery(instructorPersonID: coach)).map(\.id) == [
+                taughtDiveID, ledDiveID,
+            ])
         #expect(try await store.dives(matching: DiveQuery(instructorPersonID: guide)).isEmpty)
         #expect(try await store.dives(matching: DiveQuery(leaderPersonID: coach)).isEmpty)
         #expect(try await store.dives(matching: DiveQuery(teammateID: guide)).map(\.id) == [ledDiveID])
         #expect(try await store.dives(matching: DiveQuery(teammateID: coach)).isEmpty)
-        #expect(try await store.dives(
-            matching: DiveQuery(teammateID: guide, instructorPersonID: coach)
-        ).map(\.id) == [ledDiveID])
+        #expect(
+            try await store.dives(
+                matching: DiveQuery(teammateID: guide, instructorPersonID: coach)
+            ).map(\.id) == [ledDiveID])
 
         // Clearing leadership and Own role works.
         var cleared = try #require(try await store.dive(id: ledDiveID))
@@ -351,7 +361,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         imported.logbookRevision += 1
         try await store.saveDive(imported)
         _ = try await store.upsertImportedBundle(bundle)
-        #expect(try await store.dive(id: bundle.dive.id)?.leadership == DiveLeadership(role: .diveLeader, personID: guide))
+        #expect(
+            try await store.dive(id: bundle.dive.id)?.leadership == DiveLeadership(role: .diveLeader, personID: guide))
         #expect(try await store.dive(id: bundle.dive.id)?.ownRole == .instructor)
     }
 
@@ -368,35 +379,39 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         try await store.saveOperator(other)
 
         let tripID = Self.uuid("F1")
-        try await store.saveTrip(Trip(
-            id: tripID,
-            createdAt: Self.date(),
-            name: "Baja 2026",
-            operatorID: shop.id
-        ))
+        try await store.saveTrip(
+            Trip(
+                id: tripID,
+                createdAt: Self.date(),
+                name: "Baja 2026",
+                operatorID: shop.id
+            ))
 
         let inheritingID = Self.uuid("61")
         let overriddenID = Self.uuid("62")
         let ungroupedID = Self.uuid("63")
-        try await store.saveDive(Dive(
-            id: inheritingID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(100),
-            tripID: tripID
-        ))
-        try await store.saveDive(Dive(
-            id: overriddenID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(200),
-            tripID: tripID,
-            operatorOverrideID: other.id
-        ))
-        try await store.saveDive(Dive(
-            id: ungroupedID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(300),
-            operatorOverrideID: other.id
-        ))
+        try await store.saveDive(
+            Dive(
+                id: inheritingID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(100),
+                tripID: tripID
+            ))
+        try await store.saveDive(
+            Dive(
+                id: overriddenID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(200),
+                tripID: tripID,
+                operatorOverrideID: other.id
+            ))
+        try await store.saveDive(
+            Dive(
+                id: ungroupedID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(300),
+                operatorOverrideID: other.id
+            ))
 
         // The override persists; the inherited value is never copied onto a dive.
         #expect(try await store.dive(id: overriddenID)?.operatorOverrideID == other.id)
@@ -405,14 +420,18 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
 
         // Filtering by Operator matches the effective value.
         #expect(try await store.dives(matching: DiveQuery(operatorID: shop.id)).map(\.id) == [inheritingID])
-        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
+        #expect(
+            try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
 
         // Changing the Trip's Operator moves every inheriting dive immediately.
         var trip = try #require(try await store.trip(id: tripID))
         trip.operatorID = other.id
         try await store.saveTrip(trip)
         #expect(try await store.dives(matching: DiveQuery(operatorID: shop.id)).isEmpty)
-        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID, inheritingID])
+        #expect(
+            try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [
+                ungroupedID, overriddenID, inheritingID,
+            ])
         #expect(try await store.dive(id: inheritingID)?.operatorOverrideID == nil)
 
         // Clearing an override restores the inherited value.
@@ -425,7 +444,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         var unlinking = try #require(try await store.dive(id: inheritingID))
         unlinking.tripID = nil
         try await store.saveDive(unlinking)
-        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
+        #expect(
+            try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
         #expect(try await store.dives(matching: DiveQuery(tripID: tripID)).map(\.id) == [overriddenID])
 
         // Re-import refreshes source-derived fields only, so the override survives.
@@ -640,7 +660,8 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(resolved?.diveIDs == [primaryID])
         #expect(resolved?.isTombstoned == true)
         #expect(try await store.dives().map(\.id) == [primaryID])
-        #expect(try await store.dives(matching: DiveQuery(includeTombstoned: true)).map(\.id) == [primaryID, absorbedID])
+        #expect(
+            try await store.dives(matching: DiveQuery(includeTombstoned: true)).map(\.id) == [primaryID, absorbedID])
         try await store.deleteTombstone(absorbedDiveID: absorbedID)
         #expect(try await store.tombstone(absorbedDiveID: absorbedID) == nil)
         #expect(try await store.dives().map(\.id) == [primaryID, absorbedID])
@@ -727,7 +748,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
 
         var refreshed = bundle
         refreshed.sampleChunks = [
-            SampleChunk(sourceRecordID: recordID, chunkIndex: 0, payload: Data([0xEE])),
+            SampleChunk(sourceRecordID: recordID, chunkIndex: 0, payload: Data([0xEE]))
         ]
         let second = try await store.upsertImportedBundle(refreshed)
         #expect(second == .refreshed)
@@ -1015,29 +1036,34 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let ledID = Self.uuid("91")
         let taughtID = Self.uuid("92")
         let bystanderID = Self.uuid("93")
-        try await store.saveDive(Dive(
-            id: ledID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(),
-            teammateIDs: [leader.id, bystander.id],
-            leadership: DiveLeadership(role: .diveLeader, personID: leader.id),
-            ownRole: .student
-        ))
-        try await store.saveDive(Dive(
-            id: taughtID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(-60),
-            leadership: DiveLeadership(role: .instructor, personID: instructor.id)
-        ))
-        try await store.saveDive(Dive(
-            id: bystanderID,
-            createdAt: Self.date(),
-            startDateTime: Self.start(-120),
-            teammateIDs: [leader.id]
-        ))
+        try await store.saveDive(
+            Dive(
+                id: ledID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(),
+                teammateIDs: [leader.id, bystander.id],
+                leadership: DiveLeadership(role: .diveLeader, personID: leader.id),
+                ownRole: .student
+            ))
+        try await store.saveDive(
+            Dive(
+                id: taughtID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(-60),
+                leadership: DiveLeadership(role: .instructor, personID: instructor.id)
+            ))
+        try await store.saveDive(
+            Dive(
+                id: bystanderID,
+                createdAt: Self.date(),
+                startDateTime: Self.start(-120),
+                teammateIDs: [leader.id]
+            ))
 
         _ = try await service.renamePerson(id: instructor.id, to: "Coach Smith")
-        #expect(try await store.dive(id: taughtID)?.leadership == DiveLeadership(role: .instructor, personID: instructor.id))
+        #expect(
+            try await store.dive(id: taughtID)?.leadership == DiveLeadership(role: .instructor, personID: instructor.id)
+        )
 
         try await service.deletePerson(id: leader.id)
         let led = try #require(try await store.dive(id: ledID))
@@ -1090,19 +1116,21 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         let inheritingID = Self.uuid("B1")
         let overriddenID = Self.uuid("B2")
         let untouchedID = Self.uuid("B3")
-        try await store.saveDive(Dive(
-            id: inheritingID,
-            createdAt: Self.date(),
-            tripID: linkedTrip.id,
-            logbookRevision: 3
-        ))
-        try await store.saveDive(Dive(
-            id: overriddenID,
-            createdAt: Self.date(),
-            tripID: linkedTrip.id,
-            operatorOverrideID: drop.id,
-            logbookRevision: 5
-        ))
+        try await store.saveDive(
+            Dive(
+                id: inheritingID,
+                createdAt: Self.date(),
+                tripID: linkedTrip.id,
+                logbookRevision: 3
+            ))
+        try await store.saveDive(
+            Dive(
+                id: overriddenID,
+                createdAt: Self.date(),
+                tripID: linkedTrip.id,
+                operatorOverrideID: drop.id,
+                logbookRevision: 5
+            ))
         try await store.saveDive(Dive(id: untouchedID, createdAt: Self.date()))
 
         try await service.deleteOperator(id: drop.id)
@@ -1144,17 +1172,19 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
 
         let linkedID = Self.uuid("D1")
         let otherID = Self.uuid("D2")
-        try await store.saveDive(Dive(
-            id: linkedID,
-            createdAt: Self.date(),
-            tripID: trip.id,
-            logbookRevision: 4
-        ))
-        try await store.saveDive(Dive(
-            id: otherID,
-            createdAt: Self.date(),
-            tripID: other.id
-        ))
+        try await store.saveDive(
+            Dive(
+                id: linkedID,
+                createdAt: Self.date(),
+                tripID: trip.id,
+                logbookRevision: 4
+            ))
+        try await store.saveDive(
+            Dive(
+                id: otherID,
+                createdAt: Self.date(),
+                tripID: other.id
+            ))
 
         try await service.deleteTrip(id: trip.id)
 

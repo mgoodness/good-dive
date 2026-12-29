@@ -19,7 +19,7 @@ enum GasPlanNotecardPDFRenderer {
         guard !pages.isEmpty else { return nil }
 
         guard let pdfData = CFDataCreateMutable(nil, 0),
-              let consumer = CGDataConsumer(data: pdfData)
+            let consumer = CGDataConsumer(data: pdfData)
         else {
             return nil
         }
@@ -136,7 +136,8 @@ enum GasPlanNotecardPDFRenderer {
         var columnRects: [CGRect] = []
         var x = content.minX
         for (index, width) in columnWidths.enumerated() {
-            let cellWidth = index == columnWidths.count - 1
+            let cellWidth =
+                index == columnWidths.count - 1
                 ? content.maxX - x
                 : width
             columnRects.append(

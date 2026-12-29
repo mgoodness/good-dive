@@ -42,11 +42,13 @@ struct WeightCheckFormTests {
         #expect(saved.equipmentConfigurationID == configuration.id)
         #expect(saved.waterType == .salt)
         #expect(saved.totalWeight == Mass(grams: 14_000))
-        #expect(saved.distribution == WeightDistribution(
-            ditchable: Mass(grams: 4_000),
-            backplate: Mass(grams: 4_000),
-            trimPockets: Mass(grams: 6_000)
-        ))
+        #expect(
+            saved.distribution
+                == WeightDistribution(
+                    ditchable: Mass(grams: 4_000),
+                    backplate: Mass(grams: 4_000),
+                    trimPockets: Mass(grams: 6_000)
+                ))
         #expect(saved.tankGasState == .reserve)
         #expect(saved.outcome == .neutral(stopDepth: nil, reserveGas: nil))
         #expect(saved.notes == "Neutral at 5 m with 50 bar")
@@ -71,10 +73,12 @@ struct WeightCheckFormTests {
         form.bucketTexts[.trimPockets] = "2"
 
         let issues = form.validationIssues
-        #expect(issues.contains(.distributionMismatch(
-            total: Mass(grams: 14_000),
-            distributed: Mass(grams: 10_000)
-        )))
+        #expect(
+            issues.contains(
+                .distributionMismatch(
+                    total: Mass(grams: 14_000),
+                    distributed: Mass(grams: 10_000)
+                )))
         #expect(form.makeCheck() == nil)
     }
 
@@ -231,10 +235,12 @@ struct WeightCheckFormTests {
         #expect(form.validationIssues.isEmpty)
         let check = try! #require(form.makeCheck())
         #expect(check.dateTime == explicitDate)
-        #expect(check.outcome == .neutral(
-            stopDepth: UnitConversion.depth(3, in: .metres),
-            reserveGas: UnitConversion.pressure(50, in: .bar)
-        ))
+        #expect(
+            check.outcome
+                == .neutral(
+                    stopDepth: UnitConversion.depth(3, in: .metres),
+                    reserveGas: UnitConversion.pressure(50, in: .bar)
+                ))
 
         form.reserveGasText = "not a pressure"
         #expect(form.validationIssues.contains(.invalidReserveGas))

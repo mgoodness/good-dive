@@ -113,7 +113,8 @@ public enum CylinderPresetCatalog {
     /// return nil.
     public static func preset(matchingName name: String?) -> CylinderPreset? {
         guard let name else { return nil }
-        let normalized = name
+        let normalized =
+            name
             .lowercased()
             .filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
         guard !normalized.isEmpty else { return nil }
@@ -354,7 +355,8 @@ public enum CylinderPresetCatalog {
     }
 
     private static func litreText(for preset: CylinderPreset, count: CylinderCount) -> String {
-        let totalMillilitres = cylinder(for: preset).waterCapacity.millilitres
+        let totalMillilitres =
+            cylinder(for: preset).waterCapacity.millilitres
             * Int64(count.cylinderCount)
         var source = Decimal(totalMillilitres) / Decimal(1_000)
         var rounded = Decimal()

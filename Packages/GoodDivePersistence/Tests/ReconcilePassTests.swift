@@ -12,7 +12,8 @@ private func passUUID(_ value: Int) -> UUID {
 
 @Suite("GoodDive reconcile pass (protocol store)")
 struct ReconcilePassTests {
-    @Test("protocol reconcile pass unions duplicates, writes alias/tombstone at the injected clock and deletes the loser")
+    @Test(
+        "protocol reconcile pass unions duplicates, writes alias/tombstone at the injected clock and deletes the loser")
     func protocolPassReconcilesDuplicates() async throws {
         let store = InMemoryGoodDiveStore()
         let source = passUUID(1)

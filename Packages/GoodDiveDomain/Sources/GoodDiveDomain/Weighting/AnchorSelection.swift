@@ -142,7 +142,8 @@ public enum WeightAnchorSelector {
     }
 
     private static func latestTotalWeightOverride(for check: WeightCheck, in overrides: [Override]) -> Mass? {
-        let matching = overrides
+        let matching =
+            overrides
             .filter {
                 $0.targetID == check.id
                     && $0.fieldKey == totalWeightOverrideFieldKey

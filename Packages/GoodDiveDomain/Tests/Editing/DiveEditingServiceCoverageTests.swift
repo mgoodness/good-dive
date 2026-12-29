@@ -243,9 +243,10 @@ struct DiveEditingServiceCoverageTests {
         let samples = try await service.samples(for: dive.id)
         // Merged relative to A's start: 10, 20, seam 40, 110, 130, 140 s;
         // then rebased to the dive's +60 s start.
-        #expect(samples.map(\.timeMilliseconds) == [
-            -50_000, -40_000, -20_000, 50_000, 70_000, 80_000,
-        ])
+        #expect(
+            samples.map(\.timeMilliseconds) == [
+                -50_000, -40_000, -20_000, 50_000, 70_000, 80_000,
+            ])
 
         // Missing source record is skipped; a single remaining stream is returned.
         let partialDive = Dive(
@@ -282,9 +283,10 @@ struct DiveEditingServiceCoverageTests {
             diveIDs: [bundle.dive.id, splitPlan.secondHalfDive.id]
         )
         #expect(mergePlan.mergedDive.id == bundle.dive.id)
-        #expect(mergePlan.samples.map(\.timeMilliseconds) == [
-            10_000, 20_000, 30_000, 50_000, 90_000, 110_000, 120_000, 130_000,
-        ])
+        #expect(
+            mergePlan.samples.map(\.timeMilliseconds) == [
+                10_000, 20_000, 30_000, 50_000, 90_000, 110_000, 120_000, 130_000,
+            ])
         #expect(try await store.alias(sourceIdentity: bundle.sourceRecord.id) == nil)
         #expect(
             try await store.tombstone(absorbedDiveID: splitPlan.secondHalfDive.id)?

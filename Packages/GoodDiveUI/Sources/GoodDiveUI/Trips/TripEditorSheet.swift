@@ -125,7 +125,7 @@ struct OptionalDayField: View {
                 )
             )
             #if os(macOS)
-            .toggleStyle(.checkbox)
+                .toggleStyle(.checkbox)
             #endif
             .labelsHidden()
             .accessibilityLabel(label)

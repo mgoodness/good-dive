@@ -24,7 +24,8 @@ public struct LocalDateTime: Hashable, Comparable, Sendable, Codable {
 
     /// The device's wall-clock reading of a real instant in `timeZone`.
     public init(instant: Date, in timeZone: TimeZone) {
-        wallClockSeconds = instant.timeIntervalSince1970
+        wallClockSeconds =
+            instant.timeIntervalSince1970
             + TimeInterval(timeZone.secondsFromGMT(for: instant))
     }
 

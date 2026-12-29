@@ -35,7 +35,7 @@ public struct SettingsScreen: View {
                 )
             }
             #if os(macOS)
-            .formStyle(.grouped)
+                .formStyle(.grouped)
             #endif
         }
         .task {

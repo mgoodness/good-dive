@@ -15,7 +15,7 @@ let package = Package(
         .target(
             name: "GoodDiveDomain",
             swiftSettings: [
-                .swiftLanguageMode(.v6),
+                .swiftLanguageMode(.v6)
             ]
         ),
         .target(
@@ -23,7 +23,7 @@ let package = Package(
             dependencies: ["GoodDiveDomain"],
             path: "Sources/GoodDiveStoreContract",
             swiftSettings: [
-                .swiftLanguageMode(.v6),
+                .swiftLanguageMode(.v6)
             ]
         ),
         .testTarget(
@@ -31,10 +31,10 @@ let package = Package(
             dependencies: ["GoodDiveDomain", "GoodDiveStoreContract"],
             path: "Tests",
             resources: [
-                .copy("Fixtures"),
+                .copy("Fixtures")
             ],
             swiftSettings: [
-                .swiftLanguageMode(.v6),
+                .swiftLanguageMode(.v6)
             ]
         ),
     ]

@@ -109,12 +109,13 @@ final class GasPlanViewModel {
         settings: AppSettings,
         persistPlanningSCR: @escaping (SCR?) -> Void = { _ in }
     ) -> GasPlanViewModel {
-        let defaultCylinder: DefaultCylinder? = settings.hasExplicitDefaultCylinder
+        let defaultCylinder: DefaultCylinder? =
+            settings.hasExplicitDefaultCylinder
             ? settings.defaultCylinder
             : nil
         let planningSCR: Decimal? = {
             guard let scr = settings.defaultPlanningSCR,
-                  scr.unitSystem == settings.displayUnitSystem
+                scr.unitSystem == settings.displayUnitSystem
             else { return nil }
             return scr.value
         }()
@@ -224,7 +225,7 @@ final class GasPlanViewModel {
         }
         let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
         guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX")),
-              value > 0
+            value > 0
         else { return }
         setOverride(value)
     }
@@ -242,14 +243,15 @@ final class GasPlanViewModel {
     }
 
     var planningSCRValueText: String {
-        let value = planningSCR
+        let value =
+            planningSCR
             ?? GUEConstants.forUnitSystem(unitSystem).defaultPlanningSCR
         return "\(DisplayNumber.string(value, maxFractionDigits: 2)) \(unitSystem.scrUnitSymbol)"
     }
 
     var planningSCRAggregateCountText: String {
         guard let result = aggregationResult,
-              result.planningSCR.origin == .recentDiveAggregate
+            result.planningSCR.origin == .recentDiveAggregate
         else {
             return "No valid recent dives contribute yet"
         }
@@ -261,7 +263,8 @@ final class GasPlanViewModel {
     /// per-dive include/exclude and contributing state visible.
     var recentDiveRows: [PlanningSCRDiveRow] {
         let contributing = Set(aggregationResult?.contributingDiveIDs ?? [])
-        return recentDiveEntries
+        return
+            recentDiveEntries
             .filter { $0.unitSystem == unitSystem }
             .sorted { lhs, rhs in
                 if lhs.occurredAt != rhs.occurredAt {
@@ -443,7 +446,6 @@ final class GasPlanViewModel {
     }
 }
 
-
 /// Loads valid recent dives from the store for the log-derived Planning SCR
 /// pool (SPEC §5.2: last 10 valid dives, no cylinder-set filter).
 @MainActor
@@ -456,7 +458,7 @@ enum GasPlanRecentDiveLoader {
         var entries: [RecentDiveSCR] = []
         for dive in dives {
             guard let summary = try? await editingService.derivedSummary(for: dive.id),
-                  let scr = summary.scrResult.scr
+                let scr = summary.scrResult.scr
             else { continue }
             entries.append(
                 RecentDiveSCR(

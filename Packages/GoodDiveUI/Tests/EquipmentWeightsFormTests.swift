@@ -39,10 +39,12 @@ struct EquipmentConfigurationFormTests {
         #expect(cylinderSet.cylinder.waterCapacity.millilitres == 12_000)
         #expect(cylinderSet.cylinder.ratedPressure.millibars == 200_000)
         #expect(cylinderSet.count == .doubles)
-        #expect(cylinderSet.valveConfiguration == ValveConfiguration(
-            connection: .din,
-            hasIsolationManifold: true
-        ))
+        #expect(
+            cylinderSet.valveConfiguration
+                == ValveConfiguration(
+                    connection: .din,
+                    hasIsolationManifold: true
+                ))
 
         let suit = try #require(saved.exposureSuit)
         #expect(suit.kind == .drysuit)

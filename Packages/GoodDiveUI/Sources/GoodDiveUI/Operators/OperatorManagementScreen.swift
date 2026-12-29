@@ -42,7 +42,7 @@ struct OperatorManagementContent: View {
                 )
             }
             #if os(macOS)
-            .formStyle(.grouped)
+                .formStyle(.grouped)
             #endif
         }
         .navigationTitle("Operators")

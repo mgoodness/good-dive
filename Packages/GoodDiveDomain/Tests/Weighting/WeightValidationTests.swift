@@ -14,9 +14,10 @@ struct WeightValidationTests {
         let mismatch = mismatchEntry.weightCheck()
         #expect(WeightCheckValidator.isValid(mismatch) == false)
         let issues = WeightCheckValidator.issues(for: mismatch)
-        #expect(issues == [
-            .distributionMismatch(total: Mass(grams: 14_000), distributed: Mass(grams: 13_000))
-        ])
+        #expect(
+            issues == [
+                .distributionMismatch(total: Mass(grams: 14_000), distributed: Mass(grams: 13_000))
+            ])
 
         let validEntry = try #require(file.entries.first { $0.id == "neutral-standalone-salt" })
         let valid = validEntry.weightCheck()
@@ -61,10 +62,11 @@ struct WeightValidationTests {
         #expect(WeightCheckValidator.duplicateLinkedDiveIDs(in: [first, second]) == [diveID])
         let issues = WeightCheckValidator.issues(in: [first, second, mismatchCheck(configID: configID, date: date)])
         #expect(issues.contains(.multipleChecksLinkedToDive(diveID: diveID)))
-        #expect(issues.contains { issue in
-            if case .distributionMismatch = issue { return true }
-            return false
-        })
+        #expect(
+            issues.contains { issue in
+                if case .distributionMismatch = issue { return true }
+                return false
+            })
     }
 
     private func mismatchCheck(configID: UUID, date: Date) -> WeightCheck {

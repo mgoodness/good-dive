@@ -19,17 +19,21 @@ struct LegacyEnteredShapeTests {
 
     @Test("old-shape body mass (entered unit + canonical) decodes to the same canonical value")
     func legacyBodyMassDecodes() throws {
-        let settings = try decode(AppSettings.self, """
-        {"bodyMass":{"value":180,"unit":"pounds","canonical":{"grams":81647}}}
-        """)
+        let settings = try decode(
+            AppSettings.self,
+            """
+            {"bodyMass":{"value":180,"unit":"pounds","canonical":{"grams":81647}}}
+            """)
         #expect(settings.bodyMass == Mass(grams: 81_647))
     }
 
     @Test("old-shape air temperature decodes to the same canonical value")
     func legacyAirTemperatureDecodes() throws {
-        let conditions = try decode(DiveConditions.self, """
-        {"airTemperature":{"value":68,"unit":"fahrenheit","canonical":{"centidegreesCelsius":2000}}}
-        """)
+        let conditions = try decode(
+            DiveConditions.self,
+            """
+            {"airTemperature":{"value":68,"unit":"fahrenheit","canonical":{"centidegreesCelsius":2000}}}
+            """)
         #expect(conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))
     }
 
@@ -51,9 +55,11 @@ struct LegacyEnteredShapeTests {
 
     @Test("a legacy free-text visibility string is ignored without failing the decode")
     func legacyVisibilityStringIgnored() throws {
-        let conditions = try decode(DiveConditions.self, """
-        {"weather":"Sunny","visibility":"15 m","airTemperature":{"centidegreesCelsius":2000}}
-        """)
+        let conditions = try decode(
+            DiveConditions.self,
+            """
+            {"weather":"Sunny","visibility":"15 m","airTemperature":{"centidegreesCelsius":2000}}
+            """)
         #expect(conditions.visibility == nil)
         #expect(conditions.weather == "Sunny")
         #expect(conditions.airTemperature == Temperature(centidegreesCelsius: 2_000))

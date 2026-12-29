@@ -138,7 +138,7 @@ public enum InWaterWindowCalculator {
         let pressures = indices.flatMap { index in
             samples[index].gasSupplyPressures.compactMap { tank -> Pressure? in
                 guard tank.tankSlot == primaryTankSlot,
-                      case let .pressure(pressure, _) = tank.reading
+                    case let .pressure(pressure, _) = tank.reading
                 else {
                     return nil
                 }

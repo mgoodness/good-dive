@@ -239,7 +239,7 @@ enum ImportBundleMapper {
             let name = tank?.name ?? "T\(index + 1)"
             var transmitterID: UUID?
             if let serial = tank?.serial, serial > 0,
-               let slot = TankSlot(rawValue: index + 1)
+                let slot = TankSlot(rawValue: index + 1)
             {
                 let serialString = String(format: "%06u", serial)
                 let transmitter = Transmitter(
@@ -287,12 +287,13 @@ enum ImportBundleMapper {
             )
             supplies.append(supply)
             if parsed.aiMode != .off {
-                gaps.append(contentsOf: pressureGaps(
-                    parsed: parsed,
-                    tankIndex: index,
-                    supplyID: supplyID,
-                    recordID: recordID
-                ))
+                gaps.append(
+                    contentsOf: pressureGaps(
+                        parsed: parsed,
+                        tankIndex: index,
+                        supplyID: supplyID,
+                        recordID: recordID
+                    ))
             }
         }
         return (supplies, gaps, transmitters)
@@ -333,7 +334,7 @@ enum ImportBundleMapper {
 
         for (sampleIndex, sample) in parsed.samples.enumerated() {
             guard let pressure = sample.pressures.first(where: { $0.tankIndex == tankIndex }),
-                  case .gap(let rawReason) = pressure.value
+                case .gap(let rawReason) = pressure.value
             else {
                 closeRun()
                 continue

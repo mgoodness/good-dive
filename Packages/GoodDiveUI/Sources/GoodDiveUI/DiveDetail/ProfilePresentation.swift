@@ -163,10 +163,10 @@ struct DiveProfilePresentation: Hashable, Sendable {
     /// The trimmed profile domain shared by the plotted curves and their axes.
     var chartDomain: ProfileChartDomain? {
         guard let first = depthPoints.first?.timeMilliseconds,
-              let last = depthPoints.last?.timeMilliseconds,
-              let deepest = depthPoints.map(\.depth).max(by: {
-                  $0.millimetres < $1.millimetres
-              })
+            let last = depthPoints.last?.timeMilliseconds,
+            let deepest = depthPoints.map(\.depth).max(by: {
+                $0.millimetres < $1.millimetres
+            })
         else {
             return nil
         }
@@ -185,13 +185,14 @@ struct DiveProfilePresentation: Hashable, Sendable {
         storedGaps: [PressureGap],
         tankSlot: TankSlot? = nil
     ) -> DiveProfilePresentation {
-        let resolvedSlot = tankSlot
+        let resolvedSlot =
+            tankSlot
             ?? samples.first(where: { !$0.gasSupplyPressures.isEmpty })?.gasSupplyPressures.first?.tankSlot
             ?? .t1
 
         let window = InWaterWindowCalculator.window(for: samples)
         guard let lastInWaterIndex = window.segments.last?.endSampleIndex,
-              samples.indices.contains(lastInWaterIndex)
+            samples.indices.contains(lastInWaterIndex)
         else {
             return DiveProfilePresentation(
                 depthPoints: [],
@@ -223,7 +224,7 @@ struct DiveProfilePresentation: Hashable, Sendable {
             )
         }
         if samples.indices.contains(lastInWaterIndex + 1),
-           let lastPoint = depthPoints.last
+            let lastPoint = depthPoints.last
         {
             let surfacing = samples[lastInWaterIndex + 1]
             if surfacing.timeMilliseconds > lastPoint.timeMilliseconds {
@@ -237,8 +238,8 @@ struct DiveProfilePresentation: Hashable, Sendable {
         }
         let durationMilliseconds: Int64
         if let first = depthPoints.first?.timeMilliseconds,
-           let last = depthPoints.last?.timeMilliseconds,
-           last > first
+            let last = depthPoints.last?.timeMilliseconds,
+            last > first
         {
             durationMilliseconds = last - first
         } else {
@@ -286,7 +287,8 @@ struct DiveProfilePresentation: Hashable, Sendable {
         tankSlot: TankSlot
     ) -> PressureSeriesPresentation {
         guard !samples.isEmpty else {
-            let gaps = storedGaps
+            let gaps =
+                storedGaps
                 .sorted { lhs, rhs in
                     if lhs.startSampleIndex != rhs.startSampleIndex {
                         return lhs.startSampleIndex < rhs.startSampleIndex
@@ -309,7 +311,8 @@ struct DiveProfilePresentation: Hashable, Sendable {
             )
         }
 
-        let hasPressureConcept = samples.contains { !$0.gasSupplyPressures.isEmpty }
+        let hasPressureConcept =
+            samples.contains { !$0.gasSupplyPressures.isEmpty }
             || !storedGaps.isEmpty
         var segments: [[ProfilePressurePoint]] = []
         var currentSegment: [ProfilePressurePoint] = []
@@ -326,15 +329,17 @@ struct DiveProfilePresentation: Hashable, Sendable {
 
         func closeGap() {
             guard let start = activeGapStart,
-                  let end = activeGapEnd,
-                  let reason = activeGapReason
+                let end = activeGapEnd,
+                let reason = activeGapReason
             else {
                 return
             }
-            let startTime = samples.indices.contains(start)
+            let startTime =
+                samples.indices.contains(start)
                 ? samples[start].timeMilliseconds
                 : nil
-            let endTime = samples.indices.contains(end)
+            let endTime =
+                samples.indices.contains(end)
                 ? samples[end].timeMilliseconds
                 : nil
             gaps.append(
@@ -403,7 +408,6 @@ struct DiveProfilePresentation: Hashable, Sendable {
     }
 }
 
-
 // MARK: - Pointer readout
 
 extension DiveProfilePresentation {
@@ -455,7 +459,7 @@ extension DiveProfilePresentation {
                 let previous = segment[index - 1]
                 let current = segment[index]
                 guard target >= previous.timeMilliseconds,
-                      target <= current.timeMilliseconds
+                    target <= current.timeMilliseconds
                 else {
                     continue
                 }
@@ -484,7 +488,8 @@ extension DiveProfilePresentation {
         if clamped == startTime { return startValue }
         if clamped == endTime { return endValue }
         let fraction = Decimal(clamped - startTime) / Decimal(endTime - startTime)
-        let value = Decimal(startValue)
+        let value =
+            Decimal(startValue)
             + (Decimal(endValue) - Decimal(startValue)) * fraction
         var source = value
         var rounded = Decimal()
@@ -540,7 +545,7 @@ extension DiveProfilePresentation {
                 ProfileDepthTick(
                     depth: surface,
                     label: DiveDisplayFormat.depth(surface, in: unitSystem)
-                ),
+                )
             ]
         }
         let step = Self.niceStep(
@@ -571,7 +576,7 @@ extension DiveProfilePresentation {
                 ProfilePressureTick(
                     pressure: low,
                     label: DiveDisplayFormat.pressure(low, in: unitSystem)
-                ),
+                )
             ]
         }
         let lowValue = UnitConversion.value(of: low, in: unitSystem.pressureUnit)

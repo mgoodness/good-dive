@@ -62,10 +62,11 @@ struct InWaterWindowTests {
             unitSystem: .metric
         )
 
-        #expect(summary.inWaterWindow.segments == [
-            InWaterWindow.Segment(startSampleIndex: 1, endSampleIndex: 2),
-            InWaterWindow.Segment(startSampleIndex: 5, endSampleIndex: 6),
-        ])
+        #expect(
+            summary.inWaterWindow.segments == [
+                InWaterWindow.Segment(startSampleIndex: 1, endSampleIndex: 2),
+                InWaterWindow.Segment(startSampleIndex: 5, endSampleIndex: 6),
+            ])
         // Segments span 5 s + 10 s = 15 s; the mid-dive surface gap is excluded.
         #expect(summary.duration == DeviceDuration(seconds: 15))
         // Trapezoidal mean: ((2+6)/2*5 + (4+8)/2*10) / 15 = 5.333 m.

@@ -126,7 +126,7 @@ public enum PNFCompression {
         if zeroRun > 0 {
             tokens.append(zeroRun)
         }
-        tokens.append(0) // end-of-stream
+        tokens.append(0)  // end-of-stream
 
         let blockTokenLimit = max(8, (maxTokensPerBlock / 8) * 8)
         var blocks: [Data] = []

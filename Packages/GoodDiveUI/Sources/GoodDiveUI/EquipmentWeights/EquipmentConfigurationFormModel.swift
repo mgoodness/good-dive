@@ -280,7 +280,8 @@ public final class EquipmentConfigurationFormModel {
                 ratedPressure = UnitConversion.pressure(pressure, in: unitSystem.pressureUnit)
             }
             let descriptor = CylinderPresetCatalog.cylinder(for: cylinderPreset)
-            let matchesPreset = cylinderPreset != .custom
+            let matchesPreset =
+                cylinderPreset != .custom
                 && abs(capacityVolume.millilitres - descriptor.waterCapacity.millilitres)
                     <= WeightingConstants.capacityToleranceMillilitres
                 && abs(ratedPressure.millibars - descriptor.ratedPressure.millibars)

@@ -26,8 +26,8 @@ public enum EndSessionStrategy: Equatable, Sendable {
             self = .readReply
         default:
             guard debugValue.hasPrefix("settle:"),
-                  let milliseconds = Int(debugValue.dropFirst("settle:".count)),
-                  milliseconds > 0
+                let milliseconds = Int(debugValue.dropFirst("settle:".count)),
+                milliseconds > 0
             else { return nil }
             self = .settle(milliseconds: milliseconds)
         }
@@ -40,7 +40,8 @@ public enum EndSessionStrategy: Equatable, Sendable {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         defaults: UserDefaults = .standard
     ) -> EndSessionStrategy? {
-        let value = environment["GOODDIVE_END_SESSION"]
+        let value =
+            environment["GOODDIVE_END_SESSION"]
             ?? defaults.string(forKey: "debug.endSessionStrategy")
         return value.flatMap(EndSessionStrategy.init(debugValue:))
     }
@@ -596,9 +597,9 @@ public struct BleSession: Sendable {
     private static func parseSerial(_ data: Data) throws -> (String, UInt32) {
         let trimmed = trimTrailingPadding([UInt8](data))
         guard let string = String(bytes: trimmed, encoding: .ascii),
-              string.count == 8,
-              string.allSatisfy(\.isHexDigit),
-              let value = UInt32(string, radix: 16)
+            string.count == 8,
+            string.allSatisfy(\.isHexDigit),
+            let value = UInt32(string, radix: 16)
         else {
             throw BleV1Error.malformedRDBI(id: BleV1Commands.DataItem.serial.rawValue)
         }

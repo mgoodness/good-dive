@@ -58,10 +58,13 @@ struct DiveDetailReviewFixTests {
         #expect(try diveDetailContent(model).derived.scr.valueText == "30.0 L/min")
     }
 
-    @Test("Imperial gas-supply draft keeps water capacity in litres and an unchanged save preserves the canonical HP100 cylinder")
+    @Test(
+        "Imperial gas-supply draft keeps water capacity in litres and an unchanged save preserves the canonical HP100 cylinder"
+    )
     func imperialGasSupplyRoundTripUnchanged() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "HP100 dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        let dive = diveUITestDive(
+            name: "HP100 dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let cylinderSet = CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .single)
         let descriptor = cylinderSet.cylinder
@@ -217,10 +220,12 @@ struct DiveDetailReviewFixTests {
         #expect(model.errorMessage == nil)
         let stored = try #require(try await store.weightCheck(forDiveID: dive.id))
         #expect(stored.dateTime == checkDate)
-        #expect(stored.outcome == .neutral(
-            stopDepth: UnitConversion.depth(3, in: .metres),
-            reserveGas: UnitConversion.pressure(50, in: .bar)
-        ))
+        #expect(
+            stored.outcome
+                == .neutral(
+                    stopDepth: UnitConversion.depth(3, in: .metres),
+                    reserveGas: UnitConversion.pressure(50, in: .bar)
+                ))
         #expect(model.linkedWeightCheck?.id == stored.id)
         #expect(try await store.dive(id: dive.id)?.weightCheckID == stored.id)
     }
@@ -268,12 +273,13 @@ struct DiveDetailReviewFixTests {
         #expect(try diveDetailContent(model).derived.scr.valueText == "30.0 L/min")
 
         let overrides = try await store.overrides(targetID: diveID)
-        #expect(Set(overrides.map(\.fieldKey)) == [
-            OverrideFieldKey.startPressure.rawValue,
-            OverrideFieldKey.endPressure.rawValue,
-            OverrideFieldKey.duration.rawValue,
-            OverrideFieldKey.averageDepth.rawValue,
-        ])
+        #expect(
+            Set(overrides.map(\.fieldKey)) == [
+                OverrideFieldKey.startPressure.rawValue,
+                OverrideFieldKey.endPressure.rawValue,
+                OverrideFieldKey.duration.rawValue,
+                OverrideFieldKey.averageDepth.rawValue,
+            ])
         #expect(overrides.allSatisfy { $0.source == .userEntered && $0.recordedAt == now })
         #expect(try diveDetailContent(model).derived.overrideProvenance.contains { $0.fieldLabel == "Start pressure" })
         #expect(model.logbookDraft.startPressureText == "200")
@@ -287,6 +293,9 @@ struct DiveDetailReviewFixTests {
         #expect(try diveDetailContent(model).derived.scr.isOverridden)
         let storedOverrides = try await store.overrides(targetID: diveID)
         #expect(storedOverrides.contains { $0.fieldKey == OverrideFieldKey.scr.rawValue })
-        #expect(try diveDetailContent(model).derived.overrideProvenance.contains { $0.fieldLabel == "SCR" && $0.valueText == "22.5" })
+        #expect(
+            try diveDetailContent(model).derived.overrideProvenance.contains {
+                $0.fieldLabel == "SCR" && $0.valueText == "22.5"
+            })
     }
 }

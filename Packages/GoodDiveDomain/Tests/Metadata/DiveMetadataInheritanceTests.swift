@@ -17,23 +17,35 @@ private func roundTrip<T: Codable & Equatable>(_ value: T) throws -> T {
 struct DiveMetadataInheritanceTests {
     @Test("dives order for merge by earliest start time, then createdAt, then UUID")
     func mergeOrdering() {
-        let early = Dive(id: makeID("03"), createdAt: referenceDate.addingTimeInterval(20), startDateTime: LocalDateTime(storedWallClock: referenceDate))
-        let tieLaterCreated = Dive(id: makeID("02"), createdAt: referenceDate.addingTimeInterval(10), startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
-        let tieEarlierCreated = Dive(id: makeID("04"), createdAt: referenceDate.addingTimeInterval(5), startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
-        let sameCreatedLowID = Dive(id: makeID("01"), createdAt: referenceDate.addingTimeInterval(5), startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
+        let early = Dive(
+            id: makeID("03"), createdAt: referenceDate.addingTimeInterval(20),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate))
+        let tieLaterCreated = Dive(
+            id: makeID("02"), createdAt: referenceDate.addingTimeInterval(10),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
+        let tieEarlierCreated = Dive(
+            id: makeID("04"), createdAt: referenceDate.addingTimeInterval(5),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
+        let sameCreatedLowID = Dive(
+            id: makeID("01"), createdAt: referenceDate.addingTimeInterval(5),
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(10)))
         let undated = Dive(id: makeID("05"), createdAt: referenceDate, startDateTime: nil)
 
         let ordered = DiveMetadataInheritance.orderedForMerge([
             undated, tieLaterCreated, early, sameCreatedLowID, tieEarlierCreated,
         ])
-        #expect(ordered.map(\.id) == [
-            early.id, sameCreatedLowID.id, tieEarlierCreated.id, tieLaterCreated.id, undated.id,
-        ])
+        #expect(
+            ordered.map(\.id) == [
+                early.id, sameCreatedLowID.id, tieEarlierCreated.id, tieLaterCreated.id, undated.id,
+            ])
 
         // Undated ties fall through to createdAt then UUID, and dated dives stay first.
         let undatedLow = Dive(id: makeID("06"), createdAt: referenceDate, startDateTime: nil)
         let undatedHigh = Dive(id: makeID("07"), createdAt: referenceDate, startDateTime: nil)
-        #expect(DiveMetadataInheritance.orderedForMerge([undatedHigh, undatedLow]).map(\.id) == [undatedLow.id, undatedHigh.id])
+        #expect(
+            DiveMetadataInheritance.orderedForMerge([undatedHigh, undatedLow]).map(\.id) == [
+                undatedLow.id, undatedHigh.id,
+            ])
         #expect(DiveMetadataInheritance.orderedForMerge([undated, early]).map(\.id) == [early.id, undated.id])
         #expect(DiveMetadataInheritance.orderedForMerge([early, undated]).map(\.id) == [early.id, undated.id])
     }
@@ -236,7 +248,8 @@ struct DiveMetadataInheritanceTests {
         #expect(restoredPrimary?.startDateTime == primary.startDateTime)
 
         // Dives not in the plan pass through unchanged.
-        let unrelated = Dive(id: makeID("99"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
+        let unrelated = Dive(
+            id: makeID("99"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         let passthrough = DiveMetadataInheritance.restoreUnmerged([unrelated], plan: plan)
         #expect(passthrough == [unrelated])
     }
@@ -479,30 +492,32 @@ struct DiveMetadataInheritanceTests {
 
     @Test("derivation metadata persisted before leadership existed decodes with both fields unset")
     func legacyDerivationPayloadDecodes() throws {
-        let record = DiveDerivationRecord(splitRecord: DiveSplitRecord(
-            originalDiveID: makeID("01"),
-            secondHalfDiveID: makeID("02"),
-            splitPoint: DiveSplitPoint(sampleIndex: 10),
-            candidate: DiveSplitCandidate(
+        let record = DiveDerivationRecord(
+            splitRecord: DiveSplitRecord(
+                originalDiveID: makeID("01"),
+                secondHalfDiveID: makeID("02"),
                 splitPoint: DiveSplitPoint(sampleIndex: 10),
-                surfaceRunStartIndex: 0,
-                surfaceRunEndIndex: 5,
-                surfaceDuration: DeviceDuration(seconds: 120),
-                firstHalfSampleCount: 10,
-                secondHalfSampleCount: 20
-            ),
-            metadataPlan: DiveMetadataInheritance.planSplit(of: Dive(
-                id: makeID("01"),
-                createdAt: referenceDate,
-                startDateTime: LocalDateTime(storedWallClock: referenceDate)
-            )),
-            originalDive: Dive(id: makeID("01"), createdAt: referenceDate),
-            secondHalfDive: Dive(id: makeID("02"), createdAt: referenceDate),
-            firstHalfRevision: 0,
-            secondHalfRevision: 0,
-            aliasSourceIdentities: [],
-            createdAt: referenceDate
-        ))
+                candidate: DiveSplitCandidate(
+                    splitPoint: DiveSplitPoint(sampleIndex: 10),
+                    surfaceRunStartIndex: 0,
+                    surfaceRunEndIndex: 5,
+                    surfaceDuration: DeviceDuration(seconds: 120),
+                    firstHalfSampleCount: 10,
+                    secondHalfSampleCount: 20
+                ),
+                metadataPlan: DiveMetadataInheritance.planSplit(
+                    of: Dive(
+                        id: makeID("01"),
+                        createdAt: referenceDate,
+                        startDateTime: LocalDateTime(storedWallClock: referenceDate)
+                    )),
+                originalDive: Dive(id: makeID("01"), createdAt: referenceDate),
+                secondHalfDive: Dive(id: makeID("02"), createdAt: referenceDate),
+                firstHalfRevision: 0,
+                secondHalfRevision: 0,
+                aliasSourceIdentities: [],
+                createdAt: referenceDate
+            ))
 
         // Strip the keys a pre-change build never wrote, at every nesting level.
         func strippingNewKeys(_ value: Any) -> Any {

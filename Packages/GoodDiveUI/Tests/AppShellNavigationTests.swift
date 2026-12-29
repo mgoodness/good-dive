@@ -5,24 +5,27 @@ import Testing
 struct AppShellNavigationTests {
     @Test("Equipment & weights is hidden from v1: three primary sections plus Settings")
     func sectionInventory() {
-        #expect(AppSection.allCases == [
-            .diveLog,
-            .equipmentAndWeights,
-            .gasPlan,
-            .importDives,
-            .settings,
-        ])
-        #expect(AppSection.primarySections == [
-            .diveLog,
-            .gasPlan,
-            .importDives,
-        ])
-        #expect(AppSection.visibleSections == [
-            .diveLog,
-            .gasPlan,
-            .importDives,
-            .settings,
-        ])
+        #expect(
+            AppSection.allCases == [
+                .diveLog,
+                .equipmentAndWeights,
+                .gasPlan,
+                .importDives,
+                .settings,
+            ])
+        #expect(
+            AppSection.primarySections == [
+                .diveLog,
+                .gasPlan,
+                .importDives,
+            ])
+        #expect(
+            AppSection.visibleSections == [
+                .diveLog,
+                .gasPlan,
+                .importDives,
+                .settings,
+            ])
         #expect(!AppSection.equipmentAndWeights.isPrimary)
         #expect(AppSection.diveLog.title == "Dive log")
         #expect(AppSection.equipmentAndWeights.title == "Equipment & weights")

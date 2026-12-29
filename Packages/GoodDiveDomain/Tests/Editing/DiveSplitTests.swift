@@ -101,15 +101,18 @@ struct DiveSplitTests {
         #expect(plan.firstHalfDive.identityKind == .computerSource)
         #expect(plan.secondHalfDive.identityKind == .splitDerived)
         #expect(
-            plan.secondHalfDive.id == DeterministicUUID.splitDive(
-                originalDiveID: original.id,
-                splitPoint: DiveSplitPoint(sampleIndex: 10)
-            )
+            plan.secondHalfDive.id
+                == DeterministicUUID.splitDive(
+                    originalDiveID: original.id,
+                    splitPoint: DiveSplitPoint(sampleIndex: 10)
+                )
         )
         #expect(plan.firstHalfDive.sourceRecordIDs == [sourceID])
         #expect(plan.secondHalfDive.sourceRecordIDs == [sourceID])
         #expect(plan.firstHalfDive.startDateTime == original.startDateTime)
-        #expect(plan.secondHalfDive.startDateTime == LocalDateTime(storedWallClock: splitReferenceDate.addingTimeInterval(110)))
+        #expect(
+            plan.secondHalfDive.startDateTime
+                == LocalDateTime(storedWallClock: splitReferenceDate.addingTimeInterval(110)))
         #expect(plan.firstHalfDive.name == "Original")
         #expect(plan.secondHalfDive.name == "Original")
         #expect(plan.firstHalfDive.notes == "Shared")
@@ -124,9 +127,10 @@ struct DiveSplitTests {
 
         #expect(plan.firstHalfSamples.map(\.timeMilliseconds) == [10_000, 20_000, 30_000])
         #expect(plan.secondHalfSamples.map(\.timeMilliseconds) == [0, 10_000, 20_000])
-        #expect(plan.secondHalfSamples.map(\.depth) == [
-            Depth(millimetres: 3_000), Depth(millimetres: 3_000), Depth(millimetres: 3_000),
-        ])
+        #expect(
+            plan.secondHalfSamples.map(\.depth) == [
+                Depth(millimetres: 3_000), Depth(millimetres: 3_000), Depth(millimetres: 3_000),
+            ])
         #expect(plan.firstHalfEvents.map(\.payload) == ["first"])
         #expect(plan.secondHalfEvents.map(\.payload) == ["second"])
 

@@ -111,7 +111,7 @@ public enum DiveSplitter {
             }
             let runEnd = index - 1
             guard runStart >= minimumSamplesPerSide,
-                  samples.count - (runEnd + 1) >= minimumSamplesPerSide
+                samples.count - (runEnd + 1) >= minimumSamplesPerSide
             else {
                 continue
             }

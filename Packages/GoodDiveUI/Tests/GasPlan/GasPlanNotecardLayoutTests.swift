@@ -31,11 +31,12 @@ struct GasPlanNotecardLayoutTests {
         let slots = layout.cardSlots
 
         #expect(slots.count == 3)
-        #expect(slots == [
-            CGRect(x: 126, y: 72, width: 360, height: 216),
-            CGRect(x: 126, y: 288, width: 360, height: 216),
-            CGRect(x: 126, y: 504, width: 360, height: 216),
-        ])
+        #expect(
+            slots == [
+                CGRect(x: 126, y: 72, width: 360, height: 216),
+                CGRect(x: 126, y: 288, width: 360, height: 216),
+                CGRect(x: 126, y: 504, width: 360, height: 216),
+            ])
         #expect(layout.cardRect(forSlot: 0) == slots[0])
         #expect(layout.cardRect(forSlot: 2) == slots[2])
         #expect(layout.cardRect(forSlot: 3) == nil)
@@ -88,12 +89,13 @@ struct GasPlanNotecardLayoutTests {
         #expect(document.cardCount == 4)
         #expect(document.sheetCount == 2)
         #expect(document.pages.map(\.count) == [3, 1])
-        #expect(document.cards.map(\.presentation.title) == [
-            "D12 (24 L) · rated fill 200 bar",
-            "15 L · rated fill 200 bar",
-            "AL80 (11.1 L) · rated fill 207 bar",
-            "HP100 (12.9 L) · rated fill 237 bar",
-        ])
+        #expect(
+            document.cards.map(\.presentation.title) == [
+                "D12 (24 L) · rated fill 200 bar",
+                "15 L · rated fill 200 bar",
+                "AL80 (11.1 L) · rated fill 207 bar",
+                "HP100 (12.9 L) · rated fill 237 bar",
+            ])
         #expect(document.cards.allSatisfy { $0.presentation.rows.count == 13 })
         #expect(GasPlanNotecardDocument(tables: []).cardCount == 0)
         #expect(GasPlanNotecardDocument(tables: []).sheetCount == 0)

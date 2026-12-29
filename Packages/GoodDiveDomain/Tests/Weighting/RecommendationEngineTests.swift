@@ -43,7 +43,8 @@ private func recCheck(
     configID: UUID = recConfigID,
     waterType: WaterType = .salt,
     gasState: TankGasState = .reserve,
-    outcome: WeightCheckOutcome = .neutral(stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 34_474))
+    outcome: WeightCheckOutcome = .neutral(
+        stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 34_474))
 ) -> WeightCheck {
     WeightCheck(
         id: UUID(uuidString: String(format: "BBBBBBBB-0000-0000-0000-%012X", id))!,
@@ -117,8 +118,10 @@ struct RecommendationEngineTests {
             waterType: .salt,
             targetGasState: .reserve,
             checks: [
-                recCheck(id: 1, offsetSeconds: 10, weightGrams: 16_000, outcome: .overweighted(amount: Mass(grams: 2_000))),
-                recCheck(id: 2, offsetSeconds: 20, weightGrams: 13_000, outcome: .underweighted(amount: Mass(grams: 1_000))),
+                recCheck(
+                    id: 1, offsetSeconds: 10, weightGrams: 16_000, outcome: .overweighted(amount: Mass(grams: 2_000))),
+                recCheck(
+                    id: 2, offsetSeconds: 20, weightGrams: 13_000, outcome: .underweighted(amount: Mass(grams: 1_000))),
             ]
         )
         #expect(result.recommendation.status == .noAnchor)
@@ -465,11 +468,12 @@ struct RecommendationEngineTests {
         #expect(result.recommendation.recommendedWeight == Mass(grams: 14_000))
         #expect(result.lookupState == .numeric)
         #expect(result.disagreement?.spread == Mass(grams: 2_000))
-        #expect(result.disagreement?.choices == [
-            Mass(grams: 13_000),
-            Mass(grams: 14_000),
-            Mass(grams: 15_000),
-        ])
+        #expect(
+            result.disagreement?.choices == [
+                Mass(grams: 13_000),
+                Mass(grams: 14_000),
+                Mass(grams: 15_000),
+            ])
         #expect(result.disagreement?.unitSystem == .metric)
         #expect(result.disagreement?.message.isEmpty == false)
 
@@ -610,12 +614,13 @@ struct RecommendationEngineTests {
             )
         )
         // Gear + water + gas state + nearest, in deterministic order.
-        #expect(result.warnings == [
-            .extrapolatingWaterType,
-            .extrapolatingGear,
-            .extrapolatingGasState,
-            .nearestConfigurationEstimate,
-        ])
+        #expect(
+            result.warnings == [
+                .extrapolatingWaterType,
+                .extrapolatingGear,
+                .extrapolatingGasState,
+                .nearestConfigurationEstimate,
+            ])
         #expect(result.recommendation.deltas.map(\.kind) == [.componentChange, .waterType, .gasState])
         #expect(result.recommendation.deltas.last?.label.contains("bar") == true)
         #expect(result.lookupState == .lowConfidence)

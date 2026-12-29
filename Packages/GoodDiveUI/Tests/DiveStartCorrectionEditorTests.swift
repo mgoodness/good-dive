@@ -20,7 +20,9 @@ struct DiveStartCorrectionEditorTests {
         )
     }
 
-    private func importedModel(fingerprint: UInt32 = 0x7001) async throws -> (DiveDetailViewModel, InMemoryGoodDiveStore, UUID) {
+    private func importedModel(fingerprint: UInt32 = 0x7001) async throws -> (
+        DiveDetailViewModel, InMemoryGoodDiveStore, UUID
+    ) {
         let store = InMemoryGoodDiveStore()
         let imported = try diveUITestBundle(
             fingerprint: fingerprint,
@@ -92,7 +94,8 @@ struct DiveStartCorrectionEditorTests {
         await model.reload()
         #expect(model.importedStart == nil)
         #expect(model.logbookDraft.startDateTime == nil)
-        #expect(model.defaultDiveStart() == LocalDateTime(instant: diveUITestReference, in: diveUITestCalendar().timeZone))
+        #expect(
+            model.defaultDiveStart() == LocalDateTime(instant: diveUITestReference, in: diveUITestCalendar().timeZone))
 
         var draft = model.logbookDraft
         draft.startDateTime = corrected

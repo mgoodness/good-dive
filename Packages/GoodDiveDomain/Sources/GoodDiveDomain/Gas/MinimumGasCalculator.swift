@@ -64,7 +64,8 @@ extension NativeCylinderSet {
     func minimumGas(maxDepth: Rational, perDiverSCR: Rational) -> MinimumGasComputation {
         let c = Rational(constants.diverCount) * perDiverSCR
         let a = (ata(forDepth: maxDepth) + Rational(1)) / Rational(2)
-        let t = maxDepth / Rational(decimal: constants.ascentRate)
+        let t =
+            maxDepth / Rational(decimal: constants.ascentRate)
             + Rational(decimal: constants.problemSolvingMinutes)
         let rawVolume = c * a * t
         let volumeStep = Rational(decimal: constants.volumeRoundingStep)

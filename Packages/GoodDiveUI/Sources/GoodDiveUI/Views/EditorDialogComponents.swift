@@ -163,16 +163,16 @@ public struct EditorDialogSheet<Content: View>: View {
                 content
             }
             #if os(macOS)
-            .formStyle(.grouped)
+                .formStyle(.grouped)
             #endif
             .frame(maxHeight: maximumHeight)
             #if os(macOS)
-            .frame(
-                minWidth: minimumWidth,
-                idealWidth: max(EditorDialogMetrics.idealWidth, minimumWidth),
-                maxWidth: .infinity,
-                alignment: .topLeading
-            )
+                .frame(
+                    minWidth: minimumWidth,
+                    idealWidth: max(EditorDialogMetrics.idealWidth, minimumWidth),
+                    maxWidth: .infinity,
+                    alignment: .topLeading
+                )
             #endif
             .navigationTitle(title)
             .toolbar {

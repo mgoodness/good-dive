@@ -91,7 +91,7 @@ struct DiveLogbookEditorView: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
-                    .keyboardType(.numberPad)
+                        .keyboardType(.numberPad)
                     #endif
                     .focused($focusedField, equals: .diveNumber)
             }
@@ -203,9 +203,9 @@ struct DiveLogbookEditorView: View {
     /// picker's nil tag chooses it.
     private var inheritedOperatorName: String {
         guard let tripID = form.draft.tripID,
-              let trip = model.allTrips.first(where: { $0.id == tripID }),
-              let operatorID = trip.operatorID,
-              let operatorRecord = model.allOperators.first(where: { $0.id == operatorID })
+            let trip = model.allTrips.first(where: { $0.id == tripID }),
+            let operatorID = trip.operatorID,
+            let operatorRecord = model.allOperators.first(where: { $0.id == operatorID })
         else {
             return "None"
         }
@@ -262,9 +262,9 @@ struct DiveLogbookEditorView: View {
                             .foregroundStyle(.secondary)
                         Button("Revert") { form.draft.startDateTime = imported }
                             #if os(macOS)
-                            .buttonStyle(.link)
+                                .buttonStyle(.link)
                             #else
-                            .buttonStyle(.borderless)
+                                .buttonStyle(.borderless)
                             #endif
                             .disabled(form.draft.startDateTime == imported)
                             .accessibilityLabel("Revert dive start to computer reading")
@@ -358,7 +358,7 @@ struct DiveLogbookEditorView: View {
                         )
                     )
                     #if os(macOS)
-                    .toggleStyle(.checkbox)
+                        .toggleStyle(.checkbox)
                     #endif
                     .labelsHidden()
                     .accessibilityLabel(person.name)
@@ -407,7 +407,7 @@ struct DiveLogbookEditorView: View {
                         )
                     )
                     #if os(macOS)
-                    .toggleStyle(.checkbox)
+                        .toggleStyle(.checkbox)
                     #endif
                     .labelsHidden()
                     .accessibilityLabel(label.name)
@@ -481,7 +481,7 @@ struct DiveLogbookEditorView: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
-                    .keyboardType(.decimalPad)
+                        .keyboardType(.decimalPad)
                     #endif
                     .focused($focusedField, equals: .visibility)
                     Text(form.visibilityUnitSymbol)
@@ -503,7 +503,7 @@ struct DiveLogbookEditorView: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
-                    .keyboardType(.numbersAndPunctuation)
+                        .keyboardType(.numbersAndPunctuation)
                     #endif
                     .focused($focusedField, equals: .airTemperature)
                     Text(form.temperatureUnitSymbol)
@@ -530,7 +530,9 @@ struct DiveLogbookEditorView: View {
                 hint: "Optional",
                 validationMessage: form.weightCarriedTotalValidationMessage
             ) {
-                weightField("Total weight carried", text: $form.draft.weightCarried.total, focus: .weightCarriedTotal, symbol: symbol)
+                weightField(
+                    "Total weight carried", text: $form.draft.weightCarried.total, focus: .weightCarriedTotal,
+                    symbol: symbol)
             }
             EditorDialogField(
                 "Distribution",
@@ -580,7 +582,7 @@ struct DiveLogbookEditorView: View {
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.leading)
                 #if os(iOS)
-                .keyboardType(.decimalPad)
+                    .keyboardType(.decimalPad)
                 #endif
                 .focused($focusedField, equals: focus)
             Text(symbol)
@@ -627,7 +629,7 @@ struct DiveLogbookEditorView: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
-                    .keyboardType(.decimalPad)
+                        .keyboardType(.decimalPad)
                     #endif
                     .focused($focusedField, equals: .startPressure)
                     Text(model.displayUnitSystem.pressureUnit.symbol)
@@ -648,7 +650,7 @@ struct DiveLogbookEditorView: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
-                    .keyboardType(.decimalPad)
+                        .keyboardType(.decimalPad)
                     #endif
                     .focused($focusedField, equals: .endPressure)
                     Text(model.displayUnitSystem.pressureUnit.symbol)
@@ -679,7 +681,7 @@ struct DiveLogbookEditorView: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
-                    .keyboardType(.decimalPad)
+                        .keyboardType(.decimalPad)
                     #endif
                     .focused($focusedField, equals: .averageDepth)
                     Text(model.displayUnitSystem.depthUnit.symbol)
@@ -700,7 +702,7 @@ struct DiveLogbookEditorView: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.leading)
                     #if os(iOS)
-                    .keyboardType(.decimalPad)
+                        .keyboardType(.decimalPad)
                     #endif
                     .focused($focusedField, equals: .scrOverride)
                     Text(scrUnitSymbol)

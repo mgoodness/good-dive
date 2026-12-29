@@ -22,7 +22,7 @@ struct GoldenFixtureTests {
         #expect(!manifest.fixtures.isEmpty)
         for fixture in manifest.fixtures {
             #expect(!fixture.id.isEmpty)
-            #expect(fixture.source.contains("[")) // cites a research [S] source id
+            #expect(fixture.source.contains("["))  // cites a research [S] source id
             #expect(fixture.id.count > 0)
         }
         let ids = manifest.fixtures.map(\.id)
@@ -59,10 +59,10 @@ struct GoldenFixtureTests {
 
     private func assertSCR(_ fixture: GUEFixture) throws {
         guard let spec = fixture.inputs.cylinder,
-              let start = fixture.inputs.startPressure,
-              let end = fixture.inputs.endPressure,
-              let duration = fixture.inputs.durationSeconds,
-              let averageDepth = fixture.inputs.averageDepth
+            let start = fixture.inputs.startPressure,
+            let end = fixture.inputs.endPressure,
+            let duration = fixture.inputs.durationSeconds,
+            let averageDepth = fixture.inputs.averageDepth
         else {
             Issue.record("\(fixture.id): incomplete SCR inputs")
             return
@@ -106,13 +106,14 @@ struct GoldenFixtureTests {
         }
         if let expectedValue = fixture.expected.scr {
             let difference = scr.value - expectedValue
-            #expect(difference > Decimal(string: "-0.0001")! && difference < Decimal(string: "0.0001")!, "\(fixture.id)")
+            #expect(
+                difference > Decimal(string: "-0.0001")! && difference < Decimal(string: "0.0001")!, "\(fixture.id)")
         }
     }
 
     private func assertMinimumGas(_ fixture: GUEFixture) throws {
         guard let spec = fixture.inputs.cylinder,
-              let maxDepth = fixture.inputs.maxDepth
+            let maxDepth = fixture.inputs.maxDepth
         else {
             Issue.record("\(fixture.id): incomplete Minimum Gas inputs")
             return
@@ -176,8 +177,8 @@ struct GoldenFixtureTests {
 
     private func assertMinimumFill(_ fixture: GUEFixture) throws {
         guard let gasNeeded = fixture.inputs.gasNeeded,
-              let minimumGas = fixture.inputs.minimumGas,
-              let rule = fixture.inputs.rule
+            let minimumGas = fixture.inputs.minimumGas,
+            let rule = fixture.inputs.rule
         else {
             Issue.record("\(fixture.id): incomplete minimum-fill inputs")
             return
@@ -195,7 +196,7 @@ struct GoldenFixtureTests {
 
     private func assertGasMatching(_ fixture: GUEFixture) throws {
         guard let memberSpecs = fixture.inputs.members,
-              let rule = fixture.inputs.rule
+            let rule = fixture.inputs.rule
         else {
             Issue.record("\(fixture.id): incomplete gas-matching inputs")
             return
@@ -221,7 +222,7 @@ struct GoldenFixtureTests {
         if let shares = fixture.expected.memberSharePressures {
             for (name, expected) in shares {
                 guard let member = members.first(where: { $0.name == name }),
-                      let outcome = result.member(id: member.id)
+                    let outcome = result.member(id: member.id)
                 else {
                     Issue.record("\(fixture.id): missing member \(name)")
                     continue
@@ -232,7 +233,7 @@ struct GoldenFixtureTests {
         if let turns = fixture.expected.memberTurnPressures {
             for (name, expected) in turns {
                 guard let member = members.first(where: { $0.name == name }),
-                      let outcome = result.member(id: member.id)
+                    let outcome = result.member(id: member.id)
                 else {
                     Issue.record("\(fixture.id): missing member \(name)")
                     continue

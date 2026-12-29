@@ -59,11 +59,12 @@ struct AnchorSelectionTests {
             configurationID: anchorConfigID,
             waterType: .salt
         )
-        #expect(selection.anchorCheckIDs == [
-            UUID(uuidString: "00000000-0000-0000-0000-000000000005")!,
-            UUID(uuidString: "00000000-0000-0000-0000-000000000004")!,
-            UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
-        ])
+        #expect(
+            selection.anchorCheckIDs == [
+                UUID(uuidString: "00000000-0000-0000-0000-000000000005")!,
+                UUID(uuidString: "00000000-0000-0000-0000-000000000004")!,
+                UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
+            ])
         #expect(selection.eligibleCount == 5)
         #expect(selection.anchors.map(\.effectiveWeight.grams) == [16_000, 15_000, 14_000])
         #expect(selection.anchors.first?.anchorCheck.totalWeight == Mass(grams: 16_000))
@@ -86,17 +87,19 @@ struct AnchorSelectionTests {
             waterType: .salt
         )
         // Pinned id 1 + latest two unpinned eligible ids 6 and 5.
-        #expect(selection.anchorCheckIDs == [
-            UUID(uuidString: "00000000-0000-0000-0000-000000000006")!,
-            UUID(uuidString: "00000000-0000-0000-0000-000000000005")!,
-            UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
-        ])
+        #expect(
+            selection.anchorCheckIDs == [
+                UUID(uuidString: "00000000-0000-0000-0000-000000000006")!,
+                UUID(uuidString: "00000000-0000-0000-0000-000000000005")!,
+                UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            ])
         #expect(selection.excludedCount == 2)
         #expect(selection.anchors.contains { $0.checkID.uuidString.hasSuffix("000000000001") && $0.isPinned })
 
         // If all eligible checks are pinned, still keep only the latest 3.
         let pinnedChecks = (1...4).map { index in
-            makeCheck(id: UInt32(20 + index), offsetSeconds: TimeInterval(index * 10), weightGrams: 14_000, isPinned: true)
+            makeCheck(
+                id: UInt32(20 + index), offsetSeconds: TimeInterval(index * 10), weightGrams: 14_000, isPinned: true)
         }
         let pinnedSelection = WeightAnchorSelector.select(
             from: pinnedChecks,
@@ -104,19 +107,22 @@ struct AnchorSelectionTests {
             waterType: .salt
         )
         #expect(pinnedSelection.anchors.count == 3)
-        #expect(pinnedSelection.anchors.map { $0.checkedAt.timeIntervalSince1970 } == [
-            baseAnchorDate.timeIntervalSince1970 + 40,
-            baseAnchorDate.timeIntervalSince1970 + 30,
-            baseAnchorDate.timeIntervalSince1970 + 20,
-        ])
+        #expect(
+            pinnedSelection.anchors.map { $0.checkedAt.timeIntervalSince1970 } == [
+                baseAnchorDate.timeIntervalSince1970 + 40,
+                baseAnchorDate.timeIntervalSince1970 + 30,
+                baseAnchorDate.timeIntervalSince1970 + 20,
+            ])
     }
 
     @Test("overweighted, underweighted and unconfirmed legacy checks are never anchors")
     func nonNeutralAndUnconfirmedNeverAnchors() {
         let checks = [
             makeCheck(id: 1, offsetSeconds: 10, weightGrams: 14_000),
-            makeCheck(id: 2, offsetSeconds: 20, weightGrams: 16_000, outcome: .overweighted(amount: Mass(grams: 2_000))),
-            makeCheck(id: 3, offsetSeconds: 30, weightGrams: 12_000, outcome: .underweighted(amount: Mass(grams: 1_500))),
+            makeCheck(
+                id: 2, offsetSeconds: 20, weightGrams: 16_000, outcome: .overweighted(amount: Mass(grams: 2_000))),
+            makeCheck(
+                id: 3, offsetSeconds: 30, weightGrams: 12_000, outcome: .underweighted(amount: Mass(grams: 1_500))),
             makeCheck(
                 id: 4,
                 offsetSeconds: 40,
@@ -140,13 +146,15 @@ struct AnchorSelectionTests {
         #expect(selection.eligibleCount == 2)
         #expect(selection.ineligibleOutcomeCount == 2)
         #expect(selection.unconfirmedCount == 1)
-        #expect(selection.anchorCheckIDs == [
-            UUID(uuidString: "00000000-0000-0000-0000-000000000005")!,
-            UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
-        ])
+        #expect(
+            selection.anchorCheckIDs == [
+                UUID(uuidString: "00000000-0000-0000-0000-000000000005")!,
+                UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            ])
 
         let onlyIneligible = [
-            makeCheck(id: 10, offsetSeconds: 10, weightGrams: 16_000, outcome: .overweighted(amount: Mass(grams: 2_000))),
+            makeCheck(
+                id: 10, offsetSeconds: 10, weightGrams: 16_000, outcome: .overweighted(amount: Mass(grams: 2_000))),
             makeCheck(id: 11, offsetSeconds: 20, weightGrams: 13_000, provenance: .legacyImported, isConfirmed: false),
         ]
         let empty = WeightAnchorSelector.select(
@@ -169,10 +177,11 @@ struct AnchorSelectionTests {
             configurationID: anchorConfigID,
             waterType: .salt
         )
-        #expect(selection.anchorCheckIDs == [
-            UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
-            UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
-        ])
+        #expect(
+            selection.anchorCheckIDs == [
+                UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+                UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+            ])
     }
 
     @Test("per-check totalWeight override takes precedence while original is preserved")
@@ -219,19 +228,22 @@ struct AnchorSelectionTests {
     func median() {
         #expect(WeightMath.median(of: []) == nil)
         #expect(WeightMath.median(of: [Mass(grams: 14_000)]) == Mass(grams: 14_000))
-        #expect(WeightMath.median(of: [
-            Mass(grams: 15_000),
-            Mass(grams: 13_000),
-            Mass(grams: 14_000),
-        ]) == Mass(grams: 14_000))
-        #expect(WeightMath.median(of: [
-            Mass(grams: 13_500),
-            Mass(grams: 14_000),
-        ]) == Mass(grams: 13_750))
-        #expect(WeightMath.median(of: [
-            Mass(grams: 14_000),
-            Mass(grams: 15_000),
-        ]) == Mass(grams: 14_500))
+        #expect(
+            WeightMath.median(of: [
+                Mass(grams: 15_000),
+                Mass(grams: 13_000),
+                Mass(grams: 14_000),
+            ]) == Mass(grams: 14_000))
+        #expect(
+            WeightMath.median(of: [
+                Mass(grams: 13_500),
+                Mass(grams: 14_000),
+            ]) == Mass(grams: 13_750))
+        #expect(
+            WeightMath.median(of: [
+                Mass(grams: 14_000),
+                Mass(grams: 15_000),
+            ]) == Mass(grams: 14_500))
     }
 
     @Test("anchor exposes its id and equal-time Overrides break by UUID")

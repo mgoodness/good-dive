@@ -3,7 +3,6 @@ import Testing
 import GoodDiveDomain
 @testable import GoodDiveImport
 
-
 private func expectImportFailure(
     _ expected: ImportFailure,
     _ operation: () async throws -> Void
@@ -44,7 +43,6 @@ private func deviceInfoEvents(
 ) throws -> [FakeBleTransport.Event] {
     try notificationEvents([serial, firmware, model, logUpload])
 }
-
 
 private func manifestEvents(page: Data, maxResponseLength: UInt8 = 0x82) throws -> [FakeBleTransport.Event] {
     var payloads: [[UInt8]] = [[0x75, 0x10, maxResponseLength]]
@@ -119,7 +117,6 @@ private func validTestPNF() -> Data {
             + PNFTest.baseClosing()
     )
 }
-
 
 private enum TestTransportError: Error, Sendable {
     case disconnected
@@ -381,14 +378,16 @@ struct ImportPipelineTests {
         #expect(second.summary.refreshed == 0)
         #expect(second.summary.skippedCount == 61)
         #expect(second.summary.skipped.allSatisfy { $0.reason == "Already imported" })
-        #expect(Set(second.summary.skipped.compactMap(\.identity)) == Set(
-            fixtures.map { fixture in
-                SourceRecordIdentity(
-                    computerSerial: DiveComputerSerial("00000000"),
-                    fingerprint: PNFFingerprint(rawValue: fixture.summary.timestampUTC)
-                )
-            }
-        ))
+        #expect(
+            Set(second.summary.skipped.compactMap(\.identity))
+                == Set(
+                    fixtures.map { fixture in
+                        SourceRecordIdentity(
+                            computerSerial: DiveComputerSerial("00000000"),
+                            fingerprint: PNFFingerprint(rawValue: fixture.summary.timestampUTC)
+                        )
+                    }
+                ))
         #expect(try await store.allSourceRecords().count == 61)
         #expect(try await store.dives().count == 61)
     }
@@ -417,17 +416,18 @@ struct ImportPipelineTests {
         ])
 
         #expect(result.summary.imported == 2)
-        #expect(result.summary.skipped == [
-            ImportSkippedDive(
-                identity: corruptIdentity,
-                fingerprint: 0xDEAD_BEEF,
-                reason: "Corrupt log",
-                name: ImportDiveName(
-                    number: nil,
-                    startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0xDEAD_BEEF))
+        #expect(
+            result.summary.skipped == [
+                ImportSkippedDive(
+                    identity: corruptIdentity,
+                    fingerprint: 0xDEAD_BEEF,
+                    reason: "Corrupt log",
+                    name: ImportDiveName(
+                        number: nil,
+                        startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0xDEAD_BEEF))
+                    )
                 )
-            ),
-        ])
+            ])
         #expect(result.summary.skipped[0].id == corruptIdentity.deterministicUUID)
         #expect(try await store.dives().count == 2)
         #expect(try await store.sourceRecord(id: corruptIdentity.deterministicUUID) == nil)
@@ -449,36 +449,42 @@ struct ImportPipelineTests {
         let samples = try SampleSeriesCodec.decode(chunks)
         #expect(samples.count == 4)
 
-        #expect(samples[0].gasSupplyPressures == [
-            GasSupplyPressureSample(
-                tankSlot: .t1,
-                reading: .pressure(Pressure(millibars: 192_226), battery: .warning)
-            ),
-            GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.aiOff)),
-        ])
-        #expect(samples[1].gasSupplyPressures == [
-            GasSupplyPressureSample(tankSlot: .t1, reading: .gap(.noSignal90SecondsPlus)),
-            GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.noSignal30Seconds)),
-        ])
-        #expect(samples[2].gasSupplyPressures == [
-            GasSupplyPressureSample(tankSlot: .t1, reading: .gap(.transmitterNotPaired)),
-            GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.unknownSentinel)),
-        ])
-        #expect(samples[3].gasSupplyPressures == [
-            GasSupplyPressureSample(
-                tankSlot: .t1,
-                reading: .pressure(Pressure(millibars: 192_226), battery: .normal)
-            ),
-            GasSupplyPressureSample(
-                tankSlot: .t2,
-                reading: .pressure(Pressure(millibars: 138), battery: .critical)
-            ),
-        ])
+        #expect(
+            samples[0].gasSupplyPressures == [
+                GasSupplyPressureSample(
+                    tankSlot: .t1,
+                    reading: .pressure(Pressure(millibars: 192_226), battery: .warning)
+                ),
+                GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.aiOff)),
+            ])
+        #expect(
+            samples[1].gasSupplyPressures == [
+                GasSupplyPressureSample(tankSlot: .t1, reading: .gap(.noSignal90SecondsPlus)),
+                GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.noSignal30Seconds)),
+            ])
+        #expect(
+            samples[2].gasSupplyPressures == [
+                GasSupplyPressureSample(tankSlot: .t1, reading: .gap(.transmitterNotPaired)),
+                GasSupplyPressureSample(tankSlot: .t2, reading: .gap(.unknownSentinel)),
+            ])
+        #expect(
+            samples[3].gasSupplyPressures == [
+                GasSupplyPressureSample(
+                    tankSlot: .t1,
+                    reading: .pressure(Pressure(millibars: 192_226), battery: .normal)
+                ),
+                GasSupplyPressureSample(
+                    tankSlot: .t2,
+                    reading: .pressure(Pressure(millibars: 138), battery: .critical)
+                ),
+            ])
 
         let supplies = try await store.gasSupplies(diveID: outcome.recordID)
         #expect(supplies.count == 2)
-        let supplyT1 = try #require(supplies.first { $0.id == DeterministicUUID.gasSupply(sourceRecordID: outcome.recordID, tankIndex: 0) })
-        let supplyT2 = try #require(supplies.first { $0.id == DeterministicUUID.gasSupply(sourceRecordID: outcome.recordID, tankIndex: 1) })
+        let supplyT1 = try #require(
+            supplies.first { $0.id == DeterministicUUID.gasSupply(sourceRecordID: outcome.recordID, tankIndex: 0) })
+        let supplyT2 = try #require(
+            supplies.first { $0.id == DeterministicUUID.gasSupply(sourceRecordID: outcome.recordID, tankIndex: 1) })
         #expect(supplyT1.cylinderSet.cylinder.name == "T1")
         #expect(supplyT2.cylinderSet.cylinder.name == "T2")
         #expect(supplyT1.sourceRecordID == outcome.recordID)
@@ -490,20 +496,21 @@ struct ImportPipelineTests {
         #expect(gapsT1.map(\.startSampleIndex) == [1, 2])
         #expect(gapsT1.map(\.endSampleIndex) == [1, 2])
         #expect(gapsT1.map(\.reason) == [.noSignal90SecondsPlus, .transmitterNotPaired])
-        #expect(gapsT1.map(\.id) == [
-            DeterministicUUID.pressureGap(
-                gasSupplyID: supplyT1.id,
-                startSampleIndex: 1,
-                endSampleIndex: 1,
-                reason: .noSignal90SecondsPlus
-            ),
-            DeterministicUUID.pressureGap(
-                gasSupplyID: supplyT1.id,
-                startSampleIndex: 2,
-                endSampleIndex: 2,
-                reason: .transmitterNotPaired
-            ),
-        ])
+        #expect(
+            gapsT1.map(\.id) == [
+                DeterministicUUID.pressureGap(
+                    gasSupplyID: supplyT1.id,
+                    startSampleIndex: 1,
+                    endSampleIndex: 1,
+                    reason: .noSignal90SecondsPlus
+                ),
+                DeterministicUUID.pressureGap(
+                    gasSupplyID: supplyT1.id,
+                    startSampleIndex: 2,
+                    endSampleIndex: 2,
+                    reason: .transmitterNotPaired
+                ),
+            ])
 
         let gapsT2 = try await store.pressureGaps(gasSupplyID: supplyT2.id)
         #expect(gapsT2.map(\.startSampleIndex) == [0, 1, 2])
@@ -634,7 +641,7 @@ struct ImportPipelineTests {
         let batchStore = InMemoryGoodDiveStore()
         let batchPipeline = ImportPipeline(store: batchStore, now: { Self.fixedDate })
         let result = try await batchPipeline.importDives([
-            PNFImportItem(pnfData: stream, serial: "00000000"),
+            PNFImportItem(pnfData: stream, serial: "00000000")
         ])
         #expect(result.summary.imported == 1)
         #expect(result.warnings.count == 1)
@@ -845,10 +852,11 @@ struct ImportPipelineTests {
         #expect(result.summary.refreshed == 0)
         #expect(result.summary.skipped.map(\.fingerprint) == [0x1111_1111, 0x2222_2222])
         #expect(result.summary.skipped.map(\.reason) == ["Corrupt log", "Corrupt log"])
-        #expect(result.summary.skipped.map(\.name) == [
-            ImportDiveName(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x1111_1111))),
-            ImportDiveName(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x2222_2222))),
-        ])
+        #expect(
+            result.summary.skipped.map(\.name) == [
+                ImportDiveName(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x1111_1111))),
+                ImportDiveName(number: nil, startedAt: LocalDateTime(wallClockSeconds: TimeInterval(0x2222_2222))),
+            ])
         #expect(result.summary.skipped.allSatisfy { $0.identity?.computerSerial == DiveComputerSerial("00000000") })
         let storedRecords = try await store.allSourceRecords()
         #expect(storedRecords.count == 1)
@@ -901,7 +909,7 @@ struct ImportPipelineTests {
         )
         let batchPipeline = ImportPipeline(store: batchStore, now: { Self.fixedDate })
         let result = try await batchPipeline.importDives([
-            PNFImportItem(pnfData: fixture.data, serial: "00000000"),
+            PNFImportItem(pnfData: fixture.data, serial: "00000000")
         ])
         #expect(result.summary.imported == 0)
         #expect(result.summary.refreshed == 0)
@@ -942,12 +950,13 @@ struct ImportPipelineTests {
         #expect(result.summary.skipped.map(\.identity) == [dive21Identity])
         #expect(result.summary.skipped.map(\.reason) == ["Resolved to derived dive"])
         let parsed21 = try PNFDecoder.decode(dive21Data)
-        #expect(result.summary.skipped.map(\.name) == [
-            ImportDiveName(
-                number: parsed21.diveNumber,
-                startedAt: LocalDateTime(wallClockSeconds: TimeInterval(parsed21.timestampUnix))
-            ),
-        ])
+        #expect(
+            result.summary.skipped.map(\.name) == [
+                ImportDiveName(
+                    number: parsed21.diveNumber,
+                    startedAt: LocalDateTime(wallClockSeconds: TimeInterval(parsed21.timestampUnix))
+                )
+            ])
         #expect(try await store.dive(id: dive21Identity.deterministicUUID) == nil)
         #expect(try await store.dive(id: primaryID) == primary)
         #expect(try await store.allSourceRecords().count == 2)
@@ -1069,7 +1078,7 @@ struct ImportPipelineTests {
                     requestBytes: 3,
                     responseBytes: 0,
                     errorCode: "timeout"
-                ),
+                )
             ],
             totalBytesReceived: 0,
             errorCodes: ["timeout"],
@@ -1261,7 +1270,7 @@ struct ImportPipelineTests {
             _ = try SampleSeriesCodec.decode(duplicateZero)
         }
         let invalid = [
-            SampleChunk(sourceRecordID: sourceID, chunkIndex: 0, payload: Data([0xFF])),
+            SampleChunk(sourceRecordID: sourceID, chunkIndex: 0, payload: Data([0xFF]))
         ]
         #expect(throws: SampleSeriesCodecError.invalidPayload) {
             _ = try SampleSeriesCodec.decode(invalid)
@@ -1327,7 +1336,7 @@ struct ImportPipelineTests {
         )
         let batchPipeline = ImportPipeline(store: batchStore, now: { Self.fixedDate })
         let batch = try await batchPipeline.importDives([
-            PNFImportItem(pnfData: fixture.data, serial: "00000000"),
+            PNFImportItem(pnfData: fixture.data, serial: "00000000")
         ])
         #expect(batch.summary.refreshed == 1)
         #expect(batch.summary.imported == 0)
@@ -1545,7 +1554,7 @@ struct ImportPipelineTests {
                 aiMode: 5,
                 opening6Record: PNFTest.opening6(
                     tank0Enabled: 1,
-                    tank0Name: [0x31, 0x32], // "12" -> 12 L preset
+                    tank0Name: [0x31, 0x32],  // "12" -> 12 L preset
                     tank1Enabled: 0
                 )
             )

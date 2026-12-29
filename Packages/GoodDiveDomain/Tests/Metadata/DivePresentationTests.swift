@@ -13,7 +13,8 @@ struct DivePresentationTests {
     @Test("display name prefers name, then site, then Dive #N, then date")
     func displayNameFallbackChain() {
         let site = "Monterey Breakwater"
-        let base = Dive(id: makeID("01"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
+        let base = Dive(
+            id: makeID("01"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
 
         var dive = base
         dive.name = "  Morning wall  "
@@ -42,7 +43,8 @@ struct DivePresentationTests {
     func emptyDiveDisplaysFromImportedData() async throws {
         let store = InMemoryGoodDiveStore()
         let service = MetadataService(store: store)
-        let dive = Dive(id: makeID("03"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
+        let dive = Dive(
+            id: makeID("03"), createdAt: referenceDate, startDateTime: LocalDateTime(storedWallClock: referenceDate))
         try await store.saveDive(dive)
 
         let display = try await service.displayName(for: dive, dateFormatter: .utcTesting)
@@ -133,17 +135,19 @@ struct DivePresentationTests {
     @Test("list and detail groupings follow the spec order without legacy strings")
     func listAndDetailGroupings() {
         #expect(DiveListLayout.fields == [.displayName, .dateTime, .duration, .maxDepth, .siteName])
-        #expect(DiveDetailLayout.sections == [
-            .header,
-            .logbook,
-            .equipmentAndWeightCheck,
-            .derivedValues,
-            .profile,
-        ])
+        #expect(
+            DiveDetailLayout.sections == [
+                .header,
+                .logbook,
+                .equipmentAndWeightCheck,
+                .derivedValues,
+                .profile,
+            ])
         #expect(DiveDetailLayout.fields(in: .header) == [.name, .site, .date, .duration, .maxDepth])
-        #expect(DiveDetailLayout.fields(in: .logbook) == [
-            .diveNumber, .teammates, .leadership, .ownRole, .conditions, .entry, .labels, .notes,
-        ])
+        #expect(
+            DiveDetailLayout.fields(in: .logbook) == [
+                .diveNumber, .teammates, .leadership, .ownRole, .conditions, .entry, .labels, .notes,
+            ])
         #expect(DiveDetailLayout.fields(in: .equipmentAndWeightCheck) == [.equipmentConfiguration, .weightCheck])
         #expect(DiveDetailLayout.fields(in: .derivedValues) == [.scr, .surfaceInterval])
         #expect(DiveDetailLayout.fields(in: .profile) == [.profile])

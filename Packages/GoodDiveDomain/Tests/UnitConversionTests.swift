@@ -70,7 +70,8 @@ struct UnitConversionTests {
         #expect(UnitConversion.displayDepth(imperial, in: .feet, roundingIncrement: Decimal(1)) == Decimal(100))
 
         // 30.48 m displayed to 0.1 m rounds to 30.5 m without changing the canonical value.
-        #expect(UnitConversion.displayDepth(imperial, in: .metres, roundingIncrement: decimal("0.1")) == decimal("30.5"))
+        #expect(
+            UnitConversion.displayDepth(imperial, in: .metres, roundingIncrement: decimal("0.1")) == decimal("30.5"))
         #expect(UnitConversion.displayDepth(imperial, in: .metres, roundingIncrement: Decimal(1)) == Decimal(30))
         #expect(imperial == Depth(millimetres: 30_480))
 
@@ -92,14 +93,17 @@ struct UnitConversionTests {
         #expect(UnitConversion.displayPressure(bar, in: .psi, roundingIncrement: decimal("0.1")) == decimal("2900.8"))
 
         let exactFactor = Pressure(millibars: 689_475_729)
-        #expect(UnitConversion.displayPressure(exactFactor, in: .psi, roundingIncrement: Decimal(1)) == Decimal(10_000_000))
+        #expect(
+            UnitConversion.displayPressure(exactFactor, in: .psi, roundingIncrement: Decimal(1)) == Decimal(10_000_000))
     }
 
     @Test("temperature round-trips through canonical fixed point and rounds for display only")
     func temperatureRoundTripsAndRoundsForDisplay() {
         let bodyTemp = UnitConversion.temperature(decimal("37"), in: .celsius)
         #expect(UnitConversion.value(of: bodyTemp, in: .celsius) == Decimal(37))
-        #expect(UnitConversion.displayTemperature(bodyTemp, in: .fahrenheit, roundingIncrement: decimal("0.1")) == decimal("98.6"))
+        #expect(
+            UnitConversion.displayTemperature(bodyTemp, in: .fahrenheit, roundingIncrement: decimal("0.1"))
+                == decimal("98.6"))
         #expect(bodyTemp == Temperature(centidegreesCelsius: 3_700))
 
         let freezing = Temperature(centidegreesCelsius: 0)
@@ -107,11 +111,16 @@ struct UnitConversionTests {
         #expect(UnitConversion.displayTemperature(freezing, in: .celsius, roundingIncrement: Decimal(1)) == Decimal(0))
 
         let belowZero = Temperature(centidegreesCelsius: -4_050)
-        #expect(UnitConversion.displayTemperature(belowZero, in: .celsius, roundingIncrement: decimal("0.1")) == decimal("-40.5"))
-        #expect(UnitConversion.displayTemperature(belowZero, in: .fahrenheit, roundingIncrement: decimal("0.1")) == decimal("-40.9"))
+        #expect(
+            UnitConversion.displayTemperature(belowZero, in: .celsius, roundingIncrement: decimal("0.1"))
+                == decimal("-40.5"))
+        #expect(
+            UnitConversion.displayTemperature(belowZero, in: .fahrenheit, roundingIncrement: decimal("0.1"))
+                == decimal("-40.9"))
 
         let rounded = Temperature(centidegreesCelsius: 2_111)
-        #expect(UnitConversion.displayTemperature(rounded, in: .fahrenheit, roundingIncrement: Decimal(1)) == Decimal(70))
+        #expect(
+            UnitConversion.displayTemperature(rounded, in: .fahrenheit, roundingIncrement: Decimal(1)) == Decimal(70))
     }
 
     @Test("volume round-trips through canonical fixed point and rounds for display only")
@@ -119,15 +128,21 @@ struct UnitConversionTests {
         let cylinder = UnitConversion.volume(Decimal(12), in: .litres)
         #expect(UnitConversion.value(of: cylinder, in: .litres) == Decimal(12))
         #expect(UnitConversion.displayVolume(cylinder, in: .litres, roundingIncrement: decimal("0.1")) == Decimal(12))
-        #expect(UnitConversion.displayVolume(cylinder, in: .cubicFeet, roundingIncrement: decimal("0.01")) == decimal("0.42"))
+        #expect(
+            UnitConversion.displayVolume(cylinder, in: .cubicFeet, roundingIncrement: decimal("0.01"))
+                == decimal("0.42"))
         #expect(cylinder == Volume(millilitres: 12_000))
 
         let cubicFoot = UnitConversion.volume(Decimal(1), in: .cubicFeet)
         #expect(UnitConversion.displayVolume(cubicFoot, in: .cubicFeet, roundingIncrement: Decimal(1)) == Decimal(1))
-        #expect(UnitConversion.displayVolume(cubicFoot, in: .litres, roundingIncrement: decimal("0.01")) == decimal("28.32"))
+        #expect(
+            UnitConversion.displayVolume(cubicFoot, in: .litres, roundingIncrement: decimal("0.01")) == decimal("28.32")
+        )
 
         let exactFactor = Volume(millilitres: 28_316_846_592)
-        #expect(UnitConversion.displayVolume(exactFactor, in: .cubicFeet, roundingIncrement: Decimal(1)) == Decimal(1_000_000))
+        #expect(
+            UnitConversion.displayVolume(exactFactor, in: .cubicFeet, roundingIncrement: Decimal(1))
+                == Decimal(1_000_000))
     }
 
     @Test("mass round-trips through canonical fixed point and rounds for display only")
@@ -144,7 +159,9 @@ struct UnitConversionTests {
         #expect(UnitConversion.displayMass(pound, in: .kilograms, roundingIncrement: decimal("0.1")) == decimal("0.5"))
 
         // Weight display rounds to the nearest 0.5 kg.
-        #expect(UnitConversion.displayMass(Mass(grams: 5_700), in: .kilograms, roundingIncrement: decimal("0.5")) == decimal("5.5"))
+        #expect(
+            UnitConversion.displayMass(Mass(grams: 5_700), in: .kilograms, roundingIncrement: decimal("0.5"))
+                == decimal("5.5"))
 
         let exactFactor = Mass(grams: 45_359_237)
         #expect(UnitConversion.displayMass(exactFactor, in: .pounds, roundingIncrement: Decimal(1)) == Decimal(100_000))

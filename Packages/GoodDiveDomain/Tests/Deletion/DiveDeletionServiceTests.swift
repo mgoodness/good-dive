@@ -159,7 +159,8 @@ struct DiveDeletionServiceTests {
         #expect(outcome == .inserted)
         #expect(try await store.dive(id: original.dive.id) == original.dive)
         #expect(try await store.sourceRecord(id: original.sourceRecord.id) == original.sourceRecord)
-        #expect(try await store.sampleChunks(sourceRecordID: original.sourceRecord.id).count == original.sampleChunks.count)
+        #expect(
+            try await store.sampleChunks(sourceRecordID: original.sourceRecord.id).count == original.sampleChunks.count)
     }
 
     @Test("deleting a merged dive removes the whole group and re-import recreates the originals")

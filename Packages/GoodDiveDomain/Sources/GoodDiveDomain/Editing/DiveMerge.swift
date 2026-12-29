@@ -88,7 +88,7 @@ public enum DiveMerger {
             if let previousLast = mergedSamples.last, let nextFirst = shifted.first {
                 let gap = nextFirst.timeMilliseconds - previousLast.timeMilliseconds
                 if gap > Int64(seamGapThreshold.seconds) * 1_000,
-                   previousLast.depth.millimetres < seamPreviousDepthThreshold.millimetres
+                    previousLast.depth.millimetres < seamPreviousDepthThreshold.millimetres
                 {
                     let offset = Int64(seamInsertionOffset.seconds) * 1_000
                     let firstInsertedTime = previousLast.timeMilliseconds + offset

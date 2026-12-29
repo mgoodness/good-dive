@@ -88,7 +88,8 @@ struct EquipmentAndMetadataModelTests {
         #expect(check.waterType == .salt)
         #expect(check.totalWeight == distribution.total)
         #expect(check.tankGasState == .pressure(Pressure(millibars: 5_000_000)))
-        #expect(check.outcome == .neutral(stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 5_000_000)))
+        #expect(
+            check.outcome == .neutral(stopDepth: Depth(millimetres: 3_000), reserveGas: Pressure(millibars: 5_000_000)))
         #expect(try roundTrip(check) == check)
 
         let under = WeightCheckOutcome.underweighted(amount: Mass(grams: 1_000))
@@ -259,7 +260,10 @@ struct EquipmentAndMetadataModelTests {
 
         let splitAlias = IdentityAlias(
             sourceIdentity: absorbedID,
-            resolvedDiveIDs: [absorbedID, DeterministicUUID.splitDive(originalDiveID: absorbedID, splitPoint: DiveSplitPoint(sampleIndex: 42))],
+            resolvedDiveIDs: [
+                absorbedID,
+                DeterministicUUID.splitDive(originalDiveID: absorbedID, splitPoint: DiveSplitPoint(sampleIndex: 42)),
+            ],
             kind: .split,
             createdAt: referenceDate
         )

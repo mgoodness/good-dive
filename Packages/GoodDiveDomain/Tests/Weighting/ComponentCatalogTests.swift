@@ -83,7 +83,8 @@ struct ComponentCatalogTests {
         let alu = BackplateMaterial.aluminium
         let rig = Rig(name: "Plate and wing", backplateMaterial: steel, wing: "Eclipse 30", harness: "DIR")
         #expect(ManufacturerBackplateCatalog.resolve(rig: rig)?.id == "halcyon-steel-standard")
-        #expect(ManufacturerBackplateCatalog.resolve(rig: Rig(backplateMaterial: alu))?.id == "halcyon-aluminium-standard")
+        #expect(
+            ManufacturerBackplateCatalog.resolve(rig: Rig(backplateMaterial: alu))?.id == "halcyon-aluminium-standard")
         #expect(ManufacturerBackplateCatalog.resolve(rig: nil) == nil)
         #expect(ManufacturerBackplateCatalog.resolve(rig: Rig(name: "Soft BCD", backplateMaterial: nil)) == nil)
     }

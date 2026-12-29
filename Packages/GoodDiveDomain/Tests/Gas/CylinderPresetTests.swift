@@ -72,18 +72,40 @@ struct CylinderPresetTests {
             #expect(cylinder.gueTankFactor == storedFactor)
         }
 
-        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .al80)) == GUETankFactor(hundredths: 250))
-        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .al100)) == GUETankFactor(hundredths: 303))
-        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .hp100)) == GUETankFactor(hundredths: 300))
-        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .lp85)) == GUETankFactor(hundredths: 322))
-        #expect(CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .lp104)) == GUETankFactor(hundredths: 400))
+        #expect(
+            CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .al80))
+                == GUETankFactor(hundredths: 250))
+        #expect(
+            CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .al100))
+                == GUETankFactor(hundredths: 303))
+        #expect(
+            CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .hp100))
+                == GUETankFactor(hundredths: 300))
+        #expect(
+            CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .lp85))
+                == GUETankFactor(hundredths: 322))
+        #expect(
+            CylinderPresetCatalog.gueTankFactor(for: CylinderPresetCatalog.cylinder(for: .lp104))
+                == GUETankFactor(hundredths: 400))
 
-        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .al80, count: .single)).hundredths == 250)
-        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .al80, count: .doubles)).hundredths == 500)
-        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .single)).hundredths == 300)
-        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .doubles)).hundredths == 600)
-        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .lp104, count: .single)).hundredths == 400)
-        #expect(CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .lp104, count: .doubles)).hundredths == 800)
+        #expect(
+            CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .al80, count: .single))
+                .hundredths == 250)
+        #expect(
+            CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .al80, count: .doubles))
+                .hundredths == 500)
+        #expect(
+            CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .single))
+                .hundredths == 300)
+        #expect(
+            CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .hp100, count: .doubles))
+                .hundredths == 600)
+        #expect(
+            CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .lp104, count: .single))
+                .hundredths == 400)
+        #expect(
+            CylinderPresetCatalog.tankFactor(for: CylinderPresetCatalog.cylinderSet(preset: .lp104, count: .doubles))
+                .hundredths == 800)
     }
 
     @Test("nominal gas volume resolves stored preset values and derives custom cylinders at rated pressure")
@@ -242,14 +264,16 @@ struct CylinderPresetTests {
         #expect(CylinderPresetCatalog.label(preset: .twelveLitre, count: .single, unitSystem: .metric) == "12 L")
         #expect(CylinderPresetCatalog.label(preset: .twelveLitre, count: .doubles, unitSystem: .metric) == "D12 (24 L)")
         #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .imperial) == "AL80 (80 ft³)")
-        #expect(CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .imperial) == "DHP100 (200 ft³)")
+        #expect(
+            CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .imperial) == "DHP100 (200 ft³)")
         #expect(CylinderPresetCatalog.label(preset: .hp100, count: .single, unitSystem: .imperial) == "HP100 (100 ft³)")
         #expect(CylinderPresetCatalog.label(preset: .lp85, count: .single, unitSystem: .imperial) == "LP85 (85 ft³)")
         #expect(CylinderPresetCatalog.label(preset: .lp104, count: .single, unitSystem: .imperial) == "LP104 (104 ft³)")
         #expect(CylinderPresetCatalog.label(preset: .al100, count: .single, unitSystem: .imperial) == "AL100 (100 ft³)")
         #expect(CylinderPresetCatalog.label(preset: .al80, count: .single, unitSystem: .metric) == "AL80 (11.1 L)")
         #expect(CylinderPresetCatalog.label(preset: .hp100, count: .doubles, unitSystem: .metric) == "DHP100 (25.8 L)")
-        #expect(CylinderPresetCatalog.label(preset: .elevenLitre, count: .doubles, unitSystem: .imperial) == "D11 (22 L)")
+        #expect(
+            CylinderPresetCatalog.label(preset: .elevenLitre, count: .doubles, unitSystem: .imperial) == "D11 (22 L)")
         #expect(CylinderPresetCatalog.label(preset: .custom, count: .single, unitSystem: .metric) == "Custom")
         #expect(CylinderPresetCatalog.label(preset: .custom, count: .doubles, unitSystem: .metric) == "2× Custom")
         #expect(CylinderPresetCatalog.presetTitle(.al80) == "AL80")

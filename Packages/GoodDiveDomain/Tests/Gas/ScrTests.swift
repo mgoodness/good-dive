@@ -84,7 +84,9 @@ struct ScrTests {
             DiveSample(
                 timeMilliseconds: 0,
                 depth: depth,
-                gasSupplyPressures: [GasSupplyPressureSample(tankSlot: .t1, reading: .pressure(start, battery: .normal))]
+                gasSupplyPressures: [
+                    GasSupplyPressureSample(tankSlot: .t1, reading: .pressure(start, battery: .normal))
+                ]
             ),
             DiveSample(
                 timeMilliseconds: 1_800_000,

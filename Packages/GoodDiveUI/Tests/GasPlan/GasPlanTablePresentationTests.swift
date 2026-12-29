@@ -31,19 +31,21 @@ struct GasPlanTablePresentationTests {
 
         #expect(presentation.title == "D12 (24 L) · rated fill 200 bar")
         #expect(presentation.meta == "Metric · SCR 20 L/min · MG 2 divers · floor 40 bar")
-        #expect(presentation.leadingColumns.map(\.lines) == [
-            ["Max", "depth"],
-            ["Minimum", "gas", "(bar)"],
-            ["Usable", "gas", "(bar)"],
-            ["Consumption", "(bar / 5 min)"],
-            ["Max gas", "time", "(min)"],
-        ])
+        #expect(
+            presentation.leadingColumns.map(\.lines) == [
+                ["Max", "depth"],
+                ["Minimum", "gas", "(bar)"],
+                ["Usable", "gas", "(bar)"],
+                ["Consumption", "(bar / 5 min)"],
+                ["Max gas", "time", "(min)"],
+            ])
         #expect(presentation.turnPressureHeader.lines == ["Turn pressure", "(bar)"])
-        #expect(presentation.turnColumns.map(\.lines) == [
-            ["All", "usable"],
-            ["½", "usable"],
-            ["⅓", "usable"],
-        ])
+        #expect(
+            presentation.turnColumns.map(\.lines) == [
+                ["All", "usable"],
+                ["½", "usable"],
+                ["⅓", "usable"],
+            ])
         #expect(presentation.rows.count == 13)
         #expect(presentation.rows.first?.maxDepth == "3 m")
         #expect(presentation.rows.last?.maxDepth == "39 m")
@@ -66,13 +68,14 @@ struct GasPlanTablePresentationTests {
 
         #expect(presentation.title == "AL80 (80 ft³) · rated fill 3000 psi")
         #expect(presentation.meta == "Imperial · SCR 0.75 ft³/min · MG 2 divers · floor 500 psi")
-        #expect(presentation.leadingColumns.map(\.lines) == [
-            ["Max", "depth"],
-            ["Minimum", "gas", "(psi)"],
-            ["Usable", "gas", "(psi)"],
-            ["Consumption", "(psi / 5 min)"],
-            ["Max gas", "time", "(min)"],
-        ])
+        #expect(
+            presentation.leadingColumns.map(\.lines) == [
+                ["Max", "depth"],
+                ["Minimum", "gas", "(psi)"],
+                ["Usable", "gas", "(psi)"],
+                ["Consumption", "(psi / 5 min)"],
+                ["Max gas", "time", "(min)"],
+            ])
         #expect(presentation.turnPressureHeader.lines == ["Turn pressure", "(psi)"])
         #expect(presentation.rows.count == 13)
         #expect(presentation.rows.first?.maxDepth == "10 ft")

@@ -100,11 +100,12 @@ struct GasPlanViewModelTests {
         // Dialog multi-select is independent of the single-select picker.
         #expect(model.selectedOption.preset == .twelveLitre)
         #expect(model.printSelection == [d12ID, second.id, third.id])
-        #expect(model.selectedPrintOptions.map(\.id) == [
-            d12ID,
-            second.id,
-            third.id,
-        ])
+        #expect(
+            model.selectedPrintOptions.map(\.id) == [
+                d12ID,
+                second.id,
+                third.id,
+            ])
 
         let fourth = try #require(
             model.options.first { $0.preset == .al80 && $0.count == .doubles }
@@ -148,10 +149,11 @@ struct GasPlanViewModelTests {
         #expect(document.cardCount == 2)
         #expect(document.sheetCount == 1)
         #expect(document.pages.map(\.count) == [2])
-        #expect(document.cards.map(\.presentation.title) == [
-            "D12 (24 L) · rated fill 200 bar",
-            "15 L · rated fill 200 bar",
-        ])
+        #expect(
+            document.cards.map(\.presentation.title) == [
+                "D12 (24 L) · rated fill 200 bar",
+                "15 L · rated fill 200 bar",
+            ])
 
         model.openPrintDialog()
         model.setPrintSelection(id: model.selectedOptionID, isSelected: false)
@@ -257,7 +259,6 @@ struct GasPlanViewModelTests {
         #expect(imperialModel.selectedOptionID == "lp104-2")
         #expect(imperialModel.presentation.meta.contains("SCR 0.8 ft³/min"))
     }
-
 
     @Test("pinning applies an explicit configured default cylinder and user selection afterwards still works")
     func pinAppliesConfiguredDefaultCylinder() throws {

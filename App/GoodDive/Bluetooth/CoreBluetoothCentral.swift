@@ -4,9 +4,9 @@ import GoodDiveImport
 import GoodDiveUI
 
 #if os(iOS)
-import UIKit
+    import UIKit
 #elseif os(macOS)
-import AppKit
+    import AppKit
 #endif
 
 /// App-layer CoreBluetooth adapter implementing the package's `BleCentral`
@@ -84,17 +84,17 @@ final class CoreBluetoothCentral: BleCentral, @unchecked Sendable {
 
     func openBluetoothSettings() async {
         #if os(iOS)
-        if let url = URL(string: UIApplication.openSettingsURLString) {
-            await MainActor.run {
-                UIApplication.shared.open(url)
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                await MainActor.run {
+                    UIApplication.shared.open(url)
+                }
             }
-        }
         #elseif os(macOS)
-        if let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"
-        ) {
-            NSWorkspace.shared.open(url)
-        }
+            if let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"
+            ) {
+                NSWorkspace.shared.open(url)
+            }
         #endif
     }
 }
@@ -261,7 +261,9 @@ private final class CoreBluetoothScan: NSObject, CBCentralManagerDelegate, @unch
 }
 
 /// Connected CoreBluetooth transport for one foreground import session.
-private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentralManagerDelegate, CBPeripheralDelegate, @unchecked Sendable {
+private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentralManagerDelegate, CBPeripheralDelegate,
+    @unchecked Sendable
+{
     private nonisolated(unsafe) static let serviceUUID = shearwaterServiceUUID
     private nonisolated(unsafe) static let preferredCharacteristicUUID = CBUUID(
         string: "27B7570B-359E-45A3-91BB-CF7E70049BD2"
@@ -329,9 +331,9 @@ private final class CoreBluetoothBleTransport: NSObject, BleTransport, CBCentral
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async {
                 guard !self.closed,
-                      self.connected,
-                      let peripheral = self.peripheral,
-                      let characteristic = self.characteristic
+                    self.connected,
+                    let peripheral = self.peripheral,
+                    let characteristic = self.characteristic
                 else {
                     continuation.resume(throwing: CoreBluetoothTransportError.notConnected)
                     return

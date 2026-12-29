@@ -173,19 +173,21 @@ struct TripTests {
         let other = try await service.createTrip(name: "Red Sea", id: makeID("32"), createdAt: referenceDate)
         let linkedID = makeID("33")
         let otherID = makeID("34")
-        try await store.saveDive(Dive(
-            id: linkedID,
-            createdAt: referenceDate,
-            startDateTime: LocalDateTime(storedWallClock: referenceDate),
-            tripID: trip.id,
-            logbookRevision: 4
-        ))
-        try await store.saveDive(Dive(
-            id: otherID,
-            createdAt: referenceDate,
-            startDateTime: LocalDateTime(storedWallClock: referenceDate),
-            tripID: other.id
-        ))
+        try await store.saveDive(
+            Dive(
+                id: linkedID,
+                createdAt: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate),
+                tripID: trip.id,
+                logbookRevision: 4
+            ))
+        try await store.saveDive(
+            Dive(
+                id: otherID,
+                createdAt: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate),
+                tripID: other.id
+            ))
 
         let renamed = try await service.renameTrip(id: trip.id, to: "  Baja 2027 ")
         #expect(renamed.name == "Baja 2027")
@@ -211,6 +213,5 @@ struct TripTests {
         try await service.deleteTrip(id: makeID("FE"))
         #expect(try await store.allTrips() == [other])
     }
-
 
 }
