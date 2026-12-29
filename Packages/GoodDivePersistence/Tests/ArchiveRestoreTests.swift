@@ -39,7 +39,7 @@ struct SwiftDataArchiveTests {
             createdAt: swiftDataArchiveCreatedAt,
             name: "Archive"
         )
-        let diveOperator = Operator(
+        let operatorRecord = Operator(
             id: swiftDataArchiveUUID(3),
             createdAt: swiftDataArchiveCreatedAt,
             name: "Monterey Dive Shop",
@@ -53,7 +53,7 @@ struct SwiftDataArchiveTests {
             name: "Baja 2026",
             startDay: LocalDate(year: 2026, month: 1, day: 15),
             endDay: LocalDate(year: 2026, month: 1, day: 22),
-            operatorID: diveOperator.id,
+            operatorID: operatorRecord.id,
             location: "Sea of Cortez",
             notes: "Liveaboard week"
         )
@@ -87,7 +87,7 @@ struct SwiftDataArchiveTests {
         try await source.saveSourceRecord(record)
         try await source.saveSampleChunk(chunk)
         try await source.saveLabel(label)
-        try await source.saveOperator(diveOperator)
+        try await source.saveOperator(operatorRecord)
         try await source.saveTrip(trip)
         try await source.saveDive(dive)
         try await source.saveOverride(override)
@@ -114,7 +114,7 @@ struct SwiftDataArchiveTests {
         #expect(try await target.sampleChunks(sourceRecordID: record.id) == [chunk])
         #expect(try await target.allDives() == [dive])
         #expect(try await target.allLabels() == [label])
-        #expect(try await target.allOperators() == [diveOperator])
+        #expect(try await target.allOperators() == [operatorRecord])
         #expect(try await target.allTrips() == [trip])
         #expect(try await target.dive(id: dive.id)?.tripID == trip.id)
         #expect(try await target.allOverrides() == [override])

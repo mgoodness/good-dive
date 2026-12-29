@@ -21,11 +21,14 @@ struct PersonManagementRenderTests {
         await model.reload()
 
         let text = renderedPDFText(
-            framed(sections(model), width: 700, height: 900),
+            framed(try sections(model), width: 700, height: 900),
             size: CGSize(width: 700, height: 900)
         )
 
-        for name in ["Ada", "Bo", "People", "New person", "Edit", "Delete"] {
+        for name in [
+            "Ada", "Bo", "People", "New person", "Edit", "Delete",
+            "People are reusable records you can add to any dive as a Teammate, Dive leader or Instructor.",
+        ] {
             #expect(text.contains(name), "missing text: \(name)")
         }
         #expect(text.contains("Course director"))
@@ -38,7 +41,7 @@ struct PersonManagementRenderTests {
         await model.reload()
 
         let text = renderedPDFText(
-            framed(sections(model), width: 700, height: 600),
+            framed(try sections(model), width: 700, height: 600),
             size: CGSize(width: 700, height: 600)
         )
 
@@ -46,9 +49,9 @@ struct PersonManagementRenderTests {
         #expect(text.contains("New person"))
     }
 
-    private func sections(_ model: PersonManagementViewModel) -> some View {
+    private func sections(_ model: PersonManagementViewModel) throws -> some View {
         PersonManagementFormSections(
-            presentation: model.state.content ?? PeoplePresentation(),
+            presentation: try #require(model.state.content),
             errorMessages: [],
             onNew: {},
             onEdit: { _ in },

@@ -5,8 +5,9 @@ import GoodDiveDomain
 ///
 /// Lists the reusable **Operator** records with their **Operator type**, and
 /// lets the diver create, edit and delete them without editing a Dive. The
-/// list filters by type. Deletes remove only the Operator record; Trip and
-/// Dive references arrive in later tickets (#108, #109).
+/// list filters by type. Deletes clear every Trip that referenced the
+/// Operator and every Dive override that pointed at it, deleting no Dive or
+/// Trip and bumping only the dives whose override changed.
 public struct OperatorManagementScreen: View {
     @Environment(\.goodDiveStore) private var store
 
@@ -32,11 +33,11 @@ struct OperatorManagementContent: View {
                 OperatorManagementFormSections(
                     presentation: presentation,
                     errorMessages: errorMessages,
-                    onNew: { editorTarget = OperatorEditorTarget(diveOperator: nil) },
-                    onEdit: { diveOperator in
-                        editorTarget = OperatorEditorTarget(diveOperator: diveOperator)
+                    onNew: { editorTarget = OperatorEditorTarget(operatorRecord: nil) },
+                    onEdit: { operatorRecord in
+                        editorTarget = OperatorEditorTarget(operatorRecord: operatorRecord)
                     },
-                    onDelete: { diveOperator in pendingDeletion = diveOperator },
+                    onDelete: { operatorRecord in pendingDeletion = operatorRecord },
                     onTypeFilter: { type in Task { await model.setTypeFilter(type) } }
                 )
             }
@@ -49,7 +50,7 @@ struct OperatorManagementContent: View {
             await model.reload()
         }
         .sheet(item: $editorTarget) { target in
-            OperatorEditorSheet(model: model, editing: target.diveOperator)
+            OperatorEditorSheet(model: model, editing: target.operatorRecord)
         }
         .confirmationDialog(
             "Delete operator?",
@@ -60,16 +61,16 @@ struct OperatorManagementContent: View {
             titleVisibility: .visible
         ) {
             Button("Delete", role: .destructive) {
-                guard let diveOperator = pendingDeletion else { return }
+                guard let operatorRecord = pendingDeletion else { return }
                 pendingDeletion = nil
-                Task { await model.deleteOperator(id: diveOperator.id) }
+                Task { await model.deleteOperator(id: operatorRecord.id) }
             }
             Button("Cancel", role: .cancel) {
                 pendingDeletion = nil
             }
         } message: {
-            if let diveOperator = pendingDeletion {
-                Text("Delete “\(diveOperator.name)”? Dives and trips are kept.")
+            if let operatorRecord = pendingDeletion {
+                Text("Delete “\(operatorRecord.name)”? Dives and trips are kept.")
             }
         }
     }
@@ -127,11 +128,11 @@ struct OperatorManagementFormSections: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(presentation.operators) { diveOperator in
+                ForEach(presentation.operators) { operatorRecord in
                     OperatorManagementRow(
-                        diveOperator: diveOperator,
-                        onEdit: { onEdit(diveOperator) },
-                        onDelete: { onDelete(diveOperator) }
+                        operatorRecord: operatorRecord,
+                        onEdit: { onEdit(operatorRecord) },
+                        onDelete: { onDelete(operatorRecord) }
                     )
                 }
             }
@@ -153,7 +154,7 @@ struct OperatorManagementFormSections: View {
 /// The record an Operator editor sheet is open for: nil creates a new one.
 private struct OperatorEditorTarget: Identifiable {
     let id = UUID()
-    let diveOperator: Operator?
+    let operatorRecord: Operator?
 }
 
 /// One Operator row in the management list: name, optional type and optional
@@ -161,20 +162,20 @@ private struct OperatorEditorTarget: Identifiable {
 /// Settings Dive computer row layout. An untyped operator simply omits the
 /// type line.
 struct OperatorManagementRow: View {
-    let diveOperator: Operator
+    let operatorRecord: Operator
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
         EditorDialogRow(label: {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(diveOperator.name)
-                if let type = diveOperator.type {
+                Text(operatorRecord.name)
+                if let type = operatorRecord.type {
                     Text(type.displayName)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if let location = diveOperator.location {
+                if let location = operatorRecord.location {
                     Text(location)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -185,10 +186,10 @@ struct OperatorManagementRow: View {
             HStack(spacing: 8) {
                 Button("Edit", action: onEdit)
                     .buttonStyle(.bordered)
-                    .accessibilityIdentifier("operator-edit-\(diveOperator.id.uuidString)")
+                    .accessibilityIdentifier("operator-edit-\(operatorRecord.id.uuidString)")
                 Button("Delete", role: .destructive, action: onDelete)
                     .buttonStyle(.bordered)
-                    .accessibilityIdentifier("operator-delete-\(diveOperator.id.uuidString)")
+                    .accessibilityIdentifier("operator-delete-\(operatorRecord.id.uuidString)")
             }
         }
     }

@@ -227,9 +227,9 @@ struct DiveLogbookEditorRenderTests {
     func rendersOperatorProvenance() async throws {
         let store = InMemoryGoodDiveStore()
         let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
-        let diveOperator = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        let operatorRecord = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
         try await store.saveOperator(tripOperator)
-        try await store.saveOperator(diveOperator)
+        try await store.saveOperator(operatorRecord)
         let trip = Trip(createdAt: diveUITestReference, name: "Baja 2026", operatorID: tripOperator.id)
         try await store.saveTrip(trip)
         var dive = diveUITestDive(
@@ -237,7 +237,7 @@ struct DiveLogbookEditorRenderTests {
             startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
         )
         dive.tripID = trip.id
-        dive.operatorOverrideID = diveOperator.id
+        dive.operatorOverrideID = operatorRecord.id
         try await store.saveDive(dive)
 
         let model = DiveDetailViewModel(
@@ -257,7 +257,7 @@ struct DiveLogbookEditorRenderTests {
         #expect(hosting.fittingSize.height > 0)
         #expect(hosting.fittingSize.height <= 720)
         #expect(model.allOperators.map(\.name) == ["Cabo Day Boats", "Sea of Cortez Divers"])
-        #expect(model.logbookDraft.operatorOverrideID == diveOperator.id)
+        #expect(model.logbookDraft.operatorOverrideID == operatorRecord.id)
 
         // The detail card resolves the override, the suppressed inherited value
         // and the clear-override action for the row.

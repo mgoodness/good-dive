@@ -90,6 +90,9 @@ struct LogbookPresentation: Hashable, Sendable {
     let importedDiveNumberText: String?
     let siteName: String?
     let teammates: [String]
+    /// Row label naming the resolved leadership role, or both roles when unset
+    /// (GLOSSARY: Dive leader, Instructor).
+    let leadershipLabel: String
     /// Leadership relationship rendered as "Instructor · Coach"; nil when unset.
     let leadershipText: String?
     /// The diver's own part; nil for an ordinary recreational dive.

@@ -125,23 +125,23 @@ public struct MetadataService: Sendable {
         }
     }
 
-    public func updateOperator(_ diveOperator: Operator) async throws -> Operator {
-        try await requireExisting(.operator, id: diveOperator.id) { try await store.operator(id: $0) }
-        var validated = diveOperator
-        validated.name = try MetadataRules.requireName(diveOperator.name, for: .operator)
-        validated.location = MetadataRules.optionalText(diveOperator.location)
-        validated.notes = MetadataRules.optionalText(diveOperator.notes)
+    public func updateOperator(_ operatorRecord: Operator) async throws -> Operator {
+        try await requireExisting(.operator, id: operatorRecord.id) { try await store.operator(id: $0) }
+        var validated = operatorRecord
+        validated.name = try MetadataRules.requireName(operatorRecord.name, for: .operator)
+        validated.location = MetadataRules.optionalText(operatorRecord.location)
+        validated.notes = MetadataRules.optionalText(operatorRecord.notes)
         try await store.saveOperator(validated)
         return validated
     }
 
     public func renameOperator(id: UUID, to newName: String) async throws -> Operator {
-        guard var diveOperator = try await store.operator(id: id) else {
+        guard var operatorRecord = try await store.operator(id: id) else {
             throw MetadataValidationError.notFound(entity: .operator, id: id)
         }
-        diveOperator.name = try MetadataRules.requireName(newName, for: .operator)
-        try await store.saveOperator(diveOperator)
-        return diveOperator
+        operatorRecord.name = try MetadataRules.requireName(newName, for: .operator)
+        try await store.saveOperator(operatorRecord)
+        return operatorRecord
     }
 
     /// Deletes the Operator record, clears every Trip that referenced it and

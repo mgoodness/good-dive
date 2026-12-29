@@ -25,8 +25,9 @@ struct PeoplePresentation: Equatable {
 ///
 /// Reads People through the `GoodDiveStore` seam and writes through
 /// `MetadataService`, so create/rename/notes follow the shared metadata
-/// validation rules and delete unlinks the Person from every Dive's teammates,
-/// bumping `logbookRevision` only on dives whose links changed.
+/// validation rules and delete unlinks the Person from every Dive's Teammates,
+/// Dive leader and Instructor role, bumping `logbookRevision` only on dives
+/// whose links changed.
 @MainActor
 @Observable
 final class PersonManagementViewModel {

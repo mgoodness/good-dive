@@ -61,14 +61,14 @@ public final class OperatorFormModel {
     public var location: String = "" { didSet { revision &+= 1 } }
     public var notes: String = "" { didSet { revision &+= 1 } }
 
-    public init(diveOperator: Operator? = nil, now: Date = Date()) {
-        if let diveOperator {
-            editingID = diveOperator.id
-            editingCreatedAt = diveOperator.createdAt
-            name = diveOperator.name
-            type = diveOperator.type
-            location = diveOperator.location ?? ""
-            notes = diveOperator.notes ?? ""
+    public init(operatorRecord: Operator? = nil, now: Date = Date()) {
+        if let operatorRecord {
+            editingID = operatorRecord.id
+            editingCreatedAt = operatorRecord.createdAt
+            name = operatorRecord.name
+            type = operatorRecord.type
+            location = operatorRecord.location ?? ""
+            notes = operatorRecord.notes ?? ""
         } else {
             editingID = nil
             editingCreatedAt = now

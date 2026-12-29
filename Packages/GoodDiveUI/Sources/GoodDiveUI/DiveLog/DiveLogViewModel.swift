@@ -3,7 +3,8 @@ import GoodDiveDomain
 import Observation
 
 /// Filter state for the dive log (SPEC §2.4): any-match labels combined with
-/// site, teammate, **Dive computer** and inclusive date bounds.
+/// site, teammate, **Dive leader**, **Instructor**, **Trip**, effective
+/// **Operator**, **Dive computer** and inclusive date bounds.
 struct DiveLogFilter: Hashable, Sendable {
     var labelIDs: Set<UUID> = []
     var diveSiteID: UUID?
@@ -70,6 +71,15 @@ struct DiveLogFilter: Hashable, Sendable {
     }
 }
 
+/// What the dive log's multi-select is for. Merge and Add-to-Trip share one
+/// selection set and are mutually exclusive, so `none`/`merge`/`trip` is the
+/// whole state and "both active" cannot be represented.
+enum SelectionMode: Hashable, Sendable {
+    case none
+    case merge
+    case trip
+}
+
 /// Presentation values for one dive-log row (SPEC §2.4).
 struct DiveLogRowPresentation: Identifiable, Hashable, Sendable {
     let diveID: UUID
@@ -96,7 +106,8 @@ struct DiveLogPresentation {
     let rows: [DiveLogRowPresentation]
     let labels: [Label]
     let sites: [DiveSite]
-    let teammates: [Person]
+    /// The Person roster pickable as a Teammate, Dive leader or Instructor.
+    let allPeople: [Person]
     /// Trips available to the log filter and the Add-to-Trip action.
     let trips: [Trip]
     /// Operators available to the effective-Operator filter (GLOSSARY: Operator).
@@ -130,8 +141,9 @@ final class DiveLogViewModel {
     var reloadErrorMessage: String? { loadState.reloadErrorMessage }
     private(set) var errorMessage: String?
     private(set) var statusMessage: String?
-    private(set) var isSelectingForMerge = false
-    private(set) var isSelectingForTrip = false
+    private(set) var selectionMode: SelectionMode = .none
+    /// True while the log is in either multi-select mode.
+    var isSelecting: Bool { selectionMode != .none }
     private(set) var selectedDiveIDs: Set<UUID> = []
     /// The Trip the diver chose for the pending Add-to-Trip action.
     private(set) var tripSelectionTripID: UUID?
@@ -270,7 +282,7 @@ final class DiveLogViewModel {
                     rows: built,
                     labels: loadedLabels,
                     sites: loadedSites,
-                    teammates: loadedPeople,
+                    allPeople: loadedPeople,
                     trips: loadedTrips,
                     operators: loadedOperators,
                     computers: computerOptions
@@ -390,16 +402,14 @@ final class DiveLogViewModel {
     // MARK: Merge selection (SPEC §2.1)
 
     func setMergeSelectionMode(_ active: Bool) {
-        isSelectingForMerge = active
-        if active { isSelectingForTrip = false }
+        selectionMode = active ? .merge : .none
         selectedDiveIDs = []
     }
 
     /// Enters or leaves multi-select for **Add to Trip**; merge and trip
     /// selection share one selection set and are mutually exclusive.
     func setTripSelectionMode(_ active: Bool) {
-        isSelectingForTrip = active
-        if active { isSelectingForMerge = false }
+        selectionMode = active ? .trip : .none
         selectedDiveIDs = []
         if !active { tripSelectionTripID = nil }
     }
@@ -409,19 +419,18 @@ final class DiveLogViewModel {
     }
 
     func cancelSelection() {
-        isSelectingForMerge = false
-        isSelectingForTrip = false
+        selectionMode = .none
         selectedDiveIDs = []
         tripSelectionTripID = nil
     }
 
     func toggleMergeSelection(_ diveID: UUID) {
-        guard state.content != nil, isSelectingForMerge else { return }
+        guard state.content != nil, selectionMode == .merge else { return }
         toggleSelection(diveID)
     }
 
     func toggleTripSelection(_ diveID: UUID) {
-        guard state.content != nil, isSelectingForTrip else { return }
+        guard state.content != nil, selectionMode == .trip else { return }
         toggleSelection(diveID)
     }
 
@@ -458,7 +467,7 @@ final class DiveLogViewModel {
             }
             errorMessage = nil
             statusMessage = "Added \(changed) dives to the trip"
-            isSelectingForTrip = false
+            selectionMode = .none
             selectedDiveIDs = []
             tripSelectionTripID = nil
             await reload()
@@ -506,7 +515,7 @@ final class DiveLogViewModel {
             let plan = try await editingService.merge(diveIDs: Array(selectedDiveIDs))
             errorMessage = nil
             statusMessage = "Merged \(plan.orderedDives.count) dives"
-            isSelectingForMerge = false
+            selectionMode = .none
             selectedDiveIDs = []
             await reload()
             return plan.mergedDive.id
@@ -542,7 +551,7 @@ final class DiveLogViewModel {
                 rows: content.rows.filter { !diveIDs.contains($0.diveID) },
                 labels: content.labels,
                 sites: content.sites,
-                teammates: content.teammates,
+                allPeople: content.allPeople,
                 trips: content.trips,
                 operators: content.operators,
                 computers: content.computers

@@ -146,7 +146,7 @@ struct TripManagementRow: View {
         EditorDialogRow(label: {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(trip.name)
-                if let days = trip.dayRangeText {
+                if let days = DiveDisplayFormat.tripDays(startDay: trip.startDay, endDay: trip.endDay) {
                     Text(days)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -182,18 +182,5 @@ struct TripManagementRow: View {
     }
 }
 
-extension Trip {
-    /// Human-readable stored date range: both days, one open end, or nil.
-    var dayRangeText: String? {
-        switch (startDay, endDay) {
-        case let (start?, end?):
-            return "\(start.dateText) – \(end.dateText)"
-        case let (start?, nil):
-            return "From \(start.dateText)"
-        case let (nil, end?):
-            return "Until \(end.dateText)"
-        case (nil, nil):
-            return nil
-        }
-    }
-}
+// No presentation helpers on `Trip`: date ranges render through
+// `DiveDisplayFormat.tripDays`, the shared display-formatting home.

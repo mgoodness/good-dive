@@ -354,6 +354,7 @@ final class DiveDetailViewModel {
                 importedDiveNumberText: sourceDiveNumber.map(String.init),
                 siteName: nonBlank(siteName),
                 teammates: loaded.teammateIDs.compactMap { personByID[$0]?.name },
+                leadershipLabel: loaded.leadership?.role.displayName ?? "Dive leader / Instructor",
                 leadershipText: loaded.leadership.map { leadership in
                     guard let name = personByID[leadership.personID]?.name else {
                         return leadership.role.displayName

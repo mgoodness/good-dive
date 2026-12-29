@@ -44,10 +44,27 @@ enum DiveDisplayFormat {
         )
     }
 
-    /// `yyyy-MM-dd HH:mm` rendering of a **Dive start**. It has no zone, so the
+    /// `yyyy-MM-dd` rendering of a **Dive start**. It has no zone, so the
     /// text is identical on every device (ADR-0015).
     static func dateTime(_ start: LocalDateTime) -> String {
         start.dateTimeText
+    }
+
+    // MARK: Trip dates
+
+    /// Stored **Trip** day range: both days, one open end, or nil when undated
+    /// (GLOSSARY: Trip, Local date; ADR-0019).
+    static func tripDays(startDay: LocalDate?, endDay: LocalDate?) -> String? {
+        switch (startDay, endDay) {
+        case let (start?, end?):
+            return "\(start.dateText) – \(end.dateText)"
+        case let (start?, nil):
+            return "From \(start.dateText)"
+        case let (nil, end?):
+            return "Until \(end.dateText)"
+        case (nil, nil):
+            return nil
+        }
     }
 
     // MARK: Measurements

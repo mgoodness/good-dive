@@ -155,7 +155,7 @@ struct DiveLogViewModelTests {
         #expect(try loadedLogContent(model).rows.count == 3)
         #expect(try loadedLogContent(model).labels.map(\.name).sorted() == ["FUN", "Training"])
         #expect(try loadedLogContent(model).sites.map(\.name) == ["Blue Hole"])
-        #expect(try loadedLogContent(model).teammates.map(\.name) == ["Alex"])
+        #expect(try loadedLogContent(model).allPeople.map(\.name) == ["Alex"])
     }
     @Test("Log filters by Dive leader and Instructor separately from Teammate")
     func leadershipFilters() async throws {
@@ -195,7 +195,7 @@ struct DiveLogViewModelTests {
         await model.reload()
         #expect(try loadedLogContent(model).rows.count == 3)
         // Both filters pick from the one shared Person list.
-        #expect(try loadedLogContent(model).teammates.map(\.name) == ["Coach", "Guide"])
+        #expect(try loadedLogContent(model).allPeople.map(\.name) == ["Coach", "Guide"])
         #expect(!model.filter.isActive)
 
         func rowIDs() throws -> [UUID] {
@@ -248,10 +248,10 @@ struct DiveLogViewModelTests {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
         let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
-        let diveOperator = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        let operatorRecord = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
         try await store.saveDiveSite(site)
         try await store.saveOperator(tripOperator)
-        try await store.saveOperator(diveOperator)
+        try await store.saveOperator(operatorRecord)
         let trip = Trip(
             createdAt: diveUITestReference,
             name: "Baja 2026",
@@ -272,13 +272,13 @@ struct DiveLogViewModelTests {
             startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 10, 0))
         )
         overridden.tripID = trip.id
-        overridden.operatorOverrideID = diveOperator.id
+        overridden.operatorOverrideID = operatorRecord.id
         overridden.diveSiteID = site.id
         var ungrouped = diveUITestDive(
             name: "Ungrouped",
             startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 11, 0))
         )
-        ungrouped.operatorOverrideID = diveOperator.id
+        ungrouped.operatorOverrideID = operatorRecord.id
         for dive in [inheritingLinked, overridden, ungrouped] {
             try await store.saveDive(dive)
         }
@@ -303,7 +303,7 @@ struct DiveLogViewModelTests {
         #expect(model.filter.isActive)
 
         // An override replaces the inherited value for filtering.
-        await model.setOperator(diveOperator.id)
+        await model.setOperator(operatorRecord.id)
         #expect(try rowIDs() == [ungrouped.id, overridden.id])
 
         // The filter combines with the existing ones.
@@ -399,7 +399,7 @@ struct DiveLogViewModelTests {
         let mergedID = await model.mergeSelected()
         #expect(mergedID == importedA.diveID)
         #expect(try await store.dives().count == 1)
-        #expect(model.isSelectingForMerge == false)
+        #expect(model.selectionMode == .none)
         #expect(model.selectedDiveIDs.isEmpty)
         #expect(try loadedLogContent(model).rows.count == 1)
         #expect(model.statusMessage?.contains("Merged 2") == true)
@@ -622,7 +622,7 @@ struct DiveLogViewModelTests {
         await model.reload()
 
         model.setTripSelectionMode(true)
-        #expect(model.isSelectingForTrip)
+        #expect(model.selectionMode == .trip)
         model.toggleTripSelection(first.id)
         model.toggleTripSelection(second.id)
         #expect(model.selectedDiveIDs == [first.id, second.id])
@@ -639,7 +639,7 @@ struct DiveLogViewModelTests {
         #expect(try await store.dive(id: first.id)?.logbookRevision == 1)
         #expect(try await store.dive(id: second.id)?.logbookRevision == 1)
         #expect(try await store.dive(id: untouched.id)?.tripID == nil)
-        #expect(!model.isSelectingForTrip)
+        #expect(model.selectionMode == .none)
         #expect(model.selectedDiveIDs.isEmpty)
         #expect(model.statusMessage?.contains("Added 2") == true)
         #expect(model.errorMessage == nil)
@@ -678,12 +678,11 @@ struct DiveLogViewModelTests {
         #expect(model.selectedDiveIDs == [dive.id])
 
         model.setTripSelectionMode(true)
-        #expect(!model.isSelectingForMerge)
-        #expect(model.isSelectingForTrip)
+        #expect(model.selectionMode == .trip)
         #expect(model.selectedDiveIDs.isEmpty)
 
         model.cancelSelection()
-        #expect(!model.isSelectingForTrip)
+        #expect(model.selectionMode == .none)
         #expect(model.selectedDiveIDs.isEmpty)
     }
 }

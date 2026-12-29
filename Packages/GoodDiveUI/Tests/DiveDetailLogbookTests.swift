@@ -714,9 +714,9 @@ struct DiveDetailLogbookTests {
     func saveOperatorOverride() async throws {
         let store = InMemoryGoodDiveStore()
         let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
-        let diveOperator = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        let operatorRecord = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
         try await store.saveOperator(tripOperator)
-        try await store.saveOperator(diveOperator)
+        try await store.saveOperator(operatorRecord)
         let trip = Trip(createdAt: diveUITestReference, name: "Baja 2026", operatorID: tripOperator.id)
         try await store.saveTrip(trip)
         let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
@@ -745,9 +745,9 @@ struct DiveDetailLogbookTests {
 
         // Set an explicit override on the Dive.
         draft = model.logbookDraft
-        draft.operatorOverrideID = diveOperator.id
+        draft.operatorOverrideID = operatorRecord.id
         #expect(await model.saveLogbook(draft) == true)
-        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == diveOperator.id)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == operatorRecord.id)
         logbook = try diveDetailContent(model).logbook
         #expect(logbook.operatorName == "Cabo Day Boats")
         #expect(logbook.operatorIsOverridden)
@@ -764,7 +764,7 @@ struct DiveDetailLogbookTests {
 
         // The detail's clear-override action removes an override directly.
         draft = model.logbookDraft
-        draft.operatorOverrideID = diveOperator.id
+        draft.operatorOverrideID = operatorRecord.id
         #expect(await model.saveLogbook(draft) == true)
         #expect(await model.clearOperatorOverride() == true)
         #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
