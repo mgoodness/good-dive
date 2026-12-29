@@ -114,7 +114,7 @@ struct LegacyStoreRebaselineTests {
         #expect(names.contains("GoodDive.store"))
 
         // The backup is the untouched pre-rename store byte for byte, and still
-        // readable by the migration-only schema: the one-launch safety net can
+        // readable by the migration-only schema: the safety net can
         // be restored by hand.
         let backupURL = directory.appendingPathComponent(try #require(backups.first))
         #expect(try Data(contentsOf: backupURL) == expectedBackup)
@@ -262,6 +262,38 @@ struct LegacyStoreRebaselineTests {
             at: storeURL
         )
         return metadata[NSStoreModelVersionIdentifiersKey] as? [String] ?? []
+    }
+}
+
+/// The classification the factory acts on, as a pure function over the entity
+/// names a store's metadata carries. Deciding wrongly is what emptied a logbook
+/// once: `current` must never be returned for a file whose contents are unknown.
+@Suite("Store state classification")
+struct StoreStateClassificationTests {
+    @Test("a store still holding the retired teammate entity is pre-rename")
+    func legacyEntityMeansPreRename() {
+        #expect(
+            StoreRebaseline.classify(
+                entityNames: [StoreRebaseline.legacyEntityName, "DiveRecord"]
+            ) == .preRename
+        )
+    }
+
+    @Test("a store carrying this app's entities is current")
+    func knownEntitiesMeanCurrent() {
+        #expect(StoreRebaseline.classify(entityNames: ["DiveRecord", "PersonEntity"]) == .current)
+    }
+
+    @Test("a store carrying none of this app's entities is foreign, not current")
+    func unknownEntitiesMeanForeign() {
+        #expect(
+            StoreRebaseline.classify(entityNames: ["RemindersRecord", "NoteAttachment"]) == .foreign
+        )
+    }
+
+    @Test("an initialised but empty store has nothing to lose")
+    func emptyEntitySetMeansCurrent() {
+        #expect(StoreRebaseline.classify(entityNames: []) == .current)
     }
 }
 

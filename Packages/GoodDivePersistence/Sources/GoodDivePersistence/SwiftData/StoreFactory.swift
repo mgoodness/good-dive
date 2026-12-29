@@ -40,9 +40,11 @@ public enum GoodDiveStoreFactory {
             // The file is there but says nothing about what it holds. Opening it
             // is the one path that could drop the retired teammate table
             // without a word, so refuse and say so instead.
-            return .unavailable(
-                reason: "The logbook could not be opened: its contents could not be read."
-            )
+            return unavailable(because: "its contents could not be read")
+        case .foreign:
+            // Another app's store: opening it could only write into data this
+            // app does not own, and would then look like an empty logbook.
+            return unavailable(because: "it is not a Good Dive logbook")
         case .absent, .current:
             break
         }
@@ -72,6 +74,10 @@ public enum GoodDiveStoreFactory {
     }
 
     /// The one wording shown on the unavailable-logbook screen.
+    private static func unavailable(because reason: String) -> GoodDiveStoreSetup {
+        .unavailable(reason: "The logbook could not be opened: \(reason).")
+    }
+
     private static func unavailable(_ error: any Error) -> GoodDiveStoreSetup {
         .unavailable(reason: "The logbook could not be opened: \(error.localizedDescription)")
     }
