@@ -123,4 +123,15 @@ public enum MetadataPropagation {
         updated.operatorID = nil
         return updated
     }
+
+    /// Clears a Dive's Operator override when it points at the deleted Operator.
+    /// An inherited value needs no rewrite: with the Trip reference cleared the
+    /// Dive simply resolves to no Operator, so its own metadata is unchanged.
+    public static func clearingOperatorOverride(id: UUID, in dive: Dive) -> Dive? {
+        guard dive.operatorOverrideID == id else { return nil }
+        var updated = dive
+        updated.operatorOverrideID = nil
+        updated.logbookRevision += 1
+        return updated
+    }
 }

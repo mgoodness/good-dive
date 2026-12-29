@@ -144,14 +144,17 @@ public struct MetadataService: Sendable {
         return diveOperator
     }
 
-    /// Deletes the Operator record and clears every Trip that referenced it.
-    /// Dives keep any explicit Operator override (#109 owns that unlink).
+    /// Deletes the Operator record, clears every Trip that referenced it and
+    /// clears any Dive Operator override that pointed at it, bumping those
+    /// dives' `logbookRevision`. A Dive that only inherited the Operator keeps
+    /// its own metadata: it simply resolves to no effective Operator.
     public func deleteOperator(id: UUID) async throws {
         for trip in try await store.allTrips() {
             if let updated = MetadataPropagation.clearingOperator(id: id, in: trip) {
                 try await store.saveTrip(updated)
             }
         }
+        try await propagate { MetadataPropagation.clearingOperatorOverride(id: id, in: $0) }
         try await store.deleteOperator(id: id)
     }
 

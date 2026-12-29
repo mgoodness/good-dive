@@ -28,6 +28,7 @@ struct DiveDetailPresentation {
     let allSites: [DiveSite]
     let allPeople: [Person]
     let allTrips: [Trip]
+    let allOperators: [Operator]
     let allLabels: [Label]
     let allEquipmentConfigurations: [EquipmentConfiguration]
     let allWeightChecks: [WeightCheck]
@@ -95,6 +96,12 @@ struct LogbookPresentation: Hashable, Sendable {
     let ownRoleText: String?
     /// The Trip grouping shown by name; nil when the Dive is not grouped.
     let tripName: String?
+    /// The Effective Operator shown by name; nil when there is none.
+    let operatorName: String?
+    /// Whether the Dive holds its own Operator rather than inheriting one.
+    let operatorIsOverridden: Bool
+    /// Where the effective Operator comes from, for the detail row.
+    let operatorSourceText: String?
     let labels: [String]
     let notes: String?
     let weather: String?
@@ -191,6 +198,9 @@ struct DiveLogbookDraft: Hashable, Sendable {
     var ownRole: OwnRole?
     /// The one optional Trip link; nil when the Dive is not grouped.
     var tripID: UUID?
+    /// The Dive's own Operator, overriding the one inherited from its Trip; nil
+    /// restores the inherited Operator (GLOSSARY: Operator; ADR-0019).
+    var operatorOverrideID: UUID?
     var labelIDs: Set<UUID> = []
     var notes: String = ""
     var weather: String = ""

@@ -243,6 +243,93 @@ struct DiveLogViewModelTests {
         #expect(model.filter.instructorID == nil)
     }
 
+    @Test("Log filters by effective Operator, including a value inherited from a Trip")
+    func operatorFilter() async throws {
+        let store = InMemoryGoodDiveStore()
+        let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
+        let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
+        let diveOperator = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        try await store.saveDiveSite(site)
+        try await store.saveOperator(tripOperator)
+        try await store.saveOperator(diveOperator)
+        let trip = Trip(
+            createdAt: diveUITestReference,
+            name: "Baja 2026",
+            operatorID: tripOperator.id
+        )
+        try await store.saveTrip(trip)
+
+        let inheriting = diveUITestDive(
+            name: "Inheriting",
+            siteName: "Blue Hole",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0))
+        )
+        var inheritingLinked = inheriting
+        inheritingLinked.diveSiteID = site.id
+        inheritingLinked.tripID = trip.id
+        var overridden = diveUITestDive(
+            name: "Overridden",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 10, 0))
+        )
+        overridden.tripID = trip.id
+        overridden.operatorOverrideID = diveOperator.id
+        overridden.diveSiteID = site.id
+        var ungrouped = diveUITestDive(
+            name: "Ungrouped",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 11, 0))
+        )
+        ungrouped.operatorOverrideID = diveOperator.id
+        for dive in [inheritingLinked, overridden, ungrouped] {
+            try await store.saveDive(dive)
+        }
+
+        let model = DiveLogViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+        #expect(try loadedLogContent(model).operators.map(\.name) == ["Cabo Day Boats", "Sea of Cortez Divers"])
+        #expect(!model.filter.isActive)
+
+        func rowIDs() throws -> [UUID] {
+            try loadedLogContent(model).rows.map(\.diveID)
+        }
+
+        // The inherited value matches the Trip's Operator.
+        await model.setOperator(tripOperator.id)
+        #expect(try rowIDs() == [inheritingLinked.id])
+        #expect(model.filter.isActive)
+
+        // An override replaces the inherited value for filtering.
+        await model.setOperator(diveOperator.id)
+        #expect(try rowIDs() == [ungrouped.id, overridden.id])
+
+        // The filter combines with the existing ones.
+        await model.setSite(site.id)
+        #expect(try rowIDs() == [overridden.id])
+        await model.setOperator(tripOperator.id)
+        #expect(try rowIDs() == [inheritingLinked.id])
+
+        await model.clearFilters()
+        #expect(try rowIDs().count == 3)
+        #expect(!model.filter.isActive)
+        #expect(model.filter.operatorID == nil)
+    }
+
+    @Test("The log filter maps the Operator selection onto the Dive query")
+    func operatorFilterQuery() {
+        let operatorID = UUID()
+        let calendar = diveUITestCalendar()
+
+        let query = DiveLogFilter(operatorID: operatorID).query(calendar: calendar)
+        #expect(query.operatorID == operatorID)
+
+        let empty = DiveLogFilter().query(calendar: calendar)
+        #expect(empty.operatorID == nil)
+    }
+
     @Test("The log filter maps leadership selections onto the Dive query")
     func leadershipFilterQuery() {
         let leader = UUID()

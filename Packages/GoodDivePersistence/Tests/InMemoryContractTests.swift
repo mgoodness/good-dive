@@ -27,6 +27,11 @@ struct InMemoryPersistenceContractTests {
         try await contract.diveLeadershipAndOwnRolePersist()
     }
 
+    @Test("dive Operator override resolves the effective Operator and survives re-import")
+    func diveOperatorOverrideResolvesEffectiveOperator() async throws {
+        try await contract.diveOperatorOverrideResolvesEffectiveOperator()
+    }
+
     @Test("source record bundle upsert is idempotent and preserves logbook")
     func sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook() async throws {
         try await contract.sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook()

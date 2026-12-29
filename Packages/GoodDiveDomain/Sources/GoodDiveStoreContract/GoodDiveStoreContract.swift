@@ -355,6 +355,92 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.dive(id: bundle.dive.id)?.ownRole == .instructor)
     }
 
+    /// A Dive's optional Operator override persists and the Operator filter
+    /// matches the **effective** Operator — the override when set, otherwise the
+    /// linked Trip's Operator, resolved live. Clearing the override restores the
+    /// inherited value, unlinking drops the inherited value, and a re-import
+    /// preserves the override.
+    public func diveOperatorOverrideResolvesEffectiveOperator() async throws {
+        let store = try await makeStore()
+        let shop = Operator(id: Self.uuid("D1"), createdAt: Self.date(), name: "Monterey Dive Shop")
+        let other = Operator(id: Self.uuid("D2"), createdAt: Self.date(), name: "Blue Water")
+        try await store.saveOperator(shop)
+        try await store.saveOperator(other)
+
+        let tripID = Self.uuid("F1")
+        try await store.saveTrip(Trip(
+            id: tripID,
+            createdAt: Self.date(),
+            name: "Baja 2026",
+            operatorID: shop.id
+        ))
+
+        let inheritingID = Self.uuid("61")
+        let overriddenID = Self.uuid("62")
+        let ungroupedID = Self.uuid("63")
+        try await store.saveDive(Dive(
+            id: inheritingID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(100),
+            tripID: tripID
+        ))
+        try await store.saveDive(Dive(
+            id: overriddenID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(200),
+            tripID: tripID,
+            operatorOverrideID: other.id
+        ))
+        try await store.saveDive(Dive(
+            id: ungroupedID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(300),
+            operatorOverrideID: other.id
+        ))
+
+        // The override persists; the inherited value is never copied onto a dive.
+        #expect(try await store.dive(id: overriddenID)?.operatorOverrideID == other.id)
+        #expect(try await store.dive(id: inheritingID)?.operatorOverrideID == nil)
+        #expect(try await store.dive(id: inheritingID)?.tripID == tripID)
+
+        // Filtering by Operator matches the effective value.
+        #expect(try await store.dives(matching: DiveQuery(operatorID: shop.id)).map(\.id) == [inheritingID])
+        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
+
+        // Changing the Trip's Operator moves every inheriting dive immediately.
+        var trip = try #require(try await store.trip(id: tripID))
+        trip.operatorID = other.id
+        try await store.saveTrip(trip)
+        #expect(try await store.dives(matching: DiveQuery(operatorID: shop.id)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID, inheritingID])
+        #expect(try await store.dive(id: inheritingID)?.operatorOverrideID == nil)
+
+        // Clearing an override restores the inherited value.
+        var clearing = try #require(try await store.dive(id: overriddenID))
+        clearing.operatorOverrideID = nil
+        try await store.saveDive(clearing)
+        #expect(try await store.dive(id: overriddenID)?.operatorOverrideID == nil)
+
+        // Unlinking drops the inherited value while an explicit override survives.
+        var unlinking = try #require(try await store.dive(id: inheritingID))
+        unlinking.tripID = nil
+        try await store.saveDive(unlinking)
+        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
+        #expect(try await store.dives(matching: DiveQuery(tripID: tripID)).map(\.id) == [overriddenID])
+
+        // Re-import refreshes source-derived fields only, so the override survives.
+        let bundle = Self.makeBundle(serial: "OPTRIP", fingerprint: 0x211)
+        _ = try await store.upsertImportedBundle(bundle)
+        var imported = try #require(try await store.dive(id: bundle.dive.id))
+        imported.operatorOverrideID = shop.id
+        imported.tripID = tripID
+        imported.logbookRevision += 1
+        try await store.saveDive(imported)
+        _ = try await store.upsertImportedBundle(bundle)
+        #expect(try await store.dive(id: bundle.dive.id)?.operatorOverrideID == shop.id)
+        #expect(try await store.dive(id: bundle.dive.id)?.tripID == tripID)
+    }
+
     /// Transactional bundle upsert commits source record, dive, chunks, gas
     /// supplies and gaps together; re-upserting the same canonical identity
     /// refreshes source-derived data without duplicating or clobbering logbook

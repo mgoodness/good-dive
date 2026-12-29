@@ -710,6 +710,87 @@ struct DiveDetailLogbookTests {
         #expect(model.errorMessage != nil)
     }
 
+    @Test("Logbook editor sets a Dive Operator override, shows provenance, and clears it back to the Trip's Operator")
+    func saveOperatorOverride() async throws {
+        let store = InMemoryGoodDiveStore()
+        let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
+        let diveOperator = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        try await store.saveOperator(tripOperator)
+        try await store.saveOperator(diveOperator)
+        let trip = Trip(createdAt: diveUITestReference, name: "Baja 2026", operatorID: tripOperator.id)
+        try await store.saveTrip(trip)
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        #expect(model.logbookDraft.operatorOverrideID == nil)
+        #expect(model.allOperators.map(\.name) == ["Cabo Day Boats", "Sea of Cortez Divers"])
+
+        // Link the Trip: the Dive inherits its Operator without owning a copy.
+        var draft = model.logbookDraft
+        draft.tripID = trip.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        var logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Sea of Cortez Divers")
+        #expect(!logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == "Inherited from Baja 2026")
+
+        // Set an explicit override on the Dive.
+        draft = model.logbookDraft
+        draft.operatorOverrideID = diveOperator.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == diveOperator.id)
+        logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Cabo Day Boats")
+        #expect(logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == "Override · inherited Sea of Cortez Divers suppressed")
+
+        // Clearing the override restores the inherited value.
+        draft = model.logbookDraft
+        draft.operatorOverrideID = nil
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Sea of Cortez Divers")
+        #expect(!logbook.operatorIsOverridden)
+
+        // The detail's clear-override action removes an override directly.
+        draft = model.logbookDraft
+        draft.operatorOverrideID = diveOperator.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(await model.clearOperatorOverride() == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        #expect(try diveDetailContent(model).logbook.operatorIsOverridden == false)
+    }
+
+    @Test("an ungrouped Dive with no override shows no Operator and no provenance")
+    func noOperatorShowsNothing() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        let logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == nil)
+        #expect(!logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == nil)
+    }
+
     @Test("Visibility follows the Display unit for input and output and stores canonical only",
           arguments: [(UnitSystem.metric, "15", "15 m"), (UnitSystem.imperial, "50", "50 ft")])
     func visibilityFollowsDisplayUnit(

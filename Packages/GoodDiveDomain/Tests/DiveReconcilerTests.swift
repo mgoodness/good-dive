@@ -81,6 +81,35 @@ struct DiveReconcilerTests {
         #expect(winner.tripID == winnerTrip)
     }
 
+    @Test("the Operator override follows the winning row and is never unioned")
+    func operatorOverrideFollowsWinner() {
+        let sharedSource = reconcileUUID(206)
+        let earlyID = reconcileUUID(207)
+        let lateID = reconcileUUID(208)
+        let winnerOperator = reconcileUUID(214)
+        let loserOperator = reconcileUUID(215)
+        var early = makeDive(id: earlyID, sources: [sharedSource], createdAt: reconcileEpoch)
+        early.operatorOverrideID = winnerOperator
+        var late = makeDive(
+            id: lateID,
+            sources: [sharedSource],
+            createdAt: reconcileEpoch.addingTimeInterval(10)
+        )
+        late.operatorOverrideID = loserOperator
+
+        let result = DiveReconciler.reconcile(dives: [late, early], now: reconcileNow)
+        let winner = result.dives[0]
+        #expect(winner.id == earlyID)
+        #expect(winner.operatorOverrideID == winnerOperator)
+
+        // A winner without an override does not adopt the loser's: the inherited
+        // Trip value stays in charge.
+        var blankEarly = makeDive(id: earlyID, sources: [sharedSource], createdAt: reconcileEpoch)
+        blankEarly.operatorOverrideID = nil
+        let blankResult = DiveReconciler.reconcile(dives: [late, blankEarly], now: reconcileNow)
+        #expect(blankResult.dives[0].operatorOverrideID == nil)
+    }
+
     @Test("earliest createdAt wins and keeps its scalar metadata")
     func earliestCreatedAtWinsScalarLWW() {
         let sharedSource = reconcileUUID(100)

@@ -104,6 +104,7 @@ final class DiveDetailViewModel {
     var allSites: [DiveSite] { content?.allSites ?? [] }
     var allPeople: [Person] { content?.allPeople ?? [] }
     var allTrips: [Trip] { content?.allTrips ?? [] }
+    var allOperators: [Operator] { content?.allOperators ?? [] }
     var allLabels: [Label] { content?.allLabels ?? [] }
     var allEquipmentConfigurations: [EquipmentConfiguration] {
         content?.allEquipmentConfigurations ?? []
@@ -161,6 +162,7 @@ final class DiveDetailViewModel {
             let sites = try await store.allDiveSites()
             let people = try await store.allPeople()
             let trips = try await store.allTrips()
+            let operators = try await store.allOperators()
             let labels = try await store.allLabels()
             let sortedSites = sites.sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
@@ -169,6 +171,9 @@ final class DiveDetailViewModel {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let sortedTrips = trips.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            let sortedOperators = operators.sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let sortedLabels = labels.sorted {
@@ -180,6 +185,7 @@ final class DiveDetailViewModel {
             let siteByID = Dictionary(uniqueKeysWithValues: sites.map { ($0.id, $0) })
             let personByID = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
             let tripByID = Dictionary(uniqueKeysWithValues: trips.map { ($0.id, $0) })
+            let operatorByID = Dictionary(uniqueKeysWithValues: operators.map { ($0.id, $0) })
             let labelByID = Dictionary(uniqueKeysWithValues: labels.map { ($0.id, $0) })
             let configurationByID = Dictionary(
                 uniqueKeysWithValues: configurations.map { ($0.id, $0) }
@@ -315,6 +321,32 @@ final class DiveDetailViewModel {
             let visibilityText = loaded.conditions.visibility.map { visibility in
                 DiveDisplayFormat.depth(visibility, in: displayUnitSystem)
             }
+            // The Effective Operator is resolved live: the Dive's own override,
+            // otherwise the Operator of the Trip it is linked to (ADR-0019).
+            let tripOperatorIDs: [UUID: UUID] = trips.reduce(into: [:]) { result, trip in
+                if let operatorID = trip.operatorID {
+                    result[trip.id] = operatorID
+                }
+            }
+            let effectiveOperatorID = EffectiveOperator.resolve(
+                for: loaded,
+                tripOperatorIDs: tripOperatorIDs
+            )
+            let effectiveOperatorName = effectiveOperatorID.flatMap { operatorByID[$0]?.name }
+            let linkedTrip = loaded.tripID.flatMap { tripByID[$0] }
+            let inheritedOperatorName = linkedTrip.flatMap { trip in
+                trip.operatorID.flatMap { operatorByID[$0]?.name }
+            }
+            let operatorSourceText: String?
+            if loaded.operatorOverrideID != nil {
+                operatorSourceText = inheritedOperatorName.map { name in
+                    "Override \u{b7} inherited \(name) suppressed"
+                } ?? "Override on this dive"
+            } else if let linkedTrip, inheritedOperatorName != nil {
+                operatorSourceText = "Inherited from \(linkedTrip.name)"
+            } else {
+                operatorSourceText = nil
+            }
             let loadedLogbook = LogbookPresentation(
                 name: nonBlank(loaded.name),
                 diveNumberText: loaded.diveNumber.map(String.init),
@@ -330,6 +362,9 @@ final class DiveDetailViewModel {
                 },
                 ownRoleText: loaded.ownRole?.displayName,
                 tripName: loaded.tripID.flatMap { tripByID[$0]?.name },
+                operatorName: effectiveOperatorName,
+                operatorIsOverridden: EffectiveOperator.isOverridden(loaded),
+                operatorSourceText: operatorSourceText,
                 labels: loaded.labelIDs.compactMap { labelByID[$0]?.name },
                 notes: nonBlank(loaded.notes),
                 weather: nonBlank(loaded.conditions.weather),
@@ -430,6 +465,7 @@ final class DiveDetailViewModel {
                 allSites: sortedSites,
                 allPeople: sortedPeople,
                 allTrips: sortedTrips,
+                allOperators: sortedOperators,
                 allLabels: sortedLabels,
                 allEquipmentConfigurations: configurations,
                 allWeightChecks: weightChecks,

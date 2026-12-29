@@ -86,6 +86,7 @@ extension DiveRecord {
         leadershipPersonID = dive.leadership?.personID
         ownRoleRaw = dive.ownRole?.rawValue
         tripID = dive.tripID
+        operatorOverrideID = dive.operatorOverrideID
         logbookRevision = dive.logbookRevision
         schemaVersion = goodDiveCurrentSchemaVersion
     }
@@ -117,6 +118,7 @@ extension DiveRecord {
             leadership: toDomainLeadership(),
             ownRole: ownRoleRaw.flatMap(OwnRole.init(rawValue:)),
             tripID: tripID,
+            operatorOverrideID: operatorOverrideID,
             logbookRevision: logbookRevision
         )
     }

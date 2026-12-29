@@ -112,6 +112,58 @@ struct MetadataFilterTests {
         #expect(ids(DiveQuery(teammateID: buddy, leaderPersonID: guide)).isEmpty)
     }
 
+    @Test("Operator filter matches the effective Operator, including values inherited from a Trip")
+    func operatorFilterMatchesEffectiveOperator() {
+        let tripID = makeID("61")
+        let tripOperator = makeID("62")
+        let otherOperator = makeID("63")
+        let diveOperator = makeID("64")
+        let tripOperatorIDs = [tripID: tripOperator]
+
+        let inheriting = Dive(
+            id: makeID("71"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
+            diveSiteID: makeID("01"),
+            tripID: tripID
+        )
+        let overridden = Dive(
+            id: makeID("72"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(60)),
+            diveSiteID: makeID("01"),
+            tripID: tripID,
+            operatorOverrideID: diveOperator
+        )
+        let ungrouped = Dive(
+            id: makeID("73"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(120)),
+            diveSiteID: makeID("01"),
+            operatorOverrideID: otherOperator
+        )
+        let dives = [inheriting, overridden, ungrouped]
+
+        func ids(_ query: DiveQuery) -> [UUID] {
+            dives.filter { query.matches($0, tripOperatorIDs: tripOperatorIDs) }.map(\.id)
+        }
+
+        // The inherited value matches the Trip's Operator.
+        #expect(ids(DiveQuery(operatorID: tripOperator)) == [inheriting.id])
+        // An explicit override replaces the inherited value for filtering.
+        #expect(ids(DiveQuery(operatorID: diveOperator)) == [overridden.id])
+        #expect(ids(DiveQuery(operatorID: otherOperator)) == [ungrouped.id])
+        #expect(ids(DiveQuery(operatorID: makeID("65"))).isEmpty)
+        // An ungrouped dive with no override matches no Operator filter.
+        #expect(DiveQuery(operatorID: tripOperator).matches(
+            Dive(id: makeID("74"), createdAt: referenceDate)
+        ) == false)
+
+        // The filter combines with the existing filters.
+        #expect(ids(DiveQuery(diveSiteID: makeID("01"), operatorID: tripOperator)) == [inheriting.id])
+        #expect(ids(DiveQuery(diveSiteID: makeID("02"), operatorID: tripOperator)).isEmpty)
+    }
+
     @Test("site, teammate and inclusive date filters combine with labels in any-match")
     func combinedFilters() {
         let fixture = makeDives()

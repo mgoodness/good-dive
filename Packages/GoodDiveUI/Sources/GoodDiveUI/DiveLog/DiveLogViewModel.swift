@@ -15,6 +15,10 @@ struct DiveLogFilter: Hashable, Sendable {
     var instructorID: UUID?
     /// Matches dives linked to this Trip (GLOSSARY: Trip; ADR-0019).
     var tripID: UUID?
+    /// Matches dives whose effective Operator is this Operator, whether it is
+    /// the Dive's own override or inherited from its Trip (GLOSSARY: Operator;
+    /// ADR-0019).
+    var operatorID: UUID?
     /// Matches dives from this computer; manual dives match no computer.
     var computerSerial: DiveComputerSerial?
     /// Inclusive first calendar day of the date filter.
@@ -29,6 +33,7 @@ struct DiveLogFilter: Hashable, Sendable {
             || leaderID != nil
             || instructorID != nil
             || tripID != nil
+            || operatorID != nil
             || computerSerial != nil
             || startDay != nil
             || endDay != nil
@@ -52,6 +57,7 @@ struct DiveLogFilter: Hashable, Sendable {
             leaderPersonID: leaderID,
             instructorPersonID: instructorID,
             tripID: tripID,
+            operatorID: operatorID,
             computerSerial: computerSerial,
             startDate: startDate,
             endDate: endDate
@@ -93,6 +99,8 @@ struct DiveLogPresentation {
     let teammates: [Person]
     /// Trips available to the log filter and the Add-to-Trip action.
     let trips: [Trip]
+    /// Operators available to the effective-Operator filter (GLOSSARY: Operator).
+    let operators: [Operator]
     /// Computers available to the log filter: every registry record plus any
     /// serial referenced by a source record.
     let computers: [DiveComputer]
@@ -178,6 +186,9 @@ final class DiveLogViewModel {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let tripNames = Dictionary(uniqueKeysWithValues: loadedTrips.map { ($0.id, $0.name) })
+            let loadedOperators = try await store.allOperators().sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
             let loadedComputers = try await store.allDiveComputers()
             let computerBySerial = Dictionary(
                 uniqueKeysWithValues: loadedComputers.map { ($0.serial, $0) }
@@ -261,6 +272,7 @@ final class DiveLogViewModel {
                     sites: loadedSites,
                     teammates: loadedPeople,
                     trips: loadedTrips,
+                    operators: loadedOperators,
                     computers: computerOptions
                 )
             )
@@ -315,6 +327,12 @@ final class DiveLogViewModel {
     func setTrip(_ tripID: UUID?) async {
         guard canFilter else { return }
         filter.tripID = tripID
+        await reload()
+    }
+
+    func setOperator(_ operatorID: UUID?) async {
+        guard canFilter else { return }
+        filter.operatorID = operatorID
         await reload()
     }
 
@@ -526,6 +544,7 @@ final class DiveLogViewModel {
                 sites: content.sites,
                 teammates: content.teammates,
                 trips: content.trips,
+                operators: content.operators,
                 computers: content.computers
             )
         )

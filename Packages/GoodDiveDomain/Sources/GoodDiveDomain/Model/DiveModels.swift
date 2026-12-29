@@ -137,6 +137,10 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
     /// The Trip this dive belongs to; at most one, nil when not grouped
     /// (GLOSSARY: Trip; ADR-0019).
     public var tripID: UUID?
+    /// A Dive's own Operator, overriding the one it would inherit from its
+    /// Trip; nil means it inherits (GLOSSARY: Operator; ADR-0019). The
+    /// effective Operator is never copied onto the Dive.
+    public var operatorOverrideID: UUID?
     /// Incremented whenever derived logbook fields change; lets Unmerge/Unsplit
     /// detect edits made since the derived operation (SPEC §2.1).
     public var logbookRevision: Int
@@ -163,6 +167,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         leadership: DiveLeadership? = nil,
         ownRole: OwnRole? = nil,
         tripID: UUID? = nil,
+        operatorOverrideID: UUID? = nil,
         logbookRevision: Int = 0
     ) {
         self.id = id
@@ -186,6 +191,7 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         self.leadership = leadership
         self.ownRole = ownRole
         self.tripID = tripID
+        self.operatorOverrideID = operatorOverrideID
         self.logbookRevision = logbookRevision
     }
 }

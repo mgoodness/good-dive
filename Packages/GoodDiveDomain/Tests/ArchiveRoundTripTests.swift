@@ -366,6 +366,110 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.dive(id: linked.id)?.tripID == trip.id)
     }
 
+    @Test("a Dive Operator override and the inherited Trip Operator export and restore")
+    func operatorOverrideRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let tripOperator = Operator(
+            id: archiveUUID(65),
+            createdAt: archiveCreatedAt,
+            name: "Sea of Cortez Divers",
+            type: .liveaboard
+        )
+        let diveOperator = Operator(
+            id: archiveUUID(66),
+            createdAt: archiveCreatedAt,
+            name: "Cabo Day Boats"
+        )
+        let trip = Trip(
+            id: archiveUUID(67),
+            createdAt: archiveCreatedAt,
+            name: "Baja 2026",
+            operatorID: tripOperator.id
+        )
+        let inheriting = Dive(id: archiveUUID(68), createdAt: archiveCreatedAt, tripID: trip.id)
+        let overridden = Dive(
+            id: archiveUUID(69),
+            createdAt: archiveCreatedAt,
+            tripID: trip.id,
+            operatorOverrideID: diveOperator.id
+        )
+        try await store.saveOperator(tripOperator)
+        try await store.saveOperator(diveOperator)
+        try await store.saveTrip(trip)
+        try await store.saveDive(inheriting)
+        try await store.saveDive(overridden)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        #expect(try await freshStore.dive(id: overridden.id)?.operatorOverrideID == diveOperator.id)
+        #expect(try await freshStore.dive(id: inheriting.id)?.operatorOverrideID == nil)
+
+        // The effective Operator resolves after restore without being copied.
+        #expect(try await freshStore.dives(matching: DiveQuery(operatorID: tripOperator.id)).map(\.id) == [inheriting.id])
+        #expect(try await freshStore.dives(matching: DiveQuery(operatorID: diveOperator.id)).map(\.id) == [overridden.id])
+    }
+
+    @Test("an archive whose dive rows predate the Operator override restores it as unset")
+    func archiveWithoutOperatorOverrideRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(
+            id: archiveUUID(70),
+            createdAt: archiveCreatedAt,
+            tripID: archiveUUID(71),
+            operatorOverrideID: archiveUUID(72)
+        )
+        let trip = Trip(
+            id: archiveUUID(71),
+            createdAt: archiveCreatedAt,
+            name: "Baja 2026",
+            operatorID: archiveUUID(73)
+        )
+        try await store.saveTrip(trip)
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "2.9.0"
+        )
+
+        // Strip the key an archive written before Operator inheritance never held.
+        let archive = try ZipArchive.read(data)
+        let diveData = try #require(archive.entry(named: "tables/dives.json"))
+        let rows = try #require(JSONSerialization.jsonObject(with: diveData) as? [[String: Any]])
+        let legacyRows = rows.map { row in
+            var stripped = row
+            stripped.removeValue(forKey: "operatorOverrideID")
+            return stripped
+        }
+        let legacyDives = try JSONSerialization.data(withJSONObject: legacyRows)
+        let legacyArchive = try replacingArchiveEntry(
+            data,
+            path: "tables/dives.json",
+            with: legacyDives
+        )
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(legacyArchive, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await target.dive(id: dive.id)?.operatorOverrideID == nil)
+        #expect(try await target.dive(id: dive.id)?.tripID == trip.id)
+        // The Trip's Operator still inherits into the restored Dive.
+        #expect(try await target.dives(matching: DiveQuery(operatorID: trip.operatorID)).map(\.id) == [dive.id])
+    }
+
     @Test("an archive written before the trips table restores with no trips and unlinked dives")
     func archiveWithoutTripTableRestores() async throws {
         let store = InMemoryGoodDiveStore()

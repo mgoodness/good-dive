@@ -223,6 +223,72 @@ struct DiveLogbookEditorRenderTests {
         #expect(try diveDetailContent(model).logbook.tripName == "Baja 2026")
     }
 
+    @Test("Dive detail renders the inherited Operator with its provenance and the clear-override action only when overridden")
+    func rendersOperatorProvenance() async throws {
+        let store = InMemoryGoodDiveStore()
+        let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
+        let diveOperator = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        try await store.saveOperator(tripOperator)
+        try await store.saveOperator(diveOperator)
+        let trip = Trip(createdAt: diveUITestReference, name: "Baja 2026", operatorID: tripOperator.id)
+        try await store.saveTrip(trip)
+        var dive = diveUITestDive(
+            name: "Trip dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
+        )
+        dive.tripID = trip.id
+        dive.operatorOverrideID = diveOperator.id
+        try await store.saveDive(dive)
+
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        // The editor shows the Operator picker with its inherited option and an
+        // inline new-operator field; the sheet still fits its capped height.
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height > 0)
+        #expect(hosting.fittingSize.height <= 720)
+        #expect(model.allOperators.map(\.name) == ["Cabo Day Boats", "Sea of Cortez Divers"])
+        #expect(model.logbookDraft.operatorOverrideID == diveOperator.id)
+
+        // The detail card resolves the override, the suppressed inherited value
+        // and the clear-override action for the row.
+        let detailView = NSHostingView(
+            rootView: DiveDetailContentView(
+                store: store,
+                editingService: DiveEditingService(store: store),
+                diveID: dive.id,
+                displayUnitSystem: .metric,
+                onBack: {},
+                onOpenDive: { _ in }
+            )
+        )
+        detailView.frame = NSRect(x: 0, y: 0, width: 900, height: 1400)
+        detailView.layoutSubtreeIfNeeded()
+        #expect(detailView.fittingSize.width > 0)
+        #expect(detailView.fittingSize.height > 0)
+        let logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Cabo Day Boats")
+        #expect(logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == "Override · inherited Sea of Cortez Divers suppressed")
+
+        // Clearing the override returns the Dive to the inherited Operator.
+        #expect(await model.clearOperatorOverride())
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        let inheritedLogbook = try diveDetailContent(model).logbook
+        #expect(inheritedLogbook.operatorName == "Sea of Cortez Divers")
+        #expect(!inheritedLogbook.operatorIsOverridden)
+        #expect(inheritedLogbook.operatorSourceText == "Inherited from Baja 2026")
+    }
+
     @Test("Cancel: an abandoned edit leaves the stored Dive and the next editor render unchanged")
     func cancelRender() async throws {
         var dive = diveUITestDive(name: "Cancel", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))

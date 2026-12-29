@@ -39,6 +39,7 @@ struct DiveLogbookFieldsTests {
         #expect(dive.labelIDs.isEmpty)
         #expect(dive.equipmentConfigurationID == nil)
         #expect(dive.weightCheckID == nil)
+        #expect(dive.operatorOverrideID == nil)
 
         let air = UnitConversion.temperature(Decimal(68), in: .fahrenheit)
         dive.name = "Morning wall"
@@ -55,6 +56,7 @@ struct DiveLogbookFieldsTests {
         dive.labelIDs = [label.id]
         dive.equipmentConfigurationID = makeID("05")
         dive.weightCheckID = makeID("06")
+        dive.operatorOverrideID = makeID("07")
         try await store.saveDive(dive)
 
         let stored = try await store.dive(id: diveID)
@@ -70,6 +72,8 @@ struct DiveLogbookFieldsTests {
         #expect(stored?.labelIDs == [label.id])
         #expect(stored?.equipmentConfigurationID == makeID("05"))
         #expect(stored?.weightCheckID == makeID("06"))
+        #expect(stored?.operatorOverrideID == makeID("07"))
+        #expect(try roundTrip(stored!) == stored)
 
         // Dive number (seeded from the computer record) is editable.
         var edited = stored!

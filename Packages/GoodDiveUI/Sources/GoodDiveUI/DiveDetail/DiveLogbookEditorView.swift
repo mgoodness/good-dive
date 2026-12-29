@@ -11,6 +11,7 @@ struct DiveLogbookEditorView: View {
     @State private var newSiteName = ""
     @State private var newTeammateName = ""
     @State private var newTripName = ""
+    @State private var newOperatorName = ""
     @State private var newLeaderName = ""
     @State private var newLabelName = ""
     @FocusState private var focusedField: Field?
@@ -159,7 +160,62 @@ struct DiveLogbookEditorView: View {
                     .accessibilityLabel("Add trip")
                 }
             }
+            EditorDialogField(
+                "Operator",
+                hint: inheritedOperatorHint
+            ) {
+                Picker("Operator", selection: $form.draft.operatorOverrideID) {
+                    Text(inheritedOperatorName).tag(Optional<UUID>.none)
+                    ForEach(model.allOperators) { diveOperator in
+                        Text(diveOperator.name).tag(Optional(diveOperator.id))
+                    }
+                }
+                .accessibilityLabel("Dive operator")
+            }
+            EditorDialogRow(label: "New operator name") {
+                HStack(spacing: 8) {
+                    TextField("New operator name", text: $newOperatorName)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .accessibilityLabel("New operator name")
+                        .onChange(of: newOperatorName) { _, _ in addFailureMessage = nil }
+                    Button("Add") {
+                        let name = newOperatorName
+                        Task {
+                            if let diveOperator = await model.createOperator(name: name) {
+                                form.draft.operatorOverrideID = diveOperator.id
+                                newOperatorName = ""
+                                addFailureMessage = nil
+                            } else {
+                                addFailureMessage = model.errorMessage ?? "Could not create operator."
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(trimmed(newOperatorName).isEmpty)
+                    .accessibilityLabel("Add operator")
+                }
+            }
         }
+    }
+
+    /// The Operator the Dive inherits from the Trip its draft selects; the
+    /// picker's nil tag chooses it.
+    private var inheritedOperatorName: String {
+        guard let tripID = form.draft.tripID,
+              let trip = model.allTrips.first(where: { $0.id == tripID }),
+              let operatorID = trip.operatorID,
+              let diveOperator = model.allOperators.first(where: { $0.id == operatorID })
+        else {
+            return "None"
+        }
+        return "Inherited: \(diveOperator.name)"
+    }
+
+    private var inheritedOperatorHint: String {
+        form.draft.tripID == nil
+            ? "At most one · no Trip linked, so no Operator is inherited"
+            : "At most one · inherited from the Trip unless overridden"
     }
 
     /// Dive start (ADR-0015): a zone-free local date-time. The picker renders the
