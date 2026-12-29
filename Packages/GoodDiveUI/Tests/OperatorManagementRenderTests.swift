@@ -42,9 +42,9 @@ struct OperatorManagementRenderTests {
 
     @Test("An operator row without a type renders only its name and controls")
     func rendersUntypedOperatorRow() {
-        let diveOperator = Operator(createdAt: diveUITestReference, name: "Unknown Operator")
+        let operatorRecord = Operator(createdAt: diveUITestReference, name: "Unknown Operator")
         let row = OperatorManagementRow(
-            diveOperator: diveOperator,
+            operatorRecord: operatorRecord,
             onEdit: {},
             onDelete: {}
         )

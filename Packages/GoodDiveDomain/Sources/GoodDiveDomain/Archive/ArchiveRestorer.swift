@@ -428,8 +428,8 @@ public struct ArchiveRestorer: Sendable {
         for person in archived.people {
             try await store.savePerson(person)
         }
-        for diveOperator in archived.operators {
-            try await store.saveOperator(diveOperator)
+        for operatorRecord in archived.operators {
+            try await store.saveOperator(operatorRecord)
         }
         for trip in archived.trips {
             try await store.saveTrip(trip)

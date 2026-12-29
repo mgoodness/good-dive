@@ -60,8 +60,8 @@ struct TripEditorSheet: View {
                 EditorDialogField("Operator", hint: "Optional") {
                     Picker("Operator", selection: $form.operatorID) {
                         Text("None").tag(Optional<UUID>.none)
-                        ForEach(operators) { diveOperator in
-                            Text(diveOperator.name).tag(Optional(diveOperator.id))
+                        ForEach(operators) { operatorRecord in
+                            Text(operatorRecord.name).tag(Optional(operatorRecord.id))
                         }
                     }
                 }

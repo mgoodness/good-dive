@@ -166,8 +166,8 @@ struct DiveLogbookEditorView: View {
             ) {
                 Picker("Operator", selection: $form.draft.operatorOverrideID) {
                     Text(inheritedOperatorName).tag(Optional<UUID>.none)
-                    ForEach(model.allOperators) { diveOperator in
-                        Text(diveOperator.name).tag(Optional(diveOperator.id))
+                    ForEach(model.allOperators) { operatorRecord in
+                        Text(operatorRecord.name).tag(Optional(operatorRecord.id))
                     }
                 }
                 .accessibilityLabel("Dive operator")
@@ -182,8 +182,8 @@ struct DiveLogbookEditorView: View {
                     Button("Add") {
                         let name = newOperatorName
                         Task {
-                            if let diveOperator = await model.createOperator(name: name) {
-                                form.draft.operatorOverrideID = diveOperator.id
+                            if let operatorRecord = await model.createOperator(name: name) {
+                                form.draft.operatorOverrideID = operatorRecord.id
                                 newOperatorName = ""
                                 addFailureMessage = nil
                             } else {
@@ -205,11 +205,11 @@ struct DiveLogbookEditorView: View {
         guard let tripID = form.draft.tripID,
               let trip = model.allTrips.first(where: { $0.id == tripID }),
               let operatorID = trip.operatorID,
-              let diveOperator = model.allOperators.first(where: { $0.id == operatorID })
+              let operatorRecord = model.allOperators.first(where: { $0.id == operatorID })
         else {
             return "None"
         }
-        return "Inherited: \(diveOperator.name)"
+        return "Inherited: \(operatorRecord.name)"
     }
 
     private var inheritedOperatorHint: String {
@@ -278,12 +278,12 @@ struct DiveLogbookEditorView: View {
     /// (GLOSSARY: Dive leader, Instructor, Own role; ADR-0019).
     private var leadershipSection: some View {
         @Bindable var form = form
-        return Section("Leadership & own role") {
+        return Section("Dive leader, Instructor & own role") {
             EditorDialogField(
-                "Leadership",
+                "Dive leader / Instructor",
                 hint: "One Dive leader or one Instructor"
             ) {
-                Picker("Leadership", selection: $form.draft.leadershipRole) {
+                Picker("Dive leader / Instructor", selection: $form.draft.leadershipRole) {
                     Text("None").tag(DiveLeadershipRole?.none)
                     ForEach(DiveLeadershipRole.allCases, id: \.self) { role in
                         Text(role.displayName).tag(Optional(role))

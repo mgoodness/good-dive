@@ -446,8 +446,8 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         personStorage.removeValue(forKey: id)
     }
 
-    public func saveOperator(_ diveOperator: Operator) async throws {
-        operatorStorage[diveOperator.id] = diveOperator
+    public func saveOperator(_ operatorRecord: Operator) async throws {
+        operatorStorage[operatorRecord.id] = operatorRecord
     }
 
     public func `operator`(id: UUID) async throws -> Operator? {

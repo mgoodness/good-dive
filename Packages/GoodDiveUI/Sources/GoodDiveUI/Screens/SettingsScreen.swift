@@ -271,7 +271,7 @@ struct SettingsFormContent: View {
         } header: {
             Text("People")
         } footer: {
-            Text("Create, rename and delete reusable teammates without editing a dive.")
+            Text("Create, rename and delete reusable people without editing a dive.")
                 .foregroundStyle(.secondary)
         }
     }

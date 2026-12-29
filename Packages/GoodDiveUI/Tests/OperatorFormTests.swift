@@ -63,7 +63,7 @@ struct OperatorFormTests {
             location: "Monterey, CA",
             notes: "Fills Nitrox"
         )
-        let form = OperatorFormModel(diveOperator: existing)
+        let form = OperatorFormModel(operatorRecord: existing)
         #expect(form.editingID == existing.id)
         #expect(form.editingCreatedAt == createdAt)
         #expect(form.name == "Aqua Shop")

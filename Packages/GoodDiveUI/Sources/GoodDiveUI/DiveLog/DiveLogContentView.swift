@@ -2,7 +2,7 @@ import SwiftUI
 import GoodDiveDomain
 
 /// Content for the dive log screen: filters, display-name fallback rows and
-/// multi-select merge (SPEC §2.4, §6.2).
+/// multi-select merge / Add-to-Trip (SPEC §2.4, §6.2).
 struct DiveLogContentView: View {
     private let model: DiveLogViewModel
     @State private var dateFilterEnabled = false
@@ -46,11 +46,10 @@ struct DiveLogContentView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    if model.isSelectingForMerge {
-                        mergeBar
-                    }
-                    if model.isSelectingForTrip {
-                        tripBar(content)
+                    switch model.selectionMode {
+                    case .merge: mergeBar
+                    case .trip: tripBar(content)
+                    case .none: EmptyView()
                     }
 
                     if content.rows.isEmpty {
@@ -59,17 +58,15 @@ struct DiveLogContentView: View {
                         LazyVStack(alignment: .leading, spacing: 8) {
                             ForEach(content.rows) { row in
                                 Button {
-                                    if model.isSelectingForMerge {
-                                        model.toggleMergeSelection(row.diveID)
-                                    } else if model.isSelectingForTrip {
-                                        model.toggleTripSelection(row.diveID)
-                                    } else {
-                                        onOpenDive(row.diveID)
+                                    switch model.selectionMode {
+                                    case .merge: model.toggleMergeSelection(row.diveID)
+                                    case .trip: model.toggleTripSelection(row.diveID)
+                                    case .none: onOpenDive(row.diveID)
                                     }
                                 } label: {
                                     DiveLogRowView(
                                         row: row,
-                                        isSelecting: model.isSelectingForMerge || model.isSelectingForTrip,
+                                        isSelecting: model.isSelecting,
                                         isSelected: model.selectedDiveIDs.contains(row.diveID)
                                     )
                                 }
@@ -124,7 +121,7 @@ struct DiveLogContentView: View {
         }
     }
 
-    private func header(_ content: DiveLogPresentation) -> some View {
+    func header(_ content: DiveLogPresentation) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Dive log")
@@ -144,8 +141,8 @@ struct DiveLogContentView: View {
             .buttonStyle(.borderedProminent)
             .disabled(!model.canCreateManualDive)
             .accessibilityIdentifier("dive-log-new-dive")
-            if !content.rows.isEmpty || model.isSelectingForMerge || model.isSelectingForTrip {
-                if model.isSelectingForMerge || model.isSelectingForTrip {
+            if !content.rows.isEmpty || model.isSelecting {
+                if model.isSelecting {
                     Button("Cancel") {
                         model.cancelSelection()
                     }
@@ -167,7 +164,7 @@ struct DiveLogContentView: View {
         }
     }
 
-    private func filterBar(_ content: DiveLogPresentation) -> some View {
+    func filterBar(_ content: DiveLogPresentation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if !content.labels.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -319,8 +316,8 @@ struct DiveLogContentView: View {
             )
         ) {
             Text("All teammates").tag(Optional<UUID>.none)
-            ForEach(content.teammates) { teammate in
-                Text(teammate.name).tag(Optional(teammate.id))
+            ForEach(content.allPeople) { person in
+                Text(person.name).tag(Optional(person.id))
             }
         }
         .pickerStyle(.menu)
@@ -337,7 +334,7 @@ struct DiveLogContentView: View {
             )
         ) {
             Text("All Dive leaders").tag(Optional<UUID>.none)
-            ForEach(content.teammates) { person in
+            ForEach(content.allPeople) { person in
                 Text(person.name).tag(Optional(person.id))
             }
         }
@@ -356,7 +353,7 @@ struct DiveLogContentView: View {
             )
         ) {
             Text("All Instructors").tag(Optional<UUID>.none)
-            ForEach(content.teammates) { person in
+            ForEach(content.allPeople) { person in
                 Text(person.name).tag(Optional(person.id))
             }
         }
@@ -396,8 +393,8 @@ struct DiveLogContentView: View {
             )
         ) {
             Text("All operators").tag(Optional<UUID>.none)
-            ForEach(content.operators) { diveOperator in
-                Text(diveOperator.name).tag(Optional(diveOperator.id))
+            ForEach(content.operators) { operatorRecord in
+                Text(operatorRecord.name).tag(Optional(operatorRecord.id))
             }
         }
         .pickerStyle(.menu)
@@ -423,7 +420,7 @@ struct DiveLogContentView: View {
         .accessibilityIdentifier("dive-log-filter-computer")
     }
 
-    private var mergeBar: some View {
+    var mergeBar: some View {
         HStack {
             Text("\(model.selectedDiveIDs.count) selected")
                 .font(.callout)
@@ -445,7 +442,7 @@ struct DiveLogContentView: View {
         )
     }
 
-    private func tripBar(_ content: DiveLogPresentation) -> some View {
+    func tripBar(_ content: DiveLogPresentation) -> some View {
         HStack {
             Text("\(model.selectedDiveIDs.count) selected")
                 .font(.callout)

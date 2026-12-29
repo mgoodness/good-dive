@@ -5,9 +5,9 @@ import GoodDiveDomain
 ///
 /// Lists the reusable **Person** records and lets the diver create, rename,
 /// edit notes for and delete them without editing a Dive. Deletes go through
-/// `MetadataService`, which unlinks the Person from every Dive's teammates and
-/// bumps those dives' `logbookRevision`; inline quick-create from a Dive's
-/// logbook editor is unchanged.
+/// `MetadataService`, which unlinks the Person from every Dive's Teammates,
+/// Dive leader and Instructor role and bumps those dives' `logbookRevision`;
+/// inline quick-create from a Dive's logbook editor is unchanged.
 public struct PersonManagementScreen: View {
     @Environment(\.goodDiveStore) private var store
 
@@ -69,8 +69,9 @@ struct PersonManagementContent: View {
             if let person = pendingDeletion {
                 Text(
                     """
-                    Delete “\(person.name)”? They are removed from every dive's \
-                    teammates; the dives themselves are kept.
+                    Delete “\(person.name)”? They are unlinked from every Dive's \
+                    Teammates, Dive leader and Instructor roles; the Dives \
+                    themselves are kept.
                     """
                 )
             }
@@ -128,7 +129,7 @@ struct PersonManagementFormSections: View {
         } header: {
             Text("People")
         } footer: {
-            Text("Reusable teammates you can add to any dive's logbook.")
+            Text("People are reusable records you can add to any dive as a Teammate, Dive leader or Instructor.")
                 .foregroundStyle(.secondary)
         }
     }

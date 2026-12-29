@@ -81,6 +81,21 @@ struct InMemoryStoreContractTests {
         try await contract.tripRecordsCRUD()
     }
 
+    @Test("deleting a Person unlinks teammates, Dive leader and Instructor and bumps revisions")
+    func deletingPersonUnlinksAndBumpsRevisions() async throws {
+        try await contract.deletingPersonUnlinksAndBumpsRevisions()
+    }
+
+    @Test("deleting an Operator clears Trip references and Dive overrides")
+    func deletingOperatorClearsTripAndDiveOverrides() async throws {
+        try await contract.deletingOperatorClearsTripAndDiveOverrides()
+    }
+
+    @Test("deleting a Trip unlinks its Dives without deleting them")
+    func deletingTripUnlinksDives() async throws {
+        try await contract.deletingTripUnlinksDives()
+    }
+
     @Test("overrides persist across reimport")
     func overridesPersistAcrossReimport() async throws {
         try await contract.overridesPersistAcrossReimport()

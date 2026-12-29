@@ -101,7 +101,7 @@ struct OperatorManagementViewModelTests {
     @Test("Editing rewrites name, type, location and notes without changing identity")
     func editOperator() async throws {
         let store = InMemoryGoodDiveStore()
-        let diveOperator = Operator(
+        let operatorRecord = Operator(
             id: makeID("A1"),
             createdAt: referenceDate,
             name: "Aqua Shop",
@@ -109,13 +109,13 @@ struct OperatorManagementViewModelTests {
             location: "Monterey, CA",
             notes: "Fills Nitrox"
         )
-        try await store.saveOperator(diveOperator)
+        try await store.saveOperator(operatorRecord)
         let dive = Dive(id: makeID("D1"), createdAt: referenceDate, logbookRevision: 4)
         try await store.saveDive(dive)
 
         let model = OperatorManagementViewModel(store: store)
         await model.reload()
-        let form = model.makeForm(editing: diveOperator)
+        let form = model.makeForm(editing: operatorRecord)
         #expect(form.name == "Aqua Shop")
         #expect(form.type == .diveShop)
         #expect(form.location == "Monterey, CA")
@@ -127,13 +127,13 @@ struct OperatorManagementViewModelTests {
         form.notes = "  Drysuit rentals  "
         #expect(await model.saveOperator(form))
 
-        let stored = try #require(try await store.operator(id: diveOperator.id))
+        let stored = try #require(try await store.operator(id: operatorRecord.id))
         #expect(stored.name == "Aqua Shop Divers")
         #expect(stored.type == .liveaboard)
         #expect(stored.location == nil)
         #expect(stored.notes == "Drysuit rentals")
-        #expect(stored.id == diveOperator.id)
-        #expect(stored.createdAt == diveOperator.createdAt)
+        #expect(stored.id == operatorRecord.id)
+        #expect(stored.createdAt == operatorRecord.createdAt)
         #expect(try #require(model.state.content).operators.map(\.name) == ["Aqua Shop Divers"])
         #expect(model.errorMessage == nil)
 
@@ -145,30 +145,30 @@ struct OperatorManagementViewModelTests {
     @Test("Clearing the type on an existing operator stores no type")
     func editClearsType() async throws {
         let store = InMemoryGoodDiveStore()
-        let diveOperator = Operator(
+        let operatorRecord = Operator(
             id: makeID("A1"),
             createdAt: referenceDate,
             name: "Aqua Shop",
             type: .resort
         )
-        try await store.saveOperator(diveOperator)
+        try await store.saveOperator(operatorRecord)
         let model = OperatorManagementViewModel(store: store)
         await model.reload()
 
-        let form = model.makeForm(editing: diveOperator)
+        let form = model.makeForm(editing: operatorRecord)
         form.type = nil
 
         #expect(await model.saveOperator(form))
-        #expect(try await store.operator(id: diveOperator.id)?.type == nil)
+        #expect(try await store.operator(id: operatorRecord.id)?.type == nil)
     }
 
     @Test("Editing an operator that no longer exists reports the failure and writes nothing")
     func editMissingOperatorFails() async throws {
         let store = InMemoryGoodDiveStore()
-        let diveOperator = Operator(id: makeID("A1"), createdAt: referenceDate, name: "Aqua Shop")
+        let operatorRecord = Operator(id: makeID("A1"), createdAt: referenceDate, name: "Aqua Shop")
         let model = OperatorManagementViewModel(store: store)
         await model.reload()
-        let form = model.makeForm(editing: diveOperator)
+        let form = model.makeForm(editing: operatorRecord)
         form.name = "Ghost"
 
         #expect(!(await model.saveOperator(form)))
@@ -176,15 +176,42 @@ struct OperatorManagementViewModelTests {
         #expect(try await store.allOperators().isEmpty)
     }
 
-    @Test("Deleting an operator removes only the record and keeps dives")
-    func deleteOperator() async throws {
+    @Test("Deleting an operator clears Trip references and Dive overrides and bumps changed dives")
+    func deleteOperatorClearsTripReferencesAndDiveOverrides() async throws {
         let store = InMemoryGoodDiveStore()
         let drop = Operator(id: makeID("A1"), createdAt: referenceDate, name: "Aqua Shop")
         let keep = Operator(id: makeID("B2"), createdAt: referenceDate, name: "Blue Water")
         try await store.saveOperator(drop)
         try await store.saveOperator(keep)
-        let dive = Dive(id: makeID("D1"), createdAt: referenceDate, logbookRevision: 2)
-        try await store.saveDive(dive)
+        let linkedTrip = Trip(
+            id: makeID("C1"),
+            createdAt: referenceDate,
+            name: "Baja",
+            operatorID: drop.id
+        )
+        let otherTrip = Trip(
+            id: makeID("C2"),
+            createdAt: referenceDate,
+            name: "Red Sea",
+            operatorID: keep.id
+        )
+        try await store.saveTrip(linkedTrip)
+        try await store.saveTrip(otherTrip)
+        let inheriting = Dive(
+            id: makeID("D1"),
+            createdAt: referenceDate,
+            tripID: linkedTrip.id,
+            logbookRevision: 2
+        )
+        let overridden = Dive(
+            id: makeID("D2"),
+            createdAt: referenceDate,
+            tripID: linkedTrip.id,
+            operatorOverrideID: drop.id,
+            logbookRevision: 4
+        )
+        try await store.saveDive(inheriting)
+        try await store.saveDive(overridden)
 
         let model = OperatorManagementViewModel(store: store)
         await model.reload()
@@ -194,8 +221,20 @@ struct OperatorManagementViewModelTests {
         #expect(try await store.operator(id: drop.id) == nil)
         #expect(try #require(model.state.content).operators.map(\.name) == ["Blue Water"])
         #expect(model.errorMessage == nil)
-        #expect(try await store.dive(id: dive.id) == dive)
-        #expect(try await store.allDives().count == 1)
+        #expect(try await store.trip(id: linkedTrip.id)?.operatorID == nil)
+        #expect(try await store.trip(id: otherTrip.id)?.operatorID == keep.id)
+
+        // The explicit override is cleared and counted as a logbook edit.
+        let cleared = try #require(try await store.dive(id: overridden.id))
+        #expect(cleared.operatorOverrideID == nil)
+        #expect(cleared.tripID == linkedTrip.id)
+        #expect(cleared.logbookRevision == 5)
+
+        // A Dive that only inherited the value keeps its own metadata.
+        let stillInheriting = try #require(try await store.dive(id: inheriting.id))
+        #expect(stillInheriting.tripID == linkedTrip.id)
+        #expect(stillInheriting.logbookRevision == 2)
+        #expect(try await store.allDives().count == 2)
     }
 
     @Test("Deleting an operator that does not exist is a no-op")

@@ -40,8 +40,10 @@ struct OperatorsPresentation: Equatable {
 ///
 /// Reads Operators through the `GoodDiveStore` seam and writes through
 /// `MetadataService`, so create/edit follow the shared metadata validation
-/// rules. Deleting removes only the Operator record: no Dive or Trip
-/// references an Operator yet, so nothing cascades (#108, #109 add those).
+/// rules. Deleting removes the Operator record, clears every Trip that
+/// referenced it and clears any Dive Operator override that pointed at it,
+/// bumping those dives' `logbookRevision`; a Dive that only inherited the
+/// value keeps its own metadata and simply resolves to no effective Operator.
 @MainActor
 @Observable
 final class OperatorManagementViewModel {
@@ -65,8 +67,8 @@ final class OperatorManagementViewModel {
     }
 
     /// Editor state for a new Operator, or a prefilled one when editing.
-    func makeForm(editing diveOperator: Operator? = nil) -> OperatorFormModel {
-        OperatorFormModel(diveOperator: diveOperator)
+    func makeForm(editing operatorRecord: Operator? = nil) -> OperatorFormModel {
+        OperatorFormModel(operatorRecord: operatorRecord)
     }
 
     /// Creates or updates the Operator described by `form`.
@@ -81,14 +83,14 @@ final class OperatorManagementViewModel {
         }
         do {
             if let editingID = form.editingID {
-                guard var diveOperator = try await store.operator(id: editingID) else {
+                guard var operatorRecord = try await store.operator(id: editingID) else {
                     throw MetadataValidationError.notFound(entity: .operator, id: editingID)
                 }
-                diveOperator.name = draft.name
-                diveOperator.type = draft.type
-                diveOperator.location = draft.location
-                diveOperator.notes = draft.notes
-                _ = try await metadataService.updateOperator(diveOperator)
+                operatorRecord.name = draft.name
+                operatorRecord.type = draft.type
+                operatorRecord.location = draft.location
+                operatorRecord.notes = draft.notes
+                _ = try await metadataService.updateOperator(operatorRecord)
             } else {
                 _ = try await metadataService.createOperator(
                     name: draft.name,
@@ -107,9 +109,10 @@ final class OperatorManagementViewModel {
         }
     }
 
-    /// Deletes the Operator record. No Dive or Trip references it in this
-    /// version, so nothing else changes; deleting a missing Operator is a
-    /// successful no-op.
+    /// Deletes the Operator record, clears every Trip that referenced it and
+    /// clears any Dive Operator override that pointed at it, bumping those
+    /// dives' `logbookRevision`. Deleting a missing Operator is a successful
+    /// no-op.
     func deleteOperator(id: UUID) async {
         do {
             try await metadataService.deleteOperator(id: id)

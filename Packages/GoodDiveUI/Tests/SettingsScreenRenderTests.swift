@@ -79,7 +79,7 @@ struct SettingsScreenRenderTests {
         for hint in [
             "Divers on the team, including you",
             "Sets the computer's clock to this device's local time at the start of each import.",
-            "Create, rename and delete reusable teammates without editing a dive.",
+            "Create, rename and delete reusable people without editing a dive.",
             "Create, edit and delete dive shops, resorts and liveaboards.",
             "Create, edit and delete the trips that group your dives.",
             "Versioned zip: JSON + raw PNF",

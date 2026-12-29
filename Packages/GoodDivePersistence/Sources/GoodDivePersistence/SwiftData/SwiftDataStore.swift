@@ -810,13 +810,13 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         try context.save()
     }
 
-    public func saveOperator(_ diveOperator: Operator) async throws {
+    public func saveOperator(_ operatorRecord: Operator) async throws {
         let context = makeContext()
         try upsert(
             OperatorEntity.self,
             in: context,
-            matching: { $0.id == diveOperator.id },
-            update: { $0.apply(diveOperator) },
+            matching: { $0.id == operatorRecord.id },
+            update: { $0.apply(operatorRecord) },
             make: { OperatorEntity() }
         )
         try context.save()

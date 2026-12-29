@@ -47,6 +47,7 @@ struct DiveDetailLeadershipTests {
         #expect(draft.ownRole == .student)
 
         let logbook = try diveDetailContent(model).logbook
+        #expect(logbook.leadershipLabel == "Instructor")
         #expect(logbook.leadershipText == "Instructor · Coach")
         #expect(logbook.ownRoleText == "Student")
         // The leader is a separate role from Teammates.
@@ -65,6 +66,7 @@ struct DiveDetailLeadershipTests {
         #expect(persisted.logbookRevision == 3)
 
         let updated = try diveDetailContent(model).logbook
+        #expect(updated.leadershipLabel == "Dive leader")
         #expect(updated.leadershipText == "Dive leader · Guide")
         #expect(updated.ownRoleText == "Dive leader")
         // A Dive can be both a leader's dive and a Teammate without duplicating people.
@@ -105,6 +107,7 @@ struct DiveDetailLeadershipTests {
         #expect(persisted.logbookRevision == 1)
 
         let cleared = try diveDetailContent(model).logbook
+        #expect(cleared.leadershipLabel == "Dive leader / Instructor")
         #expect(cleared.leadershipText == nil)
         #expect(cleared.ownRoleText == nil)
     }

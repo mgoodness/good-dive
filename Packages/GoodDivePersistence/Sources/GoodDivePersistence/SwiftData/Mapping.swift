@@ -420,13 +420,13 @@ extension PersonEntity {
 }
 
 extension OperatorEntity {
-    func apply(_ diveOperator: Operator) {
-        id = diveOperator.id
-        createdAt = diveOperator.createdAt
-        name = diveOperator.name
-        typeRawValue = diveOperator.type?.rawValue
-        location = diveOperator.location
-        notes = diveOperator.notes
+    func apply(_ operatorRecord: Operator) {
+        id = operatorRecord.id
+        createdAt = operatorRecord.createdAt
+        name = operatorRecord.name
+        typeRawValue = operatorRecord.type?.rawValue
+        location = operatorRecord.location
+        notes = operatorRecord.notes
         schemaVersion = goodDiveCurrentSchemaVersion
     }
 

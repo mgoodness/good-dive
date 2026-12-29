@@ -48,7 +48,7 @@ struct DiveLogLoadStateTests {
         #expect(content.rows.first?.displayName == "Loaded row")
         #expect(content.labels.map(\.name) == ["Training"])
         #expect(content.sites.map(\.name) == ["Blue Hole"])
-        #expect(content.teammates.map(\.name) == ["Alex"])
+        #expect(content.allPeople.map(\.name) == ["Alex"])
     }
 
     @Test("A failed initial load exposes an error instead of an empty log")
