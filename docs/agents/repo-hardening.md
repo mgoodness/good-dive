@@ -34,7 +34,8 @@ skill §1 before adding one.
 - `allow_auto_merge=true`: required by the Dependabot auto-merge workflow.
 - `squash_merge_commit_title=PR_TITLE`, `squash_merge_commit_message=COMMIT_MESSAGES`.
 
-**Consequence: the PR title is the commit on `main`.** Write it as a
+**Consequence: the PR title is the squash commit's subject on `main`**, with
+GitHub's `(#N)` appended. Write it as a
 Conventional Commit (`fix(import): …`, `docs(adr): …`), because that subject is
 what release-please (#132) reads to decide the next version. A PR body still
 explains the change; the title is the durable record.
