@@ -34,7 +34,8 @@ skill §1 before adding one.
 - `allow_auto_merge=true`: required by the Dependabot auto-merge workflow.
 - `squash_merge_commit_title=PR_TITLE`, `squash_merge_commit_message=COMMIT_MESSAGES`.
 
-**Consequence: the PR title is the commit on `main`.** Write it as a
+**Consequence: the PR title is the squash commit's subject on `main`**, with
+GitHub's `(#N)` appended. Write it as a
 Conventional Commit (`fix(import): …`, `docs(adr): …`), because that subject is
 what release-please (#132) reads to decide the next version. A PR body still
 explains the change; the title is the durable record.
@@ -72,9 +73,10 @@ whatever attaches assets must publish late — release-please's draft mode with
 ## Auditing the settings
 
 ```sh
-gh api repos/mgoodness/good-dive/rules/branches/main          # effective rules
-gh api repos/mgoodness/good-dive/rulesets/<id> --jq .bypass_actors
-gh api repos/mgoodness/good-dive --jq '{allow_merge_commit,allow_squash_merge,allow_rebase_merge,allow_auto_merge,delete_branch_on_merge}'
-gh api repos/mgoodness/good-dive/immutable-releases --jq .enabled
-scripts/apply-repo-hardening.sh --dry-run                     # what the script would change
+repo=$(gh-personal repo view --json nameWithOwner --jq .nameWithOwner)  # personal account, not EMU
+gh-personal api "repos/${repo}/rules/branches/main"                     # effective rules
+gh-personal api "repos/${repo}/rulesets/<id>" --jq .bypass_actors
+gh-personal api "repos/${repo}" --jq '{allow_merge_commit,allow_squash_merge,allow_rebase_merge,allow_auto_merge,delete_branch_on_merge}'
+gh-personal api "repos/${repo}/immutable-releases" --jq .enabled
+scripts/apply-repo-hardening.sh --dry-run                              # what the script would change
 ```
