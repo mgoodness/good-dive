@@ -122,7 +122,6 @@ struct DiveLogPreLoadRenderTests {
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("0 dives"))
         #expect(!text.contains("New dive"))
-        #expect(!text.contains("All sites"))
         #expect(!text.contains("Date filter"))
     }
 

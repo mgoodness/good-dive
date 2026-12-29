@@ -32,12 +32,22 @@ struct OperatorManagementRenderTests {
 
         for expected in [
             "Aqua Shop", "Coral Queen", "Dive shop", "Liveaboard",
-            "Operators", "New operator", "Edit", "Delete", "All types",
+            "Operators", "New operator", "Edit", "Delete", "Type",
         ] {
             #expect(text.contains(expected), "missing text: \(expected)")
         }
         #expect(text.contains("Monterey, CA"))
         #expect(!text.contains("No operators yet."))
+        // The type filter's options are menu content, drawn only while the menu
+        // is open; the picker is pinned by its label above, its identifier
+        // here, and every Operator type by OperatorFormTests.offersEveryType.
+        #expect(
+            try GoodDiveUISource.picker(
+                "Operators/OperatorManagementScreen.swift",
+                declares: "operators-filter-type"
+            ),
+            "missing picker identifier: operators-filter-type"
+        )
     }
 
     @Test("An operator row without a type renders only its name and controls")
@@ -73,7 +83,7 @@ struct OperatorManagementRenderTests {
         #expect(text.contains("New operator"))
     }
 
-    @Test("A type filter with no matches says so and keeps the way back to all types")
+    @Test("A type filter with no matches says so and keeps the type filter")
     func rendersNoMatches() async throws {
         let store = InMemoryGoodDiveStore()
         try await store.saveOperator(
@@ -89,8 +99,15 @@ struct OperatorManagementRenderTests {
         )
 
         #expect(text.contains("No operators of this type."))
-        #expect(text.contains(OperatorType.resort.displayName))
+        #expect(text.contains("Type"))
         #expect(!text.contains("Aqua Shop"))
+        #expect(
+            try GoodDiveUISource.picker(
+                "Operators/OperatorManagementScreen.swift",
+                declares: "operators-filter-type"
+            ),
+            "missing picker identifier: operators-filter-type"
+        )
     }
 
     private func sections(_ model: OperatorManagementViewModel) -> some View {

@@ -9,6 +9,11 @@ import GoodDiveDomain
 /// Trip / Dive leader / Instructor / Operator filter pickers and the
 /// Add-to-Trip multi-select bar. `ImageRenderer` does not rasterise a
 /// `ScrollView`, so the tests render the loaded subviews directly.
+///
+/// A `.menu` `Picker`'s options are drawn only while the menu is open, so the
+/// tests assert the pickers' labels and `accessibilityIdentifier`s and the
+/// body `Text` around them; their option sets are covered by
+/// `DiveLogViewModelTests` (see `docs/testing/README.md`).
 @Suite("Dive log controls render")
 @MainActor
 struct DiveLogControlsRenderTests {
@@ -59,11 +64,22 @@ struct DiveLogControlsRenderTests {
         )
 
         for expected in [
+            "Dive log", "1 dive", "New dive", "Add to Trip", "Date filter",
             "Dive leader", "Instructor", "Trip", "Operator",
-            "All teammates", "All Dive leaders", "All Instructors",
-            "All trips", "All operators",
         ] {
-            #expect(rendered.contains(expected), "missing picker text: \(expected)")
+            #expect(rendered.contains(expected), "missing rendered text: \(expected)")
+        }
+        for identifier in [
+            "dive-log-filter-leader", "dive-log-filter-instructor",
+            "dive-log-filter-trip", "dive-log-filter-operator",
+        ] {
+            #expect(
+                try GoodDiveUISource.picker(
+                    "DiveLog/DiveLogContentView.swift",
+                    declares: identifier
+                ),
+                "missing picker identifier: \(identifier)"
+            )
         }
     }
 
@@ -89,9 +105,16 @@ struct DiveLogControlsRenderTests {
             }
         )
 
-        for expected in ["1 selected", "Choose a trip", "Add to Trip", "Cancel"] {
+        for expected in ["1 selected", "Add to Trip", "Cancel"] {
             #expect(rendered.contains(expected), "missing selection control: \(expected)")
         }
+        #expect(
+            try GoodDiveUISource.picker(
+                "DiveLog/DiveLogContentView.swift",
+                declares: "dive-log-trip-picker"
+            ),
+            "missing picker identifier: dive-log-trip-picker"
+        )
     }
 }
 #endif

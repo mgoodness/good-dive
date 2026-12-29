@@ -59,6 +59,31 @@ through `GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1` with a
 reviewed diff, locally or via the manual **Golden snapshots** GitHub Actions
 workflow, which opens a pull request for the regenerated fixtures.
 
+## Render tests and `.menu` pickers
+
+`GoodDiveUI`'s macOS render tests draw a SwiftUI view with `ImageRenderer`
+and read the text back out of the PDF. Two parts of a `.menu` `Picker` are
+outside what that can see on every OS:
+
+- **Its options.** A menu lays its options out only while the menu is open, so
+  whether they reach the PDF text is an OS rendering detail, not a product
+  guarantee: macOS 27 draws them headlessly and the `macos-26-arm64` runner
+  does not. A render test never asserts an option label (and never asserts its
+  absence either); it asserts the drawn body `Text` around the picker and the
+  picker's own label, which SwiftUI always draws.
+- **Its accessibility identifier.** SwiftUI builds no accessibility tree
+  without an accessibility client, so a headless `NSHostingView` exposes no
+  children and `.accessibilityIdentifier` cannot be read at test time. A
+  render test pins the picker's identity with
+  `GoodDiveUISource.picker(_:declares:)` in `Tests/DiveUITestSupport.swift`,
+  which checks the modifier on the `Picker` declaration in the view source.
+
+What a picker offers is data, so its coverage belongs in a view-model or domain
+test — `DiveLogViewModelTests` for the people, Trip and Operator lists,
+`OperatorFormTests.offersEveryType` for the Operator types — never in a render
+test that happens to draw the control. Keep `renderedPDFText`'s retry loop: it
+tolerates an empty first frame from `ProgressView`.
+
 ## QA pass record
 
 See [qa-pass.md](qa-pass.md) for the issue #45 full-spec QA checklist, golden
