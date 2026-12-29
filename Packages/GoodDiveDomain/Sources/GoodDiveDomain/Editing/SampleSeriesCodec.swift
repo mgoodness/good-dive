@@ -10,7 +10,7 @@ public enum SampleSeriesCodecError: Error, Equatable, Sendable {
 /// `SampleChunk` records (SPEC §3). The deterministic LZSS-style codec is pure
 /// Swift so packages build identically on Linux and Apple platforms.
 public enum SamplePayloadCodec {
-    private static let magic: [UInt8] = [0x47, 0x44, 0x43, 0x01] // "GDC" v1
+    private static let magic: [UInt8] = [0x47, 0x44, 0x43, 0x01]  // "GDC" v1
     private static let maxDistance = 255
     private static let maxMatchLength = 18
     private static let minMatchLength = 3
@@ -67,14 +67,14 @@ public enum SamplePayloadCodec {
                 var candidate = head[key]
                 var chainSteps = 0
                 while candidate >= 0,
-                      position - candidate <= maxDistance,
-                      chainSteps < 64
+                    position - candidate <= maxDistance,
+                    chainSteps < 64
                 {
                     let distance = position - candidate
                     var length = 0
                     let maxLength = min(maxMatchLength, input.count - position)
                     while length < maxLength,
-                          input[candidate + length] == input[position + length]
+                        input[candidate + length] == input[position + length]
                     {
                         length += 1
                     }
@@ -119,7 +119,7 @@ public enum SamplePayloadCodec {
     public static func decompress(_ data: Data) throws -> Data {
         let bytes = [UInt8](data)
         guard bytes.count >= 8,
-              Array(bytes[0..<4]) == magic
+            Array(bytes[0..<4]) == magic
         else {
             throw SampleSeriesCodecError.invalidPayload
         }
@@ -154,7 +154,7 @@ public enum SamplePayloadCodec {
                     let distance = Int(encoded & 0x0FFF)
                     let length = Int(encoded >> 12) + minMatchLength
                     guard distance > 0, distance <= output.count,
-                          output.count + length <= expectedLength
+                        output.count + length <= expectedLength
                     else {
                         throw SampleSeriesCodecError.invalidPayload
                     }

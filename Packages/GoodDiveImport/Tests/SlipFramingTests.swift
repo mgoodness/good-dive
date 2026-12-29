@@ -22,9 +22,11 @@ struct SlipFramingTests {
     @Test func escapesC0AndDbInPayload() throws {
         let payload = Data([0x01, 0xC0, 0xDB, 0x02, 0xC0])
         let encoded = SLIP.encode(payload)
-        #expect(encoded == Data([
-            0x01, 0xDB, 0xDC, 0xDB, 0xDD, 0x02, 0xDB, 0xDC, 0xC0,
-        ]))
+        #expect(
+            encoded
+                == Data([
+                    0x01, 0xDB, 0xDC, 0xDB, 0xDD, 0x02, 0xDB, 0xDC, 0xC0,
+                ]))
         #expect(try SLIP.decode(encoded) == [payload])
     }
 
@@ -236,8 +238,12 @@ struct SlipSegmentationTests {
     }
 
     @Test func parsesUploadInitBlockAndExitResponsesDefensively() throws {
-        #expect(try BleV1Commands.parseUploadInit(payload: Data([0x75, 0x10, 0x82])) == BleUploadInitResponse(maxResponseLength: 130))
-        #expect(try BleV1Commands.parseUploadInit(payload: Data([0x75, 0x20, 0x01, 0x00])) == BleUploadInitResponse(maxResponseLength: 256))
+        #expect(
+            try BleV1Commands.parseUploadInit(payload: Data([0x75, 0x10, 0x82]))
+                == BleUploadInitResponse(maxResponseLength: 130))
+        #expect(
+            try BleV1Commands.parseUploadInit(payload: Data([0x75, 0x20, 0x01, 0x00]))
+                == BleUploadInitResponse(maxResponseLength: 256))
         #expect(throws: BleV1Error.invalidUploadInitResponse) {
             _ = try BleV1Commands.parseUploadInit(payload: Data())
         }
@@ -260,18 +266,23 @@ struct SlipSegmentationTests {
             _ = try BleV1Commands.parseUploadInit(payload: Data([0x75, 0x10, 0x02]))
         }
 
-        #expect(try BleV1Commands.parseBlock(payload: Data([0x76, 0x01, 0xAA]), expectedSequence: 1, maxResponseLength: 130) == Data([0xAA]))
+        #expect(
+            try BleV1Commands.parseBlock(
+                payload: Data([0x76, 0x01, 0xAA]), expectedSequence: 1, maxResponseLength: 130) == Data([0xAA]))
         #expect(throws: BleV1Error.invalidBlockResponse) {
-            _ = try BleV1Commands.parseBlock(payload: Data([0x75, 0x01, 0xAA]), expectedSequence: 1, maxResponseLength: 130)
+            _ = try BleV1Commands.parseBlock(
+                payload: Data([0x75, 0x01, 0xAA]), expectedSequence: 1, maxResponseLength: 130)
         }
         #expect(throws: BleV1Error.invalidBlockResponse) {
             _ = try BleV1Commands.parseBlock(payload: Data([0x76, 0x01]), expectedSequence: 1, maxResponseLength: 130)
         }
         #expect(throws: BleV1Error.blockNumberMismatch(expected: 1, actual: 2)) {
-            _ = try BleV1Commands.parseBlock(payload: Data([0x76, 0x02, 0xAA]), expectedSequence: 1, maxResponseLength: 130)
+            _ = try BleV1Commands.parseBlock(
+                payload: Data([0x76, 0x02, 0xAA]), expectedSequence: 1, maxResponseLength: 130)
         }
         #expect(throws: BleV1Error.responseTooLarge(limit: 5, actual: 6)) {
-            _ = try BleV1Commands.parseBlock(payload: Data([0x76, 0x01, 0xAA, 0xBB, 0xCC, 0xDD]), expectedSequence: 1, maxResponseLength: 5)
+            _ = try BleV1Commands.parseBlock(
+                payload: Data([0x76, 0x01, 0xAA, 0xBB, 0xCC, 0xDD]), expectedSequence: 1, maxResponseLength: 5)
         }
 
         #expect(try BleV1Commands.parseUploadExit(payload: Data([0x77, 0x00])) == ())

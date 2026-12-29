@@ -123,7 +123,8 @@ public enum SCRCalculator {
         var reasons: [SCRUnavailabilityReason] = []
 
         if let direct = latestOverride(keys: OverrideFieldKey.scr.aliases),
-           case let .number(value) = direct.value {
+            case let .number(value) = direct.value
+        {
             applied.append(direct)
             let scr = SCR(value: value, unitSystem: inputs.unitSystem)
             let extracted = extractSampleData(inputs: inputs, supply: nil)
@@ -220,7 +221,8 @@ public enum SCRCalculator {
 
         let averageATADecimal: Decimal? = averageDepth.map { depth in
             let native = GUENativeUnits.depth(depth, unitSystem: inputs.unitSystem)
-            let ata: Rational = inputs.unitSystem == .metric
+            let ata: Rational =
+                inputs.unitSystem == .metric
                 ? native / Rational(10) + Rational(1)
                 : native / Rational(33) + Rational(1)
             return ata.decimal
@@ -233,10 +235,10 @@ public enum SCRCalculator {
         }
 
         guard uniqueReasons.isEmpty,
-              let start,
-              let end,
-              let duration,
-              let averageDepth
+            let start,
+            let end,
+            let duration,
+            let averageDepth
         else {
             return SCRResult(
                 scr: nil,
@@ -251,10 +253,12 @@ public enum SCRCalculator {
         }
 
         let depthNative = GUENativeUnits.depth(averageDepth, unitSystem: inputs.unitSystem)
-        let ata: Rational = inputs.unitSystem == .metric
+        let ata: Rational =
+            inputs.unitSystem == .metric
             ? depthNative / Rational(10) + Rational(1)
             : depthNative / Rational(33) + Rational(1)
-        let deltaP = GUENativeUnits.exactPressure(start, unitSystem: inputs.unitSystem)
+        let deltaP =
+            GUENativeUnits.exactPressure(start, unitSystem: inputs.unitSystem)
             - GUENativeUnits.exactPressure(end, unitSystem: inputs.unitSystem)
         let volume: Rational
         switch inputs.unitSystem {

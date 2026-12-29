@@ -79,11 +79,13 @@ struct ImportRunContextSourceTests {
             deviceName: "Michael's Studio"
         ).context
 
-        #expect(context == ImportRunContext(
-            appVersion: "1.2.3 (456)",
-            osVersion: "Version 18.0 (Build 22A3354)",
-            deviceName: "Michael's Studio"
-        ))
+        #expect(
+            context
+                == ImportRunContext(
+                    appVersion: "1.2.3 (456)",
+                    osVersion: "Version 18.0 (Build 22A3354)",
+                    deviceName: "Michael's Studio"
+                ))
     }
 
     @Test("Missing build omits the parentheses, missing bundle info stays unknown, blank device is omitted")

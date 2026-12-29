@@ -104,8 +104,9 @@ struct DiveDetailLogbookTests {
         #expect(model.errorMessage != nil)
     }
 
-    @Test("Air temperature follows the Display unit for input and output and stores canonical only",
-          arguments: [(UnitSystem.metric, "25", "25 °C"), (UnitSystem.imperial, "77", "77 °F")])
+    @Test(
+        "Air temperature follows the Display unit for input and output and stores canonical only",
+        arguments: [(UnitSystem.metric, "25", "25 °C"), (UnitSystem.imperial, "77", "77 °F")])
     func airTemperatureFollowsDisplayUnit(
         system: UnitSystem,
         input: String,
@@ -178,12 +179,14 @@ struct DiveDetailLogbookTests {
         let expectedStart = UnitConversion.pressure(3100, in: .psi)
         let expectedEnd = UnitConversion.pressure(200, in: .psi)
         let firstOverrides = try await store.overrides(targetID: imported.diveID)
-        let firstStart = try #require(firstOverrides.last {
-            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
-        })
-        let firstEnd = try #require(firstOverrides.last {
-            OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
-        })
+        let firstStart = try #require(
+            firstOverrides.last {
+                OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+            })
+        let firstEnd = try #require(
+            firstOverrides.last {
+                OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
+            })
         #expect(firstStart.value == .pressure(expectedStart))
         #expect(firstEnd.value == .pressure(expectedEnd))
 
@@ -193,12 +196,14 @@ struct DiveDetailLogbookTests {
         #expect(await model.saveLogbook(reopened))
 
         let resaved = try await store.overrides(targetID: imported.diveID)
-        let resavedStart = try #require(resaved.last {
-            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
-        })
-        let resavedEnd = try #require(resaved.last {
-            OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
-        })
+        let resavedStart = try #require(
+            resaved.last {
+                OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+            })
+        let resavedEnd = try #require(
+            resaved.last {
+                OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
+            })
         #expect(resavedStart.id == firstStart.id)
         #expect(resavedEnd.id == firstEnd.id)
         #expect(resavedStart.value == .pressure(expectedStart))
@@ -208,7 +213,8 @@ struct DiveDetailLogbookTests {
     @Test("Bar pressure overrides round-trip through the logbook draft without canonical drift")
     func pressureRoundTripBar() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Metric dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        let dive = diveUITestDive(
+            name: "Metric dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -232,12 +238,14 @@ struct DiveDetailLogbookTests {
         #expect(await model.saveLogbook(reopened))
 
         let overrides = try await store.overrides(targetID: dive.id)
-        let start = try #require(overrides.last {
-            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
-        })
-        let end = try #require(overrides.last {
-            OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
-        })
+        let start = try #require(
+            overrides.last {
+                OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+            })
+        let end = try #require(
+            overrides.last {
+                OverrideFieldKey.endPressure.aliases.contains($0.fieldKey)
+            })
         #expect(start.value == .pressure(UnitConversion.pressure(Decimal(string: "200.1")!, in: .bar)))
         #expect(end.value == .pressure(UnitConversion.pressure(50, in: .bar)))
     }
@@ -245,7 +253,8 @@ struct DiveDetailLogbookTests {
     @Test("Imperial average depth overrides round-trip through the logbook draft without canonical drift")
     func averageDepthRoundTripImperial() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Imperial dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        let dive = diveUITestDive(
+            name: "Imperial dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -268,16 +277,18 @@ struct DiveDetailLogbookTests {
         #expect(await model.saveLogbook(reopened))
 
         let overrides = try await store.overrides(targetID: dive.id)
-        let depth = try #require(overrides.last {
-            OverrideFieldKey.averageDepth.aliases.contains($0.fieldKey)
-        })
+        let depth = try #require(
+            overrides.last {
+                OverrideFieldKey.averageDepth.aliases.contains($0.fieldKey)
+            })
         #expect(depth.value == .depth(expectedDepth))
     }
 
     @Test("Re-saving an untouched pressure override preserves its canonical value across display units")
     func pressureRoundTripPreservesCanonicalAcrossUnits() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Metric dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        let dive = diveUITestDive(
+            name: "Metric dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -302,9 +313,10 @@ struct DiveDetailLogbookTests {
         #expect(await model.saveLogbook(reopened))
 
         let overrides = try await store.overrides(targetID: dive.id)
-        let start = try #require(overrides.last {
-            OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
-        })
+        let start = try #require(
+            overrides.last {
+                OverrideFieldKey.startPressure.aliases.contains($0.fieldKey)
+            })
         #expect(start.value == .pressure(canonical))
     }
 
@@ -573,7 +585,8 @@ struct DiveDetailLogbookTests {
     @Test("saveLogbook rejects partial numeric parses with the same strict messages as the form")
     func saveLogbookRejectsPartialNumericParses() async throws {
         let store = InMemoryGoodDiveStore()
-        let dive = diveUITestDive(name: "Strict dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        let dive = diveUITestDive(
+            name: "Strict dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
         try await store.saveDive(dive)
         let model = DiveDetailViewModel(
             store: store,
@@ -791,8 +804,9 @@ struct DiveDetailLogbookTests {
         #expect(logbook.operatorSourceText == nil)
     }
 
-    @Test("Visibility follows the Display unit for input and output and stores canonical only",
-          arguments: [(UnitSystem.metric, "15", "15 m"), (UnitSystem.imperial, "50", "50 ft")])
+    @Test(
+        "Visibility follows the Display unit for input and output and stores canonical only",
+        arguments: [(UnitSystem.metric, "15", "15 m"), (UnitSystem.imperial, "50", "50 ft")])
     func visibilityFollowsDisplayUnit(
         system: UnitSystem,
         input: String,

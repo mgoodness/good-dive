@@ -112,7 +112,8 @@ final class GasSupplyEditorFormModel {
         invalid: GasSupplyEditorValidationIssue,
         nonPositive: GasSupplyEditorValidationIssue
     ) -> GasSupplyEditorValidationIssue? {
-        let normalized = text
+        let normalized =
+            text
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ",", with: ".")
         guard !normalized.isEmpty else { return missing }

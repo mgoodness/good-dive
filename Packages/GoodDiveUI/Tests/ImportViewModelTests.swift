@@ -321,7 +321,7 @@ struct ImportViewModelTests {
             .progressThenWait(
                 events: events,
                 cancelledResult: ImportResult(summary: summary, wasCancelled: true)
-            ),
+            )
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -357,8 +357,11 @@ struct ImportViewModelTests {
         let name2 = ImportDiveName(number: nil, fingerprint: identity2.fingerprint)
         let name3 = ImportDiveName(number: 3, fingerprint: identity3.fingerprint)
         let skipped = [
-            ImportSkippedDive(identity: identity2, fingerprint: identity2.fingerprint.rawValue, reason: "Corrupt log", name: name2),
-            ImportSkippedDive(identity: identity3, fingerprint: identity3.fingerprint.rawValue, reason: "Already imported", name: name3),
+            ImportSkippedDive(
+                identity: identity2, fingerprint: identity2.fingerprint.rawValue, reason: "Corrupt log", name: name2),
+            ImportSkippedDive(
+                identity: identity3, fingerprint: identity3.fingerprint.rawValue, reason: "Already imported",
+                name: name3),
         ]
         let summary = ImportSummary(imported: 1, refreshed: 0, skipped: skipped)
         let warning = ImportWarning(
@@ -373,12 +376,14 @@ struct ImportViewModelTests {
             .diveStarted(index: 1, total: 3, identity: identity1),
             .diveFinished(index: 1, total: 3, identity: identity1, name: name1, outcome: .imported),
             .diveStarted(index: 2, total: 3, identity: identity2),
-            .diveFinished(index: 2, total: 3, identity: identity2, name: name2, outcome: .skipped(reason: "Corrupt log")),
+            .diveFinished(
+                index: 2, total: 3, identity: identity2, name: name2, outcome: .skipped(reason: "Corrupt log")),
             .diveStarted(index: 3, total: 3, identity: identity3),
-            .diveFinished(index: 3, total: 3, identity: identity3, name: name3, outcome: .skipped(reason: "Already imported")),
+            .diveFinished(
+                index: 3, total: 3, identity: identity3, name: name3, outcome: .skipped(reason: "Already imported")),
         ]
         let session = ScriptedImportSession(steps: [
-            .progress(events: events, result: ImportResult(summary: summary, warnings: [warning])),
+            .progress(events: events, result: ImportResult(summary: summary, warnings: [warning]))
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -414,7 +419,9 @@ struct ImportViewModelTests {
         model.startImport()
         await model.waitForImportCompletion()
         #expect(model.lastClockSync == .synced(localSeconds: 0x6B31_84FB))
-        #expect(ImportPresentation.autoClockSyncNote(model.lastClockSync) == "Computer clock synced to 21:36, this device's local time")
+        #expect(
+            ImportPresentation.autoClockSyncNote(model.lastClockSync)
+                == "Computer clock synced to 21:36, this device's local time")
 
         model.startImport()
         await model.waitForImportCompletion()
@@ -459,7 +466,9 @@ struct ImportViewModelTests {
         let events: [ImportProgressEvent] = [
             .manifestLoaded(diveCount: 2),
             .diveStarted(index: 1, total: 2, identity: identity),
-            .diveFinished(index: 1, total: 2, identity: identity, name: ImportDiveName(number: 1, fingerprint: identity.fingerprint), outcome: .imported),
+            .diveFinished(
+                index: 1, total: 2, identity: identity,
+                name: ImportDiveName(number: 1, fingerprint: identity.fingerprint), outcome: .imported),
             .diveStarted(index: 2, total: 2, identity: identity),
         ]
         let summary = ImportSummary(imported: 1)
@@ -467,7 +476,7 @@ struct ImportViewModelTests {
             .progressThenWait(
                 events: events,
                 cancelledResult: ImportResult(summary: summary, wasCancelled: true)
-            ),
+            )
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -528,7 +537,7 @@ struct ImportViewModelTests {
     @Test("Mid-session timeout reports the imported count and Retry instead of connect guidance")
     func sessionTimeoutReportsImportedCount() async {
         let session = ScriptedImportSession(steps: [
-            .failure(.sessionTimeout(importedCount: 2)),
+            .failure(.sessionTimeout(importedCount: 2))
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -568,7 +577,7 @@ struct ImportViewModelTests {
         let serial = DiveComputerSerial("00000000")
         let summary = ImportSummary(imported: 1)
         let session = ScriptedImportSession(steps: [
-            .requestName(serial: serial, result: ImportResult(summary: summary)),
+            .requestName(serial: serial, result: ImportResult(summary: summary))
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -595,7 +604,7 @@ struct ImportViewModelTests {
     func cancelComputerNamePromptCancelsImport() async {
         let serial = DiveComputerSerial("00000000")
         let session = ScriptedImportSession(steps: [
-            .requestName(serial: serial, result: ImportResult()),
+            .requestName(serial: serial, result: ImportResult())
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -618,7 +627,7 @@ struct ImportViewModelTests {
     func cancelImportDuringNamePromptStopsCleanly() async {
         let serial = DiveComputerSerial("00000000")
         let session = ScriptedImportSession(steps: [
-            .requestName(serial: serial, result: ImportResult()),
+            .requestName(serial: serial, result: ImportResult())
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -641,7 +650,7 @@ struct ImportViewModelTests {
         let computer = ImportComputer(serial: serial, name: "Backup Peregrine")
         let summary = ImportSummary(imported: 1)
         let session = ScriptedImportSession(steps: [
-            .progress(events: [.computerIdentified(computer)], result: ImportResult(summary: summary)),
+            .progress(events: [.computerIdentified(computer)], result: ImportResult(summary: summary))
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()

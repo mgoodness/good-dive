@@ -45,7 +45,7 @@ public extension DiveQuery {
             return false
         }
         if let operatorID,
-           EffectiveOperator.resolve(for: dive, tripOperatorIDs: tripOperatorIDs) != operatorID
+            EffectiveOperator.resolve(for: dive, tripOperatorIDs: tripOperatorIDs) != operatorID
         {
             return false
         }

@@ -221,7 +221,8 @@ final class DiveDetailViewModel {
             if let serial = loaded.primaryComputerSerial(
                 sourceRecordSerials: sourceRecordSerials
             ) {
-                loadedComputerName = (computerBySerial[serial] ?? DiveComputer(serial: serial))
+                loadedComputerName =
+                    (computerBySerial[serial] ?? DiveComputer(serial: serial))
                     .displayName
             } else {
                 loadedComputerName = nil
@@ -299,7 +300,7 @@ final class DiveDetailViewModel {
             // Equipment configuration link.
             let loadedEquipment: EquipmentSummaryPresentation?
             if let configurationID = loaded.equipmentConfigurationID,
-               let configuration = configurationByID[configurationID]
+                let configuration = configurationByID[configurationID]
             {
                 loadedEquipment = presentEquipment(configuration)
             } else {
@@ -339,9 +340,10 @@ final class DiveDetailViewModel {
             }
             let operatorSourceText: String?
             if loaded.operatorOverrideID != nil {
-                operatorSourceText = inheritedOperatorName.map { name in
-                    "Override \u{b7} inherited \(name) suppressed"
-                } ?? "Override on this dive"
+                operatorSourceText =
+                    inheritedOperatorName.map { name in
+                        "Override \u{b7} inherited \(name) suppressed"
+                    } ?? "Override on this dive"
             } else if let linkedTrip, inheritedOperatorName != nil {
                 operatorSourceText = "Inherited from \(linkedTrip.name)"
             } else {
@@ -404,7 +406,8 @@ final class DiveDetailViewModel {
             // Valid split points and undo availability.
             let rawCandidates = (try? await editingService.splitCandidates(for: loaded.id)) ?? []
             let loadedSplitCandidates = rawCandidates.map { candidate in
-                let splitMilliseconds = samples.indices.contains(candidate.splitPoint.sampleIndex)
+                let splitMilliseconds =
+                    samples.indices.contains(candidate.splitPoint.sampleIndex)
                     ? samples[candidate.splitPoint.sampleIndex].timeMilliseconds
                     : 0
                 let splitText = DiveDisplayFormat.duration(
@@ -414,7 +417,8 @@ final class DiveDetailViewModel {
                 return SplitCandidatePresentation(
                     candidate: candidate,
                     title: "Split at \(splitText)",
-                    detailText: "Surface interval \(surfaceText) · \(candidate.firstHalfSampleCount) samples before, \(candidate.secondHalfSampleCount) after"
+                    detailText:
+                        "Surface interval \(surfaceText) · \(candidate.firstHalfSampleCount) samples before, \(candidate.secondHalfSampleCount) after"
                 )
             }
             let loadedUndoKind = await editingService.pendingUndo(for: loaded.id)

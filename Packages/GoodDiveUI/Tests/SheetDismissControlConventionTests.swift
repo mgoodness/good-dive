@@ -36,11 +36,12 @@ struct SheetDismissControlConventionTests {
     @Test
     func everySheetAndDialogDeclaresCancelAction() throws {
         let sources = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()   // Tests
-            .deletingLastPathComponent()   // GoodDiveUI package
+            .deletingLastPathComponent()  // Tests
+            .deletingLastPathComponent()  // GoodDiveUI package
             .appendingPathComponent("Sources/GoodDiveUI")
         let offenders = try Self.offenders(in: sources, allowList: Self.allowList)
-        let report = offenders
+        let report =
+            offenders
             .map { "\($0.type) (\($0.file))" }
             .joined(separator: ", ")
         #expect(
@@ -70,9 +71,12 @@ struct SheetDismissControlConventionTests {
     func detectorFlagsSheetWithoutDismissControl() throws {
         let dir = try Self.temporaryDirectory(files: [
             "Bad.swift": "struct BadSheet: View {\n var body: some View { Text(\"x\") }\n}\n",
-            "Good.swift": "struct GoodSheet: View {\n var body: some View { Button(\"Done\") {}.keyboardShortcut(.cancelAction) }\n}\n",
-            "Hosted.swift": "struct HostedDialog: View {\n var body: some View { EditorDialogSheet(title: \"t\") { Text(\"x\") } }\n}\n",
-            "Commented.swift": "struct CommentedSheet: View {\n // .keyboardShortcut(.cancelAction)\n var body: some View { Text(\"x\") }\n}\n",
+            "Good.swift":
+                "struct GoodSheet: View {\n var body: some View { Button(\"Done\") {}.keyboardShortcut(.cancelAction) }\n}\n",
+            "Hosted.swift":
+                "struct HostedDialog: View {\n var body: some View { EditorDialogSheet(title: \"t\") { Text(\"x\") } }\n}\n",
+            "Commented.swift":
+                "struct CommentedSheet: View {\n // .keyboardShortcut(.cancelAction)\n var body: some View { Text(\"x\") }\n}\n",
             "Allowed.swift": "struct AllowedDialog: View {\n var body: some View { Text(\"x\") }\n}\n",
             "NotView.swift": "struct PlainSheet {\n}\n",
         ])
@@ -92,7 +96,8 @@ struct SheetDismissControlConventionTests {
         while let url = enumerator?.nextObject() as? URL {
             guard url.pathExtension == "swift" else { continue }
             let raw = try String(contentsOf: url, encoding: .utf8)
-            let text = raw
+            let text =
+                raw
                 .components(separatedBy: "\n")
                 .map { line in line.range(of: "//").map { String(line[..<$0.lowerBound]) } ?? line }
                 .joined(separator: "\n")
@@ -101,7 +106,8 @@ struct SheetDismissControlConventionTests {
                 let name = ns.substring(with: match.range(at: 1))
                 if allowList[name] != nil { continue }
                 let body = braceBody(in: ns, openingBraceEnd: match.range.location + match.range.length)
-                let ok = body.contains(".keyboardShortcut(.cancelAction)")
+                let ok =
+                    body.contains(".keyboardShortcut(.cancelAction)")
                     || body.contains("EditorDialogSheet(")
                     || body.contains("EditorDialogSheet {")
                 if !ok { result.append(Offender(type: name, file: url.lastPathComponent)) }
@@ -115,8 +121,8 @@ struct SheetDismissControlConventionTests {
         var index = openingBraceEnd
         while index < text.length, depth > 0 {
             switch text.character(at: index) {
-            case 123: depth += 1   // {
-            case 125: depth -= 1   // }
+            case 123: depth += 1  // {
+            case 125: depth -= 1  // }
             default: break
             }
             index += 1

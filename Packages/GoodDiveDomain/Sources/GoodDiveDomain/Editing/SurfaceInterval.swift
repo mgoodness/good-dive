@@ -51,7 +51,7 @@ public enum SurfaceIntervalCalculator {
         guard let start = dive.startDateTime else { return nil }
         let window = InWaterWindowCalculator.window(for: samples, threshold: threshold)
         guard let lastSegment = window.segments.last,
-              lastSegment.endSampleIndex >= lastSegment.startSampleIndex
+            lastSegment.endSampleIndex >= lastSegment.startSampleIndex
         else {
             return nil
         }
@@ -70,14 +70,15 @@ public enum SurfaceIntervalCalculator {
         current: Dive,
         threshold: Depth = InWaterWindow.defaultSurfaceThreshold
     ) -> DiveSurfaceInterval? {
-        guard let previousEnd = inWaterWindowEnd(
-            for: previous,
-            samples: previousSamples,
-            threshold: threshold
-        ),
-        let currentStart = current.startDateTime,
-        currentStart >= previousEnd,
-        previousEnd.isSameDay(as: currentStart)
+        guard
+            let previousEnd = inWaterWindowEnd(
+                for: previous,
+                samples: previousSamples,
+                threshold: threshold
+            ),
+            let currentStart = current.startDateTime,
+            currentStart >= previousEnd,
+            previousEnd.isSameDay(as: currentStart)
         else {
             return nil
         }

@@ -219,7 +219,8 @@ public enum ComponentChangeAnalyzer {
 
         if source?.undergarment != target?.undergarment {
             result.changed.append(.undergarment)
-            let label = "Undergarment: \(source?.undergarment?.name ?? "none") → \(target?.undergarment?.name ?? "none")"
+            let label =
+                "Undergarment: \(source?.undergarment?.name ?? "none") → \(target?.undergarment?.name ?? "none")"
             if let offset = offsets[.undergarment] {
                 result.deltas.append(
                     WeightComponentDelta(

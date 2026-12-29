@@ -31,19 +31,21 @@ extension DiveDetailViewModel {
         draft.labelIDs = Set(dive.labelIDs)
         draft.notes = dive.notes ?? ""
         draft.weather = dive.conditions.weather ?? ""
-        draft.visibility = dive.conditions.visibility.map {
-            DiveDisplayFormat.depthValue($0, in: displayUnitSystem)
-        } ?? ""
-        draft.airTemperature = dive.conditions.airTemperature.map {
-            DiveDisplayFormat.formatted(
-                UnitConversion.displayTemperature(
-                    $0,
-                    in: displayUnitSystem.temperatureUnit,
-                    roundingIncrement: Decimal(string: "0.01")!
-                ),
-                maxFractionDigits: 2
-            )
-        } ?? ""
+        draft.visibility =
+            dive.conditions.visibility.map {
+                DiveDisplayFormat.depthValue($0, in: displayUnitSystem)
+            } ?? ""
+        draft.airTemperature =
+            dive.conditions.airTemperature.map {
+                DiveDisplayFormat.formatted(
+                    UnitConversion.displayTemperature(
+                        $0,
+                        in: displayUnitSystem.temperatureUnit,
+                        roundingIncrement: Decimal(string: "0.01")!
+                    ),
+                    maxFractionDigits: 2
+                )
+            } ?? ""
         draft.startDateTime = dive.startDateTime
         draft.entry = dive.entry
         draft.equipmentConfigurationID = dive.equipmentConfigurationID

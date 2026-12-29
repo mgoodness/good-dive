@@ -103,7 +103,6 @@ public struct ImportSummary: Equatable, Sendable {
     }
 }
 
-
 /// Outcome of the automatic **Clock sync** an import ran at its start.
 public enum ImportClockSyncOutcome: Equatable, Sendable {
     case synced(localSeconds: UInt32)
@@ -130,7 +129,6 @@ public struct ImportResult: Equatable, Sendable {
         self.clockSync = clockSync
     }
 }
-
 
 /// Non-sensitive context recorded in local import diagnostics.
 public struct ImportRunContext: Equatable, Sendable {
@@ -612,7 +610,7 @@ public struct ImportPipeline: Sendable {
         guard let diagnosticsLog else { return }
         await diagnosticsLog.append(
             ImportDiagnosticsRecorder.preStepSession(
-                    startedAt: startedAt,
+                startedAt: startedAt,
                 endedAt: endedAt,
                 context: context,
                 outcome: outcome,

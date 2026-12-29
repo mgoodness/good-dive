@@ -111,7 +111,8 @@ public enum GasRulesCalculator {
         let cylinder = NativeCylinderSet(cylinderSet: cylinderSet, unitSystem: unitSystem)
         let constants = cylinder.constants
         let fill = cylinder.fill
-        let minimumGas = minimumGasNativeOverride
+        let minimumGas =
+            minimumGasNativeOverride
             ?? GUENativeUnits.pressure(minimumGasPressure, unitSystem: unitSystem)
         let usableRaw = fill - minimumGas
         let insufficient = usableRaw <= Rational.zero

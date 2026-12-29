@@ -90,24 +90,24 @@ struct EquipmentWeightsLoadStateTests {
 }
 
 #if os(macOS)
-@Suite("Equipment and weights pre-load render")
-@MainActor
-struct EquipmentWeightsPreLoadRenderTests {
-    @Test("Pre-load equipment screen renders the shared loading view without field content")
-    func preLoadHidesFieldsAndActions() async {
-        let store = InMemoryGoodDiveStore()
-        let shell = AppShellViewModel(store: store)
-        await shell.load()
-        let view = EquipmentAndWeightsContent(store: store)
-            .environment(shell)
-            .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1200))
+    @Suite("Equipment and weights pre-load render")
+    @MainActor
+    struct EquipmentWeightsPreLoadRenderTests {
+        @Test("Pre-load equipment screen renders the shared loading view without field content")
+        func preLoadHidesFieldsAndActions() async {
+            let store = InMemoryGoodDiveStore()
+            let shell = AppShellViewModel(store: store)
+            await shell.load()
+            let view = EquipmentAndWeightsContent(store: store)
+                .environment(shell)
+                .environment(\.goodDiveStore, store)
+            let text = renderedPDFText(view, size: CGSize(width: 900, height: 1200))
 
-        #expect(text.contains(LoadingView.accessibilityLabel))
-        #expect(!text.contains("Equipment configurations"))
-        #expect(!text.contains("Weight recommendation"))
-        #expect(!text.contains("Log a weight check"))
-        #expect(!text.contains("Pre-dive lookup"))
+            #expect(text.contains(LoadingView.accessibilityLabel))
+            #expect(!text.contains("Equipment configurations"))
+            #expect(!text.contains("Weight recommendation"))
+            #expect(!text.contains("Log a weight check"))
+            #expect(!text.contains("Pre-dive lookup"))
+        }
     }
-}
 #endif

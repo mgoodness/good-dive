@@ -17,7 +17,8 @@ struct DiveLogViewModelTests {
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
         try await store.saveDiveSite(site)
 
-        let named = diveUITestDive(name: "Warm-up", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0)))
+        let named = diveUITestDive(
+            name: "Warm-up", startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 9, 0)))
         let siteDive = diveUITestDive(
             siteName: "Blue Hole",
             startDateTime: LocalDateTime(storedWallClock: diveUITestDate(2026, 1, 15, 8, 0))
@@ -511,10 +512,11 @@ struct DiveLogViewModelTests {
             now: { fixedNow }
         )
         await model.reload()
-        let id = try #require(await model.createManualDive(
-            name: "Pool session",
-            waterType: .fresh
-        ))
+        let id = try #require(
+            await model.createManualDive(
+                name: "Pool session",
+                waterType: .fresh
+            ))
         let stored = try #require(try await store.dive(id: id))
         #expect(stored.identityKind == .manual)
         #expect(stored.sourceRecordIDs.isEmpty)

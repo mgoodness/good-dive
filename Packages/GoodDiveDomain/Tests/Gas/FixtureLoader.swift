@@ -80,13 +80,14 @@ struct FixtureExpected: Decodable {
 enum GUEFixtureLoader {
     static var fixturesRoot: URL {
         var url = URL(fileURLWithPath: #filePath)
-        url.deleteLastPathComponent() // Gas
-        url.deleteLastPathComponent() // Tests
+        url.deleteLastPathComponent()  // Gas
+        url.deleteLastPathComponent()  // Tests
         return url.appendingPathComponent("Fixtures")
     }
 
     static func loadManifest() throws -> GUEFixtureManifest {
-        let url = fixturesRoot
+        let url =
+            fixturesRoot
             .appendingPathComponent("gue")
             .appendingPathComponent("manifest.json")
         let data = try Data(contentsOf: url)
@@ -109,15 +110,18 @@ enum GUEFixtureLoader {
                 gueTankFactor: nil
             )
         }
-        let waterCapacity = spec.waterCapacityLitres.map {
-            UnitConversion.volume($0, in: .litres)
-        } ?? base.waterCapacity
-        let ratedPressure = spec.ratedPressure.map {
-            UnitConversion.pressure($0, in: unitSystem.pressureUnit)
-        } ?? base.ratedPressure
-        let nominalGasVolume = spec.nominalGasVolumeCubicFeet.map {
-            UnitConversion.volume($0, in: .cubicFeet)
-        } ?? base.nominalGasVolume
+        let waterCapacity =
+            spec.waterCapacityLitres.map {
+                UnitConversion.volume($0, in: .litres)
+            } ?? base.waterCapacity
+        let ratedPressure =
+            spec.ratedPressure.map {
+                UnitConversion.pressure($0, in: unitSystem.pressureUnit)
+            } ?? base.ratedPressure
+        let nominalGasVolume =
+            spec.nominalGasVolumeCubicFeet.map {
+                UnitConversion.volume($0, in: .cubicFeet)
+            } ?? base.nominalGasVolume
         let tankFactor: GUETankFactor?
         if let specFactor = spec.tankFactor {
             let hundredths = NSDecimalNumber(decimal: specFactor * Decimal(100)).intValue

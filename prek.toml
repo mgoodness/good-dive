@@ -1,0 +1,16 @@
+# Local hooks. prek merges this with the user's global hooks.
+#
+# Swift style is enforced here and in CI, so it is never relitigated in review:
+# `swift format lint --strict` reads `.swift-format` at the repo root.
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "swift-format",
+    name = "swift-format",
+    language = "system",
+    entry = "swift format lint --strict",
+    files = "\\.swift$",
+    pass_filenames = true,
+  },
+]

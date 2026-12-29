@@ -104,7 +104,8 @@ enum DiveDisplayFormat {
     /// Numeric volume display value (no unit) rounded to the display increment:
     /// 0.1 L metric or 0.01 ft³ imperial, matching cylinder capacity precision.
     static func volumeValue(_ volume: Volume, in unitSystem: UnitSystem) -> String {
-        let increment = unitSystem == .metric
+        let increment =
+            unitSystem == .metric
             ? Decimal(string: "0.1")!
             : Decimal(string: "0.01")!
         let value = UnitConversion.displayVolume(
@@ -147,7 +148,8 @@ enum DiveDisplayFormat {
     static func gasSupplySubtitle(_ cylinderSet: CylinderSet, in unitSystem: UnitSystem) -> String {
         let cylinder = cylinderSet.cylinder
         let count = cylinderSet.count == .doubles ? "Doubles" : "Single"
-        return "\(tankVolume(cylinder, count: cylinderSet.count, in: unitSystem)) · \(pressure(cylinder.ratedPressure, in: unitSystem)) · \(count)"
+        return
+            "\(tankVolume(cylinder, count: cylinderSet.count, in: unitSystem)) · \(pressure(cylinder.ratedPressure, in: unitSystem)) · \(count)"
     }
 
     static func temperature(_ temperature: Temperature, in unitSystem: UnitSystem) -> String {

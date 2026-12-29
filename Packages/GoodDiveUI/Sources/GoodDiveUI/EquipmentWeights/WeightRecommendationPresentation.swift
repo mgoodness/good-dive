@@ -107,7 +107,8 @@ public struct WeightRecommendationPresentation: Equatable, Sendable {
                     in: unitSystem,
                     increment: 0.1
                 ),
-                detailText: "\(WeightPresentationFormatting.waterType(anchor.waterType)) · \(WeightPresentationFormatting.gasState(anchor.tankGasState, in: unitSystem)) · \(WeightPresentationFormatting.date(anchor.checkedAt))",
+                detailText:
+                    "\(WeightPresentationFormatting.waterType(anchor.waterType)) · \(WeightPresentationFormatting.gasState(anchor.tankGasState, in: unitSystem)) · \(WeightPresentationFormatting.date(anchor.checkedAt))",
                 statusText: statusParts.isEmpty ? nil : statusParts.joined(separator: " · "),
                 isPinned: anchor.isPinned
             )
@@ -165,7 +166,8 @@ public struct WeightRecommendationPresentation: Equatable, Sendable {
             headline = WeightPresentationFormatting.recommendationMass(weight, in: unitSystem)
             isNumeric = result.lookupState == .numeric || result.lookupState == .lowConfidence
             statusTitle = result.lookupState == .lowConfidence ? "Low confidence" : nil
-            detail = result.lookupState == .lowConfidence
+            detail =
+                result.lookupState == .lowConfidence
                 ? "Low confidence — nearest configuration estimate"
                 : nil
         } else {
@@ -221,13 +223,15 @@ public struct WeightRecommendationPresentation: Equatable, Sendable {
 public enum WeightPresentationFormatting {
     public static func recommendationMass(_ mass: Mass, in unitSystem: UnitSystem) -> String {
         let value = WeightRounding.displayWeight(mass, in: unitSystem)
-        return "\(valueText(value, unitSystem: unitSystem, fractionDigits: unitSystem == .metric ? 1 : 0)) \(massUnit(unitSystem))"
+        return
+            "\(valueText(value, unitSystem: unitSystem, fractionDigits: unitSystem == .metric ? 1 : 0)) \(massUnit(unitSystem))"
     }
 
     public static func mass(_ mass: Mass, in unitSystem: UnitSystem, increment: Decimal) -> String {
         let unit = unitSystem.massUnit
         let value = UnitConversion.displayMass(mass, in: unit, roundingIncrement: increment)
-        return "\(valueText(value, unitSystem: unitSystem, fractionDigits: fractionDigits(for: increment))) \(massUnit(unitSystem))"
+        return
+            "\(valueText(value, unitSystem: unitSystem, fractionDigits: fractionDigits(for: increment))) \(massUnit(unitSystem))"
     }
 
     public static func signedMass(_ mass: Mass, in unitSystem: UnitSystem, increment: Decimal) -> String {

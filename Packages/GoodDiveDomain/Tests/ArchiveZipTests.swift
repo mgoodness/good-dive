@@ -130,7 +130,7 @@ struct ArchiveZipTests {
         }
 
         var mismatchedName = [UInt8](base)
-        mismatchedName[30] = 0x78 // local name for entry "a.txt" becomes "x.txt"
+        mismatchedName[30] = 0x78  // local name for entry "a.txt" becomes "x.txt"
         #expect(throws: ZipArchiveError.invalidFormat("Local and central entry names differ for a.txt")) {
             _ = try ZipArchive.read(Data(mismatchedName))
         }

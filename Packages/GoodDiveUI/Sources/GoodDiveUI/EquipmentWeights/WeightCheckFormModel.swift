@@ -34,7 +34,8 @@ public enum WeightCheckFormIssue: Hashable, Sendable {
         case let .invalidMass(field):
             return "Enter a valid weight for \(field.displayName)."
         case let .distributionMismatch(total, distributed):
-            return "Distribution buckets must sum to the total weight (total \(total.grams) g, buckets \(distributed.grams) g)."
+            return
+                "Distribution buckets must sum to the total weight (total \(total.grams) g, buckets \(distributed.grams) g)."
         case .invalidGasPressure:
             return "Enter a positive cylinder pressure."
         case .missingOutcomeAmount:

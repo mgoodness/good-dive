@@ -19,7 +19,8 @@ struct MetadataEntityTests {
             _ = try await service.createDiveSite(name: "   ", id: makeID("01"), createdAt: referenceDate)
         }
 
-        let coordinates = GeoCoordinates(latitude: Decimal(string: "36.6094")!, longitude: Decimal(string: "-121.8830")!)
+        let coordinates = GeoCoordinates(
+            latitude: Decimal(string: "36.6094")!, longitude: Decimal(string: "-121.8830")!)
         let site = try await service.createDiveSite(
             name: "  Monterey Breakwater  ",
             location: "  Monterey, CA ",
@@ -210,25 +211,28 @@ struct MetadataEntityTests {
 
         let visibleID = makeID("45")
         let tombstonedID = makeID("46")
-        try await store.saveDive(Dive(
-            id: visibleID,
-            createdAt: referenceDate,
-            startDateTime: LocalDateTime(storedWallClock: referenceDate),
-            teammateIDs: [keepMate.id, dropMate.id],
-            labelIDs: [keepLabel.id, dropLabel.id]
-        ))
-        try await store.saveDive(Dive(
-            id: tombstonedID,
-            createdAt: referenceDate,
-            startDateTime: LocalDateTime(storedWallClock: referenceDate),
-            teammateIDs: [dropMate.id],
-            labelIDs: [dropLabel.id]
-        ))
-        try await store.saveTombstone(DiveTombstone(
-            absorbedDiveID: tombstonedID,
-            mergedIntoDiveID: visibleID,
-            createdAt: referenceDate
-        ))
+        try await store.saveDive(
+            Dive(
+                id: visibleID,
+                createdAt: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate),
+                teammateIDs: [keepMate.id, dropMate.id],
+                labelIDs: [keepLabel.id, dropLabel.id]
+            ))
+        try await store.saveDive(
+            Dive(
+                id: tombstonedID,
+                createdAt: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate),
+                teammateIDs: [dropMate.id],
+                labelIDs: [dropLabel.id]
+            ))
+        try await store.saveTombstone(
+            DiveTombstone(
+                absorbedDiveID: tombstonedID,
+                mergedIntoDiveID: visibleID,
+                createdAt: referenceDate
+            ))
 
         try await service.deletePerson(id: dropMate.id)
         #expect(try await store.person(id: dropMate.id) == nil)
@@ -255,18 +259,20 @@ struct MetadataEntityTests {
         let otherSite = try await service.createDiveSite(name: "Reef", id: makeID("52"), createdAt: referenceDate)
         let diveID = makeID("53")
         let otherDiveID = makeID("54")
-        try await store.saveDive(Dive(
-            id: diveID,
-            createdAt: referenceDate,
-            startDateTime: LocalDateTime(storedWallClock: referenceDate),
-            diveSiteID: site.id
-        ))
-        try await store.saveDive(Dive(
-            id: otherDiveID,
-            createdAt: referenceDate,
-            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(-60)),
-            diveSiteID: otherSite.id
-        ))
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                createdAt: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate),
+                diveSiteID: site.id
+            ))
+        try await store.saveDive(
+            Dive(
+                id: otherDiveID,
+                createdAt: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(-60)),
+                diveSiteID: otherSite.id
+            ))
 
         try await service.deleteDiveSite(id: site.id)
         #expect(try await store.diveSite(id: site.id) == nil)

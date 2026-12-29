@@ -97,9 +97,10 @@ struct FixtureIntegrityTests {
         }
 
         let errorFixtures = fixtures.filter { $0.fixture.expected.error != nil }
-        #expect(Set(errorFixtures.map(\.fixture.id)) == [
-            "truncated-33-bytes", "missing-required-record", "corrupt-lre-block",
-        ])
+        #expect(
+            Set(errorFixtures.map(\.fixture.id)) == [
+                "truncated-33-bytes", "missing-required-record", "corrupt-lre-block",
+            ])
     }
 
     @Test func transcriptReadmeDocumentsProvenanceAndFixtureIsAnonymised() throws {

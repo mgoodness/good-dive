@@ -323,8 +323,9 @@ struct ArchiveRestoreTests {
             return
         }
         #expect(firstReport.deleted.isEmpty)
-        #expect(try await target.allDives().map(\.id).sorted { $0.uuidString < $1.uuidString }
-            == [dive.id, localDive.id].sorted { $0.uuidString < $1.uuidString })
+        #expect(
+            try await target.allDives().map(\.id).sorted { $0.uuidString < $1.uuidString }
+                == [dive.id, localDive.id].sorted { $0.uuidString < $1.uuidString })
         let overridesAfterFirst = try await target.allOverrides()
         #expect(overridesAfterFirst.contains(archivedOverride))
         #expect(overridesAfterFirst.contains(localOverride))
@@ -339,8 +340,9 @@ struct ArchiveRestoreTests {
             return
         }
         #expect(secondReport.removedDiveIDs.isEmpty)
-        #expect(try await target.allDives().map(\.id).sorted { $0.uuidString < $1.uuidString }
-            == [dive.id, localDive.id].sorted { $0.uuidString < $1.uuidString })
+        #expect(
+            try await target.allDives().map(\.id).sorted { $0.uuidString < $1.uuidString }
+                == [dive.id, localDive.id].sorted { $0.uuidString < $1.uuidString })
         #expect(try await target.allOverrides() == overridesAfterFirst)
         #expect(try await target.allSourceRecords() == [record])
     }
@@ -399,10 +401,12 @@ struct ArchiveRestoreTests {
         let reconciled = try #require(restoredDives.first)
         #expect(reconciled.id == winnerID)
         #expect(reconciled.name == "Earlier")
-        #expect(reconciled.labelIDs.sorted { $0.uuidString < $1.uuidString }
-            == [labelA, labelB].sorted { $0.uuidString < $1.uuidString })
-        #expect(reconciled.teammateIDs.sorted { $0.uuidString < $1.uuidString }
-            == [mateA, mateB].sorted { $0.uuidString < $1.uuidString })
+        #expect(
+            reconciled.labelIDs.sorted { $0.uuidString < $1.uuidString }
+                == [labelA, labelB].sorted { $0.uuidString < $1.uuidString })
+        #expect(
+            reconciled.teammateIDs.sorted { $0.uuidString < $1.uuidString }
+                == [mateA, mateB].sorted { $0.uuidString < $1.uuidString })
         #expect(try await target.alias(sourceIdentity: loserID)?.resolvedDiveIDs == [winnerID])
         #expect(try await target.tombstone(absorbedDiveID: loserID)?.mergedIntoDiveID == winnerID)
     }
@@ -458,8 +462,9 @@ struct ArchiveRestoreTests {
         let reconciled = try #require(restoredDives.first)
         #expect(reconciled.id == existingID)
         #expect(reconciled.name == "Existing earlier")
-        #expect(reconciled.labelIDs.sorted { $0.uuidString < $1.uuidString }
-            == [existingLabel, archivedLabel].sorted { $0.uuidString < $1.uuidString })
+        #expect(
+            reconciled.labelIDs.sorted { $0.uuidString < $1.uuidString }
+                == [existingLabel, archivedLabel].sorted { $0.uuidString < $1.uuidString })
         #expect(try await target.alias(sourceIdentity: archivedID)?.resolvedDiveIDs == [existingID])
     }
 

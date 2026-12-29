@@ -115,19 +115,19 @@ enum ImportFailureMapper {
         case .timeout:
             return .sessionTimeout(importedCount: importedCount)
         case .invalidResponseHeader,
-             .responseLengthMismatch,
-             .emptyResponsePayload,
-             .nak,
-             .commandMismatch,
-             .dataItemMismatch,
-             .invalidUploadInitResponse,
-             .invalidUploadExitResponse,
-             .invalidBlockResponse,
-             .blockNumberMismatch,
-             .responseTooLarge,
-             .tooManyBlocks,
-             .invalidRequestPayload,
-             .sizeOutOfRange:
+            .responseLengthMismatch,
+            .emptyResponsePayload,
+            .nak,
+            .commandMismatch,
+            .dataItemMismatch,
+            .invalidUploadInitResponse,
+            .invalidUploadExitResponse,
+            .invalidBlockResponse,
+            .blockNumberMismatch,
+            .responseTooLarge,
+            .tooManyBlocks,
+            .invalidRequestPayload,
+            .sizeOutOfRange:
             return .refused(.protocolViolation(error.diagnosticsCode))
         }
     }

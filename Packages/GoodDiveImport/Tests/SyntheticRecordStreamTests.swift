@@ -7,14 +7,14 @@ struct SyntheticRecordStreamTests {
     @Test func pressureWordsDecodeSentinelsAndStripBatteryBits() throws {
         let stream = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17, aiMode: 5)
-            + [
-                PNFTest.sample(tank0Word: 0x2572, tank1Word: 0xFFFE),
-                PNFTest.sample(tank0Word: 0xFFFD, tank1Word: 0xFFFC),
-                PNFTest.sample(tank0Word: 0xFFFF, tank1Word: 0xFFF0),
-                PNFTest.sample(tank0Word: 0x0572, tank1Word: 0x3572),
-                PNFTest.sample(tank0Word: 0x1000, tank1Word: 0x2001),
-            ]
-            + PNFTest.baseClosing()
+                + [
+                    PNFTest.sample(tank0Word: 0x2572, tank1Word: 0xFFFE),
+                    PNFTest.sample(tank0Word: 0xFFFD, tank1Word: 0xFFFC),
+                    PNFTest.sample(tank0Word: 0xFFFF, tank1Word: 0xFFF0),
+                    PNFTest.sample(tank0Word: 0x0572, tank1Word: 0x3572),
+                    PNFTest.sample(tank0Word: 0x1000, tank1Word: 0x2001),
+                ]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.samples.count == 5)
@@ -57,8 +57,8 @@ struct SyntheticRecordStreamTests {
         let sample = PNFTest.sample(statusFlags: 0x12, tank0Word: 0x0572, tank1Word: 0x1001)
         let below = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 6, aiMode: 5)
-            + [sample]
-            + PNFTest.baseClosing()
+                + [sample]
+                + PNFTest.baseClosing()
         )
         let diveBelow = try PNFDecoder.decode(below)
         #expect(diveBelow.aiMode == .off)
@@ -66,8 +66,8 @@ struct SyntheticRecordStreamTests {
 
         let atGate = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 7, aiMode: 5)
-            + [sample]
-            + PNFTest.baseClosing()
+                + [sample]
+                + PNFTest.baseClosing()
         )
         let diveAtGate = try PNFDecoder.decode(atGate)
         #expect(diveAtGate.aiMode == .on)
@@ -84,22 +84,22 @@ struct SyntheticRecordStreamTests {
 
         let below = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 7, diveMode: 6)
-            + [PNFTest.sample(statusFlags: 0x00)]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample(statusFlags: 0x00)]
+                + PNFTest.baseClosing()
         )
         #expect(try PNFDecoder.decode(below).diveMode == .cc)
 
         let scr = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 7, diveMode: 6)
-            + [PNFTest.sample(statusFlags: 0x08)]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample(statusFlags: 0x08)]
+                + PNFTest.baseClosing()
         )
         #expect(try PNFDecoder.decode(scr).diveMode == .sc)
 
         let oc = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 7, diveMode: 6)
-            + [PNFTest.sample(statusFlags: 0x12)]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample(statusFlags: 0x12)]
+                + PNFTest.baseClosing()
         )
         #expect(try PNFDecoder.decode(oc).diveMode == .ocTec)
     }
@@ -107,15 +107,15 @@ struct SyntheticRecordStreamTests {
     @Test func logversionGate9ControlsSampleInterval() throws {
         let below = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 8, opening5Record: PNFTest.opening5(intervalMs: 2000))
-            + [PNFTest.sample(), PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample(), PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         #expect(try PNFDecoder.decode(below).sampleIntervalMilliseconds == 10_000)
 
         let atGate = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 9, opening5Record: PNFTest.opening5(intervalMs: 2000))
-            + [PNFTest.sample(), PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample(), PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(atGate)
         #expect(dive.sampleIntervalMilliseconds == 2000)
@@ -123,13 +123,13 @@ struct SyntheticRecordStreamTests {
 
         let zeroInterval = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17, opening5Record: PNFTest.opening5(intervalMs: 0))
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         #expect(try PNFDecoder.decode(zeroInterval).sampleIntervalMilliseconds == 10_000)
 
         var openingWithout5 = PNFTest.baseOpening()
-        openingWithout5.remove(at: 5) // opening 0x15
+        openingWithout5.remove(at: 5)  // opening 0x15
         let missing = PNFTest.stream(
             openingWithout5 + [PNFTest.sample()] + PNFTest.baseClosing()
         )
@@ -172,15 +172,16 @@ struct SyntheticRecordStreamTests {
                 opening6Record: opening6,
                 opening7Record: opening7
             )
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let diveBelow9 = try PNFDecoder.decode(below9)
         #expect(diveBelow9.tanks.count == 4)
-        #expect(diveBelow9.tanks.allSatisfy {
-            $0.serial == nil && $0.maxPressure == nil && $0.reservePressure == nil
-                && $0.isEnabled == nil && $0.name == nil
-        })
+        #expect(
+            diveBelow9.tanks.allSatisfy {
+                $0.serial == nil && $0.maxPressure == nil && $0.reservePressure == nil
+                    && $0.isEnabled == nil && $0.name == nil
+            })
 
         let at9 = PNFTest.stream(
             PNFTest.baseOpening(
@@ -189,8 +190,8 @@ struct SyntheticRecordStreamTests {
                 opening6Record: opening6,
                 opening7Record: opening7
             )
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let diveAt9 = try PNFDecoder.decode(at9)
         #expect(diveAt9.tanks[0].serial == 210_634)
@@ -207,8 +208,8 @@ struct SyntheticRecordStreamTests {
                 opening6Record: opening6,
                 opening7Record: opening7
             )
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let diveAt13 = try PNFDecoder.decode(at13)
         #expect(diveAt13.tanks[0].isEnabled == true)
@@ -239,8 +240,8 @@ struct SyntheticRecordStreamTests {
                 opening6Record: opening6,
                 opening7Record: opening7
             )
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.tanks[0].name == nil)
@@ -252,8 +253,8 @@ struct SyntheticRecordStreamTests {
     @Test func sidemountFromGtrMode() throws {
         let stream = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17, gtrMode: 0x03)
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.isSidemount)
@@ -261,8 +262,8 @@ struct SyntheticRecordStreamTests {
 
         let notSidemount = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17, gtrMode: 0x01)
-            + [PNFTest.sample()]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample()]
+                + PNFTest.baseClosing()
         )
         #expect(try !PNFDecoder.decode(notSidemount).isSidemount)
     }
@@ -278,16 +279,16 @@ struct SyntheticRecordStreamTests {
 
         let below13 = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 12)
-            + [sample, ext]
-            + PNFTest.baseClosing()
+                + [sample, ext]
+                + PNFTest.baseClosing()
         )
         let dive12 = try PNFDecoder.decode(below13)
         #expect(dive12.samples[0].pressures.map(\.tankIndex) == [0, 1])
 
         let at13 = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 13)
-            + [sample, ext]
-            + PNFTest.baseClosing()
+                + [sample, ext]
+                + PNFTest.baseClosing()
         )
         let dive13 = try PNFDecoder.decode(at13)
         #expect(dive13.samples[0].pressures.map(\.tankIndex) == [0, 1, 2, 3])
@@ -298,8 +299,8 @@ struct SyntheticRecordStreamTests {
 
         let at14 = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 14)
-            + [sample, ext]
-            + PNFTest.baseClosing()
+                + [sample, ext]
+                + PNFTest.baseClosing()
         )
         let dive14 = try PNFDecoder.decode(at14)
         #expect(dive14.samples[0].pressures.map(\.tankIndex) == [0, 1, 2, 3, 4, 5])
@@ -309,8 +310,8 @@ struct SyntheticRecordStreamTests {
         // Extended sample before any sample record is ignored safely.
         let orphan = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17)
-            + [ext, sample]
-            + PNFTest.baseClosing()
+                + [ext, sample]
+                + PNFTest.baseClosing()
         )
         let diveOrphan = try PNFDecoder.decode(orphan)
         #expect(diveOrphan.samples.count == 1)
@@ -319,8 +320,8 @@ struct SyntheticRecordStreamTests {
         // HP CCR remaps the sample record's tank words to tank IDs 4/5.
         let hpccr = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17, aiMode: 4)
-            + [sample]
-            + PNFTest.baseClosing()
+                + [sample]
+                + PNFTest.baseClosing()
         )
         let diveHPCCR = try PNFDecoder.decode(hpccr)
         #expect(diveHPCCR.samples[0].pressures.map(\.tankIndex) == [4, 5])
@@ -340,10 +341,10 @@ struct SyntheticRecordStreamTests {
         extra.append([UInt8](repeating: 0, count: 32))
         let stream = PNFTest.stream(
             PNFTest.baseOpening()
-            + extra
-            + [PNFTest.sample()]
-            + [PNFTest.record(0x30)]
-            + PNFTest.baseClosing()
+                + extra
+                + [PNFTest.sample()]
+                + [PNFTest.record(0x30)]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.samples.count == 1)
@@ -375,7 +376,7 @@ struct SyntheticRecordStreamTests {
                 PNFTest.sample(gasO2: 21, gasHe: 0, statusFlags: 0x12),
                 PNFTest.sample(gasO2: 30, gasHe: 20, statusFlags: 0x12),
             ]
-            + PNFTest.baseClosing()
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.gasMixes.map(\.index) == [0, 1, 3])
@@ -414,7 +415,7 @@ struct SyntheticRecordStreamTests {
                 PNFTest.opening7(),
                 PNFTest.sample(gasO2: 21, gasHe: 35, statusFlags: 0x00),
             ]
-            + PNFTest.baseClosing()
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.diveMode == .cc)
@@ -435,9 +436,9 @@ struct SyntheticRecordStreamTests {
 
         let below = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 16)
-            + [opening9, PNFTest.sample()]
-            + PNFTest.baseClosing()
-            + [closing9]
+                + [opening9, PNFTest.sample()]
+                + PNFTest.baseClosing()
+                + [closing9]
         )
         let diveBelow = try PNFDecoder.decode(below)
         #expect(diveBelow.openingGNSS == nil)
@@ -445,9 +446,9 @@ struct SyntheticRecordStreamTests {
 
         let at17 = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17)
-            + [opening9, PNFTest.sample()]
-            + PNFTest.baseClosing()
-            + [closing9]
+                + [opening9, PNFTest.sample()]
+                + PNFTest.baseClosing()
+                + [closing9]
         )
         let dive = try PNFDecoder.decode(at17)
         let opening = try #require(dive.openingGNSS)
@@ -481,8 +482,8 @@ struct SyntheticRecordStreamTests {
 
         let stream = PNFTest.stream(
             PNFTest.baseOpening()
-            + [PNFTest.sample(), tagEvent, noBearing, other]
-            + PNFTest.baseClosing()
+                + [PNFTest.sample(), tagEvent, noBearing, other]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.events.count == 3)
@@ -500,19 +501,19 @@ struct SyntheticRecordStreamTests {
     @Test func temperatureCorrectionAndCCRFields() throws {
         let stream = PNFTest.stream(
             PNFTest.baseOpening(logVersion: 17)
-            + [
-                PNFTest.sample(
-                    circuitPPO2: 98,
-                    statusFlags: 0x00,
-                    temperatureRaw: 0xFB,
-                    setpoint: 130
-                ),
-                PNFTest.sample(
-                    statusFlags: 0x12,
-                    temperatureRaw: 0x95
-                ),
-            ]
-            + PNFTest.baseClosing()
+                + [
+                    PNFTest.sample(
+                        circuitPPO2: 98,
+                        statusFlags: 0x00,
+                        temperatureRaw: 0xFB,
+                        setpoint: 130
+                    ),
+                    PNFTest.sample(
+                        statusFlags: 0x12,
+                        temperatureRaw: 0x95
+                    ),
+                ]
+                + PNFTest.baseClosing()
         )
         let dive = try PNFDecoder.decode(stream)
         #expect(dive.samples[0].temperatureRaw == 0)
@@ -577,7 +578,7 @@ struct SyntheticRecordStreamTests {
                     PNFTest.opening7(),
                     PNFTest.sample(),
                 ]
-                + PNFTest.baseClosing()
+                    + PNFTest.baseClosing()
             )
             let dive = try PNFDecoder.decode(stream)
             #expect(dive.decompressionModel == expected)

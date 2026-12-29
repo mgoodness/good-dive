@@ -68,8 +68,8 @@ extension DiveDetailViewModel {
         }
         var temperatureRangeText: String?
         if let minimum = summary.minimumTemperature,
-           let maximum = summary.maximumTemperature,
-           minimum != maximum
+            let maximum = summary.maximumTemperature,
+            minimum != maximum
         {
             let minText = DiveDisplayFormat.temperature(minimum, in: displayUnitSystem)
             let maxText = DiveDisplayFormat.temperature(maximum, in: displayUnitSystem)

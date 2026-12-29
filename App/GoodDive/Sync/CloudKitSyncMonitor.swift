@@ -49,9 +49,9 @@ final class CloudKitSyncMonitor: @unchecked Sendable {
             queue: nil
         ) { [weak self] notification in
             guard let self,
-                  let event = notification.userInfo?[
-                      NSPersistentCloudKitContainer.eventNotificationUserInfoKey
-                  ] as? NSPersistentCloudKitContainer.Event
+                let event = notification.userInfo?[
+                    NSPersistentCloudKitContainer.eventNotificationUserInfoKey
+                ] as? NSPersistentCloudKitContainer.Event
             else { return }
             let outcome: SyncEventOutcome
             if event.endDate == nil {

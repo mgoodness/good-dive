@@ -46,11 +46,16 @@ struct DiveStartCorrectionTests {
 
     @Test("re-import refreshes an uncorrected start and keeps a corrected one")
     func reimport() {
-        #expect(DiveStartCorrection.afterReimport(current: imported, previousImported: imported, incoming: newer) == newer)
-        #expect(DiveStartCorrection.afterReimport(current: corrected, previousImported: imported, incoming: newer) == corrected)
-        #expect(DiveStartCorrection.afterReimport(current: imported, previousImported: imported, incoming: nil) == imported)
+        #expect(
+            DiveStartCorrection.afterReimport(current: imported, previousImported: imported, incoming: newer) == newer)
+        #expect(
+            DiveStartCorrection.afterReimport(current: corrected, previousImported: imported, incoming: newer)
+                == corrected)
+        #expect(
+            DiveStartCorrection.afterReimport(current: imported, previousImported: imported, incoming: nil) == imported)
         #expect(DiveStartCorrection.afterReimport(current: nil, previousImported: nil, incoming: newer) == newer)
-        #expect(DiveStartCorrection.afterReimport(current: corrected, previousImported: nil, incoming: newer) == corrected)
+        #expect(
+            DiveStartCorrection.afterReimport(current: corrected, previousImported: nil, incoming: newer) == corrected)
     }
 
     @Test("baseline comes from computer-backed dives only")
@@ -92,10 +97,11 @@ struct DiveStartCorrectionTests {
             createdAt: Date(timeIntervalSince1970: 0),
             startDateTime: corrected.addingTimeInterval(3_600)
         )
-        let plan = try DiveMerger.merge([
-            DiveSampleStream(dive: primary, samples: []),
-            DiveSampleStream(dive: later, samples: []),
-        ], now: Date(timeIntervalSince1970: 0))
+        let plan = try DiveMerger.merge(
+            [
+                DiveSampleStream(dive: primary, samples: []),
+                DiveSampleStream(dive: later, samples: []),
+            ], now: Date(timeIntervalSince1970: 0))
         #expect(plan.mergedDive.startDateTime == corrected)
     }
 }

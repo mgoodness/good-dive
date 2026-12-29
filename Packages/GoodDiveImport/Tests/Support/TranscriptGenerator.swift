@@ -32,26 +32,30 @@ enum TranscriptGenerator {
         let manifestData = manifestPage(parsedDives: parsedDives)
         var exchanges: [TranscriptFixture.Exchange] = []
 
-        exchanges.append(try exchange(
-            name: "rdbi-serial",
-            requestPayload: [0x22, 0x80, 0x10],
-            responsePayload: [0x62, 0x80, 0x10] + Array("00000000".utf8)
-        ))
-        exchanges.append(try exchange(
-            name: "rdbi-firmware",
-            requestPayload: [0x22, 0x80, 0x11],
-            responsePayload: [0x62, 0x80, 0x11] + Array("V105 Classic".utf8)
-        ))
-        exchanges.append(try exchange(
-            name: "rdbi-model",
-            requestPayload: [0x22, 0x80, 0x60],
-            responsePayload: [0x62, 0x80, 0x60, 0x0D]
-        ))
-        exchanges.append(try exchange(
-            name: "rdbi-log-upload",
-            requestPayload: [0x22, 0x80, 0x21],
-            responsePayload: [0x62, 0x80, 0x21, 0x01, 0x80, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x80]
-        ))
+        exchanges.append(
+            try exchange(
+                name: "rdbi-serial",
+                requestPayload: [0x22, 0x80, 0x10],
+                responsePayload: [0x62, 0x80, 0x10] + Array("00000000".utf8)
+            ))
+        exchanges.append(
+            try exchange(
+                name: "rdbi-firmware",
+                requestPayload: [0x22, 0x80, 0x11],
+                responsePayload: [0x62, 0x80, 0x11] + Array("V105 Classic".utf8)
+            ))
+        exchanges.append(
+            try exchange(
+                name: "rdbi-model",
+                requestPayload: [0x22, 0x80, 0x60],
+                responsePayload: [0x62, 0x80, 0x60, 0x0D]
+            ))
+        exchanges.append(
+            try exchange(
+                name: "rdbi-log-upload",
+                requestPayload: [0x22, 0x80, 0x21],
+                responsePayload: [0x62, 0x80, 0x21, 0x01, 0x80, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x80]
+            ))
 
         let manifestInit = try BleV1Commands.uploadInitRequest(
             variant: observedUploadInitVariant,
@@ -59,29 +63,32 @@ enum TranscriptGenerator {
             address: manifestAddress,
             size: UInt32(manifestSize)
         )
-        exchanges.append(try exchange(
-            name: "manifest-init",
-            requestPayload: [UInt8](manifestInit),
-            responsePayload: [0x75, 0x10, 0x82]
-        ))
+        exchanges.append(
+            try exchange(
+                name: "manifest-init",
+                requestPayload: [UInt8](manifestInit),
+                responsePayload: [0x75, 0x10, 0x82]
+            ))
 
         let manifestBlocks = manifestData.count / manifestBlockDataSize
         for blockIndex in 0..<manifestBlocks {
             let sequence = UInt8(blockIndex + 1)
             let start = blockIndex * manifestBlockDataSize
             let chunk = [UInt8](manifestData[start..<(start + manifestBlockDataSize)])
-            exchanges.append(try exchange(
-                name: "manifest-block-\(sequence)",
-                requestPayload: [0x36, sequence],
-                responsePayload: [0x76, sequence] + chunk
-            ))
+            exchanges.append(
+                try exchange(
+                    name: "manifest-block-\(sequence)",
+                    requestPayload: [0x36, sequence],
+                    responsePayload: [0x76, sequence] + chunk
+                ))
         }
 
-        exchanges.append(try exchange(
-            name: "manifest-exit",
-            requestPayload: [0x37],
-            responsePayload: [0x77, 0x00]
-        ))
+        exchanges.append(
+            try exchange(
+                name: "manifest-exit",
+                requestPayload: [0x37],
+                responsePayload: [0x77, 0x00]
+            ))
 
         for (diveIndex, diveData) in diveDatas.enumerated() {
             let absoluteAddress = PNFManifestDive.pnfBaseAddress + relativeAddresses[diveIndex]
@@ -91,32 +98,36 @@ enum TranscriptGenerator {
                 address: absoluteAddress,
                 size: 0x00FF_FFFF
             )
-            exchanges.append(try exchange(
-                name: "dive-\(diveIndex + 1)-init",
-                requestPayload: [UInt8](diveInit),
-                responsePayload: [0x75, 0x10, 0x92]
-            ))
+            exchanges.append(
+                try exchange(
+                    name: "dive-\(diveIndex + 1)-init",
+                    requestPayload: [UInt8](diveInit),
+                    responsePayload: [0x75, 0x10, 0x92]
+                ))
             let blocks = PNFCompression.compress(diveData, maxTokensPerBlock: 128)
             for (blockIndex, block) in blocks.enumerated() {
                 let sequence = UInt8(truncatingIfNeeded: blockIndex + 1)
-                exchanges.append(try exchange(
-                    name: "dive-\(diveIndex + 1)-block-\(sequence)",
-                    requestPayload: [0x36, sequence],
-                    responsePayload: [0x76, sequence] + [UInt8](block)
-                ))
+                exchanges.append(
+                    try exchange(
+                        name: "dive-\(diveIndex + 1)-block-\(sequence)",
+                        requestPayload: [0x36, sequence],
+                        responsePayload: [0x76, sequence] + [UInt8](block)
+                    ))
             }
-            exchanges.append(try exchange(
-                name: "dive-\(diveIndex + 1)-exit",
-                requestPayload: [0x37],
-                responsePayload: [0x77, 0x00]
-            ))
+            exchanges.append(
+                try exchange(
+                    name: "dive-\(diveIndex + 1)-exit",
+                    requestPayload: [0x37],
+                    responsePayload: [0x77, 0x00]
+                ))
         }
 
-        exchanges.append(try exchange(
-            name: "end-session",
-            requestPayload: [UInt8](BleV1Commands.endSessionRequest()),
-            responsePayload: nil
-        ))
+        exchanges.append(
+            try exchange(
+                name: "end-session",
+                requestPayload: [UInt8](BleV1Commands.endSessionRequest()),
+                responsePayload: nil
+            ))
 
         return TranscriptFixture(
             provenance: .init(
@@ -126,7 +137,8 @@ enum TranscriptGenerator {
                 deviceSerial: "00000000",
                 timestampOffsetSeconds: summary.anonymisation.timestampOffsetSeconds,
                 uploadInitVariant: "observed",
-                note: "Generated deterministically from anonymised observed PNF only; no raw capture data. Regenerate with GOODDIVE_UPDATE_TRANSCRIPT=1 swift test --package-path Packages/GoodDiveImport --filter transcriptFixtureMatchesGenerator"
+                note:
+                    "Generated deterministically from anonymised observed PNF only; no raw capture data. Regenerate with GOODDIVE_UPDATE_TRANSCRIPT=1 swift test --package-path Packages/GoodDiveImport --filter transcriptFixtureMatchesGenerator"
             ),
             exchanges: exchanges
         )

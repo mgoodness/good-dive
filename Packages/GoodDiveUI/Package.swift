@@ -8,7 +8,7 @@ let package = Package(
         .iOS(.v18),
     ],
     products: [
-        .library(name: "GoodDiveUI", targets: ["GoodDiveUI"]),
+        .library(name: "GoodDiveUI", targets: ["GoodDiveUI"])
     ],
     dependencies: [
         .package(path: "../GoodDiveDomain"),
@@ -22,7 +22,7 @@ let package = Package(
                 .product(name: "GoodDiveImport", package: "GoodDiveImport"),
             ],
             swiftSettings: [
-                .swiftLanguageMode(.v6),
+                .swiftLanguageMode(.v6)
             ]
         ),
         .testTarget(
@@ -34,7 +34,7 @@ let package = Package(
             ],
             path: "Tests",
             swiftSettings: [
-                .swiftLanguageMode(.v6),
+                .swiftLanguageMode(.v6)
             ]
         ),
     ]

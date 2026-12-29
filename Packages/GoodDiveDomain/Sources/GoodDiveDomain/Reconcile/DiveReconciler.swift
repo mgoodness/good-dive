@@ -155,7 +155,9 @@ public enum DiveReconciler {
             dives: groups.map(\.winner),
             removedDiveIDs: removedIDs.sorted { $0.uuidString < $1.uuidString },
             aliases: aliasBySource.values.sorted { $0.sourceIdentity.uuidString < $1.sourceIdentity.uuidString },
-            tombstones: tombstoneByAbsorbed.values.sorted { $0.absorbedDiveID.uuidString < $1.absorbedDiveID.uuidString }
+            tombstones: tombstoneByAbsorbed.values.sorted {
+                $0.absorbedDiveID.uuidString < $1.absorbedDiveID.uuidString
+            }
         )
     }
 

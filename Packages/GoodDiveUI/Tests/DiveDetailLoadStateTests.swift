@@ -143,46 +143,46 @@ struct DiveDetailLoadStateTests {
 }
 
 #if os(macOS)
-@Suite("Dive detail pre-load render")
-@MainActor
-struct DiveDetailPreLoadRenderTests {
-    @Test("Pre-load dive detail renders the shared loading view and no field content or actions")
-    func preLoadRendersLoadingOnly() {
-        let store = InMemoryGoodDiveStore()
-        let view = DiveDetailContentView(
-            store: store,
-            editingService: nil,
-            diveID: UUID(),
-            displayUnitSystem: .metric,
-            onBack: {},
-            onOpenDive: { _ in }
-        )
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
+    @Suite("Dive detail pre-load render")
+    @MainActor
+    struct DiveDetailPreLoadRenderTests {
+        @Test("Pre-load dive detail renders the shared loading view and no field content or actions")
+        func preLoadRendersLoadingOnly() {
+            let store = InMemoryGoodDiveStore()
+            let view = DiveDetailContentView(
+                store: store,
+                editingService: nil,
+                diveID: UUID(),
+                displayUnitSystem: .metric,
+                onBack: {},
+                onOpenDive: { _ in }
+            )
+            let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
 
-        #expect(text.contains(LoadingView.accessibilityLabel))
-        #expect(!text.contains("Edit logbook"))
-        #expect(!text.contains("Merge"))
-        #expect(!text.contains("Duration"))
-        #expect(!text.contains("Max depth"))
-        #expect(!text.contains("Dive not found"))
-        #expect(!text.contains("Metadata & logbook"))
+            #expect(text.contains(LoadingView.accessibilityLabel))
+            #expect(!text.contains("Edit logbook"))
+            #expect(!text.contains("Merge"))
+            #expect(!text.contains("Duration"))
+            #expect(!text.contains("Max depth"))
+            #expect(!text.contains("Dive not found"))
+            #expect(!text.contains("Metadata & logbook"))
+        }
+
+        @Test("Failed shell settings load shows the explicit error instead of dive detail data")
+        func failedShellSettingsLoadShowsError() async {
+            let inner = InMemoryGoodDiveStore()
+            let store = FailingGasSupplyStore(inner: inner, failing: .readAll)
+            let shell = AppShellViewModel(store: store)
+            await shell.load()
+            let view = DiveDetailScreen(diveID: UUID())
+                .environment(shell)
+                .environment(\.goodDiveStore, store)
+            let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
+
+            #expect(text.contains("Could not load settings: Storage unavailable"))
+            #expect(!text.contains("Edit logbook"))
+            #expect(!text.contains("Duration"))
+            #expect(!text.contains("Dive not found"))
+        }
     }
-
-    @Test("Failed shell settings load shows the explicit error instead of dive detail data")
-    func failedShellSettingsLoadShowsError() async {
-        let inner = InMemoryGoodDiveStore()
-        let store = FailingGasSupplyStore(inner: inner, failing: .readAll)
-        let shell = AppShellViewModel(store: store)
-        await shell.load()
-        let view = DiveDetailScreen(diveID: UUID())
-            .environment(shell)
-            .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 900, height: 1400))
-
-        #expect(text.contains("Could not load settings: Storage unavailable"))
-        #expect(!text.contains("Edit logbook"))
-        #expect(!text.contains("Duration"))
-        #expect(!text.contains("Dive not found"))
-    }
-}
 #endif

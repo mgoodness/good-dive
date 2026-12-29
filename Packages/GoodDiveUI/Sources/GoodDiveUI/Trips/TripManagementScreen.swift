@@ -37,7 +37,7 @@ struct TripManagementContent: View {
                 )
             }
             #if os(macOS)
-            .formStyle(.grouped)
+                .formStyle(.grouped)
             #endif
         }
         .navigationTitle("Trips")

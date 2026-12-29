@@ -45,14 +45,18 @@ struct DiveMergeTests {
         )
         let plan = try DiveMerger.merge(
             [
-                DiveSampleStream(dive: diveB, samples: [
-                    mergeSample(10, 3),
-                    mergeSample(20, 4),
-                ]),
-                DiveSampleStream(dive: diveA, samples: [
-                    mergeSample(10, 2),
-                    mergeSample(20, 1.2),
-                ]),
+                DiveSampleStream(
+                    dive: diveB,
+                    samples: [
+                        mergeSample(10, 3),
+                        mergeSample(20, 4),
+                    ]),
+                DiveSampleStream(
+                    dive: diveA,
+                    samples: [
+                        mergeSample(10, 2),
+                        mergeSample(20, 1.2),
+                    ]),
             ],
             now: mergeReferenceDate.addingTimeInterval(200)
         )
@@ -75,14 +79,15 @@ struct DiveMergeTests {
         // Seam gap 130 - 20 = 110 s > 60 s and previous depth 1.2 m < 5 m,
         // so depth-0 samples land 20 s inside each edge (40 s and 110 s).
         #expect(plan.samples.map(\.timeMilliseconds) == [10_000, 20_000, 40_000, 110_000, 130_000, 140_000])
-        #expect(plan.samples.map(\.depth) == [
-            Depth(millimetres: 2_000),
-            Depth(millimetres: 1_200),
-            Depth(millimetres: 0),
-            Depth(millimetres: 0),
-            Depth(millimetres: 3_000),
-            Depth(millimetres: 4_000),
-        ])
+        #expect(
+            plan.samples.map(\.depth) == [
+                Depth(millimetres: 2_000),
+                Depth(millimetres: 1_200),
+                Depth(millimetres: 0),
+                Depth(millimetres: 0),
+                Depth(millimetres: 3_000),
+                Depth(millimetres: 4_000),
+            ])
 
         #expect(plan.tombstones.count == 1)
         #expect(plan.tombstones.first?.absorbedDiveID == diveB.id)

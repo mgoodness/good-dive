@@ -237,9 +237,11 @@ struct ImportView: View {
 
     private var diagnosticsCard: some View {
         ImportCard(title: "Import diagnostics") {
-            Text("Local only — not synced and excluded from the export archive. The last 10 sessions stay on this device.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            Text(
+                "Local only — not synced and excluded from the export archive. The last 10 sessions stay on this device."
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
 
             if presentation.diagnosticsSessions.isEmpty {
                 Text("No import sessions recorded yet.")

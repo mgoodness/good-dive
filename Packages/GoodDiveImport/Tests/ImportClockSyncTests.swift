@@ -61,10 +61,11 @@ struct ImportClockSyncTests {
 
         let commands = try await commandPayloads(transport)
         let ids = commands.map { Array($0.prefix(3)) }
-        #expect(Array(ids.prefix(5)) == [
-            [0x22, 0x80, 0x10], [0x22, 0x80, 0x11], [0x22, 0x80, 0x60], [0x22, 0x80, 0x21],
-            [0x2E, 0x90, 0x30],
-        ])
+        #expect(
+            Array(ids.prefix(5)) == [
+                [0x22, 0x80, 0x10], [0x22, 0x80, 0x11], [0x22, 0x80, 0x60], [0x22, 0x80, 0x21],
+                [0x2E, 0x90, 0x30],
+            ])
         #expect(commands[4] == [0x2E, 0x90, 0x30, 0x6B, 0x31, 0x84, 0xFB])
         #expect(commands.filter { $0.prefix(3) == [0x2E, 0x90, 0x30] }.count == 1)
         #expect(commands.last == [0x2E, 0x90, 0x20, 0x00])
@@ -137,9 +138,10 @@ struct ImportClockSyncTests {
         let session = try #require(await log.latestSession())
         let commands = session.steps.map(\.command)
         let ble = commands.filter { $0 != "store-commit" }
-        #expect(Array(ble.prefix(6)) == [
-            "RDBI 0x8010", "RDBI 0x8011", "RDBI 0x8060", "RDBI 0x8021", "WDBI 0x9030", "upload-init raw",
-        ])
+        #expect(
+            Array(ble.prefix(6)) == [
+                "RDBI 0x8010", "RDBI 0x8011", "RDBI 0x8060", "RDBI 0x8021", "WDBI 0x9030", "upload-init raw",
+            ])
         let clock = try #require(session.steps.first { $0.command == "WDBI 0x9030" })
         #expect(clock.outcome == BleStepOutcome.ok.rawValue)
     }

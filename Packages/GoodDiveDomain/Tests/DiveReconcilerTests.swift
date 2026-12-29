@@ -208,21 +208,23 @@ struct DiveReconcilerTests {
         // The loser had the earlier creation time, so it wins; the winner becomes the alias.
         #expect(result.dives.map(\.id) == [loserID])
         #expect(result.removedDiveIDs == [winnerID])
-        #expect(result.aliases == [
-            IdentityAlias(
-                sourceIdentity: winnerID,
-                resolvedDiveIDs: [loserID],
-                kind: .mergedIntoPrimary,
-                createdAt: reconcileNow
-            )
-        ])
-        #expect(result.tombstones == [
-            DiveTombstone(
-                absorbedDiveID: winnerID,
-                mergedIntoDiveID: loserID,
-                createdAt: reconcileNow
-            )
-        ])
+        #expect(
+            result.aliases == [
+                IdentityAlias(
+                    sourceIdentity: winnerID,
+                    resolvedDiveIDs: [loserID],
+                    kind: .mergedIntoPrimary,
+                    createdAt: reconcileNow
+                )
+            ])
+        #expect(
+            result.tombstones == [
+                DiveTombstone(
+                    absorbedDiveID: winnerID,
+                    mergedIntoDiveID: loserID,
+                    createdAt: reconcileNow
+                )
+            ])
     }
 
     @Test("manual and split-derived dives reconcile by their own UUID, not shared source references")

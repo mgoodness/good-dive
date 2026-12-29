@@ -181,10 +181,11 @@ enum GoodDiveAppStore {
     }
 
     private static func storeURL() -> URL {
-        let base = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first ?? FileManager.default.temporaryDirectory
+        let base =
+            FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            ).first ?? FileManager.default.temporaryDirectory
         let directory = base.appendingPathComponent("GoodDive", isDirectory: true)
         try? FileManager.default.createDirectory(
             at: directory,

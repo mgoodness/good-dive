@@ -90,10 +90,12 @@ public enum SHA256 {
                 | UInt32(chunk[base + 3])
         }
         for index in 16..<64 {
-            let s0 = rotateRight(schedule[index - 15], by: 7)
+            let s0 =
+                rotateRight(schedule[index - 15], by: 7)
                 ^ rotateRight(schedule[index - 15], by: 18)
                 ^ (schedule[index - 15] >> 3)
-            let s1 = rotateRight(schedule[index - 2], by: 17)
+            let s1 =
+                rotateRight(schedule[index - 2], by: 17)
                 ^ rotateRight(schedule[index - 2], by: 19)
                 ^ (schedule[index - 2] >> 10)
             schedule[index] = schedule[index - 16] &+ s0 &+ schedule[index - 7] &+ s1

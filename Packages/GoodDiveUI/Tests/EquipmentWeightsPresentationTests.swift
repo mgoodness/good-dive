@@ -86,21 +86,25 @@ struct EquipmentWeightsPresentationTests {
         #expect(presentation.headline == "14.0 kg")
         #expect(presentation.basisText == "based on 3 checks")
         #expect(presentation.isNumeric)
-        #expect(presentation.contributingChecks.map(\.weightText) == [
-            "13.5 kg", "14.0 kg", "14.5 kg",
-        ])
+        #expect(
+            presentation.contributingChecks.map(\.weightText) == [
+                "13.5 kg", "14.0 kg", "14.5 kg",
+            ])
         #expect(presentation.contributingChecks[0].detailText == "Salt · Reserve · 2023-11-14")
-        #expect(presentation.deltaRows.map(\.label) == [
-            "Water type: Fresh → Salt",
-            "Gas state: full → reserve",
-        ])
+        #expect(
+            presentation.deltaRows.map(\.label) == [
+                "Water type: Fresh → Salt",
+                "Gas state: full → reserve",
+            ])
         #expect(presentation.deltaRows.map(\.valueText) == ["+2.0 kg", "−0.3 kg"])
-        #expect(presentation.distributionSummary
-            == "Ditchable 4.0 kg · Plate / P-weight 4.0 kg · Trim pockets 6.0 kg")
-        #expect(presentation.warnings == [
-            "Extrapolating across water types",
-            "Extrapolating across gas states",
-        ])
+        #expect(
+            presentation.distributionSummary
+                == "Ditchable 4.0 kg · Plate / P-weight 4.0 kg · Trim pockets 6.0 kg")
+        #expect(
+            presentation.warnings == [
+                "Extrapolating across water types",
+                "Extrapolating across gas states",
+            ])
         #expect(presentation.disagreement == nil)
         #expect(presentation.prompts.isEmpty)
         #expect(WeightRecommendationPresentation.showsPrintOutput == false)
@@ -127,10 +131,11 @@ struct EquipmentWeightsPresentationTests {
         #expect(presentation.detail == "Unknown component change — log a new check or provide a component offset.")
         #expect(presentation.isNumeric == false)
         #expect(presentation.unknownComponentsText == "Exposure suit")
-        #expect(presentation.prompts == [
-            "Log a new weight check",
-            "Provide a component offset",
-        ])
+        #expect(
+            presentation.prompts == [
+                "Log a new weight check",
+                "Provide a component offset",
+            ])
     }
 
     @Test("Missing body mass and no-anchor states map prompts")
@@ -149,12 +154,14 @@ struct EquipmentWeightsPresentationTests {
             checks: []
         )
         #expect(missingPresentation.headline == "Withheld")
-        #expect(missingPresentation.detail
-            == "Missing diver body mass — add body mass or log a check in this water type.")
-        #expect(missingPresentation.prompts == [
-            "Add diver body mass in Settings",
-            "Log a check in this water type",
-        ])
+        #expect(
+            missingPresentation.detail
+                == "Missing diver body mass — add body mass or log a check in this water type.")
+        #expect(
+            missingPresentation.prompts == [
+                "Add diver body mass in Settings",
+                "Log a check in this water type",
+            ])
 
         let noAnchor = makeResult(
             configurationID: configurationID,
@@ -170,8 +177,9 @@ struct EquipmentWeightsPresentationTests {
         )
         #expect(noAnchorPresentation.headline == "No anchor")
         #expect(noAnchorPresentation.statusTitle == "No anchor")
-        #expect(noAnchorPresentation.detail
-            == "No anchor check yet — log a check in this water type.")
+        #expect(
+            noAnchorPresentation.detail
+                == "No anchor check yet — log a check in this water type.")
         #expect(noAnchorPresentation.prompts == ["Log a new weight check"])
         #expect(noAnchorPresentation.isNumeric == false)
     }
@@ -217,11 +225,13 @@ struct EquipmentWeightsPresentationTests {
 
         let presentation = WeightRecommendationPresentation.make(result: result, checks: [])
 
-        #expect(presentation.disagreement?.message
-            == "Contributing anchors disagree beyond one metric rounding increment")
-        #expect(presentation.disagreement?.choices.map(\.weightText) == [
-            "13.5 kg", "14.0 kg", "14.5 kg",
-        ])
+        #expect(
+            presentation.disagreement?.message
+                == "Contributing anchors disagree beyond one metric rounding increment")
+        #expect(
+            presentation.disagreement?.choices.map(\.weightText) == [
+                "13.5 kg", "14.0 kg", "14.5 kg",
+            ])
         #expect(presentation.disagreement?.choices.map(\.mass) == choices)
     }
 
@@ -249,11 +259,13 @@ struct EquipmentWeightsPresentationTests {
         return WeightRecommendationResult(
             recommendation: recommendation,
             lookupState: lookupState,
-            basis: weight == nil ? nil : WeightRecommendationBasis(
-                anchorCount: 3,
-                contributingAnchors: [],
-                isNearestConfiguration: lookupState == .lowConfidence
-            ),
+            basis: weight == nil
+                ? nil
+                : WeightRecommendationBasis(
+                    anchorCount: 3,
+                    contributingAnchors: [],
+                    isNearestConfiguration: lookupState == .lowConfidence
+                ),
             contributingAnchors: [],
             normalizedAnchorWeights: [],
             disagreement: disagreement,

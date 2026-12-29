@@ -201,10 +201,11 @@ struct DiveEditingServiceTests {
         )
         #expect(planA.secondHalfDive.id == planB.secondHalfDive.id)
         #expect(
-            planA.secondHalfDive.id == DeterministicUUID.splitDive(
-                originalDiveID: bundle.dive.id,
-                splitPoint: DiveSplitPoint(sampleIndex: 10)
-            )
+            planA.secondHalfDive.id
+                == DeterministicUUID.splitDive(
+                    originalDiveID: bundle.dive.id,
+                    splitPoint: DiveSplitPoint(sampleIndex: 10)
+                )
         )
     }
 
@@ -260,8 +261,9 @@ struct DiveEditingServiceTests {
             try await store.alias(sourceIdentity: bundleB.sourceRecord.id)?.resolvedDiveIDs
                 == [bundleA.dive.id]
         )
-        #expect(try await service.samples(for: bundleA.dive.id).map(\.timeMilliseconds)
-            == [10_000, 20_000, 40_000, 110_000, 130_000, 140_000])
+        #expect(
+            try await service.samples(for: bundleA.dive.id).map(\.timeMilliseconds)
+                == [10_000, 20_000, 40_000, 110_000, 130_000, 140_000])
 
         let summary = try await service.derivedSummary(for: bundleA.dive.id)
         // Two 10 s in-water segments at 1.6 m and 3 m mean -> 2.3 m.
@@ -279,10 +281,12 @@ struct DiveEditingServiceTests {
         #expect(try await store.dives().count == 2)
         #expect(try await store.tombstone(absorbedDiveID: bundleB.dive.id) == nil)
         #expect(try await store.alias(sourceIdentity: bundleB.sourceRecord.id) == nil)
-        #expect(try await service.samples(for: bundleA.dive.id).map(\.timeMilliseconds)
-            == [10_000, 20_000])
-        #expect(try await service.samples(for: bundleB.dive.id).map(\.timeMilliseconds)
-            == [10_000, 20_000])
+        #expect(
+            try await service.samples(for: bundleA.dive.id).map(\.timeMilliseconds)
+                == [10_000, 20_000])
+        #expect(
+            try await service.samples(for: bundleB.dive.id).map(\.timeMilliseconds)
+                == [10_000, 20_000])
         #expect(try await store.sourceRecord(id: bundleA.sourceRecord.id) == bundleA.sourceRecord)
         #expect(try await store.sourceRecord(id: bundleB.sourceRecord.id) == bundleB.sourceRecord)
     }
@@ -429,7 +433,8 @@ struct DiveEditingServiceTests {
         #expect(await relaunched.pendingUndo(for: bundle.dive.id) == nil)
     }
 
-    @Test("merge derivation, sample resolution and Unmerge survive a fresh service while aliases still resolve re-import")
+    @Test(
+        "merge derivation, sample resolution and Unmerge survive a fresh service while aliases still resolve re-import")
     func mergeSurvivesRelaunchAndReimportResolvesAlias() async throws {
         let store = InMemoryGoodDiveStore()
         let bundleA = try makeImportBundle(

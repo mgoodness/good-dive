@@ -78,17 +78,17 @@ public struct ZipArchive: Equatable, Sendable {
             let size = UInt32(data.count)
             let offset = UInt32(output.count)
 
-            output.appendUInt32(0x0403_4B50) // local file header
-            output.appendUInt16(20) // version needed to extract
-            output.appendUInt16(0x0800) // UTF-8 filename flag
-            output.appendUInt16(0) // compression method: stored
-            output.appendUInt16(0) // mod time: 00:00:00
-            output.appendUInt16(0x0021) // mod date: 1980-01-01
+            output.appendUInt32(0x0403_4B50)  // local file header
+            output.appendUInt16(20)  // version needed to extract
+            output.appendUInt16(0x0800)  // UTF-8 filename flag
+            output.appendUInt16(0)  // compression method: stored
+            output.appendUInt16(0)  // mod time: 00:00:00
+            output.appendUInt16(0x0021)  // mod date: 1980-01-01
             output.appendUInt32(crc)
             output.appendUInt32(size)
             output.appendUInt32(size)
             output.appendUInt16(UInt16(name.count))
-            output.appendUInt16(0) // extra length
+            output.appendUInt16(0)  // extra length
             output.append(contentsOf: name)
             output.append(contentsOf: data)
 
@@ -97,35 +97,35 @@ public struct ZipArchive: Equatable, Sendable {
 
         let centralOffset = UInt32(output.count)
         for item in centralEntries {
-            centralDirectory.appendUInt32(0x0201_4B50) // central header
-            centralDirectory.appendUInt16(20) // version made by
-            centralDirectory.appendUInt16(20) // version needed
-            centralDirectory.appendUInt16(0x0800) // UTF-8 flag
-            centralDirectory.appendUInt16(0) // stored
-            centralDirectory.appendUInt16(0) // mod time
-            centralDirectory.appendUInt16(0x0021) // mod date
+            centralDirectory.appendUInt32(0x0201_4B50)  // central header
+            centralDirectory.appendUInt16(20)  // version made by
+            centralDirectory.appendUInt16(20)  // version needed
+            centralDirectory.appendUInt16(0x0800)  // UTF-8 flag
+            centralDirectory.appendUInt16(0)  // stored
+            centralDirectory.appendUInt16(0)  // mod time
+            centralDirectory.appendUInt16(0x0021)  // mod date
             centralDirectory.appendUInt32(item.crc)
             centralDirectory.appendUInt32(item.size)
             centralDirectory.appendUInt32(item.size)
             centralDirectory.appendUInt16(UInt16(item.name.count))
-            centralDirectory.appendUInt16(0) // extra length
-            centralDirectory.appendUInt16(0) // comment length
-            centralDirectory.appendUInt16(0) // disk number start
-            centralDirectory.appendUInt16(0) // internal attributes
-            centralDirectory.appendUInt32(0) // external attributes
+            centralDirectory.appendUInt16(0)  // extra length
+            centralDirectory.appendUInt16(0)  // comment length
+            centralDirectory.appendUInt16(0)  // disk number start
+            centralDirectory.appendUInt16(0)  // internal attributes
+            centralDirectory.appendUInt32(0)  // external attributes
             centralDirectory.appendUInt32(item.offset)
             centralDirectory.append(contentsOf: item.name)
         }
 
         output.append(contentsOf: centralDirectory)
-        output.appendUInt32(0x0605_4B50) // end of central directory
-        output.appendUInt16(0) // disk number
-        output.appendUInt16(0) // central directory start disk
+        output.appendUInt32(0x0605_4B50)  // end of central directory
+        output.appendUInt16(0)  // disk number
+        output.appendUInt16(0)  // central directory start disk
         output.appendUInt16(UInt16(entries.count))
         output.appendUInt16(UInt16(entries.count))
         output.appendUInt32(UInt32(centralDirectory.count))
         output.appendUInt32(centralOffset)
-        output.appendUInt16(0) // comment length
+        output.appendUInt16(0)  // comment length
 
         return Data(output)
     }
@@ -173,7 +173,8 @@ public struct ZipArchive: Equatable, Sendable {
         var cursor = centralOffset
         for _ in 0..<Int(totalEntries) {
             guard cursor + 46 <= bytes.count,
-                  uint32(bytes, at: cursor) == 0x0201_4B50 else {
+                uint32(bytes, at: cursor) == 0x0201_4B50
+            else {
                 throw ZipArchiveError.invalidFormat("Invalid central directory entry")
             }
             let method = uint16(bytes, at: cursor + 10)
@@ -201,7 +202,8 @@ public struct ZipArchive: Equatable, Sendable {
                 throw ZipArchiveError.invalidFormat("Stored entry has mismatched sizes: \(path)")
             }
             guard localOffset >= 0, localOffset + 30 <= bytes.count,
-                  uint32(bytes, at: localOffset) == 0x0403_4B50 else {
+                uint32(bytes, at: localOffset) == 0x0403_4B50
+            else {
                 throw ZipArchiveError.invalidFormat("Invalid local file header for \(path)")
             }
             let localNameLength = Int(uint16(bytes, at: localOffset + 26))
@@ -211,8 +213,9 @@ public struct ZipArchive: Equatable, Sendable {
             let dataStart = localNameEnd + localExtraLength
             let dataEnd = dataStart + compressedSize
             guard localNameEnd <= bytes.count,
-                  dataStart <= bytes.count,
-                  dataEnd <= bytes.count else {
+                dataStart <= bytes.count,
+                dataEnd <= bytes.count
+            else {
                 throw ZipArchiveError.invalidFormat("Zip entry data lies outside the archive: \(path)")
             }
             guard bytes[localNameStart..<localNameEnd] == bytes[nameStart..<nameEnd] else {

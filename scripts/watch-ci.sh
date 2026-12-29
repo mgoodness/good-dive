@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Wait for a pull request's or branch's CI run to finish, then print one line
+# per job.
+#
+#   scripts/watch-ci.sh 110          # a PR number
+#   scripts/watch-ci.sh main         # a branch
+#
+# Exits 0 when every job succeeded, 1 when any failed, 2 on timeout. Polling is
+# what an agent should not be doing by hand: this collapses a 30-call loop into
+# one call that returns when there is something to say.
+set -uo pipefail
+
+target="${1:?usage: watch-ci.sh <pr-number|branch> [timeout-seconds]}"
+timeout="${2:-1800}"
+interval=20
+deadline=$((SECONDS + timeout))
+
+pr_json() { gh-personal pr view "$target" --json statusCheckRollup 2>/dev/null; }
+
+if pr_json | jq -e '.statusCheckRollup | length > 0' >/dev/null 2>&1; then
+    scope="pr"
+else
+    scope="branch"
+fi
+
+while ((SECONDS < deadline)); do
+    if [ "$scope" = pr ]; then
+        rollup=$(pr_json)
+        pending=$(jq '[.statusCheckRollup[] | select(.status != "COMPLETED")] | length' <<<"$rollup")
+        if [ "$pending" = 0 ]; then
+            jq -r '.statusCheckRollup[] | "\(.name)\t\(.conclusion // "-")"' <<<"$rollup"
+            jq -e '[.statusCheckRollup[] | select(.conclusion != "SUCCESS")] | length == 0' <<<"$rollup" >/dev/null && exit 0 || exit 1
+        fi
+    else
+        run=$(gh-personal run list --branch "$target" --limit 1 --json databaseId,status --jq '.[0]')
+        if [ -z "$run" ]; then
+            echo "no run yet on $target" >&2
+        elif [ "$(jq -r .status <<<"$run")" = completed ]; then
+            id=$(jq -r .databaseId <<<"$run")
+            gh-personal api "repos/{owner}/{repo}/actions/runs/$id/jobs" \
+                --jq '.jobs[] | "\(.name)\t\(.conclusion // "-")"'
+            conclusion=$(gh-personal api "repos/{owner}/{repo}/actions/runs/$id" --jq '.conclusion')
+            if [ "$conclusion" = success ]; then exit 0; else exit 1; fi
+        fi
+    fi
+    sleep "$interval"
+done
+
+echo "timed out after ${timeout}s waiting on $target" >&2
+exit 2

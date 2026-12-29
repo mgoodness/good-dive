@@ -101,20 +101,20 @@ struct PreDiveLookupLoadStateTests {
 }
 
 #if os(macOS)
-@Suite("Pre-dive lookup pre-load render")
-@MainActor
-struct PreDiveLookupPreLoadRenderTests {
-    @Test("Pre-load lookup renders loading without pickers or empty-state copy")
-    func preLoadHidesFields() {
-        let store = InMemoryGoodDiveStore()
-        let view = PreDiveWeightLookupPanel()
-            .environment(\.goodDiveStore, store)
-        let text = renderedPDFText(view, size: CGSize(width: 600, height: 500))
+    @Suite("Pre-dive lookup pre-load render")
+    @MainActor
+    struct PreDiveLookupPreLoadRenderTests {
+        @Test("Pre-load lookup renders loading without pickers or empty-state copy")
+        func preLoadHidesFields() {
+            let store = InMemoryGoodDiveStore()
+            let view = PreDiveWeightLookupPanel()
+                .environment(\.goodDiveStore, store)
+            let text = renderedPDFText(view, size: CGSize(width: 600, height: 500))
 
-        #expect(text.contains(LoadingView.accessibilityLabel))
-        #expect(!text.contains("Select configuration"))
-        #expect(!text.contains("Add an equipment configuration to use pre-dive lookup."))
-        #expect(!text.contains("Choose a configuration to see a recommendation."))
+            #expect(text.contains(LoadingView.accessibilityLabel))
+            #expect(!text.contains("Select configuration"))
+            #expect(!text.contains("Add an equipment configuration to use pre-dive lookup."))
+            #expect(!text.contains("Choose a configuration to see a recommendation."))
+        }
     }
-}
 #endif

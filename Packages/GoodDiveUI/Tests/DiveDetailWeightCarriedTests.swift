@@ -81,10 +81,12 @@ struct DiveDetailWeightCarriedTests {
 
         let persisted = try #require(try await store.dive(id: dive.id)?.weightCarried)
         #expect(persisted.total == Mass(grams: 8_500))
-        #expect(persisted.distribution == WeightDistribution(
-            ditchable: Mass(grams: 4_000), backplate: Mass(grams: 2_500),
-            trimPockets: Mass(grams: 2_000)
-        ))
+        #expect(
+            persisted.distribution
+                == WeightDistribution(
+                    ditchable: Mass(grams: 4_000), backplate: Mass(grams: 2_500),
+                    trimPockets: Mass(grams: 2_000)
+                ))
         #expect(persisted.note == "Steel plate")
         #expect(try await store.dive(id: dive.id)?.logbookRevision == 1)
 
@@ -201,8 +203,9 @@ struct DiveDetailWeightCarriedTests {
         draft.weightCarried.bucketTexts[.ditchable] = "4"
         let form = DiveLogbookEditorFormModel(draft: draft)
         #expect(form.validationIssues == [.weightCarriedDistributionMismatch])
-        #expect(form.weightCarriedDistributionValidationMessage
-            == "Weight buckets must add up to the total weight carried")
+        #expect(
+            form.weightCarriedDistributionValidationMessage
+                == "Weight buckets must add up to the total weight carried")
         #expect(form.weightCarriedTotalValidationMessage == nil)
         #expect(form.makeDraft() == nil)
 
@@ -225,7 +228,7 @@ struct DiveDetailWeightCarriedTests {
         var draft = model.logbookDraft
         draft.weightCarried.total = "99"
         draft.waterTypeOverride = .salt
-        _ = draft // dismissed without saving
+        _ = draft  // dismissed without saving
         await model.reload()
         #expect(try await store.dive(id: dive.id) == dive)
         #expect(model.logbookDraft.weightCarried.total == "7")

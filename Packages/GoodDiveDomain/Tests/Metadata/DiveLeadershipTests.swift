@@ -46,13 +46,14 @@ struct DiveLeadershipTests {
         let store = InMemoryGoodDiveStore()
         let leadership = DiveLeadership(role: .instructor, personID: makeID("12"))
         let diveID = makeID("11")
-        try await store.saveDive(Dive(
-            id: diveID,
-            createdAt: referenceDate,
-            startDateTime: LocalDateTime(storedWallClock: referenceDate),
-            leadership: leadership,
-            ownRole: .student
-        ))
+        try await store.saveDive(
+            Dive(
+                id: diveID,
+                createdAt: referenceDate,
+                startDateTime: LocalDateTime(storedWallClock: referenceDate),
+                leadership: leadership,
+                ownRole: .student
+            ))
 
         let stored = try await store.dive(id: diveID)
         #expect(stored?.leadership == leadership)
@@ -64,10 +65,10 @@ struct DiveLeadershipTests {
 
         // A dive JSON written before these fields existed decodes with both unset.
         let legacy = """
-        {"id":"00000000-0000-0000-0000-000000000013","identityKind":"manual",\
-        "sourceRecordIDs":[],"createdAt":0,"unitSystem":"metric",\
-        "teammateIDs":[],"labelIDs":[],"conditions":{},"logbookRevision":0}
-        """
+            {"id":"00000000-0000-0000-0000-000000000013","identityKind":"manual",\
+            "sourceRecordIDs":[],"createdAt":0,"unitSystem":"metric",\
+            "teammateIDs":[],"labelIDs":[],"conditions":{},"logbookRevision":0}
+            """
         let legacyDive = try JSONDecoder().decode(Dive.self, from: Data(legacy.utf8))
         #expect(legacyDive.leadership == nil)
         #expect(legacyDive.ownRole == nil)

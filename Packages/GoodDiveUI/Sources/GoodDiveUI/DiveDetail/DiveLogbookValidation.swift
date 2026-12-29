@@ -209,9 +209,10 @@ extension DiveLogbookValidation {
         {
             return baseline
         }
-        guard let decimal = positive
-            ? StrictDecimal.parsePositiveInput(text)
-            : StrictDecimal.parseNonNegativeInput(text)
+        guard
+            let decimal = positive
+                ? StrictDecimal.parsePositiveInput(text)
+                : StrictDecimal.parseNonNegativeInput(text)
         else { return nil }
         return UnitConversion.mass(decimal, in: unit.massUnit)
     }

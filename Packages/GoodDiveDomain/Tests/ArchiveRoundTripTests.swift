@@ -72,7 +72,9 @@ struct ArchiveRoundTripTests {
 
         #expect(zip.entry(named: ArchiveLayoutForTests.sourceRecords) != nil)
         #expect(zip.entry(named: ArchiveLayoutForTests.sampleChunks) != nil)
-        #expect(zip.entry(named: ArchiveLayoutForTests.pnfPath(for: fixture.sourceRecord.id)) == fixture.sourceRecord.rawPNF)
+        #expect(
+            zip.entry(named: ArchiveLayoutForTests.pnfPath(for: fixture.sourceRecord.id)) == fixture.sourceRecord.rawPNF
+        )
         #expect(zip.entry(named: "tables/dive-computers.json") != nil)
 
         #expect(zip.entry(named: "tables/gas-plans.json") == nil)
@@ -83,7 +85,10 @@ struct ArchiveRoundTripTests {
 
         let csv = try #require(zip.entry(named: "dives.csv"))
         let csvText = String(decoding: csv, as: UTF8.self)
-        #expect(csvText.hasPrefix("id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes,weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,weight_carried_trim_pockets_kg,weight_carried_note\n"))
+        #expect(
+            csvText.hasPrefix(
+                "id,dive_number,start_time,name,site,teammates,labels,water_type,unit_system,entry,notes,weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,weight_carried_trim_pockets_kg,weight_carried_note\n"
+            ))
         #expect(csvText.contains(fixture.dive.id.uuidString.lowercased()))
         #expect(csvText.contains("Garden Wall"))
         #expect(csvText.contains("Breakwater"))
@@ -100,7 +105,9 @@ struct ArchiveRoundTripTests {
 
         #expect(try await freshStore.allDives() == [fixture.dive])
         #expect(try await freshStore.allSourceRecords() == [fixture.sourceRecord])
-        #expect(try await freshStore.sampleChunks(sourceRecordID: fixture.sourceRecord.id) == fixture.chunks.sorted { $0.chunkIndex < $1.chunkIndex })
+        #expect(
+            try await freshStore.sampleChunks(sourceRecordID: fixture.sourceRecord.id)
+                == fixture.chunks.sorted { $0.chunkIndex < $1.chunkIndex })
         #expect(try await freshStore.allGasSupplies() == [fixture.gasSupply])
         #expect(try await freshStore.allTransmitters() == [fixture.transmitter])
         #expect(try await freshStore.allPressureGaps() == [fixture.pressureGap])
@@ -136,7 +143,9 @@ struct ArchiveRoundTripTests {
     @Test("derivation records export and restore so split/merge undo survives archive restore")
     func derivationRecordsRoundTrip() async throws {
         let store = InMemoryGoodDiveStore()
-        let primary = Dive(id: archiveUUID(30), createdAt: archiveCreatedAt, startDateTime: LocalDateTime(storedWallClock: archiveStartTime))
+        let primary = Dive(
+            id: archiveUUID(30), createdAt: archiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime))
         let absorbed = Dive(
             id: archiveUUID(31),
             createdAt: archiveCreatedAt,
@@ -415,8 +424,10 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.dive(id: inheriting.id)?.operatorOverrideID == nil)
 
         // The effective Operator resolves after restore without being copied.
-        #expect(try await freshStore.dives(matching: DiveQuery(operatorID: tripOperator.id)).map(\.id) == [inheriting.id])
-        #expect(try await freshStore.dives(matching: DiveQuery(operatorID: diveOperator.id)).map(\.id) == [overridden.id])
+        #expect(
+            try await freshStore.dives(matching: DiveQuery(operatorID: tripOperator.id)).map(\.id) == [inheriting.id])
+        #expect(
+            try await freshStore.dives(matching: DiveQuery(operatorID: diveOperator.id)).map(\.id) == [overridden.id])
     }
 
     @Test("an archive whose dive rows predate the Operator override restores it as unset")

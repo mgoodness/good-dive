@@ -18,7 +18,8 @@ struct RecentDiveAggregationTests {
             scr: SCR(value: scr, unitSystem: unitSystem),
             duration: durationSeconds.map { DeviceDuration(seconds: $0) },
             unitSystem: unitSystem,
-            cylinderSetID: cylinderSetID ?? UUID(uuidString: String(format: "%08x-1111-4111-8111-111111111111", index))!,
+            cylinderSetID: cylinderSetID ?? UUID(
+                uuidString: String(format: "%08x-1111-4111-8111-111111111111", index))!,
             isExcluded: excluded
         )
     }
@@ -324,13 +325,17 @@ struct RecentDiveAggregationTests {
         #expect(evaluation.minimumGas.pressureNative == 50)
     }
 
-    @Test("full-precision SCRs (non-terminating quotients) aggregate without overflowing", arguments: PlanningSCRAggregationMethod.allCases)
+    @Test(
+        "full-precision SCRs (non-terminating quotients) aggregate without overflowing",
+        arguments: PlanningSCRAggregationMethod.allCases)
     func fullPrecisionSCRsAggregate(method: PlanningSCRAggregationMethod) throws {
         // Dive SCRs are Decimal quotients carrying ~38 significant digits.
         let third = Decimal(20) / Decimal(3)
         let seventh = Decimal(50) / Decimal(7)
         let ninth = Decimal(1) / Decimal(9)
-        let entries = [third, seventh, ninth, Decimal(string: "0.5")!].enumerated().map { entry($0.offset, scr: $0.element) }
+        let entries = [third, seventh, ninth, Decimal(string: "0.5")!].enumerated().map {
+            entry($0.offset, scr: $0.element)
+        }
 
         let result = PlanningSCRBuilder.recentDiveAggregate(entries: entries, unitSystem: .metric, method: method)
         let value = try #require(result.aggregateValue?.value)

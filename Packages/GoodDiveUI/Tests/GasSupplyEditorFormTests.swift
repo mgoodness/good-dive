@@ -68,23 +68,26 @@ struct GasSupplyEditorFormTests {
     @Test("Cylinder editor form accepts comma decimals and trimming for valid input")
     func acceptsCommaDecimalsAndTrims() {
         let id = UUID()
-        let form = GasSupplyEditorFormModel(draft: DiveGasSupplyDraft(
-            id: id,
-            name: "  AL80  ",
-            preset: .al80,
-            waterCapacityText: " 11,1 ",
-            ratedPressureText: " 3000 ",
-            count: .single
-        ))
+        let form = GasSupplyEditorFormModel(
+            draft: DiveGasSupplyDraft(
+                id: id,
+                name: "  AL80  ",
+                preset: .al80,
+                waterCapacityText: " 11,1 ",
+                ratedPressureText: " 3000 ",
+                count: .single
+            ))
         #expect(form.isValid)
-        #expect(form.makeDraft() == DiveGasSupplyDraft(
-            id: id,
-            name: "AL80",
-            preset: .al80,
-            waterCapacityText: "11,1",
-            ratedPressureText: "3000",
-            count: .single
-        ))
+        #expect(
+            form.makeDraft()
+                == DiveGasSupplyDraft(
+                    id: id,
+                    name: "AL80",
+                    preset: .al80,
+                    waterCapacityText: "11,1",
+                    ratedPressureText: "3000",
+                    count: .single
+                ))
     }
 
 }

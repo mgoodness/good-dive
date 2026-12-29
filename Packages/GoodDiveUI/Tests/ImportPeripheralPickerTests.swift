@@ -30,7 +30,7 @@ struct ImportPeripheralPickerTests {
     func pickerShowsOffersAndChoiceContinues() async {
         let summary = ImportSummary(imported: 1)
         let session = ScriptedImportSession(steps: [
-            .requestPeripheralChoice(offers: offers, result: ImportResult(summary: summary)),
+            .requestPeripheralChoice(offers: offers, result: ImportResult(summary: summary))
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -59,7 +59,7 @@ struct ImportPeripheralPickerTests {
     @Test("cancelling the picker stops cleanly with nothing imported")
     func cancellingPickerCancelsImport() async {
         let session = ScriptedImportSession(steps: [
-            .requestPeripheralChoice(offers: offers, result: ImportResult()),
+            .requestPeripheralChoice(offers: offers, result: ImportResult())
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -80,7 +80,7 @@ struct ImportPeripheralPickerTests {
     @Test("cancelling the whole import while the picker is open stops cleanly")
     func cancellingImportDuringPickerStopsCleanly() async {
         let session = ScriptedImportSession(steps: [
-            .requestPeripheralChoice(offers: offers, result: ImportResult()),
+            .requestPeripheralChoice(offers: offers, result: ImportResult())
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -99,7 +99,7 @@ struct ImportPeripheralPickerTests {
     @Test("choosing a computer with prefer turned on records the preferred peripheral")
     func choosingWithPreferRecordsPreference() async {
         let session = ScriptedImportSession(steps: [
-            .requestPeripheralChoice(offers: offers, result: ImportResult()),
+            .requestPeripheralChoice(offers: offers, result: ImportResult())
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -119,7 +119,7 @@ struct ImportPeripheralPickerTests {
     @Test("cancelling with prefer turned on records no preference")
     func cancellingWithPreferRecordsNothing() async {
         let session = ScriptedImportSession(steps: [
-            .requestPeripheralChoice(offers: offers, result: ImportResult()),
+            .requestPeripheralChoice(offers: offers, result: ImportResult())
         ])
         let model = ImportViewModel(session: session, diagnosticsLog: ImportDiagnosticsLog())
         await model.load()
@@ -150,49 +150,49 @@ struct ImportPeripheralPickerTests {
 }
 
 #if os(macOS)
-import AppKit
-import SwiftUI
+    import AppKit
+    import SwiftUI
 
-/// Headless render smoke for the picker and the preferred-computer controls.
-@Suite("Import peripheral picker render")
-@MainActor
-struct ImportPeripheralPickerRenderTests {
-    @Test("the picker and preferred-computer controls render headlessly")
-    func rendersPickerAndPreferredComputer() async throws {
-        let offers = [
-            PeripheralOffer(
-                identifier: "peripheral-a",
-                rssi: -42,
-                serial: DiveComputerSerial("AB12CD34"),
-                computerName: "My Peregrine TX"
-            ),
-            PeripheralOffer(identifier: "peripheral-b", rssi: -67),
-        ]
-        let session = ScriptedImportSession(
-            steps: [.requestPeripheralChoice(offers: offers, result: ImportResult())],
-            preferredLabel: "My Peregrine TX"
-        )
-        let model = ImportViewModel(
-            session: session,
-            diagnosticsLog: ImportDiagnosticsLog()
-        )
-        await model.load()
-        model.startImport()
-        await session.waitUntilPeripheralChoiceRequested()
-        for _ in 0..<10_000 {
-            if !model.peripheralOffers.isEmpty { break }
-            await Task.yield()
+    /// Headless render smoke for the picker and the preferred-computer controls.
+    @Suite("Import peripheral picker render")
+    @MainActor
+    struct ImportPeripheralPickerRenderTests {
+        @Test("the picker and preferred-computer controls render headlessly")
+        func rendersPickerAndPreferredComputer() async throws {
+            let offers = [
+                PeripheralOffer(
+                    identifier: "peripheral-a",
+                    rssi: -42,
+                    serial: DiveComputerSerial("AB12CD34"),
+                    computerName: "My Peregrine TX"
+                ),
+                PeripheralOffer(identifier: "peripheral-b", rssi: -67),
+            ]
+            let session = ScriptedImportSession(
+                steps: [.requestPeripheralChoice(offers: offers, result: ImportResult())],
+                preferredLabel: "My Peregrine TX"
+            )
+            let model = ImportViewModel(
+                session: session,
+                diagnosticsLog: ImportDiagnosticsLog()
+            )
+            await model.load()
+            model.startImport()
+            await session.waitUntilPeripheralChoiceRequested()
+            for _ in 0..<10_000 {
+                if !model.peripheralOffers.isEmpty { break }
+                await Task.yield()
+            }
+            let presentation = try #require(model.state.content)
+            let hosting = NSHostingView(
+                rootView: ImportView(model: model, presentation: presentation)
+            )
+            hosting.frame = NSRect(x: 0, y: 0, width: 392, height: 800)
+            hosting.layoutSubtreeIfNeeded()
+            #expect(hosting.fittingSize.width >= 0)
+
+            model.cancelPeripheralChoice()
+            await model.waitForImportCompletion()
         }
-        let presentation = try #require(model.state.content)
-        let hosting = NSHostingView(
-            rootView: ImportView(model: model, presentation: presentation)
-        )
-        hosting.frame = NSRect(x: 0, y: 0, width: 392, height: 800)
-        hosting.layoutSubtreeIfNeeded()
-        #expect(hosting.fittingSize.width >= 0)
-
-        model.cancelPeripheralChoice()
-        await model.waitForImportCompletion()
     }
-}
 #endif

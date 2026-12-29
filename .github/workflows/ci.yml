@@ -48,6 +48,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Style is a check, not a review opinion. swift-format ships with the
+      # toolchain, so .swift-format is enforced here on every push instead of
+      # being relitigated in review.
+      - name: Lint Swift formatting
+        run: swift format lint --strict --recursive Packages App
+
       # check-coverage.sh enforces warnings-as-errors via -Xswiftc
       # -warnings-as-errors; the package manifests avoid .treatAllWarnings so
       # Xcode's app-target build (which adds -suppress-warnings to package

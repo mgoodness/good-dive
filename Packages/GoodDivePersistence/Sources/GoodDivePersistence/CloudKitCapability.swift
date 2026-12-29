@@ -1,6 +1,6 @@
 import Foundation
 #if canImport(Security)
-import Security
+    import Security
 #endif
 
 /// Probes whether the running process is signed with the iCloud/CloudKit
@@ -46,33 +46,37 @@ public enum CloudKitCapability {
     /// Simulator builds are unsigned and take the local-only path.
     public static func isAvailable(containerIdentifier: String? = nil) -> Bool {
         #if os(macOS) && canImport(Security)
-        guard let task = SecTaskCreateFromSelf(nil) else { return false }
-        guard let services = SecTaskCopyValueForEntitlement(
-            task,
-            servicesEntitlementKey as CFString,
-            nil
-        ) as? [String] else {
-            return false
-        }
-        guard let containerIdentifier else {
-            return includesCloudKit(services: services)
-        }
-        guard let containerIdentifiers = SecTaskCopyValueForEntitlement(
-            task,
-            containerIdentifiersEntitlementKey as CFString,
-            nil
-        ) as? [String] else {
-            return false
-        }
-        return supportsCloudKit(
-            services: services,
-            containerIdentifiers: containerIdentifiers,
-            containerIdentifier: containerIdentifier
-        )
+            guard let task = SecTaskCreateFromSelf(nil) else { return false }
+            guard
+                let services = SecTaskCopyValueForEntitlement(
+                    task,
+                    servicesEntitlementKey as CFString,
+                    nil
+                ) as? [String]
+            else {
+                return false
+            }
+            guard let containerIdentifier else {
+                return includesCloudKit(services: services)
+            }
+            guard
+                let containerIdentifiers = SecTaskCopyValueForEntitlement(
+                    task,
+                    containerIdentifiersEntitlementKey as CFString,
+                    nil
+                ) as? [String]
+            else {
+                return false
+            }
+            return supportsCloudKit(
+                services: services,
+                containerIdentifiers: containerIdentifiers,
+                containerIdentifier: containerIdentifier
+            )
         #elseif os(iOS) && !targetEnvironment(simulator)
-        return true
+            return true
         #else
-        return false
+            return false
         #endif
     }
 }

@@ -36,13 +36,16 @@ public extension WeightingDeltas {
             return WaterTypeDeltaResult(delta: Mass(grams: 0), withheldReason: nil)
         }
 
-        guard let sourceDensity = density(
-            for: source,
-            brackishDensityKilogramsPerCubicMetre: brackishDensityKilogramsPerCubicMetre
-        ), let targetDensity = density(
-            for: target,
-            brackishDensityKilogramsPerCubicMetre: brackishDensityKilogramsPerCubicMetre
-        ) else {
+        guard
+            let sourceDensity = density(
+                for: source,
+                brackishDensityKilogramsPerCubicMetre: brackishDensityKilogramsPerCubicMetre
+            ),
+            let targetDensity = density(
+                for: target,
+                brackishDensityKilogramsPerCubicMetre: brackishDensityKilogramsPerCubicMetre
+            )
+        else {
             return WaterTypeDeltaResult(delta: nil, withheldReason: .unknownWaterDensity)
         }
 

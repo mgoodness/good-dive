@@ -150,12 +150,12 @@ public actor DiveEditingService {
     public func pendingUndo(for diveID: UUID) async -> DiveUndoKind? {
         let derivations = try? await loadDerivations()
         if let merges = derivations?.merges,
-           merges.contains(where: { $0.mergedDiveID == diveID })
+            merges.contains(where: { $0.mergedDiveID == diveID })
         {
             return .merge
         }
         if let splits = derivations?.splits,
-           splits.contains(where: { $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID })
+            splits.contains(where: { $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID })
         {
             return .split
         }
@@ -212,7 +212,7 @@ public actor DiveEditingService {
         }
         let deviceDuration: DeviceDuration?
         if dive.sourceRecordIDs.count == 1,
-           let record = try await store.sourceRecord(id: dive.sourceRecordIDs[0])
+            let record = try await store.sourceRecord(id: dive.sourceRecordIDs[0])
         {
             deviceDuration = record.deviceDuration
         } else {
@@ -320,24 +320,28 @@ public actor DiveEditingService {
         confirmDiscardEdits: Bool = false
     ) async throws -> DiveUnsplitOutcome {
         let derivations = try await loadDerivations()
-        guard let record = derivations.splits.last(where: {
-            $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID
-        }) else {
+        guard
+            let record = derivations.splits.last(where: {
+                $0.originalDiveID == diveID || $0.secondHalfDiveID == diveID
+            })
+        else {
             throw DiveEditingError.operationNotFound(diveID)
         }
         guard let firstHalf = try await store.dive(id: record.originalDiveID),
-              let secondHalf = try await store.dive(id: record.secondHalfDiveID)
+            let secondHalf = try await store.dive(id: record.secondHalfDiveID)
         else {
             throw DiveEditingError.diveNotFound(diveID)
         }
 
-        let edited = MetadataUndo.requiresConfirmation(
-            operationRevision: record.firstHalfRevision,
-            currentRevision: firstHalf.logbookRevision
-        ) || MetadataUndo.requiresConfirmation(
-            operationRevision: record.secondHalfRevision,
-            currentRevision: secondHalf.logbookRevision
-        )
+        let edited =
+            MetadataUndo.requiresConfirmation(
+                operationRevision: record.firstHalfRevision,
+                currentRevision: firstHalf.logbookRevision
+            )
+            || MetadataUndo.requiresConfirmation(
+                operationRevision: record.secondHalfRevision,
+                currentRevision: secondHalf.logbookRevision
+            )
         if edited, !confirmDiscardEdits {
             return .requiresConfirmation(
                 message: "Unsplit will discard edits made since the split. Confirm to continue."
@@ -392,7 +396,7 @@ public actor DiveEditingService {
         // A split alias on the primary identity would shadow the merged dive.
         var removedSplitAliases: [IdentityAlias] = []
         if let existing = try await store.alias(sourceIdentity: plan.mergedDive.id),
-           existing.kind == .split
+            existing.kind == .split
         {
             try await store.deleteAlias(sourceIdentity: plan.mergedDive.id)
             removedSplitAliases.append(existing)
@@ -426,9 +430,11 @@ public actor DiveEditingService {
         confirmDiscardEdits: Bool = false
     ) async throws -> DiveUnmergeOutcome {
         let derivations = try await loadDerivations()
-        guard let record = derivations.merges.last(where: {
-            $0.mergedDiveID == mergedDiveID
-        }) else {
+        guard
+            let record = derivations.merges.last(where: {
+                $0.mergedDiveID == mergedDiveID
+            })
+        else {
             throw DiveEditingError.operationNotFound(mergedDiveID)
         }
         guard let current = try await store.dive(id: mergedDiveID) else {

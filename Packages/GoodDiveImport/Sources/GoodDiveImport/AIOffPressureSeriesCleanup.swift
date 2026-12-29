@@ -24,7 +24,7 @@ public enum AIOffPressureSeriesCleanup {
         let gaps = try await store.allPressureGaps()
         for record in try await store.allSourceRecords() {
             guard let parsed = try? PNFDecoder.decode(record.rawPNF),
-                  parsed.aiMode == .off
+                parsed.aiMode == .off
             else {
                 continue
             }
@@ -33,7 +33,8 @@ public enum AIOffPressureSeriesCleanup {
                     .filter { $0.sourceRecordID == record.id }
                     .map(\.id)
             )
-            for gap in gaps where
+            for gap in gaps
+            where
                 supplyIDs.contains(gap.gasSupplyID) || gap.sourceRecordID == record.id
             {
                 try await store.deletePressureGap(id: gap.id)

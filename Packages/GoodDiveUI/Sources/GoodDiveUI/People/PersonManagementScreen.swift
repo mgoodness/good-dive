@@ -39,7 +39,7 @@ struct PersonManagementContent: View {
                 )
             }
             #if os(macOS)
-            .formStyle(.grouped)
+                .formStyle(.grouped)
             #endif
         }
         .navigationTitle("People")

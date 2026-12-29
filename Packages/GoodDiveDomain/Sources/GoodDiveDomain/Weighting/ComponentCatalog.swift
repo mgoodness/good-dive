@@ -31,7 +31,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -640,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "with valve",
-            source: "Luxfer NA spec sheet rev 19A (XS Scuba reprint, https://scubaboard.com/community/attachments/luxfer-cylinder-spec-sheet-pdf.665275/)",
+            source:
+                "Luxfer NA spec sheet rev 19A (XS Scuba reprint, https://scubaboard.com/community/attachments/luxfer-cylinder-spec-sheet-pdf.665275/)",
             aliases: ["Luxfer S080", "Luxfer S80", "S080"]
         ),
         ManufacturerCylinderSpec(
@@ -43,7 +44,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -770,
             reserve500PsiBuoyancyGrams: 1_540,
             includedConfiguration: "with valve",
-            source: "XS Scuba/Luxfer spec sheet (https://scubaboard.com/community/attachments/luxfer-cylinder-spec-sheet-pdf.665275/)",
+            source:
+                "XS Scuba/Luxfer spec sheet (https://scubaboard.com/community/attachments/luxfer-cylinder-spec-sheet-pdf.665275/)",
             aliases: ["Luxfer LAL80", "LAL80"]
         ),
         ManufacturerCylinderSpec(
@@ -55,7 +57,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -730,
             reserve500PsiBuoyancyGrams: 1_270,
             includedConfiguration: "with valve",
-            source: "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+            source:
+                "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
             aliases: ["Catalina S80", "Catalina AL80"]
         ),
         ManufacturerCylinderSpec(
@@ -67,7 +70,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -2_630,
             reserve500PsiBuoyancyGrams: -590,
             includedConfiguration: "with valve",
-            source: "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+            source:
+                "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
             aliases: ["Catalina C80", "C80"]
         ),
         ManufacturerCylinderSpec(
@@ -79,7 +83,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -1_270,
             reserve500PsiBuoyancyGrams: 320,
             includedConfiguration: "with valve",
-            source: "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+            source:
+                "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
             aliases: ["Catalina S63", "S63"]
         ),
         ManufacturerCylinderSpec(
@@ -91,7 +96,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -1_720,
             reserve500PsiBuoyancyGrams: -360,
             includedConfiguration: "with valve",
-            source: "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
+            source:
+                "Catalina Cylinders SCUBA specifications (https://www.catalinacylinders.com/wp-content/uploads/2019/04/SCUBA-.-Spec-.-4-10-19color.pdf)",
             aliases: ["Catalina S53", "S53"]
         ),
         ManufacturerCylinderSpec(
@@ -103,7 +109,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -3_220,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "with valve",
-            source: "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+            source:
+                "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
             aliases: ["Worthington LP85", "LP85"]
         ),
         ManufacturerCylinderSpec(
@@ -115,7 +122,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -4_580,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "with valve",
-            source: "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+            source:
+                "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
             aliases: ["Worthington LP95", "LP95"]
         ),
         ManufacturerCylinderSpec(
@@ -127,7 +135,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -4_850,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "with valve",
-            source: "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+            source:
+                "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
             aliases: ["Worthington LP108", "LP108"]
         ),
         ManufacturerCylinderSpec(
@@ -139,7 +148,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -4_540,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "with valve",
-            source: "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
+            source:
+                "Worthington Steel specifications (XS Scuba reprint, https://scubaboard.com/community/attachments/worthington_steel_specs-pdf.826256/)",
             aliases: ["Worthington X7-100", "X7-100"]
         ),
         ManufacturerCylinderSpec(
@@ -151,7 +161,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -1_720,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "tank only (no valve or boot)",
-            source: "Blue Steel 2025 specification (https://bluesteelscuba.com/wp-content/uploads/2025/09/Blue-Steel-Faber-Steel-Cylinder-Specifications-2025.pdf)",
+            source:
+                "Blue Steel 2025 specification (https://bluesteelscuba.com/wp-content/uploads/2025/09/Blue-Steel-Faber-Steel-Cylinder-Specifications-2025.pdf)",
             aliases: ["Blue Steel/Faber L85", "Blue Steel L85", "Faber L85", "L85"]
         ),
         ManufacturerCylinderSpec(
@@ -163,7 +174,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -3_810,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "tank only (no valve or boot)",
-            source: "Blue Steel 2025 specification (https://bluesteelscuba.com/wp-content/uploads/2025/09/Blue-Steel-Faber-Steel-Cylinder-Specifications-2025.pdf)",
+            source:
+                "Blue Steel 2025 specification (https://bluesteelscuba.com/wp-content/uploads/2025/09/Blue-Steel-Faber-Steel-Cylinder-Specifications-2025.pdf)",
             aliases: ["Blue Steel/Faber FX100", "Blue Steel FX100", "Faber FX100", "FX100"]
         ),
         ManufacturerCylinderSpec(
@@ -175,7 +187,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -3_990,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "cylinder + valve + boot",
-            source: "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
+            source:
+                "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
             aliases: ["PST E7-100 (HP100)", "PST E7-100", "E7-100", "PST HP100", "HP100"]
         ),
         ManufacturerCylinderSpec(
@@ -187,7 +200,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -6_620,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "cylinder + valve + boot",
-            source: "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
+            source:
+                "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
             aliases: ["PST E8-130 (LP104)", "PST E8-130", "E8-130", "LP104"]
         ),
         ManufacturerCylinderSpec(
@@ -199,7 +213,8 @@ public enum ManufacturerCylinderCatalog {
             fullBuoyancyGrams: -3_180,
             reserve500PsiBuoyancyGrams: nil,
             includedConfiguration: "cylinder + valve + boot",
-            source: "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
+            source:
+                "PST Scuba 2007 product specifications (http://diver.net/chris/PST_Scuba_2007_Product_Specifications.pdf)",
             aliases: ["PST LP-80", "PST LP80"]
         ),
     ]
@@ -328,7 +343,8 @@ public enum ManufacturerCanisterLightCatalog {
             name: "Halcyon Explorer 9",
             weightGrams: 2_600,
             buoyancyGrams: -1_300,
-            source: "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister)",
+            source:
+                "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister)",
             aliases: ["Halcyon Explorer 9", "Explorer 9"]
         ),
         ManufacturerCanisterLightSpec(
@@ -336,7 +352,8 @@ public enum ManufacturerCanisterLightCatalog {
             name: "Halcyon Explorer 13.5",
             weightGrams: 3_500,
             buoyancyGrams: -1_500,
-            source: "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister)",
+            source:
+                "Halcyon HID & Halogen Primary Light Owner's Manual (2008) and NiMH canister product page (https://www.halcyon.net/products/halcyon-nimh-canister)",
             aliases: ["Halcyon Explorer 13.5", "Explorer 13.5"]
         ),
         ManufacturerCanisterLightSpec(

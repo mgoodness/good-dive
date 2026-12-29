@@ -103,6 +103,16 @@ bash scripts/check-coverage.sh GoodDivePersistence  # ≥90% (incl. SwiftData on
 
 All actions are pinned to full commit SHAs. The required check passes only when both runners succeed. Golden snapshots are updated only via the reviewed-diff **Golden snapshots** workflow (`GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1`), documented in [`docs/testing/golden-snapshots.md`](docs/testing/golden-snapshots.md).
 
+Swift formatting is part of the required check: the macOS job runs `swift format lint --strict --recursive Packages App`, configured by [`.swift-format`](.swift-format), and `prek.toml` runs the same lint on staged files. Style is a check, not a review opinion.
+
+Waiting on a run by hand is the slow way round:
+
+```sh
+scripts/watch-ci.sh 110      # a PR number or a branch; prints one line per job, exits non-zero on red
+scripts/ci-failures.sh       # only the ✘ / error lines from the latest run, prefixes stripped
+```
+
+
 ### Manual checklists (before releases)
 
 - [`docs/testing/cloudkit-manual.md`](docs/testing/cloudkit-manual.md) — CloudKit production schema deployment, two-device convergence, concurrent-edit LWW/union, offline/signed-out behaviour, archive restore on a fresh install.

@@ -128,7 +128,8 @@ struct GasPlanCylinderOption: Identifiable, Hashable, Sendable {
     /// Readable VoiceOver form of the picker label including name, volume and
     /// rated pressure, without repeating a volume that is already the name.
     var accessibilityLabel: String {
-        let parts = selectorName == selectorVolumeText
+        let parts =
+            selectorName == selectorVolumeText
             ? [selectorName, ratedFillText]
             : [selectorName, selectorVolumeText, ratedFillText]
         return parts.joined(separator: ", ")
