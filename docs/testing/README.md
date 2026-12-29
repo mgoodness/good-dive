@@ -90,6 +90,21 @@ is a `Text` literal with no other source of truth, so nothing asserts it. Keep
 `renderedPDFText`'s retry loop: it tolerates an empty first frame from
 `ProgressView`.
 
+## Control labels are not drawn text
+
+A render test asserts only text the view draws itself. A label handed to a
+control is not that text: on macOS `ProgressView(_:)`'s label is drawn by the
+AppKit-backed spinner, so whether `ImageRenderer` picks it up depends on the OS
+version and on what other renders are in flight. That made every load-state
+assertion intermittently red on the macOS 26 runner until `LoadingView` drew its
+caption as a plain `Text` beside the spinner (#115, #117).
+
+So when a test needs a control's copy, either draw that copy as `Text` in the
+view, or assert it on the value that feeds the control — never on the label the
+control was handed. The rule lives here because the next person to add a loading
+state, a spinner or a labelled control will otherwise re-derive it from a flaky
+run.
+
 ## QA pass record
 
 See [qa-pass.md](qa-pass.md) for the issue #45 full-spec QA checklist, golden
