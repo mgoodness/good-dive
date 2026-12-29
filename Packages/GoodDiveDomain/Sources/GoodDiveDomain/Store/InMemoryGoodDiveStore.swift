@@ -19,6 +19,7 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
     private var weightCheckStorage: [UUID: WeightCheck] = [:]
     private var diveSiteStorage: [UUID: DiveSite] = [:]
     private var personStorage: [UUID: Person] = [:]
+    private var operatorStorage: [UUID: Operator] = [:]
     private var labelStorage: [UUID: Label] = [:]
     private var overrideStorage: [UUID: Override] = [:]
     private var aliasStorage: [UUID: IdentityAlias] = [:]
@@ -436,6 +437,22 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     public func deletePerson(id: UUID) async throws {
         personStorage.removeValue(forKey: id)
+    }
+
+    public func saveOperator(_ diveOperator: Operator) async throws {
+        operatorStorage[diveOperator.id] = diveOperator
+    }
+
+    public func `operator`(id: UUID) async throws -> Operator? {
+        operatorStorage[id]
+    }
+
+    public func allOperators() async throws -> [Operator] {
+        operatorStorage.values.sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteOperator(id: UUID) async throws {
+        operatorStorage.removeValue(forKey: id)
     }
 
     public func saveLabel(_ label: Label) async throws {

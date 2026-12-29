@@ -810,6 +810,43 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.allEquipmentConfigurations().isEmpty)
     }
 
+    /// Reusable Operator records - a name plus optional type, location and
+    /// notes - support CRUD through the store seam (#107).
+    public func operatorRecordsCRUD() async throws {
+        let store = try await makeStore()
+        #expect(try await store.allOperators().isEmpty)
+
+        let shop = Operator(
+            id: Self.uuid("D1"),
+            createdAt: Self.date(0),
+            name: "Monterey Dive Shop",
+            type: .diveShop,
+            location: "Monterey, CA",
+            notes: "Fills Nitrox"
+        )
+        let bare = Operator(id: Self.uuid("D2"), createdAt: Self.date(10), name: "Blue Water")
+        try await store.saveOperator(bare)
+        try await store.saveOperator(shop)
+
+        #expect(try await store.operator(id: shop.id) == shop)
+        #expect(try await store.operator(id: bare.id) == bare)
+        #expect(try await store.operator(id: bare.id)?.type == nil)
+        #expect(try await store.allOperators().map(\.id) == [shop.id, bare.id])
+
+        var edited = shop
+        edited.name = "Monterey Dive Company"
+        edited.type = .liveaboard
+        edited.location = nil
+        edited.notes = nil
+        try await store.saveOperator(edited)
+        #expect(try await store.operator(id: shop.id) == edited)
+        #expect(try await store.allOperators().map(\.name) == ["Monterey Dive Company", "Blue Water"])
+
+        try await store.deleteOperator(id: shop.id)
+        #expect(try await store.operator(id: shop.id) == nil)
+        #expect(try await store.allOperators() == [bare])
+    }
+
     /// Overrides round-trip ordered by recorded time and survive a bundle
     /// refresh of their target.
     public func overridesPersistAcrossReimport() async throws {

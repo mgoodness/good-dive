@@ -227,6 +227,20 @@ final class PersonEntity {
 }
 
 @Model
+final class OperatorEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    /// Raw value of the optional closed `OperatorType`; nil when unset.
+    var typeRawValue: String?
+    var location: String?
+    var notes: String?
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
 final class LabelEntity {
     var id: UUID = UUID()
     var createdAt: Date = Date(timeIntervalSince1970: 0)

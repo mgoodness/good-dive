@@ -44,6 +44,8 @@ struct AppShellView: View {
                         DiveDetailScreen(diveID: id)
                     case .managePeople:
                         PersonManagementScreen()
+                    case .manageOperators:
+                        OperatorManagementScreen()
                     }
                 }
         }

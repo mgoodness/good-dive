@@ -56,6 +56,46 @@ public struct Person: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
+/// How an Operator ran or hosted dives and trips (GLOSSARY: Operator type).
+///
+/// A closed classification used for display and filtering only: every type
+/// shares the same Operator fields and no type changes behaviour. Optional on
+/// an Operator, so an operator whose type is unknown can still be saved.
+public enum OperatorType: String, CaseIterable, Hashable, Sendable, Codable {
+    case diveShop
+    case resort
+    case liveaboard
+    case other
+}
+
+/// A reusable dive operator - a dive shop, resort, liveaboard or other
+/// organisation that ran or hosted a dive or trip: a name plus an optional
+/// type, location text and notes (GLOSSARY: Operator; ADR-0007, ADR-0019).
+public struct Operator: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public var createdAt: Date
+    public var name: String
+    public var type: OperatorType?
+    public var location: String?
+    public var notes: String?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        name: String,
+        type: OperatorType? = nil,
+        location: String? = nil,
+        notes: String? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.name = name
+        self.type = type
+        self.location = location
+        self.notes = notes
+    }
+}
+
 /// A flat, user-defined classification label applied to dives for filtering and
 /// querying (GLOSSARY: Label; ADR-0007). Case-insensitive uniqueness and
 /// rename/delete semantics are owned by the metadata model (#37).

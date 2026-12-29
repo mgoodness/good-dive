@@ -133,6 +133,101 @@ struct MetadataEntityTests {
         #expect(try await store.label(id: label.id)?.name == "New label")
     }
 
+    @Test("operators require a non-empty name and keep optional type, location and notes")
+    func operatorValidation() async throws {
+        let store = InMemoryGoodDiveStore()
+        let service = MetadataService(store: store)
+
+        await #expect(throws: MetadataValidationError.emptyName(entity: .operator)) {
+            _ = try await service.createOperator(name: " \n ", id: makeID("51"), createdAt: referenceDate)
+        }
+
+        let shop = try await service.createOperator(
+            name: "  Monterey Dive Shop ",
+            type: .diveShop,
+            location: "  Monterey, CA ",
+            notes: "  Fills Nitrox ",
+            id: makeID("52"),
+            createdAt: referenceDate
+        )
+        #expect(shop.name == "Monterey Dive Shop")
+        #expect(shop.type == .diveShop)
+        #expect(shop.location == "Monterey, CA")
+        #expect(shop.notes == "Fills Nitrox")
+        #expect(try await store.operator(id: shop.id) == shop)
+
+        // An operator whose type is unknown is valid; unset stays unset.
+        let bare = try await service.createOperator(
+            name: "Blue Water",
+            id: makeID("53"),
+            createdAt: referenceDate
+        )
+        #expect(bare.type == nil)
+        #expect(bare.location == nil)
+        #expect(bare.notes == nil)
+
+        // Updating validates the name and normalises optional text.
+        var edited = shop
+        edited.name = "  Monterey Dive Company "
+        edited.type = .liveaboard
+        edited.location = "   "
+        edited.notes = "Drysuit rentals"
+        let updated = try await service.updateOperator(edited)
+        #expect(updated.name == "Monterey Dive Company")
+        #expect(updated.type == .liveaboard)
+        #expect(updated.location == nil)
+        #expect(updated.notes == "Drysuit rentals")
+        #expect(try await store.operator(id: shop.id) == updated)
+
+        var blank = shop
+        blank.name = "  "
+        await #expect(throws: MetadataValidationError.emptyName(entity: .operator)) {
+            _ = try await service.updateOperator(blank)
+        }
+        await #expect(throws: MetadataValidationError.notFound(entity: .operator, id: makeID("FF"))) {
+            _ = try await service.updateOperator(
+                Operator(id: makeID("FF"), createdAt: referenceDate, name: "Missing")
+            )
+        }
+        await #expect(throws: MetadataValidationError.notFound(entity: .operator, id: makeID("FF"))) {
+            _ = try await service.renameOperator(id: makeID("FF"), to: "Missing")
+        }
+
+        let renamed = try await service.renameOperator(id: bare.id, to: "  Blue Water Divers ")
+        #expect(renamed.name == "Blue Water Divers")
+        #expect(renamed.type == nil)
+        #expect(try await store.operator(id: bare.id)?.name == "Blue Water Divers")
+    }
+
+    @Test("deleting an operator removes only the record and never cascades")
+    func deletingOperatorDoesNotCascade() async throws {
+        let store = InMemoryGoodDiveStore()
+        let service = MetadataService(store: store)
+        let shop = try await service.createOperator(
+            name: "Monterey Dive Shop",
+            type: .diveShop,
+            id: makeID("61"),
+            createdAt: referenceDate
+        )
+        let keep = try await service.createOperator(name: "Blue Water", id: makeID("62"), createdAt: referenceDate)
+        let dive = Dive(
+            id: makeID("63"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
+            logbookRevision: 3
+        )
+        try await store.saveDive(dive)
+
+        try await service.deleteOperator(id: shop.id)
+        #expect(try await store.operator(id: shop.id) == nil)
+        #expect(try await store.allOperators() == [keep])
+        #expect(try await store.dive(id: dive.id) == dive)
+
+        // Deleting a missing operator is a no-op.
+        try await service.deleteOperator(id: makeID("FE"))
+        #expect(try await store.allOperators() == [keep])
+    }
+
     @Test("deleting a person unlinks it from every dive's teammates and deleting a label removes it from all dives")
     func deletingCollectionsPropagates() async throws {
         let store = InMemoryGoodDiveStore()

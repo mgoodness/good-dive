@@ -170,6 +170,17 @@ public final class AppShellViewModel {
         }
     }
 
+    /// Pushes the Operator management surface from Settings (ticket #107).
+    public func openOperators() {
+        if selectedSection != .settings {
+            selectedSection = .settings
+            path = []
+        }
+        if path.last != .manageOperators {
+            path.append(.manageOperators)
+        }
+    }
+
     /// Pops the top route, if any.
     public func navigateBack() {
         if !path.isEmpty {

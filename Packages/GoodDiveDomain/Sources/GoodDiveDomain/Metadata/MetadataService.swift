@@ -101,6 +101,56 @@ public struct MetadataService: Sendable {
         try await store.deletePerson(id: id)
     }
 
+    // MARK: Operators
+
+    public func createOperator(
+        name: String,
+        type: OperatorType? = nil,
+        location: String? = nil,
+        notes: String? = nil,
+        id: UUID = UUID(),
+        createdAt: Date = Date()
+    ) async throws -> Operator {
+        try await create {
+            Operator(
+                id: id,
+                createdAt: createdAt,
+                name: try MetadataRules.requireName(name, for: .operator),
+                type: type,
+                location: MetadataRules.optionalText(location),
+                notes: MetadataRules.optionalText(notes)
+            )
+        } save: { value in
+            try await store.saveOperator(value)
+        }
+    }
+
+    public func updateOperator(_ diveOperator: Operator) async throws -> Operator {
+        try await requireExisting(.operator, id: diveOperator.id) { try await store.operator(id: $0) }
+        var validated = diveOperator
+        validated.name = try MetadataRules.requireName(diveOperator.name, for: .operator)
+        validated.location = MetadataRules.optionalText(diveOperator.location)
+        validated.notes = MetadataRules.optionalText(diveOperator.notes)
+        try await store.saveOperator(validated)
+        return validated
+    }
+
+    public func renameOperator(id: UUID, to newName: String) async throws -> Operator {
+        guard var diveOperator = try await store.operator(id: id) else {
+            throw MetadataValidationError.notFound(entity: .operator, id: id)
+        }
+        diveOperator.name = try MetadataRules.requireName(newName, for: .operator)
+        try await store.saveOperator(diveOperator)
+        return diveOperator
+    }
+
+    /// Deletes the Operator record. Nothing references an Operator in this
+    /// version, so the delete has no propagation; Trip and Dive unlink rules
+    /// arrive with their reference tickets (#108, #109).
+    public func deleteOperator(id: UUID) async throws {
+        try await store.deleteOperator(id: id)
+    }
+
     // MARK: Labels
 
     public func createLabel(

@@ -100,6 +100,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
     public let weightCheckIDs: [UUID]
     public let diveSiteIDs: [UUID]
     public let personIDs: [UUID]
+    public let operatorIDs: [UUID]
     public let labelIDs: [UUID]
     public let overrideIDs: [UUID]
     public let aliasSourceIdentities: [UUID]
@@ -120,6 +121,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         weightCheckIDs: [UUID] = [],
         diveSiteIDs: [UUID] = [],
         personIDs: [UUID] = [],
+        operatorIDs: [UUID] = [],
         labelIDs: [UUID] = [],
         overrideIDs: [UUID] = [],
         aliasSourceIdentities: [UUID] = [],
@@ -137,6 +139,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         self.weightCheckIDs = weightCheckIDs
         self.diveSiteIDs = diveSiteIDs
         self.personIDs = personIDs
+        self.operatorIDs = operatorIDs
         self.labelIDs = labelIDs
         self.overrideIDs = overrideIDs
         self.aliasSourceIdentities = aliasSourceIdentities
@@ -160,6 +163,7 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
             + weightCheckIDs.count
             + diveSiteIDs.count
             + personIDs.count
+            + operatorIDs.count
             + labelIDs.count
             + overrideIDs.count
             + aliasSourceIdentities.count
@@ -228,6 +232,7 @@ enum ArchiveLayout {
     static let diveSites = "tables/dive-sites.json"
     static let people = "tables/people.json"
     static let legacyTeammates = "tables/teammates.json"
+    static let operators = "tables/operators.json"
     static let labels = "tables/labels.json"
     static let overrides = "tables/overrides.json"
     static let aliases = "tables/aliases.json"
