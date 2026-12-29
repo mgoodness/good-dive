@@ -59,6 +59,37 @@ through `GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1` with a
 reviewed diff, locally or via the manual **Golden snapshots** GitHub Actions
 workflow, which opens a pull request for the regenerated fixtures.
 
+## Render tests and `.menu` pickers
+
+`GoodDiveUI`'s macOS render tests draw a SwiftUI view with `ImageRenderer` and
+read the text back out of the PDF. A `.menu` `Picker` is only partly visible to
+that, and which part depends on the OS:
+
+- **The picker's title is drawn; its selected value and menu content are not
+  reliable.** `ImageRenderer` draws the label passed to `Picker(_:selection:)`,
+  but the selected value and the options are laid out by the AppKit-backed menu
+  control, which the macOS 26 image behind `macos-latest` omits headlessly and
+  macOS 27 draws. A render test therefore never asserts an option label, a
+  selected value, or their absence; it asserts the drawn body `Text` around the
+  picker and the picker's own title. `GasPlanScreenRenderTests` is the example
+  for a picker whose title is hidden: it asserts the selected label on the view
+  model that feeds the picker.
+- **Its accessibility identifier is unreadable at runtime.** SwiftUI builds no
+  accessibility tree without an accessibility client, so a headless
+  `NSHostingView` exposes no children and `.accessibilityIdentifier` cannot be
+  read at test time. A render test pins the identifier in the view source with
+  `GoodDiveUISource.picker(_:in:declares:)` in `Tests/DiveUITestSupport.swift`,
+  which finds the `Picker` inside the named view function or computed property
+  — `tripPicker` in `DiveLogContentView.swift`, for example — and checks the
+  modifier on it.
+
+Which options a menu lists is data, so `DiveLogViewModelTests` covers the
+people, Trip and Operator lists and `OperatorFormTests.offersEveryType` covers
+every Operator type. The menu's own reset copy (`All trips`, `Choose a trip`)
+is a `Text` literal with no other source of truth, so nothing asserts it. Keep
+`renderedPDFText`'s retry loop: it tolerates an empty first frame from
+`ProgressView`.
+
 ## QA pass record
 
 See [qa-pass.md](qa-pass.md) for the issue #45 full-spec QA checklist, golden

@@ -11,11 +11,11 @@ import SwiftUI
 @Suite("Gas plan screen render")
 @MainActor
 struct GasPlanScreenRenderTests {
-    // The menu-style Picker is backed by an AppKit control. `ImageRenderer`
-    // draws it on newer macOS but omits it on the macos-26 CI runner, so its
-    // selected label is asserted on the view model that feeds it, and the PDF
-    // render is used for what SwiftUI draws itself (the caption and the
-    // absence of a rated fill caption).
+    // The menu-style Picker's selected label is laid out by its AppKit control,
+    // which the macOS 26 CI image omits headlessly, so it is asserted on the
+    // view model that feeds it and the PDF render covers what SwiftUI draws
+    // itself (the caption and the absence of a rated fill caption). See
+    // docs/testing/README.md.
     @Test("cylinder-set picker row shows the Name · volume@pressure selector label without a separate rated fill caption")
     func pickerRowOmitsRatedFillCaption() {
         let expected: [UnitSystem: String] = [
