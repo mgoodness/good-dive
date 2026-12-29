@@ -22,7 +22,8 @@ struct TripManagementRenderTests {
                 startDay: LocalDate(year: 2026, month: 1, day: 15),
                 endDay: LocalDate(year: 2026, month: 1, day: 22),
                 operatorID: operatorID,
-                location: "Sea of Cortez"
+                location: "Sea of Cortez",
+                notes: "Liveaboard week"
             )
         )
         try await store.saveTrip(Trip(createdAt: diveUITestReference, name: "Weekend"))
@@ -36,7 +37,7 @@ struct TripManagementRenderTests {
 
         for expected in [
             "Baja 2026", "Weekend", "2026-01-15 – 2026-01-22",
-            "Sea of Cortez Divers", "Sea of Cortez",
+            "Sea of Cortez Divers", "Sea of Cortez", "Liveaboard week",
             "Trips", "New trip", "Edit", "Delete",
         ] {
             #expect(text.contains(expected), "missing text: \(expected)")
