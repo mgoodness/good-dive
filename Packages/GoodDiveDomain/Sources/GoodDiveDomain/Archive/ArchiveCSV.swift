@@ -10,14 +10,16 @@ enum ArchiveCSV {
         + "weight_carried_kg,weight_carried_ditchable_kg,weight_carried_backplate_kg,"
         + "weight_carried_trim_pockets_kg,weight_carried_note"
 
+    /// The CSV column keeps its original `teammates` name: it lists the people
+    /// linked to each dive in the Teammate role (ADR-0011 compatibility).
     static func divesSummary(
         dives: [Dive],
         sites: [DiveSite],
-        teammates: [Teammate],
+        people: [Person],
         labels: [Label]
     ) -> Data {
         let siteNames = Dictionary(uniqueKeysWithValues: sites.map { ($0.id, $0.name) })
-        let teammateNames = Dictionary(uniqueKeysWithValues: teammates.map { ($0.id, $0.name) })
+        let personNames = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0.name) })
         let labelNames = Dictionary(uniqueKeysWithValues: labels.map { ($0.id, $0.name) })
 
         let formatter = ISO8601DateFormatter()
@@ -27,7 +29,7 @@ enum ArchiveCSV {
         var lines = [header]
         for dive in dives {
             let teammateList = dive.teammateIDs
-                .compactMap { teammateNames[$0] }
+                .compactMap { personNames[$0] }
                 .sorted()
                 .joined(separator: "; ")
             let labelList = dive.labelIDs

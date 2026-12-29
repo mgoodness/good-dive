@@ -62,6 +62,108 @@ struct MetadataFilterTests {
         #expect(DiveQuery().matches(fixture.dives[0]))
     }
 
+    @Test("Dive leader and Instructor filters match the leadership role and stay distinct from Teammate")
+    func leadershipFilters() {
+        let guide = makeID("41")
+        let coach = makeID("42")
+        let buddy = makeID("43")
+
+        let led = Dive(
+            id: makeID("51"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
+            teammateIDs: [guide],
+            leadership: DiveLeadership(role: .diveLeader, personID: guide)
+        )
+        let taught = Dive(
+            id: makeID("52"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(60)),
+            leadership: DiveLeadership(role: .instructor, personID: coach)
+        )
+        let taughtWithTeammates = Dive(
+            id: makeID("53"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(120)),
+            teammateIDs: [coach, guide],
+            leadership: DiveLeadership(role: .instructor, personID: coach)
+        )
+        let dives = [led, taught, taughtWithTeammates]
+
+        func ids(_ query: DiveQuery) -> [UUID] {
+            dives.filter { query.matches($0) }.map(\.id)
+        }
+
+        #expect(ids(DiveQuery(leaderPersonID: guide)) == [led.id])
+        #expect(ids(DiveQuery(instructorPersonID: coach)) == [taught.id, taughtWithTeammates.id])
+
+        // The filters are role-sensitive: the same Person in the other role does not match.
+        #expect(ids(DiveQuery(leaderPersonID: coach)).isEmpty)
+        #expect(ids(DiveQuery(instructorPersonID: guide)).isEmpty)
+        #expect(ids(DiveQuery(leaderPersonID: buddy)).isEmpty)
+
+        // Teammate stays its own filter: being a Teammate does not imply leading or teaching.
+        #expect(ids(DiveQuery(teammateID: guide)) == [led.id, taughtWithTeammates.id])
+        #expect(ids(DiveQuery(teammateID: buddy)).isEmpty)
+
+        // Leadership filters combine with the other filters.
+        #expect(ids(DiveQuery(teammateID: guide, leaderPersonID: guide)) == [led.id])
+        #expect(ids(DiveQuery(teammateID: coach, instructorPersonID: coach)) == [taughtWithTeammates.id])
+        #expect(ids(DiveQuery(teammateID: buddy, leaderPersonID: guide)).isEmpty)
+    }
+
+    @Test("Operator filter matches the effective Operator, including values inherited from a Trip")
+    func operatorFilterMatchesEffectiveOperator() {
+        let tripID = makeID("61")
+        let tripOperator = makeID("62")
+        let otherOperator = makeID("63")
+        let diveOperator = makeID("64")
+        let tripOperatorIDs = [tripID: tripOperator]
+
+        let inheriting = Dive(
+            id: makeID("71"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
+            diveSiteID: makeID("01"),
+            tripID: tripID
+        )
+        let overridden = Dive(
+            id: makeID("72"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(60)),
+            diveSiteID: makeID("01"),
+            tripID: tripID,
+            operatorOverrideID: diveOperator
+        )
+        let ungrouped = Dive(
+            id: makeID("73"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(120)),
+            diveSiteID: makeID("01"),
+            operatorOverrideID: otherOperator
+        )
+        let dives = [inheriting, overridden, ungrouped]
+
+        func ids(_ query: DiveQuery) -> [UUID] {
+            dives.filter { query.matches($0, tripOperatorIDs: tripOperatorIDs) }.map(\.id)
+        }
+
+        // The inherited value matches the Trip's Operator.
+        #expect(ids(DiveQuery(operatorID: tripOperator)) == [inheriting.id])
+        // An explicit override replaces the inherited value for filtering.
+        #expect(ids(DiveQuery(operatorID: diveOperator)) == [overridden.id])
+        #expect(ids(DiveQuery(operatorID: otherOperator)) == [ungrouped.id])
+        #expect(ids(DiveQuery(operatorID: makeID("65"))).isEmpty)
+        // An ungrouped dive with no override matches no Operator filter.
+        #expect(DiveQuery(operatorID: tripOperator).matches(
+            Dive(id: makeID("74"), createdAt: referenceDate)
+        ) == false)
+
+        // The filter combines with the existing filters.
+        #expect(ids(DiveQuery(diveSiteID: makeID("01"), operatorID: tripOperator)) == [inheriting.id])
+        #expect(ids(DiveQuery(diveSiteID: makeID("02"), operatorID: tripOperator)).isEmpty)
+    }
+
     @Test("site, teammate and inclusive date filters combine with labels in any-match")
     func combinedFilters() {
         let fixture = makeDives()
@@ -156,7 +258,7 @@ struct MetadataFilterTests {
         let service = MetadataService(store: store)
         let site = try await service.createDiveSite(name: "Breakwater", id: makeID("60"), createdAt: referenceDate)
         let otherSite = try await service.createDiveSite(name: "Kelp bed", id: makeID("61"), createdAt: referenceDate)
-        let mate = try await service.createTeammate(name: "Sam", id: makeID("62"), createdAt: referenceDate)
+        let mate = try await service.createPerson(name: "Sam", id: makeID("62"), createdAt: referenceDate)
         let deep = try await service.createLabel(name: "Deep", id: makeID("63"), createdAt: referenceDate)
         let training = try await service.createLabel(name: "Training", id: makeID("64"), createdAt: referenceDate)
 

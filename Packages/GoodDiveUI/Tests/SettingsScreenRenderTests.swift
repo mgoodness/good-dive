@@ -53,7 +53,10 @@ struct SettingsScreenRenderTests {
         )
         let text = renderedContent(shell: shell, store: store)
 
-        for section in ["Units & profile", "Import", "Dive computers", "iCloud sync", "Archive"] {
+        for section in [
+            "Units & profile", "Import", "People", "Operators", "Trips", "Dive computers", "iCloud sync",
+            "Archive",
+        ] {
             #expect(text.contains(section), "missing section title: \(section)")
         }
         for label in [
@@ -61,6 +64,9 @@ struct SettingsScreenRenderTests {
             "Team size",
             "Default cylinder",
             "Sync clock on import",
+            "Manage people",
+            "Manage operators",
+            "Manage trips",
             "iCloud sync",
             "Last synced",
             "Account",
@@ -73,6 +79,9 @@ struct SettingsScreenRenderTests {
         for hint in [
             "Divers on the team, including you",
             "Sets the computer's clock to this device's local time at the start of each import.",
+            "Create, rename and delete reusable people without editing a dive.",
+            "Create, edit and delete dive shops, resorts and liveaboards.",
+            "Create, edit and delete the trips that group your dives.",
             "Versioned zip: JSON + raw PNF",
         ] {
             #expect(text.contains(hint), "missing hint or caption: \(hint)")

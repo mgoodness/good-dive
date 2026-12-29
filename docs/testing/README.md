@@ -59,6 +59,75 @@ through `GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1` with a
 reviewed diff, locally or via the manual **Golden snapshots** GitHub Actions
 workflow, which opens a pull request for the regenerated fixtures.
 
+## Render tests and `.menu` pickers
+
+`GoodDiveUI`'s macOS render tests draw a SwiftUI view with `ImageRenderer` and
+read the text back out of the PDF. A `.menu` `Picker` is only partly visible to
+that, and which part depends on the OS:
+
+- **The picker's title is drawn; its selected value and menu content are not
+  reliable.** `ImageRenderer` draws the label passed to `Picker(_:selection:)`,
+  but the selected value and the options are laid out by the AppKit-backed menu
+  control, which the macOS 26 image behind `macos-latest` omits headlessly and
+  macOS 27 draws. A render test therefore never asserts an option label, a
+  selected value, or their absence; it asserts the drawn body `Text` around the
+  picker and the picker's own title. `GasPlanScreenRenderTests` is the example
+  for a picker whose title is hidden: it asserts the selected label on the view
+  model that feeds the picker.
+- **Its accessibility identifier is unreadable at runtime.** SwiftUI builds no
+  accessibility tree without an accessibility client, so a headless
+  `NSHostingView` exposes no children and `.accessibilityIdentifier` cannot be
+  read at test time. A render test pins the identifier in the view source with
+  `GoodDiveUISource.picker(_:in:declares:)` in `Tests/DiveUITestSupport.swift`,
+  which finds the `Picker` inside the named view function or computed property
+  — `tripPicker` in `DiveLogContentView.swift`, for example — and checks the
+  modifier on it.
+
+Which options a menu lists is data, so `DiveLogViewModelTests` covers the
+people, Trip and Operator lists and `OperatorFormTests.offersEveryType` covers
+every Operator type. The menu's own reset copy (`All trips`, `Choose a trip`)
+is a `Text` literal with no other source of truth, so nothing asserts it. Keep
+`renderedPDFText`'s retry loop: it tolerates an empty first frame from
+`ProgressView`.
+
+## Control labels are not drawn text
+
+A render test asserts only text the view draws itself. A label handed to a
+control is not that text: on macOS `ProgressView(_:)`'s label is drawn by the
+AppKit-backed spinner, so whether `ImageRenderer` picks it up depends on the OS
+version and on what other renders are in flight. That made every load-state
+assertion intermittently red on the macOS 26 runner until `LoadingView` drew its
+caption as a plain `Text` beside the spinner (#115, #117).
+
+So when a test needs a control's copy, either draw that copy as `Text` in the
+view, or assert it on the value that feeds the control — never on the label the
+control was handed. The rule lives here because the next person to add a loading
+state, a spinner or a labelled control will otherwise re-derive it from a flaky
+run.
+
+## Schema changes and the pre-rename logbook
+
+The SwiftData model is not frozen yet. CloudKit is still to be enabled (#91),
+and enabling it is what pins the schema to additive-only changes, so until then
+a schema change — additive or a rename — may land (ADR-0008, ADR-0011).
+
+A rename cannot use a staged `SchemaMigrationPlan` here: the old schema was
+never frozen, so a store a shipped build wrote carries per-entity model hashes
+that match no declared version and the staged manager refuses it. Instead the
+logbook is rebuilt once through the export archive — read through a
+migration-only superset schema, teammates adopted as People by ID, store moved
+aside to a timestamped backup, clean store restored from the archive. Only a
+store that still holds the retired entity is rebuilt; everything else opens with
+the current schema alone, and a store that cannot be opened shows the
+unavailable-logbook screen rather than a substitute store (#112).
+
+Any store shape a build has shipped needs a **checked-in fixture** under
+`Packages/GoodDivePersistence/Tests/Fixtures/` with provenance in its README
+(the pattern in `Fixtures/Migration/README.md`). A store written at test time by
+the current model classes always carries the current hashes, so it can never
+test an upgrade — that false green hid the empty-logbook bug this fixture now
+catches.
+
 ## QA pass record
 
 See [qa-pass.md](qa-pass.md) for the issue #45 full-spec QA checklist, golden

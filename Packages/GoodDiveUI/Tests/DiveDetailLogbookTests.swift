@@ -10,7 +10,7 @@ struct DiveDetailLogbookTests {
     func saveLogbookFields() async throws {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
-        let teammate = Teammate(createdAt: diveUITestReference, name: "Alex")
+        let teammate = Person(createdAt: diveUITestReference, name: "Alex")
         let label = Label(createdAt: diveUITestReference, name: "Training")
         let config = EquipmentConfiguration(
             id: UUID(),
@@ -18,7 +18,7 @@ struct DiveDetailLogbookTests {
             name: "D12 drysuit"
         )
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(teammate)
         try await store.saveLabel(label)
         try await store.saveEquipmentConfiguration(config)
 
@@ -603,7 +603,7 @@ struct DiveDetailLogbookTests {
         #expect(try await store.overrides(targetID: dive.id).isEmpty)
     }
 
-    @Test("Logbook editor can create reusable site, teammate and label entities")
+    @Test("Logbook editor can create reusable site, person and label entities")
     func createMetadataEntities() async throws {
         let store = InMemoryGoodDiveStore()
         let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
@@ -620,18 +620,175 @@ struct DiveDetailLogbookTests {
 
         let site = await model.createSite(name: "New Site")
         #expect(site?.name == "New Site")
-        let teammate = await model.createTeammate(name: "Sam")
-        #expect(teammate?.name == "Sam")
+        let person = await model.createPerson(name: "Sam")
+        #expect(person?.name == "Sam")
         let label = await model.createLabel(name: "Deep")
         #expect(label?.name == "Deep")
         #expect(model.allSites.contains { $0.name == "New Site" })
-        #expect(model.allTeammates.contains { $0.name == "Sam" })
+        #expect(model.allPeople.contains { $0.name == "Sam" })
         #expect(model.allLabels.contains { $0.name == "Deep" })
         #expect(model.errorMessage == nil)
 
         let duplicateLabel = await model.createLabel(name: "deep")
         #expect(duplicateLabel == nil)
         #expect(model.errorMessage != nil)
+    }
+
+    @Test("Logbook editor links a Dive to one Trip, changes it, and clears it")
+    func saveTripLink() async throws {
+        let store = InMemoryGoodDiveStore()
+        let first = Trip(
+            createdAt: diveUITestReference,
+            name: "Baja 2026",
+            startDay: LocalDate(year: 2026, month: 1, day: 15),
+            endDay: LocalDate(year: 2026, month: 1, day: 22)
+        )
+        let second = Trip(createdAt: diveUITestReference, name: "Red Sea")
+        try await store.saveTrip(first)
+        try await store.saveTrip(second)
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        #expect(model.logbookDraft.tripID == nil)
+        #expect(model.allTrips.map(\.name) == ["Baja 2026", "Red Sea"])
+        #expect(try diveDetailContent(model).logbook.tripName == nil)
+
+        var draft = model.logbookDraft
+        draft.tripID = first.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.tripID == first.id)
+        #expect(try await store.dive(id: dive.id)?.logbookRevision == 1)
+        #expect(model.logbookDraft.tripID == first.id)
+        #expect(try diveDetailContent(model).logbook.tripName == "Baja 2026")
+
+        // Changing the link keeps the Dive on exactly one Trip.
+        draft = model.logbookDraft
+        draft.tripID = second.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.tripID == second.id)
+        #expect(try await store.dive(id: dive.id)?.logbookRevision == 2)
+        #expect(try diveDetailContent(model).logbook.tripName == "Red Sea")
+
+        // Clearing the link works and bumps the revision again.
+        draft = model.logbookDraft
+        draft.tripID = nil
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.tripID == nil)
+        #expect(try await store.dive(id: dive.id)?.logbookRevision == 3)
+        #expect(try diveDetailContent(model).logbook.tripName == nil)
+    }
+
+    @Test("Logbook editor can create a Trip inline")
+    func createTripInline() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        let trip = await model.createTrip(name: "  Baja 2026 ")
+        #expect(trip?.name == "Baja 2026")
+        #expect(model.allTrips.contains { $0.name == "Baja 2026" })
+        #expect(model.errorMessage == nil)
+
+        let blank = await model.createTrip(name: "   ")
+        #expect(blank == nil)
+        #expect(model.errorMessage != nil)
+    }
+
+    @Test("Logbook editor sets a Dive Operator override, shows provenance, and clears it back to the Trip's Operator")
+    func saveOperatorOverride() async throws {
+        let store = InMemoryGoodDiveStore()
+        let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
+        let operatorRecord = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        try await store.saveOperator(tripOperator)
+        try await store.saveOperator(operatorRecord)
+        let trip = Trip(createdAt: diveUITestReference, name: "Baja 2026", operatorID: tripOperator.id)
+        try await store.saveTrip(trip)
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        #expect(model.logbookDraft.operatorOverrideID == nil)
+        #expect(model.allOperators.map(\.name) == ["Cabo Day Boats", "Sea of Cortez Divers"])
+
+        // Link the Trip: the Dive inherits its Operator without owning a copy.
+        var draft = model.logbookDraft
+        draft.tripID = trip.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        var logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Sea of Cortez Divers")
+        #expect(!logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == "Inherited from Baja 2026")
+
+        // Set an explicit override on the Dive.
+        draft = model.logbookDraft
+        draft.operatorOverrideID = operatorRecord.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == operatorRecord.id)
+        logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Cabo Day Boats")
+        #expect(logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == "Override · inherited Sea of Cortez Divers suppressed")
+
+        // Clearing the override restores the inherited value.
+        draft = model.logbookDraft
+        draft.operatorOverrideID = nil
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Sea of Cortez Divers")
+        #expect(!logbook.operatorIsOverridden)
+
+        // The detail's clear-override action removes an override directly.
+        draft = model.logbookDraft
+        draft.operatorOverrideID = operatorRecord.id
+        #expect(await model.saveLogbook(draft) == true)
+        #expect(await model.clearOperatorOverride() == true)
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        #expect(try diveDetailContent(model).logbook.operatorIsOverridden == false)
+    }
+
+    @Test("an ungrouped Dive with no override shows no Operator and no provenance")
+    func noOperatorShowsNothing() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = diveUITestDive(name: "Dive", startDateTime: LocalDateTime(storedWallClock: diveUITestReference))
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        let logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == nil)
+        #expect(!logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == nil)
     }
 
     @Test("Visibility follows the Display unit for input and output and stores canonical only",

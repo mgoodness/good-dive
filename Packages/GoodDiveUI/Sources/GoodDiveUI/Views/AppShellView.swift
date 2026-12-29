@@ -42,6 +42,12 @@ struct AppShellView: View {
                     switch route {
                     case let .diveDetail(id):
                         DiveDetailScreen(diveID: id)
+                    case .managePeople:
+                        PersonManagementScreen()
+                    case .manageOperators:
+                        OperatorManagementScreen()
+                    case .manageTrips:
+                        TripManagementScreen()
                     }
                 }
         }

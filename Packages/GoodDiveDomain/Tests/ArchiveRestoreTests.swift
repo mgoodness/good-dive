@@ -753,10 +753,21 @@ struct ArchiveRestoreTests {
             createdAt: restoreCreatedAt,
             name: "Extra site"
         )
-        let extraTeammate = Teammate(
+        let extraPerson = Person(
             id: restoreUUID(211),
             createdAt: restoreCreatedAt,
-            name: "Extra teammate"
+            name: "Extra person"
+        )
+        let extraOperator = Operator(
+            id: restoreUUID(216),
+            createdAt: restoreCreatedAt,
+            name: "Extra operator"
+        )
+        let extraTrip = Trip(
+            id: restoreUUID(217),
+            createdAt: restoreCreatedAt,
+            name: "Extra trip",
+            operatorID: extraOperator.id
         )
         let extraLabel = Label(
             id: restoreUUID(212),
@@ -798,7 +809,9 @@ struct ArchiveRestoreTests {
         try await target.saveEquipmentConfiguration(extraEquipment)
         try await target.saveWeightCheck(extraWeightCheck)
         try await target.saveDiveSite(extraSite)
-        try await target.saveTeammate(extraTeammate)
+        try await target.savePerson(extraPerson)
+        try await target.saveOperator(extraOperator)
+        try await target.saveTrip(extraTrip)
         try await target.saveLabel(extraLabel)
         try await target.saveOverride(extraOverride)
         try await target.saveAlias(extraAlias)
@@ -827,13 +840,15 @@ struct ArchiveRestoreTests {
         #expect(report.deleted.equipmentConfigurationIDs == [extraEquipment.id])
         #expect(report.deleted.weightCheckIDs == [extraWeightCheck.id])
         #expect(report.deleted.diveSiteIDs == [extraSite.id])
-        #expect(report.deleted.teammateIDs == [extraTeammate.id])
+        #expect(report.deleted.personIDs == [extraPerson.id])
+        #expect(report.deleted.operatorIDs == [extraOperator.id])
+        #expect(report.deleted.tripIDs == [extraTrip.id])
         #expect(report.deleted.labelIDs == [extraLabel.id])
         #expect(report.deleted.overrideIDs == [extraOverride.id])
         #expect(report.deleted.aliasSourceIdentities == [extraAlias.sourceIdentity])
         #expect(report.deleted.tombstoneAbsorbedDiveIDs == [extraTombstone.absorbedDiveID])
         #expect(report.deleted.diveComputerSerials == [extraComputer.serial])
-        #expect(report.deleted.totalCount == 15)
+        #expect(report.deleted.totalCount == 17)
 
         #expect(try await target.allDives() == [archiveDive])
         #expect(try await target.allSourceRecords().isEmpty)
@@ -844,7 +859,9 @@ struct ArchiveRestoreTests {
         #expect(try await target.allEquipmentConfigurations().isEmpty)
         #expect(try await target.allWeightChecks().isEmpty)
         #expect(try await target.allDiveSites().isEmpty)
-        #expect(try await target.allTeammates().isEmpty)
+        #expect(try await target.allPeople().isEmpty)
+        #expect(try await target.allOperators().isEmpty)
+        #expect(try await target.allTrips().isEmpty)
         #expect(try await target.allLabels().isEmpty)
         #expect(try await target.allOverrides().isEmpty)
         #expect(try await target.allAliases().isEmpty)

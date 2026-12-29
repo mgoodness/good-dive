@@ -92,7 +92,9 @@ public struct ArchiveRestorer: Sendable {
         let equipmentConfigurations: [EquipmentConfiguration]
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
-        let teammates: [Teammate]
+        let people: [Person]
+        let operators: [Operator]
+        let trips: [Trip]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -113,7 +115,9 @@ public struct ArchiveRestorer: Sendable {
         let equipmentConfigurations: [EquipmentConfiguration]
         let weightChecks: [WeightCheck]
         let diveSites: [DiveSite]
-        let teammates: [Teammate]
+        let people: [Person]
+        let operators: [Operator]
+        let trips: [Trip]
         let labels: [Label]
         let overrides: [Override]
         let aliases: [IdentityAlias]
@@ -170,7 +174,20 @@ public struct ArchiveRestorer: Sendable {
         )
         let weightChecks: [WeightCheck] = try decodeTable(ArchiveLayout.weightChecks, from: archive)
         let diveSites: [DiveSite] = try decodeTable(ArchiveLayout.diveSites, from: archive)
-        let teammates: [Teammate] = try decodeTable(ArchiveLayout.teammates, from: archive)
+        let people: [Person]
+        if manifest.schemaVersion >= 3 {
+            people = try decodeTable(ArchiveLayout.people, from: archive)
+        } else {
+            // Pre-v3 archives wrote the same rows under the legacy teammates
+            // table name; they restore as Person records with links intact.
+            people = try decodeTable(ArchiveLayout.legacyTeammates, from: archive)
+        }
+        // The operators table is additive (ADR-0011): archives written before
+        // #107 simply omit it and restore with no Operator records.
+        let operators: [Operator] = try decodeOptionalTable(ArchiveLayout.operators, from: archive)
+        // The trips table is additive (ADR-0011): archives written before
+        // #108 simply omit it and restore with no Trip records.
+        let trips: [Trip] = try decodeOptionalTable(ArchiveLayout.trips, from: archive)
         let labels: [Label] = try decodeTable(ArchiveLayout.labels, from: archive)
         let overrides: [Override] = try decodeTable(ArchiveLayout.overrides, from: archive)
         let aliases: [IdentityAlias] = try decodeTable(ArchiveLayout.aliases, from: archive)
@@ -189,7 +206,9 @@ public struct ArchiveRestorer: Sendable {
             equipmentConfigurations: equipmentConfigurations,
             weightChecks: weightChecks,
             diveSites: diveSites,
-            teammates: teammates,
+            people: people,
+            operators: operators,
+            trips: trips,
             labels: labels,
             overrides: overrides,
             aliases: aliases,
@@ -207,6 +226,17 @@ public struct ArchiveRestorer: Sendable {
         } catch {
             throw ArchiveError.invalidTable(path, reason: String(describing: error))
         }
+    }
+
+    /// Decodes an additive table that archives written before its ticket omit;
+    /// an absent entry restores as an empty collection, a malformed one is
+    /// still an error.
+    private func decodeOptionalTable<T: Decodable>(
+        _ path: String,
+        from archive: ZipArchive
+    ) throws -> [T] {
+        guard archive.entry(named: path) != nil else { return [] }
+        return try decodeTable(path, from: archive)
     }
 
     private func readExisting(from store: any GoodDiveStore) async throws -> ExistingSnapshot {
@@ -228,7 +258,9 @@ public struct ArchiveRestorer: Sendable {
             equipmentConfigurations: try await store.allEquipmentConfigurations(),
             weightChecks: try await store.allWeightChecks(),
             diveSites: try await store.allDiveSites(),
-            teammates: try await store.allTeammates(),
+            people: try await store.allPeople(),
+            operators: try await store.allOperators(),
+            trips: try await store.allTrips(),
             labels: try await store.allLabels(),
             overrides: try await store.allOverrides(),
             aliases: try await store.allAliases(),
@@ -278,9 +310,17 @@ public struct ArchiveRestorer: Sendable {
                 existing.diveSites.map(\.id),
                 present: Set(archived.diveSites.map(\.id))
             ),
-            teammateIDs: missingIDs(
-                existing.teammates.map(\.id),
-                present: Set(archived.teammates.map(\.id))
+            personIDs: missingIDs(
+                existing.people.map(\.id),
+                present: Set(archived.people.map(\.id))
+            ),
+            operatorIDs: missingIDs(
+                existing.operators.map(\.id),
+                present: Set(archived.operators.map(\.id))
+            ),
+            tripIDs: missingIDs(
+                existing.trips.map(\.id),
+                present: Set(archived.trips.map(\.id))
             ),
             labelIDs: missingIDs(
                 existing.labels.map(\.id),
@@ -346,8 +386,14 @@ public struct ArchiveRestorer: Sendable {
         for id in plan.diveSiteIDs {
             try await store.deleteDiveSite(id: id)
         }
-        for id in plan.teammateIDs {
-            try await store.deleteTeammate(id: id)
+        for id in plan.personIDs {
+            try await store.deletePerson(id: id)
+        }
+        for id in plan.operatorIDs {
+            try await store.deleteOperator(id: id)
+        }
+        for id in plan.tripIDs {
+            try await store.deleteTrip(id: id)
         }
         for id in plan.labelIDs {
             try await store.deleteLabel(id: id)
@@ -379,8 +425,14 @@ public struct ArchiveRestorer: Sendable {
         for site in archived.diveSites {
             try await store.saveDiveSite(site)
         }
-        for teammate in archived.teammates {
-            try await store.saveTeammate(teammate)
+        for person in archived.people {
+            try await store.savePerson(person)
+        }
+        for operatorRecord in archived.operators {
+            try await store.saveOperator(operatorRecord)
+        }
+        for trip in archived.trips {
+            try await store.saveTrip(trip)
         }
         for computer in archived.diveComputers {
             try await store.saveDiveComputer(computer)

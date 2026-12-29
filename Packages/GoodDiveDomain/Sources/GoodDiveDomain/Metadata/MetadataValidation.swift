@@ -3,7 +3,9 @@ import Foundation
 /// Reusable metadata entities whose names are validated by the metadata model.
 public enum MetadataEntityKind: String, Sendable, Codable, CaseIterable {
     case diveSite
-    case teammate
+    case person
+    case `operator`
+    case trip
     case label
 }
 
@@ -15,6 +17,8 @@ public enum MetadataValidationError: Error, Equatable, Sendable {
     case duplicateLabelName(String)
     /// An entity targeted by rename/update does not exist.
     case notFound(entity: MetadataEntityKind, id: UUID)
+    /// A Trip's start day is after its end day; only checked when both are set.
+    case endBeforeStart
 }
 
 /// Pure validation and normalisation rules for metadata entities (SPEC §2.4).
@@ -33,6 +37,15 @@ public enum MetadataRules {
         guard let text else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Rejects a Trip whose start day is after its end day. Either day may be
+    /// unset; only a known pair is ordered.
+    public static func validatedTripDays(startDay: LocalDate?, endDay: LocalDate?) throws {
+        guard let startDay, let endDay else { return }
+        guard startDay <= endDay else {
+            throw MetadataValidationError.endBeforeStart
+        }
     }
 
     /// Case-insensitive comparison key for label uniqueness.
@@ -73,10 +86,19 @@ public enum MetadataPropagation {
         return updated
     }
 
-    public static func removingTeammate(id: UUID, in dive: Dive) -> Dive? {
-        guard dive.teammateIDs.contains(id) else { return nil }
+    public static func removingPerson(id: UUID, in dive: Dive) -> Dive? {
+        let isTeammate = dive.teammateIDs.contains(id)
+        // True for a Dive leader or an Instructor: `leadership` holds whichever
+        // of the two roles the Dive records.
+        let isLeadershipPerson = dive.leadership?.personID == id
+        guard isTeammate || isLeadershipPerson else { return nil }
         var updated = dive
-        updated.teammateIDs.removeAll { $0 == id }
+        if isTeammate {
+            updated.teammateIDs.removeAll { $0 == id }
+        }
+        if isLeadershipPerson {
+            updated.leadership = nil
+        }
         updated.logbookRevision += 1
         return updated
     }
@@ -85,6 +107,32 @@ public enum MetadataPropagation {
         guard dive.labelIDs.contains(id) else { return nil }
         var updated = dive
         updated.labelIDs.removeAll { $0 == id }
+        updated.logbookRevision += 1
+        return updated
+    }
+
+    public static func clearingTrip(id: UUID, in dive: Dive) -> Dive? {
+        guard dive.tripID == id else { return nil }
+        var updated = dive
+        updated.tripID = nil
+        updated.logbookRevision += 1
+        return updated
+    }
+
+    public static func clearingOperator(id: UUID, in trip: Trip) -> Trip? {
+        guard trip.operatorID == id else { return nil }
+        var updated = trip
+        updated.operatorID = nil
+        return updated
+    }
+
+    /// Clears a Dive's Operator override when it points at the deleted Operator.
+    /// An inherited value needs no rewrite: with the Trip reference cleared the
+    /// Dive simply resolves to no Operator, so its own metadata is unchanged.
+    public static func clearingOperatorOverride(id: UUID, in dive: Dive) -> Dive? {
+        guard dive.operatorOverrideID == id else { return nil }
+        var updated = dive
+        updated.operatorOverrideID = nil
         updated.logbookRevision += 1
         return updated
     }

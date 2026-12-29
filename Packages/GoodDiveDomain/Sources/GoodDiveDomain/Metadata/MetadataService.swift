@@ -58,47 +58,163 @@ public struct MetadataService: Sendable {
         try await store.deleteDiveSite(id: id)
     }
 
-    // MARK: Teammates
+    // MARK: People
 
-    public func createTeammate(
+    public func createPerson(
         name: String,
         notes: String? = nil,
         id: UUID = UUID(),
         createdAt: Date = Date()
-    ) async throws -> Teammate {
+    ) async throws -> Person {
         try await create {
-            Teammate(
+            Person(
                 id: id,
                 createdAt: createdAt,
-                name: try MetadataRules.requireName(name, for: .teammate),
+                name: try MetadataRules.requireName(name, for: .person),
                 notes: MetadataRules.optionalText(notes)
             )
         } save: { value in
-            try await store.saveTeammate(value)
+            try await store.savePerson(value)
         }
     }
 
-    public func updateTeammate(_ teammate: Teammate) async throws -> Teammate {
-        try await requireExisting(.teammate, id: teammate.id) { try await store.teammate(id: $0) }
-        var validated = teammate
-        validated.name = try MetadataRules.requireName(teammate.name, for: .teammate)
-        validated.notes = MetadataRules.optionalText(teammate.notes)
-        try await store.saveTeammate(validated)
+    public func updatePerson(_ person: Person) async throws -> Person {
+        try await requireExisting(.person, id: person.id) { try await store.person(id: $0) }
+        var validated = person
+        validated.name = try MetadataRules.requireName(person.name, for: .person)
+        validated.notes = MetadataRules.optionalText(person.notes)
+        try await store.savePerson(validated)
         return validated
     }
 
-    public func renameTeammate(id: UUID, to newName: String) async throws -> Teammate {
-        guard var teammate = try await store.teammate(id: id) else {
-            throw MetadataValidationError.notFound(entity: .teammate, id: id)
+    public func renamePerson(id: UUID, to newName: String) async throws -> Person {
+        guard var person = try await store.person(id: id) else {
+            throw MetadataValidationError.notFound(entity: .person, id: id)
         }
-        teammate.name = try MetadataRules.requireName(newName, for: .teammate)
-        try await store.saveTeammate(teammate)
-        return teammate
+        person.name = try MetadataRules.requireName(newName, for: .person)
+        try await store.savePerson(person)
+        return person
     }
 
-    public func deleteTeammate(id: UUID) async throws {
-        try await propagate { MetadataPropagation.removingTeammate(id: id, in: $0) }
-        try await store.deleteTeammate(id: id)
+    public func deletePerson(id: UUID) async throws {
+        try await propagate { MetadataPropagation.removingPerson(id: id, in: $0) }
+        try await store.deletePerson(id: id)
+    }
+
+    // MARK: Operators
+
+    public func createOperator(
+        name: String,
+        type: OperatorType? = nil,
+        location: String? = nil,
+        notes: String? = nil,
+        id: UUID = UUID(),
+        createdAt: Date = Date()
+    ) async throws -> Operator {
+        try await create {
+            Operator(
+                id: id,
+                createdAt: createdAt,
+                name: try MetadataRules.requireName(name, for: .operator),
+                type: type,
+                location: MetadataRules.optionalText(location),
+                notes: MetadataRules.optionalText(notes)
+            )
+        } save: { value in
+            try await store.saveOperator(value)
+        }
+    }
+
+    public func updateOperator(_ operatorRecord: Operator) async throws -> Operator {
+        try await requireExisting(.operator, id: operatorRecord.id) { try await store.operator(id: $0) }
+        var validated = operatorRecord
+        validated.name = try MetadataRules.requireName(operatorRecord.name, for: .operator)
+        validated.location = MetadataRules.optionalText(operatorRecord.location)
+        validated.notes = MetadataRules.optionalText(operatorRecord.notes)
+        try await store.saveOperator(validated)
+        return validated
+    }
+
+    public func renameOperator(id: UUID, to newName: String) async throws -> Operator {
+        guard var operatorRecord = try await store.operator(id: id) else {
+            throw MetadataValidationError.notFound(entity: .operator, id: id)
+        }
+        operatorRecord.name = try MetadataRules.requireName(newName, for: .operator)
+        try await store.saveOperator(operatorRecord)
+        return operatorRecord
+    }
+
+    /// Deletes the Operator record, clears every Trip that referenced it and
+    /// clears any Dive Operator override that pointed at it, bumping those
+    /// dives' `logbookRevision`. A Dive that only inherited the Operator keeps
+    /// its own metadata: it simply resolves to no effective Operator.
+    public func deleteOperator(id: UUID) async throws {
+        for trip in try await store.allTrips() {
+            if let updated = MetadataPropagation.clearingOperator(id: id, in: trip) {
+                try await store.saveTrip(updated)
+            }
+        }
+        try await propagate { MetadataPropagation.clearingOperatorOverride(id: id, in: $0) }
+        try await store.deleteOperator(id: id)
+    }
+
+    // MARK: Trips
+
+    public func createTrip(
+        name: String,
+        startDay: LocalDate? = nil,
+        endDay: LocalDate? = nil,
+        operatorID: UUID? = nil,
+        location: String? = nil,
+        notes: String? = nil,
+        id: UUID = UUID(),
+        createdAt: Date = Date()
+    ) async throws -> Trip {
+        try MetadataRules.validatedTripDays(startDay: startDay, endDay: endDay)
+        return try await create {
+            Trip(
+                id: id,
+                createdAt: createdAt,
+                name: try MetadataRules.requireName(name, for: .trip),
+                startDay: startDay,
+                endDay: endDay,
+                operatorID: operatorID,
+                location: MetadataRules.optionalText(location),
+                notes: MetadataRules.optionalText(notes)
+            )
+        } save: { value in
+            try await store.saveTrip(value)
+        }
+    }
+
+    public func updateTrip(_ trip: Trip) async throws -> Trip {
+        try await requireExisting(.trip, id: trip.id) { try await store.trip(id: $0) }
+        var validated = trip
+        validated.name = try MetadataRules.requireName(trip.name, for: .trip)
+        validated.location = MetadataRules.optionalText(trip.location)
+        validated.notes = MetadataRules.optionalText(trip.notes)
+        try MetadataRules.validatedTripDays(
+            startDay: validated.startDay,
+            endDay: validated.endDay
+        )
+        try await store.saveTrip(validated)
+        return validated
+    }
+
+    public func renameTrip(id: UUID, to newName: String) async throws -> Trip {
+        guard var trip = try await store.trip(id: id) else {
+            throw MetadataValidationError.notFound(entity: .trip, id: id)
+        }
+        trip.name = try MetadataRules.requireName(newName, for: .trip)
+        try await store.saveTrip(trip)
+        return trip
+    }
+
+    /// Deletes the Trip record and clears its link on every Dive, bumping those
+    /// dives' `logbookRevision`. Dives are never deleted or otherwise changed.
+    public func deleteTrip(id: UUID) async throws {
+        try await propagate { MetadataPropagation.clearingTrip(id: id, in: $0) }
+        try await store.deleteTrip(id: id)
     }
 
     // MARK: Labels

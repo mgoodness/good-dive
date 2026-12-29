@@ -38,24 +38,24 @@ struct MetadataEntityTests {
         #expect(bare.coordinates == nil)
     }
 
-    @Test("teammates require a non-empty name and keep optional notes")
-    func teammateValidation() async throws {
+    @Test("people require a non-empty name and keep optional notes")
+    func personValidation() async throws {
         let store = InMemoryGoodDiveStore()
         let service = MetadataService(store: store)
 
-        await #expect(throws: MetadataValidationError.emptyName(entity: .teammate)) {
-            _ = try await service.createTeammate(name: "\n", id: makeID("11"), createdAt: referenceDate)
+        await #expect(throws: MetadataValidationError.emptyName(entity: .person)) {
+            _ = try await service.createPerson(name: "\n", id: makeID("11"), createdAt: referenceDate)
         }
 
-        let teammate = try await service.createTeammate(
+        let person = try await service.createPerson(
             name: " Sam ",
             notes: "GUE-F",
             id: makeID("12"),
             createdAt: referenceDate
         )
-        #expect(teammate.name == "Sam")
-        #expect(teammate.notes == "GUE-F")
-        #expect(try await store.teammate(id: teammate.id) == teammate)
+        #expect(person.name == "Sam")
+        #expect(person.notes == "GUE-F")
+        #expect(try await store.person(id: person.id) == person)
     }
 
     @Test("labels are case-insensitively unique on create and rename")
@@ -99,7 +99,7 @@ struct MetadataEntityTests {
         let store = InMemoryGoodDiveStore()
         let service = MetadataService(store: store)
         let site = try await service.createDiveSite(name: "Old site", createdAt: referenceDate)
-        let teammate = try await service.createTeammate(name: "Old mate", createdAt: referenceDate)
+        let person = try await service.createPerson(name: "Old mate", createdAt: referenceDate)
         let label = try await service.createLabel(name: "Old label", createdAt: referenceDate)
 
         let dive = Dive(
@@ -107,38 +107,104 @@ struct MetadataEntityTests {
             createdAt: referenceDate,
             startDateTime: LocalDateTime(storedWallClock: referenceDate),
             diveSiteID: site.id,
-            teammateIDs: [teammate.id],
+            teammateIDs: [person.id],
             labelIDs: [label.id]
         )
         try await store.saveDive(dive)
 
         let renamedSite = try await service.renameDiveSite(id: site.id, to: "New site")
-        let renamedTeammate = try await service.renameTeammate(id: teammate.id, to: "New mate")
+        let renamedPerson = try await service.renamePerson(id: person.id, to: "New mate")
         let renamedLabel = try await service.renameLabel(id: label.id, to: "New label")
 
         #expect(renamedSite.name == "New site")
-        #expect(renamedTeammate.name == "New mate")
+        #expect(renamedPerson.name == "New mate")
         #expect(renamedLabel.name == "New label")
 
         let stored = try await store.dive(id: dive.id)
         #expect(stored?.diveSiteID == site.id)
-        #expect(stored?.teammateIDs == [teammate.id])
+        #expect(stored?.teammateIDs == [person.id])
         #expect(stored?.labelIDs == [label.id])
 
         let display = try await service.displayName(for: stored!, dateFormatter: .utcTesting)
         #expect(display.value == "New site")
         #expect(display.source == .diveSite)
         #expect(try await store.diveSite(id: site.id)?.name == "New site")
-        #expect(try await store.teammate(id: teammate.id)?.name == "New mate")
+        #expect(try await store.person(id: person.id)?.name == "New mate")
         #expect(try await store.label(id: label.id)?.name == "New label")
     }
 
-    @Test("deleting a teammate unlinks it and deleting a label removes it from all dives")
+    @Test("operators require a non-empty name and keep optional type, location and notes")
+    func operatorValidation() async throws {
+        let store = InMemoryGoodDiveStore()
+        let service = MetadataService(store: store)
+
+        await #expect(throws: MetadataValidationError.emptyName(entity: .operator)) {
+            _ = try await service.createOperator(name: " \n ", id: makeID("51"), createdAt: referenceDate)
+        }
+
+        let shop = try await service.createOperator(
+            name: "  Monterey Dive Shop ",
+            type: .diveShop,
+            location: "  Monterey, CA ",
+            notes: "  Fills Nitrox ",
+            id: makeID("52"),
+            createdAt: referenceDate
+        )
+        #expect(shop.name == "Monterey Dive Shop")
+        #expect(shop.type == .diveShop)
+        #expect(shop.location == "Monterey, CA")
+        #expect(shop.notes == "Fills Nitrox")
+        #expect(try await store.operator(id: shop.id) == shop)
+
+        // An operator whose type is unknown is valid; unset stays unset.
+        let bare = try await service.createOperator(
+            name: "Blue Water",
+            id: makeID("53"),
+            createdAt: referenceDate
+        )
+        #expect(bare.type == nil)
+        #expect(bare.location == nil)
+        #expect(bare.notes == nil)
+
+        // Updating validates the name and normalises optional text.
+        var edited = shop
+        edited.name = "  Monterey Dive Company "
+        edited.type = .liveaboard
+        edited.location = "   "
+        edited.notes = "Drysuit rentals"
+        let updated = try await service.updateOperator(edited)
+        #expect(updated.name == "Monterey Dive Company")
+        #expect(updated.type == .liveaboard)
+        #expect(updated.location == nil)
+        #expect(updated.notes == "Drysuit rentals")
+        #expect(try await store.operator(id: shop.id) == updated)
+
+        var blank = shop
+        blank.name = "  "
+        await #expect(throws: MetadataValidationError.emptyName(entity: .operator)) {
+            _ = try await service.updateOperator(blank)
+        }
+        await #expect(throws: MetadataValidationError.notFound(entity: .operator, id: makeID("FF"))) {
+            _ = try await service.updateOperator(
+                Operator(id: makeID("FF"), createdAt: referenceDate, name: "Missing")
+            )
+        }
+        await #expect(throws: MetadataValidationError.notFound(entity: .operator, id: makeID("FF"))) {
+            _ = try await service.renameOperator(id: makeID("FF"), to: "Missing")
+        }
+
+        let renamed = try await service.renameOperator(id: bare.id, to: "  Blue Water Divers ")
+        #expect(renamed.name == "Blue Water Divers")
+        #expect(renamed.type == nil)
+        #expect(try await store.operator(id: bare.id)?.name == "Blue Water Divers")
+    }
+
+    @Test("deleting a person unlinks it from every dive's teammates and deleting a label removes it from all dives")
     func deletingCollectionsPropagates() async throws {
         let store = InMemoryGoodDiveStore()
         let service = MetadataService(store: store)
-        let keepMate = try await service.createTeammate(name: "Keep", id: makeID("41"), createdAt: referenceDate)
-        let dropMate = try await service.createTeammate(name: "Drop", id: makeID("42"), createdAt: referenceDate)
+        let keepMate = try await service.createPerson(name: "Keep", id: makeID("41"), createdAt: referenceDate)
+        let dropMate = try await service.createPerson(name: "Drop", id: makeID("42"), createdAt: referenceDate)
         let keepLabel = try await service.createLabel(name: "Keep", id: makeID("43"), createdAt: referenceDate)
         let dropLabel = try await service.createLabel(name: "Drop", id: makeID("44"), createdAt: referenceDate)
 
@@ -164,8 +230,8 @@ struct MetadataEntityTests {
             createdAt: referenceDate
         ))
 
-        try await service.deleteTeammate(id: dropMate.id)
-        #expect(try await store.teammate(id: dropMate.id) == nil)
+        try await service.deletePerson(id: dropMate.id)
+        #expect(try await store.person(id: dropMate.id) == nil)
         #expect(try await store.dive(id: visibleID)?.teammateIDs == [keepMate.id])
         #expect(try await store.dive(id: tombstonedID)?.teammateIDs == [])
         #expect(try await store.dive(id: visibleID)?.logbookRevision == 1)
@@ -178,7 +244,7 @@ struct MetadataEntityTests {
 
         // Deleting a missing entity is a no-op.
         try await service.deleteLabel(id: makeID("FE"))
-        try await service.deleteTeammate(id: makeID("FE"))
+        try await service.deletePerson(id: makeID("FE"))
     }
 
     @Test("deleting a dive site unlinks it from every dive")
@@ -242,7 +308,7 @@ struct MetadataEntityTests {
             _ = try await service.renameDiveSite(id: makeID("F2"), to: "Ghost")
         }
 
-        let bareMate = try await service.createTeammate(
+        let bareMate = try await service.createPerson(
             name: "Mate",
             notes: "  ",
             id: makeID("61"),
@@ -252,19 +318,19 @@ struct MetadataEntityTests {
         var mate = bareMate
         mate.name = " Sam "
         mate.notes = " GUE-F "
-        let updatedMate = try await service.updateTeammate(mate)
+        let updatedMate = try await service.updatePerson(mate)
         #expect(updatedMate.name == "Sam")
         #expect(updatedMate.notes == "GUE-F")
-        #expect(try await store.teammate(id: mate.id) == updatedMate)
+        #expect(try await store.person(id: mate.id) == updatedMate)
 
-        await #expect(throws: MetadataValidationError.emptyName(entity: .teammate)) {
-            _ = try await service.updateTeammate(Teammate(id: mate.id, createdAt: referenceDate, name: ""))
+        await #expect(throws: MetadataValidationError.emptyName(entity: .person)) {
+            _ = try await service.updatePerson(Person(id: mate.id, createdAt: referenceDate, name: ""))
         }
-        await #expect(throws: MetadataValidationError.notFound(entity: .teammate, id: makeID("F3"))) {
-            _ = try await service.updateTeammate(Teammate(id: makeID("F3"), createdAt: referenceDate, name: "Ghost"))
+        await #expect(throws: MetadataValidationError.notFound(entity: .person, id: makeID("F3"))) {
+            _ = try await service.updatePerson(Person(id: makeID("F3"), createdAt: referenceDate, name: "Ghost"))
         }
-        await #expect(throws: MetadataValidationError.notFound(entity: .teammate, id: makeID("F4"))) {
-            _ = try await service.renameTeammate(id: makeID("F4"), to: "Ghost")
+        await #expect(throws: MetadataValidationError.notFound(entity: .person, id: makeID("F4"))) {
+            _ = try await service.renamePerson(id: makeID("F4"), to: "Ghost")
         }
 
         let label = try await service.createLabel(name: "Deep", id: makeID("62"), createdAt: referenceDate)

@@ -1,18 +1,24 @@
 import Foundation
 
 /// Pure matching rules for `DiveQuery`: labels match when **any** selected
-/// label is present, combined with site, teammate and inclusive date bounds
-/// (SPEC §2.4, §7.3).
+/// label is present, combined with site, teammate, Dive leader, Instructor and
+/// inclusive date bounds (SPEC §2.4, §7.3). The leadership filters are
+/// role-sensitive, so a Person who only led a dive is not matched by the
+/// Instructor filter or the Teammate filter (GLOSSARY: Dive leader,
+/// Instructor, Teammate).
 public extension DiveQuery {
     /// Returns whether `dive` satisfies every active filter. `isTombstoned`
     /// says whether the dive is hidden by a merge tombstone; tombstoned dives
     /// are excluded unless `includeTombstoned` is set. `computerSerials` are
     /// the serials of the dive's source records; a manual dive has none and
-    /// therefore matches no computer filter.
+    /// therefore matches no computer filter. `tripOperatorIDs` maps a Trip id to
+    /// its Operator so the Operator filter can match the **effective** value,
+    /// including one inherited from the dive's Trip.
     func matches(
         _ dive: Dive,
         isTombstoned: Bool = false,
-        computerSerials: Set<DiveComputerSerial> = []
+        computerSerials: Set<DiveComputerSerial> = [],
+        tripOperatorIDs: [UUID: UUID] = [:]
     ) -> Bool {
         if !includeTombstoned, isTombstoned {
             return false
@@ -27,6 +33,20 @@ public extension DiveQuery {
             return false
         }
         if let teammateID, !dive.teammateIDs.contains(teammateID) {
+            return false
+        }
+        if let leaderPersonID, dive.leadership != DiveLeadership(role: .diveLeader, personID: leaderPersonID) {
+            return false
+        }
+        if let instructorPersonID, dive.leadership != DiveLeadership(role: .instructor, personID: instructorPersonID) {
+            return false
+        }
+        if let tripID, dive.tripID != tripID {
+            return false
+        }
+        if let operatorID,
+           EffectiveOperator.resolve(for: dive, tripOperatorIDs: tripOperatorIDs) != operatorID
+        {
             return false
         }
         if let computerSerial, !computerSerials.contains(computerSerial) {

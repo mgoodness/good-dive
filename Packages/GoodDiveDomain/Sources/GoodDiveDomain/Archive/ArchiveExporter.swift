@@ -34,7 +34,9 @@ public struct ArchiveExporter: Sendable {
         // Write `store.allWeightChecks()` again when the feature returns.
         let weightChecks: [WeightCheck] = []
         let diveSites = try await store.allDiveSites()
-        let teammates = try await store.allTeammates()
+        let people = try await store.allPeople()
+        let operators = try await store.allOperators()
+        let trips = try await store.allTrips()
         let labels = try await store.allLabels()
         let overrides = try await store.allOverrides()
         let aliases = try await store.allAliases()
@@ -66,7 +68,9 @@ public struct ArchiveExporter: Sendable {
             ),
             ZipEntry(path: ArchiveLayout.weightChecks, data: try ArchiveJSON.encode(weightChecks)),
             ZipEntry(path: ArchiveLayout.diveSites, data: try ArchiveJSON.encode(diveSites)),
-            ZipEntry(path: ArchiveLayout.teammates, data: try ArchiveJSON.encode(teammates)),
+            ZipEntry(path: ArchiveLayout.people, data: try ArchiveJSON.encode(people)),
+            ZipEntry(path: ArchiveLayout.operators, data: try ArchiveJSON.encode(operators)),
+            ZipEntry(path: ArchiveLayout.trips, data: try ArchiveJSON.encode(trips)),
             ZipEntry(path: ArchiveLayout.labels, data: try ArchiveJSON.encode(labels)),
             ZipEntry(path: ArchiveLayout.overrides, data: try ArchiveJSON.encode(overrides)),
             ZipEntry(path: ArchiveLayout.aliases, data: try ArchiveJSON.encode(aliases)),
@@ -94,7 +98,7 @@ public struct ArchiveExporter: Sendable {
                     data: ArchiveCSV.divesSummary(
                         dives: visibleDives,
                         sites: diveSites,
-                        teammates: teammates,
+                        people: people,
                         labels: labels
                     )
                 )

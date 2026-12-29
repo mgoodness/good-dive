@@ -39,6 +39,25 @@ struct SwiftDataArchiveTests {
             createdAt: swiftDataArchiveCreatedAt,
             name: "Archive"
         )
+        let operatorRecord = Operator(
+            id: swiftDataArchiveUUID(3),
+            createdAt: swiftDataArchiveCreatedAt,
+            name: "Monterey Dive Shop",
+            type: .diveShop,
+            location: "Monterey, CA",
+            notes: "Fills Nitrox"
+        )
+        let trip = Trip(
+            id: swiftDataArchiveUUID(4),
+            createdAt: swiftDataArchiveCreatedAt,
+            name: "Baja 2026",
+            startDay: LocalDate(year: 2026, month: 1, day: 15),
+            endDay: LocalDate(year: 2026, month: 1, day: 22),
+            operatorID: operatorRecord.id,
+            location: "Sea of Cortez",
+            notes: "Liveaboard week"
+        )
+
         let dive = Dive(
             id: record.id,
             identityKind: .computerSource,
@@ -47,7 +66,8 @@ struct SwiftDataArchiveTests {
             startDateTime: LocalDateTime(storedWallClock: swiftDataArchiveCreatedAt),
             name: "SwiftData dive",
             labelIDs: [label.id],
-            notes: "Restored through SwiftData"
+            notes: "Restored through SwiftData",
+            tripID: trip.id
         )
         let override = Override(
             id: swiftDataArchiveUUID(2),
@@ -67,6 +87,8 @@ struct SwiftDataArchiveTests {
         try await source.saveSourceRecord(record)
         try await source.saveSampleChunk(chunk)
         try await source.saveLabel(label)
+        try await source.saveOperator(operatorRecord)
+        try await source.saveTrip(trip)
         try await source.saveDive(dive)
         try await source.saveOverride(override)
         try await source.saveSettings(settings)
@@ -92,6 +114,9 @@ struct SwiftDataArchiveTests {
         #expect(try await target.sampleChunks(sourceRecordID: record.id) == [chunk])
         #expect(try await target.allDives() == [dive])
         #expect(try await target.allLabels() == [label])
+        #expect(try await target.allOperators() == [operatorRecord])
+        #expect(try await target.allTrips() == [trip])
+        #expect(try await target.dive(id: dive.id)?.tripID == trip.id)
         #expect(try await target.allOverrides() == [override])
         #expect(try await target.settings() == settings)
 

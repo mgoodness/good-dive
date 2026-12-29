@@ -15,9 +15,10 @@ import GoodDiveDomain
 //
 // Additive-compatibility rule (ADR-0011): new optional/defaulted attributes may
 // be added without bumping `goodDiveCurrentSchemaVersion` — existing rows and
-// older archives decode them with their default. Bump the schema version and
-// add a `SchemaMigrationPlan` stage only for changes older clients cannot
-// safely ignore (renames, removals, required non-defaulted fields).
+// older archives decode them with their default. A change older clients cannot
+// safely ignore (a rename, a removal, a required non-defaulted field) bumps the
+// version and is carried by an archive rebaseline; there is no
+// `SchemaMigrationPlan` stage and none should be added — ADR-0019, #112.
 
 @Model
 final class DiveRecord {
@@ -46,6 +47,18 @@ final class DiveRecord {
     var weightCarriedData: Data?
     var equipmentConfigurationID: UUID?
     var weightCheckID: UUID?
+    /// Leadership role raw value plus its Person id; additive optional
+    /// attributes (no schema bump). One optional relationship, so a Dive can
+    /// never hold both a Dive leader and an Instructor (ADR-0019).
+    var leadershipRoleRaw: String?
+    var leadershipPersonID: UUID?
+    var ownRoleRaw: String?
+    /// The one optional Trip link; additive optional attribute (no schema bump).
+    /// Nil when the dive is not grouped.
+    var tripID: UUID?
+    /// The Dive's own Operator override; additive optional attribute (no schema
+    /// bump). Nil means the effective Operator is inherited from the Trip.
+    var operatorOverrideID: UUID?
     var logbookRevision: Int = 0
     var schemaVersion: Int = 1
 
@@ -210,10 +223,41 @@ final class DiveSiteEntity {
 }
 
 @Model
-final class TeammateEntity {
+final class PersonEntity {
     var id: UUID = UUID()
     var createdAt: Date = Date(timeIntervalSince1970: 0)
     var name: String = ""
+    var notes: String?
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class OperatorEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    /// Raw value of the optional closed `OperatorType`; nil when unset.
+    var typeRawValue: String?
+    var location: String?
+    var notes: String?
+    var schemaVersion: Int = 1
+
+    init() {}
+}
+
+@Model
+final class TripEntity {
+    var id: UUID = UUID()
+    var createdAt: Date = Date(timeIntervalSince1970: 0)
+    var name: String = ""
+    /// JSON-encoded canonical `LocalDate`; additive optional attributes.
+    var startDayData: Data?
+    var endDayData: Data?
+    /// One optional Operator reference by stable id.
+    var operatorID: UUID?
+    var location: String?
     var notes: String?
     var schemaVersion: Int = 1
 

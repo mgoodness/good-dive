@@ -51,13 +51,26 @@ public enum SourceRecordUpsertOutcome: Hashable, Sendable, Codable {
     case resolvedToAlias([UUID])
 }
 
-/// Query for dives, combining any-match label filtering with site, teammate and
-/// inclusive date bounds (SPEC §2.4, §7.3).
+/// Query for dives, combining any-match label filtering with site, teammate,
+/// Dive leader, Instructor, computer and inclusive date bounds (SPEC §2.4,
+/// §7.3; ADR-0019).
 public struct DiveQuery: Hashable, Sendable, Codable {
     /// When non-empty, a dive matches if it carries at least one of these labels.
     public var labelIDs: [UUID]
     public var diveSiteID: UUID?
     public var teammateID: UUID?
+    /// Matches dives whose leadership relationship is this Person as Dive leader.
+    /// Distinct from `teammateID`: leading a dive does not make the Person a
+    /// Teammate (GLOSSARY: Dive leader; ADR-0019).
+    public var leaderPersonID: UUID?
+    /// Matches dives whose leadership relationship is this Person as Instructor.
+    public var instructorPersonID: UUID?
+    /// Matches dives linked to this Trip (GLOSSARY: Trip; ADR-0019).
+    public var tripID: UUID?
+    /// Matches dives whose **effective** Operator is this Operator, whether it
+    /// is the Dive's own override or inherited from its Trip (GLOSSARY:
+    /// Operator; ADR-0019).
+    public var operatorID: UUID?
     /// Matches dives with a source record from this computer; manual dives
     /// match no computer.
     public var computerSerial: DiveComputerSerial?
@@ -72,6 +85,10 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         labelIDs: [UUID] = [],
         diveSiteID: UUID? = nil,
         teammateID: UUID? = nil,
+        leaderPersonID: UUID? = nil,
+        instructorPersonID: UUID? = nil,
+        tripID: UUID? = nil,
+        operatorID: UUID? = nil,
         computerSerial: DiveComputerSerial? = nil,
         startDate: LocalDateTime? = nil,
         endDate: LocalDateTime? = nil,
@@ -80,6 +97,10 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         self.labelIDs = labelIDs
         self.diveSiteID = diveSiteID
         self.teammateID = teammateID
+        self.leaderPersonID = leaderPersonID
+        self.instructorPersonID = instructorPersonID
+        self.tripID = tripID
+        self.operatorID = operatorID
         self.computerSerial = computerSerial
         self.startDate = startDate
         self.endDate = endDate
@@ -106,6 +127,21 @@ public struct ResolvedDiveIdentity: Hashable, Sendable, Codable {
         self.isTombstoned = isTombstoned
         self.aliasKind = aliasKind
     }
+}
+
+/// The resolved outcome of opening the app's logbook (SPEC §3; ADR-0008).
+///
+/// There is no substitute store. A logbook that cannot be opened is reported as
+/// unavailable and the app shows the unavailable-logbook screen, so a launch can
+/// never log into a throwaway store and lose the session's dives on quit (#112).
+/// `InMemoryGoodDiveStore` remains for previews and tests only.
+public enum GoodDiveStoreSetup: Sendable {
+    /// The logbook opened. `usesCloudKit == false` means local-only, which the
+    /// shell shows as an informational chip.
+    case ready(store: any GoodDiveStore, usesCloudKit: Bool)
+    /// The on-disk logbook exists but cannot be opened. `reason` is shown to the
+    /// user; the store file itself is left in place.
+    case unavailable(reason: String)
 }
 
 /// Repository protocol over Sendable domain value types (SPEC §3; ADR-0008).
@@ -231,10 +267,20 @@ public protocol GoodDiveStore: Sendable {
     func allDiveSites() async throws -> [DiveSite]
     func deleteDiveSite(id: UUID) async throws
 
-    func saveTeammate(_ teammate: Teammate) async throws
-    func teammate(id: UUID) async throws -> Teammate?
-    func allTeammates() async throws -> [Teammate]
-    func deleteTeammate(id: UUID) async throws
+    func savePerson(_ person: Person) async throws
+    func person(id: UUID) async throws -> Person?
+    func allPeople() async throws -> [Person]
+    func deletePerson(id: UUID) async throws
+
+    func saveOperator(_ operatorRecord: Operator) async throws
+    func `operator`(id: UUID) async throws -> Operator?
+    func allOperators() async throws -> [Operator]
+    func deleteOperator(id: UUID) async throws
+
+    func saveTrip(_ trip: Trip) async throws
+    func trip(id: UUID) async throws -> Trip?
+    func allTrips() async throws -> [Trip]
+    func deleteTrip(id: UUID) async throws
 
     func saveLabel(_ label: Label) async throws
     func label(id: UUID) async throws -> Label?

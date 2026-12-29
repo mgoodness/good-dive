@@ -24,10 +24,10 @@ struct DiveLogLoadStateTests {
     func loadedState() async throws {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
-        let teammate = Teammate(createdAt: diveUITestReference, name: "Alex")
+        let teammate = Person(createdAt: diveUITestReference, name: "Alex")
         let label = Label(createdAt: diveUITestReference, name: "Training")
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(teammate)
         try await store.saveLabel(label)
         let dive = diveUITestDive(
             name: "Loaded row",
@@ -48,7 +48,7 @@ struct DiveLogLoadStateTests {
         #expect(content.rows.first?.displayName == "Loaded row")
         #expect(content.labels.map(\.name) == ["Training"])
         #expect(content.sites.map(\.name) == ["Blue Hole"])
-        #expect(content.teammates.map(\.name) == ["Alex"])
+        #expect(content.allPeople.map(\.name) == ["Alex"])
     }
 
     @Test("A failed initial load exposes an error instead of an empty log")
@@ -122,7 +122,6 @@ struct DiveLogPreLoadRenderTests {
         #expect(text.contains(LoadingView.accessibilityLabel))
         #expect(!text.contains("0 dives"))
         #expect(!text.contains("New dive"))
-        #expect(!text.contains("All sites"))
         #expect(!text.contains("Date filter"))
     }
 

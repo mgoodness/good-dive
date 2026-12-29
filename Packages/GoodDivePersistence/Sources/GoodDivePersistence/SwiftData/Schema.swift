@@ -1,14 +1,24 @@
 #if canImport(SwiftData)
 import Foundation
 import SwiftData
+import GoodDiveDomain
 
-/// Versioned SwiftData schema v1 (SPEC §3; ADR-0008, ADR-0011).
+/// The app's SwiftData schema (SPEC §3; ADR-0008, ADR-0011, ADR-0019).
 ///
-/// Additive optional/defaulted attributes stay on v1 until a breaking change
-/// requires a new `VersionedSchema` and migration stage; CloudKit evolution is
-/// additive only.
-public enum GoodDiveSchemaV1: VersionedSchema {
-    public static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
+/// Additive optional/defaulted attributes and entities land here: opening a
+/// store that predates them is SwiftData's own additive inference, so they need
+/// no migration stage. The `2.0.0` identifier is the version a Person-holding
+/// store is stamped with, after `TeammateEntity` became `PersonEntity`
+/// (ADR-0019).
+///
+/// Deliberately paired with no `SchemaMigrationPlan`: `GoodDiveSchemaV1` was
+/// never frozen, so a store written by a shipped build carries per-entity model
+/// hashes that match no schema this build can declare, and a staged manager
+/// refuses to open it ("Cannot use staged migration with an unknown model
+/// version"). A store that cannot open with this schema is rebuilt through the
+/// archive instead — see `StoreRebaseline` and #112.
+public enum GoodDiveSchemaV2: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
 
     public static var models: [any PersistentModel.Type] {
         [
@@ -23,7 +33,9 @@ public enum GoodDiveSchemaV1: VersionedSchema {
             EquipmentConfigurationEntity.self,
             WeightCheckEntity.self,
             DiveSiteEntity.self,
-            TeammateEntity.self,
+            PersonEntity.self,
+            OperatorEntity.self,
+            TripEntity.self,
             LabelEntity.self,
             OverrideEntity.self,
             IdentityAliasEntity.self,
@@ -33,11 +45,21 @@ public enum GoodDiveSchemaV1: VersionedSchema {
     }
 }
 
-/// Migration plan from the v1 schema forward. Future additive schema versions
-/// append `lightweight` stages here; CloudKit evolution is additive only.
-public enum GoodDiveMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [GoodDiveSchemaV1.self] }
-    public static var stages: [MigrationStage] { [] }
+/// The migration-only superset: the current models plus the frozen historical
+/// `TeammateEntity` (#112; ADR-0019).
+///
+/// Used only to read a store written before the rename so its rows can be
+/// exported through the archive. It is not an app schema and never opens a
+/// store the user works in: the rebuilt store is opened with
+/// `GoodDiveSchemaV2` alone. Delete this enum and `LegacyV1Models.swift` once
+/// every device has passed through one launch.
+enum GoodDiveMigrationSchema {
+    static func schema() -> Schema {
+        Schema(
+            GoodDiveSchemaV2.models + [TeammateEntity.self],
+            version: GoodDiveSchemaV2.versionIdentifier
+        )
+    }
 }
 
 /// CloudKit-specific container configuration kept in one place for the app,
@@ -47,7 +69,7 @@ public enum GoodDivePersistenceConfiguration {
     public static func inMemory() -> ModelConfiguration {
         ModelConfiguration(
             "GoodDive-\(UUID().uuidString)",
-            schema: Schema(versionedSchema: GoodDiveSchemaV1.self),
+            schema: Schema(versionedSchema: GoodDiveSchemaV2.self),
             isStoredInMemoryOnly: true,
             cloudKitDatabase: .none
         )
@@ -55,9 +77,19 @@ public enum GoodDivePersistenceConfiguration {
 
     /// Local on-disk configuration with CloudKit disabled (tests, offline).
     public static func local(url: URL) -> ModelConfiguration {
+        local(url: url, schema: Schema(versionedSchema: GoodDiveSchemaV2.self))
+    }
+
+    /// Local on-disk configuration for the migration-only superset, used to
+    /// read a pre-rename store that the current schema cannot open (#112).
+    static func migrationOnly(url: URL) -> ModelConfiguration {
+        local(url: url, schema: GoodDiveMigrationSchema.schema())
+    }
+
+    private static func local(url: URL, schema: Schema) -> ModelConfiguration {
         ModelConfiguration(
             "GoodDive",
-            schema: Schema(versionedSchema: GoodDiveSchemaV1.self),
+            schema: schema,
             url: url,
             cloudKitDatabase: .none
         )
@@ -69,7 +101,7 @@ public enum GoodDivePersistenceConfiguration {
         containerIdentifier: String,
         url: URL? = nil
     ) -> ModelConfiguration {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         if let url {
             return ModelConfiguration(
                 "GoodDive",

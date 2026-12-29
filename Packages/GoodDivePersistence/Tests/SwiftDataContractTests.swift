@@ -25,6 +25,16 @@ struct SwiftDataContractTests {
         try await contract.diveQueriesFilterByMetadataAndDates()
     }
 
+    @Test("dive leadership and Own role persist, filter and survive re-import")
+    func diveLeadershipAndOwnRolePersist() async throws {
+        try await contract.diveLeadershipAndOwnRolePersist()
+    }
+
+    @Test("dive Operator override resolves the effective Operator and survives re-import")
+    func diveOperatorOverrideResolvesEffectiveOperator() async throws {
+        try await contract.diveOperatorOverrideResolvesEffectiveOperator()
+    }
+
     @Test("source record bundle upsert is idempotent and preserves logbook")
     func sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook() async throws {
         try await contract.sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook()
@@ -63,6 +73,31 @@ struct SwiftDataContractTests {
     @Test("equipment, weight checks and metadata CRUD")
     func equipmentWeightChecksAndMetadataCRUD() async throws {
         try await contract.equipmentWeightChecksAndMetadataCRUD()
+    }
+
+    @Test("operator records support CRUD")
+    func operatorRecordsCRUD() async throws {
+        try await contract.operatorRecordsCRUD()
+    }
+
+    @Test("trip records support CRUD and dive links")
+    func tripRecordsCRUD() async throws {
+        try await contract.tripRecordsCRUD()
+    }
+
+    @Test("deleting a Person unlinks teammates, Dive leader and Instructor and bumps revisions")
+    func deletingPersonUnlinksAndBumpsRevisions() async throws {
+        try await contract.deletingPersonUnlinksAndBumpsRevisions()
+    }
+
+    @Test("deleting an Operator clears Trip references and Dive overrides")
+    func deletingOperatorClearsTripAndDiveOverrides() async throws {
+        try await contract.deletingOperatorClearsTripAndDiveOverrides()
+    }
+
+    @Test("deleting a Trip unlinks its Dives without deleting them")
+    func deletingTripUnlinksDives() async throws {
+        try await contract.deletingTripUnlinksDives()
     }
 
     @Test("overrides persist across reimport")

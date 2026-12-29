@@ -10,6 +10,9 @@ struct DiveLogbookEditorView: View {
     @State private var addFailureMessage: String?
     @State private var newSiteName = ""
     @State private var newTeammateName = ""
+    @State private var newTripName = ""
+    @State private var newOperatorName = ""
+    @State private var newLeaderName = ""
     @State private var newLabelName = ""
     @FocusState private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
@@ -53,6 +56,7 @@ struct DiveLogbookEditorView: View {
             }
         ) {
             diveSection
+            leadershipSection
             peopleAndLabelsSection
             conditionsAndEntrySection
             weightCarriedSection
@@ -124,7 +128,94 @@ struct DiveLogbookEditorView: View {
                     .accessibilityLabel("Add dive site")
                 }
             }
+            EditorDialogField("Trip", hint: "At most one") {
+                Picker("Trip", selection: $form.draft.tripID) {
+                    Text("None").tag(Optional<UUID>.none)
+                    ForEach(model.allTrips) { trip in
+                        Text(trip.name).tag(Optional(trip.id))
+                    }
+                }
+            }
+            EditorDialogRow(label: "New trip name") {
+                HStack(spacing: 8) {
+                    TextField("New trip name", text: $newTripName)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .accessibilityLabel("New trip name")
+                        .onChange(of: newTripName) { _, _ in addFailureMessage = nil }
+                    Button("Add") {
+                        let name = newTripName
+                        Task {
+                            if let trip = await model.createTrip(name: name) {
+                                form.draft.tripID = trip.id
+                                newTripName = ""
+                                addFailureMessage = nil
+                            } else {
+                                addFailureMessage = model.errorMessage ?? "Could not create trip."
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(trimmed(newTripName).isEmpty)
+                    .accessibilityLabel("Add trip")
+                }
+            }
+            EditorDialogField(
+                "Operator",
+                hint: inheritedOperatorHint
+            ) {
+                Picker("Operator", selection: $form.draft.operatorOverrideID) {
+                    Text(inheritedOperatorName).tag(Optional<UUID>.none)
+                    ForEach(model.allOperators) { operatorRecord in
+                        Text(operatorRecord.name).tag(Optional(operatorRecord.id))
+                    }
+                }
+                .accessibilityLabel("Dive operator")
+            }
+            EditorDialogRow(label: "New operator name") {
+                HStack(spacing: 8) {
+                    TextField("New operator name", text: $newOperatorName)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .accessibilityLabel("New operator name")
+                        .onChange(of: newOperatorName) { _, _ in addFailureMessage = nil }
+                    Button("Add") {
+                        let name = newOperatorName
+                        Task {
+                            if let operatorRecord = await model.createOperator(name: name) {
+                                form.draft.operatorOverrideID = operatorRecord.id
+                                newOperatorName = ""
+                                addFailureMessage = nil
+                            } else {
+                                addFailureMessage = model.errorMessage ?? "Could not create operator."
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(trimmed(newOperatorName).isEmpty)
+                    .accessibilityLabel("Add operator")
+                }
+            }
         }
+    }
+
+    /// The Operator the Dive inherits from the Trip its draft selects; the
+    /// picker's nil tag chooses it.
+    private var inheritedOperatorName: String {
+        guard let tripID = form.draft.tripID,
+              let trip = model.allTrips.first(where: { $0.id == tripID }),
+              let operatorID = trip.operatorID,
+              let operatorRecord = model.allOperators.first(where: { $0.id == operatorID })
+        else {
+            return "None"
+        }
+        return "Inherited: \(operatorRecord.name)"
+    }
+
+    private var inheritedOperatorHint: String {
+        form.draft.tripID == nil
+            ? "At most one · no Trip linked, so no Operator is inherited"
+            : "At most one · inherited from the Trip unless overridden"
     }
 
     /// Dive start (ADR-0015): a zone-free local date-time. The picker renders the
@@ -183,21 +274,85 @@ struct DiveLogbookEditorView: View {
         }
     }
 
+    /// One optional leadership relationship plus the diver's Own role
+    /// (GLOSSARY: Dive leader, Instructor, Own role; ADR-0019).
+    private var leadershipSection: some View {
+        @Bindable var form = form
+        return Section("Dive leader, Instructor & own role") {
+            EditorDialogField(
+                "Dive leader / Instructor",
+                hint: "One Dive leader or one Instructor"
+            ) {
+                Picker("Dive leader / Instructor", selection: $form.draft.leadershipRole) {
+                    Text("None").tag(DiveLeadershipRole?.none)
+                    ForEach(DiveLeadershipRole.allCases, id: \.self) { role in
+                        Text(role.displayName).tag(Optional(role))
+                    }
+                }
+            }
+            if let role = form.draft.leadershipRole {
+                EditorDialogField(
+                    role.displayName,
+                    validationMessage: form.leadershipPersonValidationMessage
+                ) {
+                    Picker(role.displayName, selection: $form.draft.leadershipPersonID) {
+                        Text("Choose a person").tag(Optional<UUID>.none)
+                        ForEach(model.allPeople) { person in
+                            Text(person.name).tag(Optional(person.id))
+                        }
+                    }
+                }
+                EditorDialogRow(label: "New person name") {
+                    HStack(spacing: 8) {
+                        TextField("New person name", text: $newLeaderName)
+                            .textFieldStyle(.roundedBorder)
+                            .labelsHidden()
+                            .accessibilityLabel("New person name")
+                            .onChange(of: newLeaderName) { _, _ in addFailureMessage = nil }
+                        Button("Add") {
+                            let name = newLeaderName
+                            Task {
+                                if let person = await model.createPerson(name: name) {
+                                    form.draft.leadershipPersonID = person.id
+                                    newLeaderName = ""
+                                    addFailureMessage = nil
+                                } else {
+                                    addFailureMessage = model.errorMessage ?? "Could not create person."
+                                }
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(trimmed(newLeaderName).isEmpty)
+                        .accessibilityLabel("Add \(role.displayName) person")
+                    }
+                }
+            }
+            EditorDialogField("Own role", hint: "Optional") {
+                Picker("Own role", selection: $form.draft.ownRole) {
+                    Text("Ordinary dive").tag(OwnRole?.none)
+                    ForEach(OwnRole.allCases, id: \.self) { role in
+                        Text(role.displayName).tag(Optional(role))
+                    }
+                }
+            }
+        }
+    }
+
     private var peopleAndLabelsSection: some View {
         @Bindable var form = form
         return Section("People & labels") {
             groupHeader("Teammates")
-            ForEach(model.allTeammates) { teammate in
-                EditorDialogRow(label: teammate.name) {
+            ForEach(model.allPeople) { person in
+                EditorDialogRow(label: person.name) {
                     Toggle(
-                        teammate.name,
+                        person.name,
                         isOn: Binding(
-                            get: { form.draft.teammateIDs.contains(teammate.id) },
+                            get: { form.draft.teammateIDs.contains(person.id) },
                             set: { isOn in
                                 if isOn {
-                                    form.draft.teammateIDs.insert(teammate.id)
+                                    form.draft.teammateIDs.insert(person.id)
                                 } else {
-                                    form.draft.teammateIDs.remove(teammate.id)
+                                    form.draft.teammateIDs.remove(person.id)
                                 }
                             }
                         )
@@ -206,7 +361,7 @@ struct DiveLogbookEditorView: View {
                     .toggleStyle(.checkbox)
                     #endif
                     .labelsHidden()
-                    .accessibilityLabel(teammate.name)
+                    .accessibilityLabel(person.name)
                 }
             }
             EditorDialogRow(label: "New teammate name") {
@@ -219,8 +374,8 @@ struct DiveLogbookEditorView: View {
                     Button("Add") {
                         let name = newTeammateName
                         Task {
-                            if let teammate = await model.createTeammate(name: name) {
-                                form.draft.teammateIDs.insert(teammate.id)
+                            if let person = await model.createPerson(name: name) {
+                                form.draft.teammateIDs.insert(person.id)
                                 newTeammateName = ""
                                 addFailureMessage = nil
                             } else {

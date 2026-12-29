@@ -23,6 +23,11 @@ extension DiveDetailViewModel {
         draft.diveNumber = dive.diveNumber.map(String.init) ?? ""
         draft.diveSiteID = dive.diveSiteID
         draft.teammateIDs = Set(dive.teammateIDs)
+        draft.leadershipRole = dive.leadership?.role
+        draft.leadershipPersonID = dive.leadership?.personID
+        draft.ownRole = dive.ownRole
+        draft.tripID = dive.tripID
+        draft.operatorOverrideID = dive.operatorOverrideID
         draft.labelIDs = Set(dive.labelIDs)
         draft.notes = dive.notes ?? ""
         draft.weather = dive.conditions.weather ?? ""
@@ -91,6 +96,13 @@ extension DiveDetailViewModel {
             return false
         }
         let parsedNumber = DiveLogbookValidation.parseDiveNumber(draft.diveNumber)
+        if let message = DiveLogbookValidation.leadershipPersonMessage(
+            role: draft.leadershipRole,
+            personID: draft.leadershipPersonID
+        ) {
+            errorMessage = message
+            return false
+        }
         if let issue = DiveLogbookValidation.airTemperatureIssue(draft.airTemperature) {
             errorMessage = issue.message
             return false
@@ -128,6 +140,13 @@ extension DiveDetailViewModel {
         updated.teammateIDs = draft.teammateIDs.sorted {
             $0.uuidString < $1.uuidString
         }
+        updated.leadership = DiveLogbookValidation.leadership(
+            role: draft.leadershipRole,
+            personID: draft.leadershipPersonID
+        )
+        updated.ownRole = draft.ownRole
+        updated.tripID = draft.tripID
+        updated.operatorOverrideID = draft.operatorOverrideID
         updated.labelIDs = draft.labelIDs.sorted {
             $0.uuidString < $1.uuidString
         }
@@ -183,9 +202,9 @@ extension DiveDetailViewModel {
         }
     }
 
-    func createTeammate(name: String) async -> Teammate? {
+    func createPerson(name: String) async -> Person? {
         await createMetadataEntity(failurePrefix: "Could not create teammate") {
-            try await MetadataService(store: store).createTeammate(name: name)
+            try await MetadataService(store: store).createPerson(name: name)
         }
     }
 
@@ -193,5 +212,27 @@ extension DiveDetailViewModel {
         await createMetadataEntity(failurePrefix: "Could not create label") {
             try await MetadataService(store: store).createLabel(name: name)
         }
+    }
+
+    func createTrip(name: String) async -> Trip? {
+        await createMetadataEntity(failurePrefix: "Could not create trip") {
+            try await MetadataService(store: store).createTrip(name: name)
+        }
+    }
+
+    func createOperator(name: String) async -> Operator? {
+        await createMetadataEntity(failurePrefix: "Could not create operator") {
+            try await MetadataService(store: store).createOperator(name: name)
+        }
+    }
+
+    /// Clears a Dive's Operator override so it inherits its Trip's Operator
+    /// again. Returns false when nothing was cleared or the save failed.
+    @discardableResult
+    func clearOperatorOverride() async -> Bool {
+        guard let current = dive, current.operatorOverrideID != nil else { return false }
+        var draft = logbookDraft
+        draft.operatorOverrideID = nil
+        return await saveLogbook(draft)
     }
 }

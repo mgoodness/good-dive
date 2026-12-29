@@ -18,7 +18,9 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
     private var equipmentConfigurationStorage: [UUID: EquipmentConfiguration] = [:]
     private var weightCheckStorage: [UUID: WeightCheck] = [:]
     private var diveSiteStorage: [UUID: DiveSite] = [:]
-    private var teammateStorage: [UUID: Teammate] = [:]
+    private var personStorage: [UUID: Person] = [:]
+    private var operatorStorage: [UUID: Operator] = [:]
+    private var tripStorage: [UUID: Trip] = [:]
     private var labelStorage: [UUID: Label] = [:]
     private var overrideStorage: [UUID: Override] = [:]
     private var aliasStorage: [UUID: IdentityAlias] = [:]
@@ -42,12 +44,18 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         let recordSerials: [UUID: DiveComputerSerial] = sourceRecordStorage.mapValues(
             \.computerSerial
         )
+        let tripOperatorIDs: [UUID: UUID] = tripStorage.reduce(into: [:]) { result, entry in
+            if let operatorID = entry.value.operatorID {
+                result[entry.key] = operatorID
+            }
+        }
         return diveStorage.values
             .filter {
                 query.matches(
                     $0,
                     isTombstoned: tombstonedIDs.contains($0.id),
-                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials)
+                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials),
+                    tripOperatorIDs: tripOperatorIDs
                 )
             }
             .sorted(by: Dive.ordering)
@@ -422,20 +430,52 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         diveSiteStorage.removeValue(forKey: id)
     }
 
-    public func saveTeammate(_ teammate: Teammate) async throws {
-        teammateStorage[teammate.id] = teammate
+    public func savePerson(_ person: Person) async throws {
+        personStorage[person.id] = person
     }
 
-    public func teammate(id: UUID) async throws -> Teammate? {
-        teammateStorage[id]
+    public func person(id: UUID) async throws -> Person? {
+        personStorage[id]
     }
 
-    public func allTeammates() async throws -> [Teammate] {
-        teammateStorage.values.sorted { $0.id.uuidString < $1.id.uuidString }
+    public func allPeople() async throws -> [Person] {
+        personStorage.values.sorted { $0.id.uuidString < $1.id.uuidString }
     }
 
-    public func deleteTeammate(id: UUID) async throws {
-        teammateStorage.removeValue(forKey: id)
+    public func deletePerson(id: UUID) async throws {
+        personStorage.removeValue(forKey: id)
+    }
+
+    public func saveOperator(_ operatorRecord: Operator) async throws {
+        operatorStorage[operatorRecord.id] = operatorRecord
+    }
+
+    public func `operator`(id: UUID) async throws -> Operator? {
+        operatorStorage[id]
+    }
+
+    public func allOperators() async throws -> [Operator] {
+        operatorStorage.values.sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteOperator(id: UUID) async throws {
+        operatorStorage.removeValue(forKey: id)
+    }
+
+    public func saveTrip(_ trip: Trip) async throws {
+        tripStorage[trip.id] = trip
+    }
+
+    public func trip(id: UUID) async throws -> Trip? {
+        tripStorage[id]
+    }
+
+    public func allTrips() async throws -> [Trip] {
+        tripStorage.values.sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteTrip(id: UUID) async throws {
+        tripStorage.removeValue(forKey: id)
     }
 
     public func saveLabel(_ label: Label) async throws {

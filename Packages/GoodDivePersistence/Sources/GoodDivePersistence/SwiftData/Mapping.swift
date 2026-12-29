@@ -5,10 +5,11 @@ import GoodDiveDomain
 /// Current additive schema version stamped on every root record.
 ///
 /// Optional/defaulted fields added after v1 decode absent as their default and
-/// keep this version (ADR-0011); bump it with a new `VersionedSchema` and
-/// `SchemaMigrationPlan` stage only for breaking changes older clients cannot
-/// safely ignore.
-let goodDiveCurrentSchemaVersion = 1
+/// keep this version (ADR-0011); a breaking change older clients cannot safely
+/// ignore (a rename, a removal, a required field) is delivered by an archive
+/// rebaseline, not by a `SchemaMigrationPlan` stage — see ADR-0019 and #112. It
+/// is 2 since `TeammateEntity` became `PersonEntity`.
+let goodDiveCurrentSchemaVersion = 2
 let goodDiveSettingsRecordID = UUID(uuidString: "00000000-0000-0000-0000-0000000005E7")!
 
 func encodeJSON<T: Encodable>(_ value: T) -> Data {
@@ -82,6 +83,11 @@ extension DiveRecord {
         weightCarriedData = dive.weightCarried.map { encodeJSON($0) }
         equipmentConfigurationID = dive.equipmentConfigurationID
         weightCheckID = dive.weightCheckID
+        leadershipRoleRaw = dive.leadership?.role.rawValue
+        leadershipPersonID = dive.leadership?.personID
+        ownRoleRaw = dive.ownRole?.rawValue
+        tripID = dive.tripID
+        operatorOverrideID = dive.operatorOverrideID
         logbookRevision = dive.logbookRevision
         schemaVersion = goodDiveCurrentSchemaVersion
     }
@@ -110,8 +116,23 @@ extension DiveRecord {
             weightCarried: decodeJSON(WeightCarried.self, from: weightCarriedData),
             equipmentConfigurationID: equipmentConfigurationID,
             weightCheckID: weightCheckID,
+            leadership: toDomainLeadership(),
+            ownRole: ownRoleRaw.flatMap(OwnRole.init(rawValue:)),
+            tripID: tripID,
+            operatorOverrideID: operatorOverrideID,
             logbookRevision: logbookRevision
         )
+    }
+
+    /// Rebuilds the single optional leadership relationship; a role without a
+    /// Person (or vice versa) is not a valid relationship and decodes as unset.
+    private func toDomainLeadership() -> DiveLeadership? {
+        guard let role = leadershipRoleRaw.flatMap(DiveLeadershipRole.init(rawValue:)),
+              let personID = leadershipPersonID
+        else {
+            return nil
+        }
+        return DiveLeadership(role: role, personID: personID)
     }
 }
 
@@ -385,17 +406,67 @@ extension DiveSiteEntity {
     }
 }
 
-extension TeammateEntity {
-    func apply(_ teammate: Teammate) {
-        id = teammate.id
-        createdAt = teammate.createdAt
-        name = teammate.name
-        notes = teammate.notes
+extension PersonEntity {
+    func apply(_ person: Person) {
+        id = person.id
+        createdAt = person.createdAt
+        name = person.name
+        notes = person.notes
         schemaVersion = goodDiveCurrentSchemaVersion
     }
 
-    func toDomain() -> Teammate {
-        Teammate(id: id, createdAt: createdAt, name: name, notes: notes)
+    func toDomain() -> Person {
+        Person(id: id, createdAt: createdAt, name: name, notes: notes)
+    }
+}
+
+extension OperatorEntity {
+    func apply(_ operatorRecord: Operator) {
+        id = operatorRecord.id
+        createdAt = operatorRecord.createdAt
+        name = operatorRecord.name
+        typeRawValue = operatorRecord.type?.rawValue
+        location = operatorRecord.location
+        notes = operatorRecord.notes
+        schemaVersion = goodDiveCurrentSchemaVersion
+    }
+
+    func toDomain() -> Operator {
+        Operator(
+            id: id,
+            createdAt: createdAt,
+            name: name,
+            type: typeRawValue.flatMap(OperatorType.init(rawValue:)),
+            location: location,
+            notes: notes
+        )
+    }
+}
+
+extension TripEntity {
+    func apply(_ trip: Trip) {
+        id = trip.id
+        createdAt = trip.createdAt
+        name = trip.name
+        startDayData = trip.startDay.map { encodeJSON($0) }
+        endDayData = trip.endDay.map { encodeJSON($0) }
+        operatorID = trip.operatorID
+        location = trip.location
+        notes = trip.notes
+        schemaVersion = goodDiveCurrentSchemaVersion
+    }
+
+    func toDomain() -> Trip {
+        Trip(
+            id: id,
+            createdAt: createdAt,
+            name: name,
+            startDay: decodeJSON(LocalDate.self, from: startDayData),
+            endDay: decodeJSON(LocalDate.self, from: endDayData),
+            operatorID: operatorID,
+            location: location,
+            notes: notes
+        )
     }
 }
 

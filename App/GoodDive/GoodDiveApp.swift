@@ -1,4 +1,3 @@
-import CoreData
 import GoodDiveDomain
 import GoodDiveImport
 import GoodDivePersistence
@@ -8,29 +7,101 @@ import SwiftUI
 
 @main
 struct GoodDiveApp: App {
-    private let store: any GoodDiveStore
-    private let reconcileObserver: ReconcileObserver
-    private let syncMonitor: CloudKitSyncMonitor
-    private let importContext: ImportRunContext
+    @State private var launch = AppLaunch()
+
+    var body: some Scene {
+        WindowGroup {
+            content.task { await launch.open() }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch launch.phase {
+        case .openingLogbook:
+            LoadingView()
+        case .resolved(let setup):
+            // Offline-first: the shell never requires iCloud or network access;
+            // sync state is informational only (SPEC §3, §6.4). A logbook that
+            // could not be opened shows the unavailable screen instead (#112).
+            LogbookLaunchView(setup) { store in
+                GoodDiveRootView(
+                    store: store,
+                    syncStatus: launch.syncStatus,
+                    syncStatusUpdates: launch.syncStatusUpdates,
+                    importCentral: launch.importCentral,
+                    importContext: launch.importContext
+                )
+            }
+        }
+    }
+}
+
+/// Opens the logbook and owns everything that needs it: the reconcile observer,
+/// the sync-status monitor and the one-shot launch maintenance passes.
+///
+/// Resolution is asynchronous because a logbook written by an older build is
+/// rebuilt through the archive before it is handed to the shell (#112).
+@MainActor
+@Observable
+final class AppLaunch {
+    enum Phase {
+        case openingLogbook
+        case resolved(GoodDiveStoreSetup)
+    }
+
+    private(set) var phase: Phase = .openingLogbook
+    private(set) var syncStatus: SyncStatus = .localOnly
+    private(set) var syncStatusUpdates: AsyncStream<SyncStatus>?
+    let importCentral: any BleCentral = CoreBluetoothCentral()
+    let importContext: ImportRunContext
+
+    @ObservationIgnored private var syncMonitor: CloudKitSyncMonitor?
+    @ObservationIgnored private var reconcileObserver: ReconcileObserver?
 
     init() {
-        let resolved = GoodDiveAppStore.make()
-        self.store = resolved.store
         self.importContext = ImportRunContextSource.current().context
-        // Post-v1 (UI hidden, #69): one-shot purges of stored Weight checks and
-        // Equipment configurations. Remove each with its purge enum when the
-        // feature returns.
-        let purgeStore = resolved.store
+    }
+
+    /// Opens the logbook, then starts the launch maintenance passes. A logbook
+    /// that cannot be opened leaves the app on the unavailable screen: no purge,
+    /// backfill or reconcile runs against a store that is not the logbook.
+    func open() async {
+        guard case .openingLogbook = phase else { return }
+        let setup = await GoodDiveAppStore.make()
+        phase = .resolved(setup)
+        guard case .ready(let store, let usesCloudKit) = setup else { return }
+        reconcileObserver = ReconcileObserver(store: store)
+        startSyncMonitor(cloudKitEnabled: usesCloudKit)
+        runLaunchMaintenance(on: store)
+    }
+
+    /// Starts the informational sync monitor for the resolved backend.
+    private func startSyncMonitor(cloudKitEnabled: Bool) {
+        let monitor = CloudKitSyncMonitor(
+            cloudKitEnabled: cloudKitEnabled,
+            containerIdentifier: GoodDiveAppStore.cloudKitContainerIdentifier
+        )
+        syncMonitor = monitor
+        syncStatus = monitor.currentStatus
+        syncStatusUpdates = monitor.updates
+        monitor.start()
+    }
+
+    /// Post-v1 (UI hidden, #69): one-shot purges of stored Weight checks and
+    /// Equipment configurations. Remove each with its purge enum when the
+    /// feature returns.
+    private func runLaunchMaintenance(on store: any GoodDiveStore) {
         Task {
             do {
-                try await WeightCheckPurge.runOnce(on: purgeStore)
+                try await WeightCheckPurge.runOnce(on: store)
             } catch {
                 // The completed flag is unset on failure, so the purge retries next launch.
                 Logger(subsystem: "com.gooddive.GoodDive", category: "WeightCheckPurge")
                     .error("Weight check purge failed: \(error.localizedDescription, privacy: .public)")
             }
             do {
-                try await EquipmentConfigurationPurge.runOnce(on: purgeStore)
+                try await EquipmentConfigurationPurge.runOnce(on: store)
             } catch {
                 // The completed flag is unset on failure, so the purge retries next launch.
                 Logger(subsystem: "com.gooddive.GoodDive", category: "EquipmentConfigurationPurge")
@@ -39,7 +110,7 @@ struct GoodDiveApp: App {
                     )
             }
             do {
-                try await AIOffPressureSeriesCleanup.runOnce(on: purgeStore)
+                try await AIOffPressureSeriesCleanup.runOnce(on: store)
             } catch {
                 // The completed flag is unset on failure, so the cleanup retries next launch.
                 Logger(subsystem: "com.gooddive.GoodDive", category: "AIOffPressureSeriesCleanup")
@@ -48,7 +119,7 @@ struct GoodDiveApp: App {
                     )
             }
             do {
-                try await DiveComputerBackfill.runOnce(on: purgeStore)
+                try await DiveComputerBackfill.runOnce(on: store)
             } catch {
                 // The completed flag is unset on failure, so the backfill retries next launch.
                 Logger(subsystem: "com.gooddive.GoodDive", category: "DiveComputerBackfill")
@@ -56,27 +127,6 @@ struct GoodDiveApp: App {
                         "Dive computer registry backfill failed: \(error.localizedDescription, privacy: .public)"
                     )
             }
-        }
-        self.reconcileObserver = ReconcileObserver(store: resolved.store)
-        let monitor = CloudKitSyncMonitor(
-            cloudKitEnabled: resolved.usesCloudKit,
-            containerIdentifier: GoodDiveAppStore.cloudKitContainerIdentifier
-        )
-        self.syncMonitor = monitor
-        monitor.start()
-    }
-
-    var body: some Scene {
-        WindowGroup {
-            // Offline-first: the shell never requires iCloud or network access;
-            // sync state is informational only (SPEC §3, §6.4).
-            GoodDiveRootView(
-                store: store,
-                syncStatus: syncMonitor.currentStatus,
-                syncStatusUpdates: syncMonitor.updates,
-                importCentral: CoreBluetoothCentral(),
-                importContext: importContext
-            )
         }
     }
 }
@@ -107,20 +157,21 @@ private final class ReconcileObserver: @unchecked Sendable {
     }
 }
 
-/// Builds the app's `GoodDiveStore` with offline-safe fallbacks.
+/// Builds the app's `GoodDiveStore`, reporting an unopenable logbook as
+/// unavailable rather than opening a substitute.
 ///
 /// CloudKit is the primary store only when this process carries the CloudKit
 /// entitlement (ADR-0008); unsigned, "Sign to Run Locally" and Linux/test
 /// builds go straight to the local on-disk SwiftData store without
-/// constructing a CloudKit configuration or `CKContainer`. If the on-disk
-/// store cannot open, the in-memory reference store keeps the app usable
-/// offline. CloudKit and local share one store URL so local-only data is
-/// picked up if the app later runs entitled.
+/// constructing a CloudKit configuration or `CKContainer`. A logbook written by
+/// an older build is rebuilt through the archive first, and one that cannot be
+/// opened at all is reported, never replaced (#112). CloudKit and local share
+/// one store URL so local-only data is picked up if the app later runs entitled.
 enum GoodDiveAppStore {
     static let cloudKitContainerIdentifier = "iCloud.com.gooddive.GoodDive"
 
-    static func make() -> GoodDiveStoreSetup {
-        GoodDiveStoreFactory.make(
+    static func make() async -> GoodDiveStoreSetup {
+        await GoodDiveStoreFactory.make(
             cloudKitCapable: CloudKitCapability.isAvailable(
                 containerIdentifier: cloudKitContainerIdentifier
             ),

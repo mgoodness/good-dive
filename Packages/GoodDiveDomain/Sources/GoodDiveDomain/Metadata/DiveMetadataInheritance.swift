@@ -14,6 +14,16 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
     public var weightCarried: WeightCarried?
     public var equipmentConfigurationID: UUID?
     public var weightCheckID: UUID?
+    /// Optional so derivation records and archives written before leadership
+    /// existed still decode (synthesised `Codable` needs `decodeIfPresent`).
+    public var leadership: DiveLeadership?
+    public var ownRole: OwnRole?
+    /// Optional so derivation records and archives written before Trips
+    /// existed still decode; also kept optional for the same Codable reason.
+    public var tripID: UUID?
+    /// The Dive's own Operator override. Optional so derivation records and
+    /// archives written before Operator inheritance existed still decode.
+    public var operatorOverrideID: UUID?
 
     public init(
         name: String? = nil,
@@ -26,7 +36,11 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         entry: Entry? = nil,
         weightCarried: WeightCarried? = nil,
         equipmentConfigurationID: UUID? = nil,
-        weightCheckID: UUID? = nil
+        weightCheckID: UUID? = nil,
+        leadership: DiveLeadership? = nil,
+        ownRole: OwnRole? = nil,
+        tripID: UUID? = nil,
+        operatorOverrideID: UUID? = nil
     ) {
         self.name = name
         self.diveNumber = diveNumber
@@ -39,6 +53,10 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         self.weightCarried = weightCarried
         self.equipmentConfigurationID = equipmentConfigurationID
         self.weightCheckID = weightCheckID
+        self.leadership = leadership
+        self.ownRole = ownRole
+        self.tripID = tripID
+        self.operatorOverrideID = operatorOverrideID
     }
 
     /// Captures the metadata fields of `dive`.
@@ -54,7 +72,11 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
             entry: dive.entry,
             weightCarried: dive.weightCarried,
             equipmentConfigurationID: dive.equipmentConfigurationID,
-            weightCheckID: dive.weightCheckID
+            weightCheckID: dive.weightCheckID,
+            leadership: dive.leadership,
+            ownRole: dive.ownRole,
+            tripID: dive.tripID,
+            operatorOverrideID: dive.operatorOverrideID
         )
     }
 
@@ -73,6 +95,10 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         updated.weightCarried = weightCarried
         updated.equipmentConfigurationID = equipmentConfigurationID
         updated.weightCheckID = weightCheckID
+        updated.leadership = leadership
+        updated.ownRole = ownRole
+        updated.tripID = tripID
+        updated.operatorOverrideID = operatorOverrideID
         return updated
     }
 }
@@ -173,7 +199,11 @@ public enum DiveMetadataInheritance {
             entry: firstNonNil(ordered.map(\.entry)),
             weightCarried: firstNonNil(ordered.map(\.weightCarried)),
             equipmentConfigurationID: firstNonNil(ordered.map(\.equipmentConfigurationID)),
-            weightCheckID: firstNonNil(ordered.map(\.weightCheckID))
+            weightCheckID: firstNonNil(ordered.map(\.weightCheckID)),
+            leadership: firstNonNil(ordered.map(\.leadership)),
+            ownRole: firstNonNil(ordered.map(\.ownRole)),
+            tripID: firstNonNil(ordered.map(\.tripID)),
+            operatorOverrideID: firstNonNil(ordered.map(\.operatorOverrideID))
         )
     }
 

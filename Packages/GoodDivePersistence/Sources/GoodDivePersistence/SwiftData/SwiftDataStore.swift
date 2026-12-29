@@ -21,25 +21,25 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
 
     /// Local in-memory store for tests, previews and fast domain tests.
     public static func inMemory() throws -> SwiftDataGoodDiveStore {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.inMemory()
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: GoodDiveMigrationPlan.self,
-            configurations: [configuration]
-        )
+        let container = try ModelContainer(for: schema, configurations: [configuration])
         return SwiftDataGoodDiveStore(container: container)
     }
 
     /// Local on-disk store with CloudKit disabled.
+    ///
+    /// No migration plan: the current schema alone opens a fresh store and any
+    /// store written by a build that only lacked additive models. A store from
+    /// before the Teammate → Person rename must be caught *before* it gets here:
+    /// opening it with this schema does not fail, it infers an empty person
+    /// table and drops the teammate table. `GoodDiveStoreFactory` therefore
+    /// compares the store's metadata first and routes those stores through
+    /// `StoreRebaseline` (#112).
     public static func local(url: URL) throws -> SwiftDataGoodDiveStore {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.local(url: url)
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: GoodDiveMigrationPlan.self,
-            configurations: [configuration]
-        )
+        let container = try ModelContainer(for: schema, configurations: [configuration])
         return SwiftDataGoodDiveStore(container: container)
     }
 
@@ -48,16 +48,12 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         containerIdentifier: String,
         url: URL? = nil
     ) throws -> SwiftDataGoodDiveStore {
-        let schema = Schema(versionedSchema: GoodDiveSchemaV1.self)
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.cloudKit(
             containerIdentifier: containerIdentifier,
             url: url
         )
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: GoodDiveMigrationPlan.self,
-            configurations: [configuration]
-        )
+        let container = try ModelContainer(for: schema, configurations: [configuration])
         return SwiftDataGoodDiveStore(container: container)
     }
 
@@ -133,13 +129,20 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         for record in try fetchAll(SourceRecordEntity.self, in: context) {
             recordSerials[record.id] = DiveComputerSerial(record.computerSerialRaw)
         }
+        var tripOperatorIDs: [UUID: UUID] = [:]
+        for trip in try fetchAll(TripEntity.self, in: context) {
+            if let operatorID = trip.operatorID {
+                tripOperatorIDs[trip.id] = operatorID
+            }
+        }
         return try fetchAll(DiveRecord.self, in: context)
             .map { $0.toDomain() }
             .filter {
                 query.matches(
                     $0,
                     isTombstoned: tombstonedIDs.contains($0.id),
-                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials)
+                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials),
+                    tripOperatorIDs: tripOperatorIDs
                 )
             }
             .sorted(by: Dive.ordering)
@@ -771,35 +774,99 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         try context.save()
     }
 
-    public func saveTeammate(_ teammate: Teammate) async throws {
+    public func savePerson(_ person: Person) async throws {
         let context = makeContext()
         try upsert(
-            TeammateEntity.self,
+            PersonEntity.self,
             in: context,
-            matching: { $0.id == teammate.id },
-            update: { $0.apply(teammate) },
-            make: { TeammateEntity() }
+            matching: { $0.id == person.id },
+            update: { $0.apply(person) },
+            make: { PersonEntity() }
         )
         try context.save()
     }
 
-    public func teammate(id: UUID) async throws -> Teammate? {
+    public func person(id: UUID) async throws -> Person? {
         let context = makeContext()
-        return try fetchAll(TeammateEntity.self, in: context)
+        return try fetchAll(PersonEntity.self, in: context)
             .first { $0.id == id }?
             .toDomain()
     }
 
-    public func allTeammates() async throws -> [Teammate] {
+    public func allPeople() async throws -> [Person] {
         let context = makeContext()
-        return try fetchAll(TeammateEntity.self, in: context)
+        return try fetchAll(PersonEntity.self, in: context)
             .map { $0.toDomain() }
             .sorted { $0.id.uuidString < $1.id.uuidString }
     }
 
-    public func deleteTeammate(id: UUID) async throws {
+    public func deletePerson(id: UUID) async throws {
         let context = makeContext()
-        try deleteAll(TeammateEntity.self, in: context) { $0.id == id }
+        try deleteAll(PersonEntity.self, in: context) { $0.id == id }
+        try context.save()
+    }
+
+    public func saveOperator(_ operatorRecord: Operator) async throws {
+        let context = makeContext()
+        try upsert(
+            OperatorEntity.self,
+            in: context,
+            matching: { $0.id == operatorRecord.id },
+            update: { $0.apply(operatorRecord) },
+            make: { OperatorEntity() }
+        )
+        try context.save()
+    }
+
+    public func `operator`(id: UUID) async throws -> Operator? {
+        let context = makeContext()
+        return try fetchAll(OperatorEntity.self, in: context)
+            .first { $0.id == id }?
+            .toDomain()
+    }
+
+    public func allOperators() async throws -> [Operator] {
+        let context = makeContext()
+        return try fetchAll(OperatorEntity.self, in: context)
+            .map { $0.toDomain() }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteOperator(id: UUID) async throws {
+        let context = makeContext()
+        try deleteAll(OperatorEntity.self, in: context) { $0.id == id }
+        try context.save()
+    }
+
+    public func saveTrip(_ trip: Trip) async throws {
+        let context = makeContext()
+        try upsert(
+            TripEntity.self,
+            in: context,
+            matching: { $0.id == trip.id },
+            update: { $0.apply(trip) },
+            make: { TripEntity() }
+        )
+        try context.save()
+    }
+
+    public func trip(id: UUID) async throws -> Trip? {
+        let context = makeContext()
+        return try fetchAll(TripEntity.self, in: context)
+            .first { $0.id == id }?
+            .toDomain()
+    }
+
+    public func allTrips() async throws -> [Trip] {
+        let context = makeContext()
+        return try fetchAll(TripEntity.self, in: context)
+            .map { $0.toDomain() }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+    }
+
+    public func deleteTrip(id: UUID) async throws {
+        let context = makeContext()
+        try deleteAll(TripEntity.self, in: context) { $0.id == id }
         try context.save()
     }
 

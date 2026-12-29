@@ -125,6 +125,9 @@ struct SettingsFormContent: View {
         errorSections
         unitsAndProfileSection
         importSection
+        peopleSection
+        operatorsSection
+        tripsSection
         diveComputersSection
         iCloudSyncSection
         archiveSection
@@ -252,6 +255,57 @@ struct SettingsFormContent: View {
             Text("Import")
         } footer: {
             Text("Sets the computer's clock to this device's local time at the start of each import.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: People
+
+    private var peopleSection: some View {
+        Section {
+            Button("Manage people") {
+                shell.openPeople()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("settings-manage-people")
+        } header: {
+            Text("People")
+        } footer: {
+            Text("Create, rename and delete reusable people without editing a dive.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Operators
+
+    private var operatorsSection: some View {
+        Section {
+            Button("Manage operators") {
+                shell.openOperators()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("settings-manage-operators")
+        } header: {
+            Text("Operators")
+        } footer: {
+            Text("Create, edit and delete dive shops, resorts and liveaboards.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Trips
+
+    private var tripsSection: some View {
+        Section {
+            Button("Manage trips") {
+                shell.openTrips()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("settings-manage-trips")
+        } header: {
+            Text("Trips")
+        } footer: {
+            Text("Create, edit and delete the trips that group your dives.")
                 .foregroundStyle(.secondary)
         }
     }

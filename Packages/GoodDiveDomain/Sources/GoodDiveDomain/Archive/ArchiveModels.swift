@@ -3,10 +3,14 @@ import Foundation
 /// `manifest.json` at the root of every export archive (SPEC §3; ADR-0011).
 public struct ArchiveManifest: Codable, Equatable, Sendable {
     /// The archive schema version this build writes.
-    public static let currentSchemaVersion = 2
+    ///
+    /// v2 added the dive-computers table; v3 renamed the teammates table to
+    /// people when Teammate became the record's role and Person the record
+    /// (ADR-0011, ADR-0019).
+    public static let currentSchemaVersion = 3
 
-    /// Older archives this build still restores; schema v2 added the
-    /// dive-computers table as an additive change (ADR-0011, ADR-0016).
+    /// Older archives this build still restores. Schema v1 and v2 archives
+    /// carry the same people rows under the legacy teammates table.
     public static let minimumSupportedSchemaVersion = 1
 
     public let schemaVersion: Int
@@ -95,7 +99,9 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
     public let equipmentConfigurationIDs: [UUID]
     public let weightCheckIDs: [UUID]
     public let diveSiteIDs: [UUID]
-    public let teammateIDs: [UUID]
+    public let personIDs: [UUID]
+    public let operatorIDs: [UUID]
+    public let tripIDs: [UUID]
     public let labelIDs: [UUID]
     public let overrideIDs: [UUID]
     public let aliasSourceIdentities: [UUID]
@@ -115,7 +121,9 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         equipmentConfigurationIDs: [UUID] = [],
         weightCheckIDs: [UUID] = [],
         diveSiteIDs: [UUID] = [],
-        teammateIDs: [UUID] = [],
+        personIDs: [UUID] = [],
+        operatorIDs: [UUID] = [],
+        tripIDs: [UUID] = [],
         labelIDs: [UUID] = [],
         overrideIDs: [UUID] = [],
         aliasSourceIdentities: [UUID] = [],
@@ -132,7 +140,9 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
         self.equipmentConfigurationIDs = equipmentConfigurationIDs
         self.weightCheckIDs = weightCheckIDs
         self.diveSiteIDs = diveSiteIDs
-        self.teammateIDs = teammateIDs
+        self.personIDs = personIDs
+        self.operatorIDs = operatorIDs
+        self.tripIDs = tripIDs
         self.labelIDs = labelIDs
         self.overrideIDs = overrideIDs
         self.aliasSourceIdentities = aliasSourceIdentities
@@ -155,7 +165,9 @@ public struct ArchiveDeletionPlan: Equatable, Sendable {
             + equipmentConfigurationIDs.count
             + weightCheckIDs.count
             + diveSiteIDs.count
-            + teammateIDs.count
+            + personIDs.count
+            + operatorIDs.count
+            + tripIDs.count
             + labelIDs.count
             + overrideIDs.count
             + aliasSourceIdentities.count
@@ -222,7 +234,10 @@ enum ArchiveLayout {
     static let equipmentConfigurations = "tables/equipment-configurations.json"
     static let weightChecks = "tables/weight-checks.json"
     static let diveSites = "tables/dive-sites.json"
-    static let teammates = "tables/teammates.json"
+    static let people = "tables/people.json"
+    static let legacyTeammates = "tables/teammates.json"
+    static let operators = "tables/operators.json"
+    static let trips = "tables/trips.json"
     static let labels = "tables/labels.json"
     static let overrides = "tables/overrides.json"
     static let aliases = "tables/aliases.json"

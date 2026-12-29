@@ -12,10 +12,10 @@ struct DiveLogbookEditorRenderTests {
     func rendersLogbookEditor() async throws {
         let store = InMemoryGoodDiveStore()
         let site = DiveSite(createdAt: diveUITestReference, name: "Blue Hole")
-        let teammate = Teammate(createdAt: diveUITestReference, name: "Alex")
+        let teammate = Person(createdAt: diveUITestReference, name: "Alex")
         let label = Label(createdAt: diveUITestReference, name: "Training")
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(teammate)
         try await store.saveLabel(label)
         var dive = diveUITestDive(
             name: "Deep wall",
@@ -149,6 +149,144 @@ struct DiveLogbookEditorRenderTests {
         #expect(logbook.weightCarriedText == "8 kg")
         #expect(logbook.waterTypeIsOverridden)
         #expect(logbook.importedWaterTypeText == "EN13319")
+    }
+
+    @Test("A dive with leadership and Own role opens the editor at the dialog bounds with them prefilled")
+    func rendersLeadershipSection() async throws {
+        let store = InMemoryGoodDiveStore()
+        let coach = Person(createdAt: diveUITestReference, name: "Coach")
+        try await store.savePerson(coach)
+        var dive = diveUITestDive(
+            name: "Course dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
+        )
+        dive.leadership = DiveLeadership(role: .instructor, personID: coach.id)
+        dive.ownRole = .student
+
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        // With a role chosen the sheet also shows the Person picker and its
+        // inline new-person field, so the bounds cover the expanded section.
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height > 0)
+        #expect(hosting.fittingSize.height <= 720)
+
+        #expect(model.logbookDraft.leadershipRole == .instructor)
+        #expect(model.logbookDraft.leadershipPersonID == coach.id)
+        #expect(model.logbookDraft.ownRole == .student)
+        #expect(model.allPeople.map(\.name) == ["Coach"])
+    }
+
+    @Test("A dive linked to a Trip opens the editor with its Trip and shows it on detail")
+    func rendersTripLink() async throws {
+        let store = InMemoryGoodDiveStore()
+        let trip = Trip(
+            createdAt: diveUITestReference,
+            name: "Baja 2026",
+            startDay: LocalDate(year: 2026, month: 1, day: 15),
+            endDay: LocalDate(year: 2026, month: 1, day: 22)
+        )
+        try await store.saveTrip(trip)
+        var dive = diveUITestDive(
+            name: "Trip dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
+        )
+        dive.tripID = trip.id
+        try await store.saveDive(dive)
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height > 0)
+        #expect(hosting.fittingSize.height <= 720)
+
+        #expect(model.logbookDraft.tripID == trip.id)
+        #expect(model.allTrips.map(\.name) == ["Baja 2026"])
+        #expect(try diveDetailContent(model).logbook.tripName == "Baja 2026")
+    }
+
+    @Test("Dive detail renders the inherited Operator with its provenance and the clear-override action only when overridden")
+    func rendersOperatorProvenance() async throws {
+        let store = InMemoryGoodDiveStore()
+        let tripOperator = Operator(createdAt: diveUITestReference, name: "Sea of Cortez Divers")
+        let operatorRecord = Operator(createdAt: diveUITestReference, name: "Cabo Day Boats")
+        try await store.saveOperator(tripOperator)
+        try await store.saveOperator(operatorRecord)
+        let trip = Trip(createdAt: diveUITestReference, name: "Baja 2026", operatorID: tripOperator.id)
+        try await store.saveTrip(trip)
+        var dive = diveUITestDive(
+            name: "Trip dive",
+            startDateTime: LocalDateTime(storedWallClock: diveUITestReference)
+        )
+        dive.tripID = trip.id
+        dive.operatorOverrideID = operatorRecord.id
+        try await store.saveDive(dive)
+
+        let model = DiveDetailViewModel(
+            store: store,
+            editingService: DiveEditingService(store: store),
+            diveID: dive.id,
+            calendar: diveUITestCalendar(),
+            locale: diveUITestLocale()
+        )
+        await model.reload()
+
+        // The editor shows the Operator picker with its inherited option and an
+        // inline new-operator field; the sheet still fits its capped height.
+        let hosting = NSHostingView(rootView: DiveLogbookEditorView(model: model))
+        hosting.layoutSubtreeIfNeeded()
+        #expect(hosting.fittingSize.width >= 520)
+        #expect(hosting.fittingSize.height > 0)
+        #expect(hosting.fittingSize.height <= 720)
+        #expect(model.allOperators.map(\.name) == ["Cabo Day Boats", "Sea of Cortez Divers"])
+        #expect(model.logbookDraft.operatorOverrideID == operatorRecord.id)
+
+        // The detail card resolves the override, the suppressed inherited value
+        // and the clear-override action for the row.
+        let detailView = NSHostingView(
+            rootView: DiveDetailContentView(
+                store: store,
+                editingService: DiveEditingService(store: store),
+                diveID: dive.id,
+                displayUnitSystem: .metric,
+                onBack: {},
+                onOpenDive: { _ in }
+            )
+        )
+        detailView.frame = NSRect(x: 0, y: 0, width: 900, height: 1400)
+        detailView.layoutSubtreeIfNeeded()
+        #expect(detailView.fittingSize.width > 0)
+        #expect(detailView.fittingSize.height > 0)
+        let logbook = try diveDetailContent(model).logbook
+        #expect(logbook.operatorName == "Cabo Day Boats")
+        #expect(logbook.operatorIsOverridden)
+        #expect(logbook.operatorSourceText == "Override · inherited Sea of Cortez Divers suppressed")
+
+        // Clearing the override returns the Dive to the inherited Operator.
+        #expect(await model.clearOperatorOverride())
+        #expect(try await store.dive(id: dive.id)?.operatorOverrideID == nil)
+        let inheritedLogbook = try diveDetailContent(model).logbook
+        #expect(inheritedLogbook.operatorName == "Sea of Cortez Divers")
+        #expect(!inheritedLogbook.operatorIsOverridden)
+        #expect(inheritedLogbook.operatorSourceText == "Inherited from Baja 2026")
     }
 
     @Test("Cancel: an abandoned edit leaves the stored Dive and the next editor render unchanged")

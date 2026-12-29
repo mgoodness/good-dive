@@ -139,7 +139,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.allEquipmentConfigurations().isEmpty)
         #expect(try await store.allWeightChecks().isEmpty)
         #expect(try await store.allDiveSites().isEmpty)
-        #expect(try await store.allTeammates().isEmpty)
+        #expect(try await store.allPeople().isEmpty)
         #expect(try await store.allLabels().isEmpty)
         #expect(try await store.allOverrides().isEmpty)
         #expect(try await store.allAliases().isEmpty)
@@ -281,6 +281,166 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         )
     }
 
+    /// A Dive's leadership relationship (Dive leader or Instructor, never both)
+    /// and its Own role persist, filter independently of Teammate, clear, and
+    /// survive a re-import of their source record.
+    public func diveLeadershipAndOwnRolePersist() async throws {
+        let store = try await makeStore()
+        let guide = Self.uuid("41")
+        let coach = Self.uuid("42")
+        try await store.savePerson(Person(id: guide, createdAt: Self.date(), name: "Guide"))
+        try await store.savePerson(Person(id: coach, createdAt: Self.date(), name: "Coach"))
+
+        let ledDiveID = Self.uuid("71")
+        let taughtDiveID = Self.uuid("72")
+        try await store.saveDive(Dive(
+            id: ledDiveID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(),
+            teammateIDs: [guide],
+            leadership: DiveLeadership(role: .diveLeader, personID: guide),
+            ownRole: .diveLeader
+        ))
+        try await store.saveDive(Dive(
+            id: taughtDiveID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(100),
+            leadership: DiveLeadership(role: .instructor, personID: coach),
+            ownRole: .student
+        ))
+
+        #expect(try await store.dive(id: ledDiveID)?.leadership == DiveLeadership(role: .diveLeader, personID: guide))
+        #expect(try await store.dive(id: ledDiveID)?.ownRole == .diveLeader)
+        #expect(try await store.dive(id: taughtDiveID)?.leadership == DiveLeadership(role: .instructor, personID: coach))
+        #expect(try await store.dive(id: taughtDiveID)?.ownRole == .student)
+
+        // The single relationship cannot hold both roles: switching replaces it.
+        var switched = try #require(try await store.dive(id: ledDiveID))
+        switched.leadership = DiveLeadership(role: .instructor, personID: coach)
+        switched.logbookRevision += 1
+        try await store.saveDive(switched)
+        #expect(try await store.dive(id: ledDiveID)?.leadership == DiveLeadership(role: .instructor, personID: coach))
+
+        // Dive leader and Instructor filters are role-sensitive and distinct
+        // from the Teammate filter.
+        #expect(try await store.dives(matching: DiveQuery(leaderPersonID: guide)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(instructorPersonID: coach)).map(\.id) == [taughtDiveID, ledDiveID])
+        #expect(try await store.dives(matching: DiveQuery(instructorPersonID: guide)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(leaderPersonID: coach)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(teammateID: guide)).map(\.id) == [ledDiveID])
+        #expect(try await store.dives(matching: DiveQuery(teammateID: coach)).isEmpty)
+        #expect(try await store.dives(
+            matching: DiveQuery(teammateID: guide, instructorPersonID: coach)
+        ).map(\.id) == [ledDiveID])
+
+        // Clearing leadership and Own role works.
+        var cleared = try #require(try await store.dive(id: ledDiveID))
+        cleared.leadership = nil
+        cleared.ownRole = nil
+        try await store.saveDive(cleared)
+        #expect(try await store.dive(id: ledDiveID)?.leadership == nil)
+        #expect(try await store.dive(id: ledDiveID)?.ownRole == nil)
+
+        // Re-import refreshes source-derived fields only, so the logbook's
+        // leadership and Own role survive an upsert of the same identity.
+        let bundle = Self.makeBundle(serial: "SYNC01", fingerprint: 0x201)
+        _ = try await store.upsertImportedBundle(bundle)
+        var imported = try #require(try await store.dive(id: bundle.dive.id))
+        imported.leadership = DiveLeadership(role: .diveLeader, personID: guide)
+        imported.ownRole = .instructor
+        imported.logbookRevision += 1
+        try await store.saveDive(imported)
+        _ = try await store.upsertImportedBundle(bundle)
+        #expect(try await store.dive(id: bundle.dive.id)?.leadership == DiveLeadership(role: .diveLeader, personID: guide))
+        #expect(try await store.dive(id: bundle.dive.id)?.ownRole == .instructor)
+    }
+
+    /// A Dive's optional Operator override persists and the Operator filter
+    /// matches the **effective** Operator — the override when set, otherwise the
+    /// linked Trip's Operator, resolved live. Clearing the override restores the
+    /// inherited value, unlinking drops the inherited value, and a re-import
+    /// preserves the override.
+    public func diveOperatorOverrideResolvesEffectiveOperator() async throws {
+        let store = try await makeStore()
+        let shop = Operator(id: Self.uuid("D1"), createdAt: Self.date(), name: "Monterey Dive Shop")
+        let other = Operator(id: Self.uuid("D2"), createdAt: Self.date(), name: "Blue Water")
+        try await store.saveOperator(shop)
+        try await store.saveOperator(other)
+
+        let tripID = Self.uuid("F1")
+        try await store.saveTrip(Trip(
+            id: tripID,
+            createdAt: Self.date(),
+            name: "Baja 2026",
+            operatorID: shop.id
+        ))
+
+        let inheritingID = Self.uuid("61")
+        let overriddenID = Self.uuid("62")
+        let ungroupedID = Self.uuid("63")
+        try await store.saveDive(Dive(
+            id: inheritingID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(100),
+            tripID: tripID
+        ))
+        try await store.saveDive(Dive(
+            id: overriddenID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(200),
+            tripID: tripID,
+            operatorOverrideID: other.id
+        ))
+        try await store.saveDive(Dive(
+            id: ungroupedID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(300),
+            operatorOverrideID: other.id
+        ))
+
+        // The override persists; the inherited value is never copied onto a dive.
+        #expect(try await store.dive(id: overriddenID)?.operatorOverrideID == other.id)
+        #expect(try await store.dive(id: inheritingID)?.operatorOverrideID == nil)
+        #expect(try await store.dive(id: inheritingID)?.tripID == tripID)
+
+        // Filtering by Operator matches the effective value.
+        #expect(try await store.dives(matching: DiveQuery(operatorID: shop.id)).map(\.id) == [inheritingID])
+        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
+
+        // Changing the Trip's Operator moves every inheriting dive immediately.
+        var trip = try #require(try await store.trip(id: tripID))
+        trip.operatorID = other.id
+        try await store.saveTrip(trip)
+        #expect(try await store.dives(matching: DiveQuery(operatorID: shop.id)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID, inheritingID])
+        #expect(try await store.dive(id: inheritingID)?.operatorOverrideID == nil)
+
+        // Clearing an override restores the inherited value.
+        var clearing = try #require(try await store.dive(id: overriddenID))
+        clearing.operatorOverrideID = nil
+        try await store.saveDive(clearing)
+        #expect(try await store.dive(id: overriddenID)?.operatorOverrideID == nil)
+
+        // Unlinking drops the inherited value while an explicit override survives.
+        var unlinking = try #require(try await store.dive(id: inheritingID))
+        unlinking.tripID = nil
+        try await store.saveDive(unlinking)
+        #expect(try await store.dives(matching: DiveQuery(operatorID: other.id)).map(\.id) == [ungroupedID, overriddenID])
+        #expect(try await store.dives(matching: DiveQuery(tripID: tripID)).map(\.id) == [overriddenID])
+
+        // Re-import refreshes source-derived fields only, so the override survives.
+        let bundle = Self.makeBundle(serial: "OPTRIP", fingerprint: 0x211)
+        _ = try await store.upsertImportedBundle(bundle)
+        var imported = try #require(try await store.dive(id: bundle.dive.id))
+        imported.operatorOverrideID = shop.id
+        imported.tripID = tripID
+        imported.logbookRevision += 1
+        try await store.saveDive(imported)
+        _ = try await store.upsertImportedBundle(bundle)
+        #expect(try await store.dive(id: bundle.dive.id)?.operatorOverrideID == shop.id)
+        #expect(try await store.dive(id: bundle.dive.id)?.tripID == tripID)
+    }
+
     /// Transactional bundle upsert commits source record, dive, chunks, gas
     /// supplies and gaps together; re-upserting the same canonical identity
     /// refreshes source-derived data without duplicating or clobbering logbook
@@ -305,6 +465,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         edited.notes = "Keep me"
         edited.labelIDs = [Self.uuid("71")]
         edited.diveSiteID = Self.uuid("72")
+        edited.tripID = Self.uuid("73")
         edited.logbookRevision = 2
         // Weight carried and a Water type Override are Good Dive-owned and must
         // survive re-import (SPEC §3).
@@ -349,6 +510,7 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(storedDive?.notes == "Keep me")
         #expect(storedDive?.labelIDs == [Self.uuid("71")])
         #expect(storedDive?.diveSiteID == Self.uuid("72"))
+        #expect(storedDive?.tripID == Self.uuid("73"))
         #expect(storedDive?.logbookRevision == 2)
         #expect(storedDive?.weightCarried == edited.weightCarried)
         #expect(storedDive?.waterType == .brackish)
@@ -698,13 +860,13 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         #expect(try await store.weightCheck(forDiveID: diveID) == nil)
 
         let site = DiveSite(id: Self.uuid("C0"), createdAt: Self.date(0), name: "Site", location: "Bay")
-        let teammate = Teammate(id: Self.uuid("C1"), createdAt: Self.date(0), name: "Sam")
+        let person = Person(id: Self.uuid("C1"), createdAt: Self.date(0), name: "Sam")
         let label = Label(id: Self.uuid("C2"), createdAt: Self.date(0), name: "Deep")
         try await store.saveDiveSite(site)
-        try await store.saveTeammate(teammate)
+        try await store.savePerson(person)
         try await store.saveLabel(label)
         #expect(try await store.diveSite(id: site.id) == site)
-        #expect(try await store.teammate(id: teammate.id) == teammate)
+        #expect(try await store.person(id: person.id) == person)
         #expect(try await store.label(id: label.id) == label)
 
         var renamedLabel = label
@@ -717,23 +879,292 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
             createdAt: Self.date(0),
             startDateTime: Self.start(0),
             diveSiteID: site.id,
-            teammateIDs: [teammate.id],
+            teammateIDs: [person.id],
             labelIDs: [label.id]
         )
         try await store.saveDive(dive)
         #expect(try await store.dive(id: diveID)?.labelIDs == [label.id])
         #expect(try await store.dives(matching: DiveQuery(labelIDs: [label.id])).map(\.id) == [diveID])
         #expect(try await store.dives(matching: DiveQuery(diveSiteID: site.id)).map(\.id) == [diveID])
-        #expect(try await store.dives(matching: DiveQuery(teammateID: teammate.id)).map(\.id) == [diveID])
+        #expect(try await store.dives(matching: DiveQuery(teammateID: person.id)).map(\.id) == [diveID])
 
         try await store.deleteDiveSite(id: site.id)
-        try await store.deleteTeammate(id: teammate.id)
+        try await store.deletePerson(id: person.id)
         try await store.deleteLabel(id: label.id)
         try await store.deleteEquipmentConfiguration(id: configuration.id)
         #expect(try await store.allDiveSites().isEmpty)
-        #expect(try await store.allTeammates().isEmpty)
+        #expect(try await store.allPeople().isEmpty)
         #expect(try await store.allLabels().isEmpty)
         #expect(try await store.allEquipmentConfigurations().isEmpty)
+    }
+
+    /// Reusable Operator records - a name plus optional type, location and
+    /// notes - support CRUD through the store seam (#107).
+    public func operatorRecordsCRUD() async throws {
+        let store = try await makeStore()
+        #expect(try await store.allOperators().isEmpty)
+
+        let shop = Operator(
+            id: Self.uuid("D1"),
+            createdAt: Self.date(0),
+            name: "Monterey Dive Shop",
+            type: .diveShop,
+            location: "Monterey, CA",
+            notes: "Fills Nitrox"
+        )
+        let bare = Operator(id: Self.uuid("D2"), createdAt: Self.date(10), name: "Blue Water")
+        try await store.saveOperator(bare)
+        try await store.saveOperator(shop)
+
+        #expect(try await store.operator(id: shop.id) == shop)
+        #expect(try await store.operator(id: bare.id) == bare)
+        #expect(try await store.operator(id: bare.id)?.type == nil)
+        #expect(try await store.allOperators().map(\.id) == [shop.id, bare.id])
+
+        var edited = shop
+        edited.name = "Monterey Dive Company"
+        edited.type = .liveaboard
+        edited.location = nil
+        edited.notes = nil
+        try await store.saveOperator(edited)
+        #expect(try await store.operator(id: shop.id) == edited)
+        #expect(try await store.allOperators().map(\.name) == ["Monterey Dive Company", "Blue Water"])
+
+        try await store.deleteOperator(id: shop.id)
+        #expect(try await store.operator(id: shop.id) == nil)
+        #expect(try await store.allOperators() == [bare])
+    }
+
+    /// Trips support CRUD and a Dive references at most one Trip by stable id.
+    public func tripRecordsCRUD() async throws {
+        let store = try await makeStore()
+        #expect(try await store.allTrips().isEmpty)
+
+        let start = LocalDate(year: 2026, month: 1, day: 15)
+        let end = LocalDate(year: 2026, month: 1, day: 22)
+        let trip = Trip(
+            id: Self.uuid("F1"),
+            createdAt: Self.date(0),
+            name: "Baja 2026",
+            startDay: start,
+            endDay: end,
+            operatorID: Self.uuid("F2"),
+            location: "Sea of Cortez",
+            notes: "Liveaboard week"
+        )
+        let bare = Trip(id: Self.uuid("F3"), createdAt: Self.date(10), name: "Weekend")
+        try await store.saveTrip(bare)
+        try await store.saveTrip(trip)
+
+        #expect(try await store.trip(id: trip.id) == trip)
+        #expect(try await store.trip(id: bare.id) == bare)
+        #expect(try await store.trip(id: bare.id)?.startDay == nil)
+        #expect(try await store.trip(id: bare.id)?.endDay == nil)
+        #expect(try await store.allTrips().map(\.id) == [trip.id, bare.id])
+
+        var edited = trip
+        edited.name = "Baja 2027"
+        edited.endDay = nil
+        edited.operatorID = nil
+        edited.location = nil
+        try await store.saveTrip(edited)
+        #expect(try await store.trip(id: trip.id) == edited)
+        #expect(try await store.allTrips().map(\.name) == ["Baja 2027", "Weekend"])
+
+        // A Dive holds at most one Trip and the link clears by setting it to nil.
+        let diveID = Self.uuid("F4")
+        var dive = Dive(id: diveID, createdAt: Self.date(0), tripID: trip.id)
+        try await store.saveDive(dive)
+        #expect(try await store.dive(id: diveID)?.tripID == trip.id)
+        dive.tripID = bare.id
+        try await store.saveDive(dive)
+        #expect(try await store.dive(id: diveID)?.tripID == bare.id)
+        dive.tripID = nil
+        try await store.saveDive(dive)
+        #expect(try await store.dive(id: diveID)?.tripID == nil)
+
+        try await store.deleteTrip(id: trip.id)
+        #expect(try await store.trip(id: trip.id) == nil)
+        #expect(try await store.allTrips() == [bare])
+    }
+
+    // MARK: - Delete propagation (Person, Operator, Trip)
+
+    /// Deleting a Person unlinks them from every Dive's Teammates, Dive leader
+    /// and Instructor role and bumps each changed Dive's `logbookRevision`,
+    /// while renaming keeps the references and Own role is never derived.
+    public func deletingPersonUnlinksAndBumpsRevisions() async throws {
+        let store = try await makeStore()
+        let service = MetadataService(store: store)
+        let leader = try await service.createPerson(
+            name: "Guide",
+            id: Self.uuid("81"),
+            createdAt: Self.date()
+        )
+        let instructor = try await service.createPerson(
+            name: "Coach",
+            id: Self.uuid("82"),
+            createdAt: Self.date()
+        )
+        let bystander = try await service.createPerson(
+            name: "Buddy",
+            id: Self.uuid("83"),
+            createdAt: Self.date()
+        )
+
+        let ledID = Self.uuid("91")
+        let taughtID = Self.uuid("92")
+        let bystanderID = Self.uuid("93")
+        try await store.saveDive(Dive(
+            id: ledID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(),
+            teammateIDs: [leader.id, bystander.id],
+            leadership: DiveLeadership(role: .diveLeader, personID: leader.id),
+            ownRole: .student
+        ))
+        try await store.saveDive(Dive(
+            id: taughtID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(-60),
+            leadership: DiveLeadership(role: .instructor, personID: instructor.id)
+        ))
+        try await store.saveDive(Dive(
+            id: bystanderID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(-120),
+            teammateIDs: [leader.id]
+        ))
+
+        _ = try await service.renamePerson(id: instructor.id, to: "Coach Smith")
+        #expect(try await store.dive(id: taughtID)?.leadership == DiveLeadership(role: .instructor, personID: instructor.id))
+
+        try await service.deletePerson(id: leader.id)
+        let led = try #require(try await store.dive(id: ledID))
+        #expect(try await store.person(id: leader.id) == nil)
+        #expect(led.leadership == nil)
+        #expect(led.teammateIDs == [bystander.id])
+        #expect(led.logbookRevision == 1)
+        #expect(led.ownRole == .student)
+        let bystanderDive = try #require(try await store.dive(id: bystanderID))
+        #expect(bystanderDive.teammateIDs.isEmpty)
+        #expect(bystanderDive.logbookRevision == 1)
+
+        #expect(try await store.dive(id: taughtID)?.logbookRevision == 0)
+        try await service.deletePerson(id: instructor.id)
+        #expect(try await store.dive(id: taughtID)?.leadership == nil)
+        #expect(try await store.dive(id: taughtID)?.logbookRevision == 1)
+
+        try await service.deletePerson(id: Self.uuid("FE"))
+    }
+
+    /// Deleting an Operator clears its Trip references and every Dive override
+    /// that pointed at it, bumping only the dives whose override changed; a Dive
+    /// that merely inherited the value keeps its own metadata and revision.
+    public func deletingOperatorClearsTripAndDiveOverrides() async throws {
+        let store = try await makeStore()
+        let service = MetadataService(store: store)
+        let drop = try await service.createOperator(
+            name: "Drop",
+            id: Self.uuid("A1"),
+            createdAt: Self.date()
+        )
+        let keep = try await service.createOperator(
+            name: "Keep",
+            id: Self.uuid("A2"),
+            createdAt: Self.date()
+        )
+        let linkedTrip = try await service.createTrip(
+            name: "Baja",
+            operatorID: drop.id,
+            id: Self.uuid("A3"),
+            createdAt: Self.date()
+        )
+        let otherTrip = try await service.createTrip(
+            name: "Red Sea",
+            operatorID: keep.id,
+            id: Self.uuid("A4"),
+            createdAt: Self.date()
+        )
+
+        let inheritingID = Self.uuid("B1")
+        let overriddenID = Self.uuid("B2")
+        let untouchedID = Self.uuid("B3")
+        try await store.saveDive(Dive(
+            id: inheritingID,
+            createdAt: Self.date(),
+            tripID: linkedTrip.id,
+            logbookRevision: 3
+        ))
+        try await store.saveDive(Dive(
+            id: overriddenID,
+            createdAt: Self.date(),
+            tripID: linkedTrip.id,
+            operatorOverrideID: drop.id,
+            logbookRevision: 5
+        ))
+        try await store.saveDive(Dive(id: untouchedID, createdAt: Self.date()))
+
+        try await service.deleteOperator(id: drop.id)
+
+        #expect(try await store.operator(id: drop.id) == nil)
+        let renamed = try #require(try await store.trip(id: linkedTrip.id))
+        #expect(renamed.operatorID == nil)
+        #expect(renamed.name == "Baja")
+        #expect(try await store.trip(id: otherTrip.id)?.operatorID == keep.id)
+
+        let overridden = try #require(try await store.dive(id: overriddenID))
+        #expect(overridden.operatorOverrideID == nil)
+        #expect(overridden.tripID == linkedTrip.id)
+        #expect(overridden.logbookRevision == 6)
+
+        let inheriting = try #require(try await store.dive(id: inheritingID))
+        #expect(inheriting.operatorOverrideID == nil)
+        #expect(inheriting.tripID == linkedTrip.id)
+        #expect(inheriting.logbookRevision == 3)
+
+        #expect(try await store.dive(id: untouchedID)?.logbookRevision == 0)
+    }
+
+    /// Deleting a Trip unlinks its Dives without deleting them or touching a
+    /// Dive linked to another Trip, bumping only the changed Dive's revision.
+    public func deletingTripUnlinksDives() async throws {
+        let store = try await makeStore()
+        let service = MetadataService(store: store)
+        let trip = try await service.createTrip(
+            name: "Baja 2026",
+            id: Self.uuid("C1"),
+            createdAt: Self.date()
+        )
+        let other = try await service.createTrip(
+            name: "Red Sea",
+            id: Self.uuid("C2"),
+            createdAt: Self.date()
+        )
+
+        let linkedID = Self.uuid("D1")
+        let otherID = Self.uuid("D2")
+        try await store.saveDive(Dive(
+            id: linkedID,
+            createdAt: Self.date(),
+            tripID: trip.id,
+            logbookRevision: 4
+        ))
+        try await store.saveDive(Dive(
+            id: otherID,
+            createdAt: Self.date(),
+            tripID: other.id
+        ))
+
+        try await service.deleteTrip(id: trip.id)
+
+        #expect(try await store.trip(id: trip.id) == nil)
+        let unlinked = try #require(try await store.dive(id: linkedID))
+        #expect(unlinked.tripID == nil)
+        #expect(unlinked.logbookRevision == 5)
+        #expect(try await store.dive(id: otherID)?.tripID == other.id)
+        #expect(try await store.dive(id: otherID)?.logbookRevision == 0)
+        #expect(try await store.allTrips() == [other])
     }
 
     /// Overrides round-trip ordered by recorded time and survive a bundle

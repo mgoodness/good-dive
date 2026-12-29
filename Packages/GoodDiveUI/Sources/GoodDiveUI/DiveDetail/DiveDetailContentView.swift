@@ -337,6 +337,10 @@ struct DiveDetailContentView: View {
                 "Teammates",
                 logbook.teammates.isEmpty ? "—" : logbook.teammates.joined(separator: ", ")
             )
+            fieldRow(logbook.leadershipLabel, logbook.leadershipText ?? "—")
+            fieldRow("Own role", logbook.ownRoleText ?? "—")
+            fieldRow("Trip", logbook.tripName ?? "—")
+            operatorRow(logbook)
             fieldRow(
                 "Labels",
                 logbook.labels.isEmpty ? "—" : logbook.labels.joined(separator: ", ")
@@ -357,6 +361,32 @@ struct DiveDetailContentView: View {
                 detailColor: .secondary
             )
             fieldRow("Notes", logbook.notes ?? "—")
+        }
+    }
+
+    /// Effective Operator with its provenance: inherited from the Trip, or the
+    /// Dive's own override, which can be cleared here as well as in the editor.
+    @ViewBuilder
+    private func operatorRow(_ logbook: LogbookPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            fieldRow(
+                "Operator",
+                logbook.operatorName ?? "—",
+                detail: logbook.operatorSourceText,
+                detailColor: logbook.operatorIsOverridden ? .orange : .secondary
+            )
+            if logbook.operatorIsOverridden {
+                HStack {
+                    Spacer(minLength: 12)
+                    Button("Clear override") {
+                        Task { await model.clearOperatorOverride() }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!model.canEditLogbook || model.isWorking)
+                    .accessibilityIdentifier("dive-detail-clear-operator-override")
+                }
+            }
         }
     }
 

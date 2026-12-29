@@ -35,9 +35,9 @@ public struct DiveSite: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
-/// A reusable person who dives with the diver: a name plus optional notes
-/// (GLOSSARY: Teammate; ADR-0007).
-public struct Teammate: Identifiable, Hashable, Sendable, Codable {
+/// A reusable person in the logbook: a name plus optional notes, referenced by
+/// a Dive as a Teammate (GLOSSARY: Person; ADR-0007, ADR-0019).
+public struct Person: Identifiable, Hashable, Sendable, Codable {
     public let id: UUID
     public var createdAt: Date
     public var name: String
@@ -52,6 +52,84 @@ public struct Teammate: Identifiable, Hashable, Sendable, Codable {
         self.id = id
         self.createdAt = createdAt
         self.name = name
+        self.notes = notes
+    }
+}
+
+/// How an Operator ran or hosted dives and trips (GLOSSARY: Operator type).
+///
+/// A closed classification used for display and filtering only: every type
+/// shares the same Operator fields and no type changes behaviour. Optional on
+/// an Operator, so an operator whose type is unknown can still be saved.
+public enum OperatorType: String, CaseIterable, Hashable, Sendable, Codable {
+    case diveShop
+    case resort
+    case liveaboard
+    case other
+}
+
+/// A reusable dive operator - a dive shop, resort, liveaboard or other
+/// organisation that ran or hosted a dive or trip: a name plus an optional
+/// type, location text and notes (GLOSSARY: Operator; ADR-0007, ADR-0019).
+public struct Operator: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public var createdAt: Date
+    public var name: String
+    public var type: OperatorType?
+    public var location: String?
+    public var notes: String?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        name: String,
+        type: OperatorType? = nil,
+        location: String? = nil,
+        notes: String? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.name = name
+        self.type = type
+        self.location = location
+        self.notes = notes
+    }
+}
+
+/// A reusable, flat grouping of Dives: a trimmed required name, optional start
+/// and end Local date days, one optional Operator, optional location text and
+/// notes (GLOSSARY: Trip; ADR-0019).
+///
+/// A Trip is deliberately flat: no parent/side-trip link, no multi-part
+/// structure. Its dates are stored rather than derived from member Dives, and
+/// it supplies no defaults to them.
+public struct Trip: Identifiable, Hashable, Sendable, Codable {
+    public let id: UUID
+    public var createdAt: Date
+    public var name: String
+    public var startDay: LocalDate?
+    public var endDay: LocalDate?
+    public var operatorID: UUID?
+    public var location: String?
+    public var notes: String?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        name: String,
+        startDay: LocalDate? = nil,
+        endDay: LocalDate? = nil,
+        operatorID: UUID? = nil,
+        location: String? = nil,
+        notes: String? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.name = name
+        self.startDay = startDay
+        self.endDay = endDay
+        self.operatorID = operatorID
+        self.location = location
         self.notes = notes
     }
 }

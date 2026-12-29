@@ -107,7 +107,7 @@ struct ArchiveRoundTripTests {
         #expect(try await freshStore.allEquipmentConfigurations() == [fixture.equipmentConfiguration])
         #expect(try await freshStore.allWeightChecks().isEmpty)
         #expect(try await freshStore.allDiveSites() == [fixture.site])
-        #expect(try await freshStore.allTeammates() == [fixture.teammate])
+        #expect(try await freshStore.allPeople() == [fixture.person])
         #expect(try await freshStore.allLabels() == [fixture.label])
         #expect(try await freshStore.allOverrides() == [fixture.override])
         #expect(try await freshStore.allAliases() == [fixture.alias])
@@ -167,6 +167,401 @@ struct ArchiveRoundTripTests {
         }
         #expect(try await freshStore.allDiveDerivations() == [record])
     }
+
+    @Test("leadership, Own role and their undo plan survive archive export and restore")
+    func leadershipRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let guide = Person(id: archiveUUID(50), createdAt: archiveCreatedAt, name: "Guide")
+        try await store.savePerson(guide)
+
+        let leaderLeadership = DiveLeadership(role: .diveLeader, personID: guide.id)
+        let instructorLeadership = DiveLeadership(role: .instructor, personID: guide.id)
+        let primary = Dive(
+            id: archiveUUID(51),
+            createdAt: archiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
+            teammateIDs: [guide.id],
+            leadership: leaderLeadership,
+            ownRole: .instructor
+        )
+        let absorbed = Dive(
+            id: archiveUUID(52),
+            createdAt: archiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime.addingTimeInterval(120)),
+            leadership: instructorLeadership,
+            ownRole: .student
+        )
+        try await store.saveDive(primary)
+        try await store.saveDive(absorbed)
+        let plan = try #require(DiveMetadataInheritance.planMerge(of: [primary, absorbed]))
+        let record = DiveDerivationRecord(
+            mergeRecord: DiveMergeRecord(
+                mergedDiveID: primary.id,
+                orderedSourceDives: [primary, absorbed],
+                metadataPlan: plan,
+                mergedRevision: 0,
+                aliasSourceIdentities: [],
+                createdAt: archiveCreatedAt
+            )
+        )
+        try await store.saveDiveDerivation(record)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "4.0.0"
+        )
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+
+        #expect(try await freshStore.dive(id: primary.id)?.leadership == leaderLeadership)
+        #expect(try await freshStore.dive(id: primary.id)?.ownRole == .instructor)
+        #expect(try await freshStore.dive(id: absorbed.id)?.leadership == instructorLeadership)
+        #expect(try await freshStore.dive(id: absorbed.id)?.ownRole == .student)
+        #expect(try await freshStore.allDiveDerivations() == [record])
+    }
+
+    @Test("an archive written before leadership existed restores with both Dive fields unset")
+    func olderArchiveWithoutLeadershipRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(
+            id: archiveUUID(60),
+            createdAt: archiveCreatedAt,
+            startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
+            leadership: DiveLeadership(role: .instructor, personID: archiveUUID(61)),
+            ownRole: .student
+        )
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "4.0.0"
+        )
+
+        // Simulate a build that predates the fields by dropping the keys the
+        // current writer emits.
+        let zip = try ZipArchive.read(data)
+        let divesEntry = try #require(zip.entry(named: "tables/dives.json"))
+        let rows = try #require(
+            JSONSerialization.jsonObject(with: divesEntry) as? [[String: Any]]
+        )
+        let strippedRows = rows.map { row -> [String: Any] in
+            var stripped = row
+            stripped.removeValue(forKey: "leadership")
+            stripped.removeValue(forKey: "ownRole")
+            return stripped
+        }
+        let legacy = try replacingArchiveEntry(
+            data,
+            path: "tables/dives.json",
+            with: try JSONSerialization.data(withJSONObject: strippedRows, options: [.sortedKeys])
+        )
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(legacy, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await freshStore.dive(id: dive.id)?.leadership == nil)
+        #expect(try await freshStore.dive(id: dive.id)?.ownRole == nil)
+    }
+
+    @Test("operator records export and restore with their type, location and notes")
+    func operatorRecordsRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let shop = Operator(
+            id: archiveUUID(50),
+            createdAt: archiveCreatedAt,
+            name: "Monterey Dive Shop",
+            type: .diveShop,
+            location: "Monterey, CA",
+            notes: "Fills Nitrox"
+        )
+        let bare = Operator(id: archiveUUID(51), createdAt: archiveCreatedAt, name: "Blue Water")
+        try await store.saveOperator(shop)
+        try await store.saveOperator(bare)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let zip = try ZipArchive.read(data)
+        #expect(zip.entry(named: "tables/operators.json") != nil)
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        #expect(try await freshStore.allOperators() == [shop, bare])
+    }
+
+    @Test("an archive written before the operators table restores with no operators")
+    func archiveWithoutOperatorTableRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(id: archiveUUID(52), createdAt: archiveCreatedAt)
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let withoutOperators = try removingArchiveEntry(data, path: "tables/operators.json")
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(withoutOperators, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await target.allOperators().isEmpty)
+        #expect(try await target.allDives() == [dive])
+    }
+
+    @Test("trip records and their dive links export and restore")
+    func tripRecordsRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let shop = Operator(id: archiveUUID(59), createdAt: archiveCreatedAt, name: "Sea of Cortez Divers")
+        try await store.saveOperator(shop)
+        let start = LocalDate(year: 2026, month: 1, day: 15)
+        let end = LocalDate(year: 2026, month: 1, day: 22)
+        let trip = Trip(
+            id: archiveUUID(60),
+            createdAt: archiveCreatedAt,
+            name: "Baja 2026",
+            startDay: start,
+            endDay: end,
+            operatorID: shop.id,
+            location: "Sea of Cortez",
+            notes: "Liveaboard week"
+        )
+        let bare = Trip(id: archiveUUID(61), createdAt: archiveCreatedAt, name: "Weekend")
+        let linked = Dive(id: archiveUUID(62), createdAt: archiveCreatedAt, tripID: trip.id)
+        try await store.saveTrip(trip)
+        try await store.saveTrip(bare)
+        try await store.saveDive(linked)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let zip = try ZipArchive.read(data)
+        #expect(zip.entry(named: "tables/trips.json") != nil)
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        #expect(try await freshStore.allTrips() == [trip, bare])
+        #expect(try await freshStore.dive(id: linked.id)?.tripID == trip.id)
+    }
+
+    @Test("a Dive Operator override and the inherited Trip Operator export and restore")
+    func operatorOverrideRoundTrip() async throws {
+        let store = InMemoryGoodDiveStore()
+        let tripOperator = Operator(
+            id: archiveUUID(65),
+            createdAt: archiveCreatedAt,
+            name: "Sea of Cortez Divers",
+            type: .liveaboard
+        )
+        let diveOperator = Operator(
+            id: archiveUUID(66),
+            createdAt: archiveCreatedAt,
+            name: "Cabo Day Boats"
+        )
+        let trip = Trip(
+            id: archiveUUID(67),
+            createdAt: archiveCreatedAt,
+            name: "Baja 2026",
+            operatorID: tripOperator.id
+        )
+        let inheriting = Dive(id: archiveUUID(68), createdAt: archiveCreatedAt, tripID: trip.id)
+        let overridden = Dive(
+            id: archiveUUID(69),
+            createdAt: archiveCreatedAt,
+            tripID: trip.id,
+            operatorOverrideID: diveOperator.id
+        )
+        try await store.saveOperator(tripOperator)
+        try await store.saveOperator(diveOperator)
+        try await store.saveTrip(trip)
+        try await store.saveDive(inheriting)
+        try await store.saveDive(overridden)
+
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(data, into: freshStore)
+        guard case .restored = outcome else {
+            Issue.record("Expected restore to complete")
+            return
+        }
+        #expect(try await freshStore.dive(id: overridden.id)?.operatorOverrideID == diveOperator.id)
+        #expect(try await freshStore.dive(id: inheriting.id)?.operatorOverrideID == nil)
+
+        // The effective Operator resolves after restore without being copied.
+        #expect(try await freshStore.dives(matching: DiveQuery(operatorID: tripOperator.id)).map(\.id) == [inheriting.id])
+        #expect(try await freshStore.dives(matching: DiveQuery(operatorID: diveOperator.id)).map(\.id) == [overridden.id])
+    }
+
+    @Test("an archive whose dive rows predate the Operator override restores it as unset")
+    func archiveWithoutOperatorOverrideRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let dive = Dive(
+            id: archiveUUID(70),
+            createdAt: archiveCreatedAt,
+            tripID: archiveUUID(71),
+            operatorOverrideID: archiveUUID(72)
+        )
+        let trip = Trip(
+            id: archiveUUID(71),
+            createdAt: archiveCreatedAt,
+            name: "Baja 2026",
+            operatorID: archiveUUID(73)
+        )
+        try await store.saveTrip(trip)
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "2.9.0"
+        )
+
+        // Strip the key an archive written before Operator inheritance never held.
+        let archive = try ZipArchive.read(data)
+        let diveData = try #require(archive.entry(named: "tables/dives.json"))
+        let rows = try #require(JSONSerialization.jsonObject(with: diveData) as? [[String: Any]])
+        let legacyRows = rows.map { row in
+            var stripped = row
+            stripped.removeValue(forKey: "operatorOverrideID")
+            return stripped
+        }
+        let legacyDives = try JSONSerialization.data(withJSONObject: legacyRows)
+        let legacyArchive = try replacingArchiveEntry(
+            data,
+            path: "tables/dives.json",
+            with: legacyDives
+        )
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(legacyArchive, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await target.dive(id: dive.id)?.operatorOverrideID == nil)
+        #expect(try await target.dive(id: dive.id)?.tripID == trip.id)
+        // The Trip's Operator still inherits into the restored Dive.
+        #expect(try await target.dives(matching: DiveQuery(operatorID: trip.operatorID)).map(\.id) == [dive.id])
+    }
+
+    @Test("an archive written before the trips table restores with no trips and unlinked dives")
+    func archiveWithoutTripTableRestores() async throws {
+        let store = InMemoryGoodDiveStore()
+        let trip = Trip(id: archiveUUID(63), createdAt: archiveCreatedAt, name: "Baja 2026")
+        let dive = Dive(id: archiveUUID(64), createdAt: archiveCreatedAt, tripID: trip.id)
+        try await store.saveTrip(trip)
+        try await store.saveDive(dive)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let withoutTrips = try removingArchiveEntry(data, path: "tables/trips.json")
+
+        let target = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(withoutTrips, into: target)
+        guard case .restored = outcome else {
+            Issue.record("Expected the older archive to restore")
+            return
+        }
+        #expect(try await target.allTrips().isEmpty)
+        #expect(try await target.allDives() == [dive])
+    }
+
+    @Test("export writes the people table under the current schema version")
+    func exportWritesPeopleTable() async throws {
+        let store = InMemoryGoodDiveStore()
+        let person = Person(id: archiveUUID(20), createdAt: archiveCreatedAt, name: "Sam")
+        try await store.savePerson(person)
+        let data = try await ArchiveExporter().export(
+            from: store,
+            exportedAt: archiveExportDate,
+            appVersion: "3.0.0"
+        )
+        let zip = try ZipArchive.read(data)
+        #expect(zip.entry(named: "tables/people.json") != nil)
+        #expect(zip.entry(named: "tables/teammates.json") == nil)
+
+        let manifestData = try #require(zip.entry(named: "manifest.json"))
+        let manifest = try JSONDecoder().decode(ArchiveManifest.self, from: manifestData)
+        #expect(manifest.schemaVersion == 3)
+        #expect(ArchiveManifest.currentSchemaVersion == 3)
+    }
+
+    @Test("a pre-Person archive restores its teammates table as people with dive links intact")
+    func legacyTeammatesTableRestoresAsPeople() async throws {
+        let personID = archiveUUID(40)
+        let diveID = archiveUUID(41)
+        let source = InMemoryGoodDiveStore()
+        let person = Person(id: personID, createdAt: archiveCreatedAt, name: "Sam", notes: "GUE-F")
+        try await source.savePerson(person)
+        try await source.saveDive(
+            Dive(
+                id: diveID,
+                createdAt: archiveCreatedAt,
+                startDateTime: LocalDateTime(storedWallClock: archiveStartTime),
+                teammateIDs: [personID]
+            )
+        )
+        let data = try await ArchiveExporter().export(
+            from: source,
+            exportedAt: archiveExportDate,
+            appVersion: "2.0.0"
+        )
+        let legacy = try rewriteArchiveEntries(data) { entries in
+            try entries.map { entry in
+                if entry.path == "tables/people.json" {
+                    return ZipEntry(path: "tables/teammates.json", data: entry.data)
+                }
+                if entry.path == "manifest.json" {
+                    let manifest = try JSONDecoder().decode(ArchiveManifest.self, from: entry.data)
+                    let legacyManifest = ArchiveManifest(
+                        schemaVersion: 2,
+                        exportDate: manifest.exportDate,
+                        appVersion: manifest.appVersion
+                    )
+                    return ZipEntry(path: entry.path, data: try JSONEncoder().encode(legacyManifest))
+                }
+                return entry
+            }
+        }
+
+        let freshStore = InMemoryGoodDiveStore()
+        let outcome = try await ArchiveRestorer().restore(legacy, into: freshStore)
+        guard case .restored(let report) = outcome else {
+            Issue.record("Expected the legacy archive to restore")
+            return
+        }
+        #expect(report.schemaVersion == 2)
+        #expect(try await freshStore.allPeople() == [person])
+        #expect(try await freshStore.dive(id: diveID)?.teammateIDs == [personID])
+    }
 }
 
 private func rewriteArchiveEntries(
@@ -180,6 +575,14 @@ private func rewriteArchiveEntries(
 private func removingArchiveEntry(_ data: Data, path: String) throws -> Data {
     try rewriteArchiveEntries(data) { entries in
         entries.filter { $0.path != path }
+    }
+}
+
+private func renamingArchiveEntry(_ data: Data, path: String, to newPath: String) throws -> Data {
+    try rewriteArchiveEntries(data) { entries in
+        entries.map { entry in
+            entry.path == path ? ZipEntry(path: newPath, data: entry.data) : entry
+        }
     }
 }
 
@@ -210,7 +613,7 @@ private struct FullArchiveFixture {
     let equipmentConfiguration: EquipmentConfiguration
     let weightCheck: WeightCheck
     let site: DiveSite
-    let teammate: Teammate
+    let person: Person
     let label: Label
     let override: Override
     let alias: IdentityAlias
@@ -221,7 +624,7 @@ private struct FullArchiveFixture {
 
 private func makeFullFixture() throws -> FullArchiveFixture {
     let siteID = archiveUUID(10)
-    let teammateID = archiveUUID(11)
+    let personID = archiveUUID(11)
     let labelID = archiveUUID(12)
     let configID = archiveUUID(13)
     let weightCheckID = archiveUUID(14)
@@ -239,7 +642,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
             longitude: Decimal(string: "-121.8830")!
         )
     )
-    let teammate = Teammate(id: teammateID, createdAt: archiveCreatedAt, name: "Sam", notes: "GUE-F")
+    let person = Person(id: personID, createdAt: archiveCreatedAt, name: "Sam", notes: "GUE-F")
     let label = Label(id: labelID, createdAt: archiveCreatedAt, name: "Training")
 
     let cylinder = Cylinder(
@@ -313,7 +716,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         name: "Garden Wall",
         diveNumber: 7,
         diveSiteID: siteID,
-        teammateIDs: [teammateID],
+        teammateIDs: [personID],
         labelIDs: [labelID],
         notes: "Clear water, \"very\" clear",
         conditions: DiveConditions(
@@ -416,7 +819,7 @@ private func makeFullFixture() throws -> FullArchiveFixture {
         equipmentConfiguration: equipmentConfiguration,
         weightCheck: weightCheck,
         site: site,
-        teammate: teammate,
+        person: person,
         label: label,
         override: override,
         alias: alias,
@@ -438,7 +841,7 @@ private func populate(_ store: InMemoryGoodDiveStore, with fixture: FullArchiveF
     try await store.saveEquipmentConfiguration(fixture.equipmentConfiguration)
     try await store.saveWeightCheck(fixture.weightCheck)
     try await store.saveDiveSite(fixture.site)
-    try await store.saveTeammate(fixture.teammate)
+    try await store.savePerson(fixture.person)
     try await store.saveLabel(fixture.label)
     try await store.saveOverride(fixture.override)
     try await store.saveAlias(fixture.alias)
@@ -547,10 +950,12 @@ struct ArchiveDiveComputerTests {
             exportedAt: archiveExportDate,
             appVersion: "1.0.0"
         )
-        // Simulate an archive written before the dive-computers table existed.
-        let withoutRegistry = try removingArchiveEntry(
-            currentArchive,
-            path: "tables/dive-computers.json"
+        // Simulate an archive written before the dive-computers table existed
+        // and before Teammate became Person.
+        let withoutRegistry = try renamingArchiveEntry(
+            try removingArchiveEntry(currentArchive, path: "tables/dive-computers.json"),
+            path: "tables/people.json",
+            to: "tables/teammates.json"
         )
         let v1Manifest = try JSONEncoder().encode(
             ArchiveManifest(
