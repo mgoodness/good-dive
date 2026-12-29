@@ -61,28 +61,34 @@ workflow, which opens a pull request for the regenerated fixtures.
 
 ## Render tests and `.menu` pickers
 
-`GoodDiveUI`'s macOS render tests draw a SwiftUI view with `ImageRenderer`
-and read the text back out of the PDF. Two parts of a `.menu` `Picker` are
-outside what that can see on every OS:
+`GoodDiveUI`'s macOS render tests draw a SwiftUI view with `ImageRenderer` and
+read the text back out of the PDF. A `.menu` `Picker` is only partly visible to
+that, and which part depends on the OS:
 
-- **Its options.** A menu lays its options out only while the menu is open, so
-  whether they reach the PDF text is an OS rendering detail, not a product
-  guarantee: macOS 27 draws them headlessly and the `macos-26-arm64` runner
-  does not. A render test never asserts an option label (and never asserts its
-  absence either); it asserts the drawn body `Text` around the picker and the
-  picker's own label, which SwiftUI always draws.
-- **Its accessibility identifier.** SwiftUI builds no accessibility tree
-  without an accessibility client, so a headless `NSHostingView` exposes no
-  children and `.accessibilityIdentifier` cannot be read at test time. A
-  render test pins the picker's identity with
-  `GoodDiveUISource.picker(_:declares:)` in `Tests/DiveUITestSupport.swift`,
-  which checks the modifier on the `Picker` declaration in the view source.
+- **The picker's title is drawn; its selected value and menu content are not
+  reliable.** `ImageRenderer` draws the label passed to `Picker(_:selection:)`,
+  but the selected value and the options are laid out by the AppKit-backed menu
+  control, which the macOS 26 image behind `macos-latest` omits headlessly and
+  macOS 27 draws. A render test therefore never asserts an option label, a
+  selected value, or their absence; it asserts the drawn body `Text` around the
+  picker and the picker's own title. `GasPlanScreenRenderTests` is the example
+  for a picker whose title is hidden: it asserts the selected label on the view
+  model that feeds the picker.
+- **Its accessibility identifier is unreadable at runtime.** SwiftUI builds no
+  accessibility tree without an accessibility client, so a headless
+  `NSHostingView` exposes no children and `.accessibilityIdentifier` cannot be
+  read at test time. A render test pins the identifier in the view source with
+  `GoodDiveUISource.picker(_:in:declares:)` in `Tests/DiveUITestSupport.swift`,
+  which finds the `Picker` inside the named view function or computed property
+  — `tripPicker` in `DiveLogContentView.swift`, for example — and checks the
+  modifier on it.
 
-What a picker offers is data, so its coverage belongs in a view-model or domain
-test — `DiveLogViewModelTests` for the people, Trip and Operator lists,
-`OperatorFormTests.offersEveryType` for the Operator types — never in a render
-test that happens to draw the control. Keep `renderedPDFText`'s retry loop: it
-tolerates an empty first frame from `ProgressView`.
+Which options a menu lists is data, so `DiveLogViewModelTests` covers the
+people, Trip and Operator lists and `OperatorFormTests.offersEveryType` covers
+every Operator type. The menu's own reset copy (`All trips`, `Choose a trip`)
+is a `Text` literal with no other source of truth, so nothing asserts it. Keep
+`renderedPDFText`'s retry loop: it tolerates an empty first frame from
+`ProgressView`.
 
 ## QA pass record
 

@@ -10,10 +10,11 @@ import GoodDiveDomain
 /// Add-to-Trip multi-select bar. `ImageRenderer` does not rasterise a
 /// `ScrollView`, so the tests render the loaded subviews directly.
 ///
-/// A `.menu` `Picker`'s options are drawn only while the menu is open, so the
-/// tests assert the pickers' labels and `accessibilityIdentifier`s and the
-/// body `Text` around them; their option sets are covered by
-/// `DiveLogViewModelTests` (see `docs/testing/README.md`).
+/// A `.menu` `Picker`'s option text is outside a render test, so the tests
+/// assert the pickers' labels and identifiers and the body `Text` around them
+/// (see `docs/testing/README.md`).
+private let diveLogSource = "DiveLog/DiveLogContentView.swift"
+
 @Suite("Dive log controls render")
 @MainActor
 struct DiveLogControlsRenderTests {
@@ -39,7 +40,7 @@ struct DiveLogControlsRenderTests {
         )
     }
 
-    @Test("The loaded log renders the Trip, Dive leader, Instructor and Operator filter pickers")
+    @Test("The loaded log renders its header, the date filter and every filter picker")
     func rendersNewFilterPickers() async throws {
         let store = InMemoryGoodDiveStore()
         try await store.savePerson(Person(createdAt: diveUITestReference, name: "Guide"))
@@ -69,16 +70,19 @@ struct DiveLogControlsRenderTests {
         ] {
             #expect(rendered.contains(expected), "missing rendered text: \(expected)")
         }
-        for identifier in [
-            "dive-log-filter-leader", "dive-log-filter-instructor",
-            "dive-log-filter-trip", "dive-log-filter-operator",
+        for (member, identifier) in [
+            ("leaderPicker", "dive-log-filter-leader"),
+            ("instructorPicker", "dive-log-filter-instructor"),
+            ("tripPicker", "dive-log-filter-trip"),
+            ("operatorPicker", "dive-log-filter-operator"),
         ] {
             #expect(
                 try GoodDiveUISource.picker(
-                    "DiveLog/DiveLogContentView.swift",
+                    diveLogSource,
+                    in: member,
                     declares: identifier
                 ),
-                "missing picker identifier: \(identifier)"
+                "missing picker identifier: \(identifier) in \(member)"
             )
         }
     }
@@ -110,10 +114,11 @@ struct DiveLogControlsRenderTests {
         }
         #expect(
             try GoodDiveUISource.picker(
-                "DiveLog/DiveLogContentView.swift",
+                diveLogSource,
+                in: "tripBar",
                 declares: "dive-log-trip-picker"
             ),
-            "missing picker identifier: dive-log-trip-picker"
+            "missing picker identifier: dive-log-trip-picker in tripBar"
         )
     }
 }

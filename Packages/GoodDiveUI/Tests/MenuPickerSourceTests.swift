@@ -1,5 +1,4 @@
 import Testing
-@testable import GoodDiveUI
 
 #if os(macOS)
 /// Guards the source scan render tests use to pin a `.menu` `Picker`'s
@@ -7,9 +6,8 @@ import Testing
 /// modifier is checked in the view source (see `docs/testing/README.md`).
 @Suite("Menu picker source")
 struct MenuPickerSourceTests {
-    @Test("An identifier on a Picker's modifier chain is a picker identifier")
-    func findsPickerIdentifier() {
-        let source = """
+    private func tripPickerSource(extra: String = "") -> String {
+        """
         Picker(
             "Trip",
             selection: $trip
@@ -17,34 +15,76 @@ struct MenuPickerSourceTests {
             Text("All trips").tag(Optional<UUID>.none)
         }
         .pickerStyle(.menu)
-        .accessibilityIdentifier("dive-log-filter-trip")
-        Button("Add to Trip") {}
+        \(extra)
         """
+    }
+
+    @Test("An identifier on a Picker's modifier chain is a picker identifier")
+    func findsPickerIdentifier() {
+        let source = tripPickerSource(
+            extra: #".accessibilityIdentifier("dive-log-filter-trip")"#
+        )
         #expect(GoodDiveUISource.picker(declares: "dive-log-filter-trip", in: source))
     }
 
     @Test("An identifier on the next control is not that Picker's identifier")
     func ignoresOtherControls() {
-        let source = """
-        Picker("Trip", selection: $trip) {
-            Text("All trips").tag(Optional<UUID>.none)
-        }
-        .pickerStyle(.menu)
-        Button("Add to Trip") {}
-            .accessibilityIdentifier("dive-log-add-to-trip")
-        """
+        let source = tripPickerSource(
+            extra: """
+            Button("Add to Trip") {}
+                .accessibilityIdentifier("dive-log-add-to-trip")
+            """
+        )
         #expect(!GoodDiveUISource.picker(declares: "dive-log-add-to-trip", in: source))
         #expect(!GoodDiveUISource.picker(declares: "dive-log-filter-trip", in: source))
     }
 
-    @Test("A picker without the identifier does not declare it")
-    func ignoresMissingIdentifier() {
+    @Test("A commented-out identifier is not a picker identifier")
+    func ignoresCommentedIdentifier() {
+        let source = tripPickerSource(
+            extra: #"// .accessibilityIdentifier("dive-log-filter-trip")"#
+        )
+        #expect(!GoodDiveUISource.picker(declares: "dive-log-filter-trip", in: source))
+    }
+
+    @Test("A label containing brackets does not truncate the declaration")
+    func handlesBracketedLabel() {
         let source = """
-        Picker("Trip", selection: $trip) {
+        Picker("Trip (optional)", selection: $trip) {
             Text("All trips").tag(Optional<UUID>.none)
         }
+        .accessibilityIdentifier("dive-log-filter-trip")
         """
-        #expect(!GoodDiveUISource.picker(declares: "dive-log-filter-trip", in: source))
+        #expect(GoodDiveUISource.picker(declares: "dive-log-filter-trip", in: source))
+    }
+
+    @Test("A picker without the identifier does not declare it")
+    func ignoresMissingIdentifier() {
+        #expect(
+            !GoodDiveUISource.picker(
+                declares: "dive-log-filter-trip",
+                in: tripPickerSource()
+            )
+        )
+    }
+
+    @Test("A view member's picker is found, and only that member's")
+    func findsPickerInsideMember() throws {
+        #expect(
+            try GoodDiveUISource.picker(
+                "DiveLog/DiveLogContentView.swift",
+                in: "tripPicker",
+                declares: "dive-log-filter-trip"
+            )
+        )
+        // The same identifier on the site picker's control is not tripPicker's.
+        #expect(
+            !(try GoodDiveUISource.picker(
+                "DiveLog/DiveLogContentView.swift",
+                in: "sitePicker",
+                declares: "dive-log-filter-trip"
+            ))
+        )
     }
 }
 #endif

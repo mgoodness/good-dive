@@ -5,6 +5,8 @@ import Testing
 import GoodDiveDomain
 @testable import GoodDiveUI
 
+private let operatorManagementSource = "Operators/OperatorManagementScreen.swift"
+
 @Suite("Operator management render")
 @MainActor
 struct OperatorManagementRenderTests {
@@ -39,13 +41,10 @@ struct OperatorManagementRenderTests {
         #expect(text.contains("Monterey, CA"))
         #expect(!text.contains("No operators yet."))
         // The type filter's options are menu content, drawn only while the menu
-        // is open; the picker is pinned by its label above, its identifier
+        // is open; the picker is pinned by its label above and its identifier
         // here, and every Operator type by OperatorFormTests.offersEveryType.
         #expect(
-            try GoodDiveUISource.picker(
-                "Operators/OperatorManagementScreen.swift",
-                declares: "operators-filter-type"
-            ),
+            try typeFilterCarriesItsIdentifier(),
             "missing picker identifier: operators-filter-type"
         )
     }
@@ -83,7 +82,7 @@ struct OperatorManagementRenderTests {
         #expect(text.contains("New operator"))
     }
 
-    @Test("A type filter with no matches says so and keeps the type filter")
+    @Test("A type filter with no matches says so and hides the filtered operators")
     func rendersNoMatches() async throws {
         let store = InMemoryGoodDiveStore()
         try await store.saveOperator(
@@ -102,11 +101,18 @@ struct OperatorManagementRenderTests {
         #expect(text.contains("Type"))
         #expect(!text.contains("Aqua Shop"))
         #expect(
-            try GoodDiveUISource.picker(
-                "Operators/OperatorManagementScreen.swift",
-                declares: "operators-filter-type"
-            ),
+            try typeFilterCarriesItsIdentifier(),
             "missing picker identifier: operators-filter-type"
+        )
+    }
+
+    /// The type filter is declared in `operatorsSection`; a headless render
+    /// cannot read its `accessibilityIdentifier` (see `docs/testing/README.md`).
+    private func typeFilterCarriesItsIdentifier() throws -> Bool {
+        try GoodDiveUISource.picker(
+            operatorManagementSource,
+            in: "operatorsSection",
+            declares: "operators-filter-type"
         )
     }
 
