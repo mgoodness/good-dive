@@ -1,5 +1,9 @@
 ## Agent skills
 
+### Coding standards
+
+Reviewing a change, or writing code in an area whose rules you have not met yet, → `CODING_STANDARDS.md`. It names what tooling already enforces (formatting, warnings-as-errors, coverage floors) so review attention lands on judgement calls only.
+
 ### Issue tracker
 
 Issues and specs live as GitHub issues on `mgoodness/good-dive` (accessed via `gh` as `mgoodness`; the doc names the wrapper). See `docs/agents/issue-tracker.md`.
@@ -15,3 +19,7 @@ Single-context (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agent
 ### Prior art
 
 Check `docs/agents/prior-art.md` before a design decision, a `/triage` recommendation or research; cite the sources you used.
+
+### Live store
+
+Touching persistence, migration or the app's launch path, or about to run any build against real data → `docs/agents/live-store.md`. It holds the store paths, the copy-never-open-in-place repro, and the rule that kept the empty-logbook bug from taking the logbook with it.
