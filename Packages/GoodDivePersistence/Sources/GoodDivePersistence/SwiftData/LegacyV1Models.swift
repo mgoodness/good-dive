@@ -2,16 +2,14 @@
 import Foundation
 import SwiftData
 
-// Frozen v1 models (SPEC §3; ADR-0008, ADR-0011, ADR-0019).
+// Frozen historical models (SPEC §3; ADR-0011, ADR-0019).
 //
-// These definitions exist only so `GoodDiveSchemaV1` and the v1 → v2 migration
-// stage can still read stores written before Teammate became Person. The
-// current schema (`GoodDiveSchemaV2`) and every store read/write use
-// `PersonEntity`; nothing else may touch this file.
-//
-// This model is copied, not referenced, for a reason: SwiftData cannot rename
-// an entity, so the historical name has to stay addressable for the migration
-// stage while the live schema moves on.
+// These definitions exist only so the migration-only superset
+// (`GoodDiveMigrationSchema`) can read a store written before Teammate became
+// Person: SwiftData cannot rename an entity, so the historical name has to stay
+// addressable. The current schema (`GoodDiveSchemaV2`) and every store read and
+// write use `PersonEntity`; nothing else may touch this file. Delete it with the
+// migration-only schema once every device has passed through one launch (#112).
 
 /// A v1 store's reusable people record, still named for the Teammate role.
 @Model
@@ -23,14 +21,5 @@ final class TeammateEntity {
     var schemaVersion: Int = 1
 
     init() {}
-}
-
-/// A teammate row read from a v1 store, detached from its `ModelContext` so it
-/// can cross from the will-migrate to the did-migrate stage.
-struct LegacyTeammateRow: Sendable {
-    let id: UUID
-    let createdAt: Date
-    let name: String
-    let notes: String?
 }
 #endif

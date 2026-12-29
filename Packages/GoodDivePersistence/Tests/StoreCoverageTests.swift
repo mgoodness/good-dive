@@ -620,11 +620,7 @@ struct StoreCoverageTests {
     private func makeStoreWithContainer() throws -> (SwiftDataGoodDiveStore, ModelContainer) {
         let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
         let configuration = GoodDivePersistenceConfiguration.inMemory()
-        let container = try ModelContainer(
-            for: schema,
-            migrationPlan: GoodDiveMigrationPlan.self,
-            configurations: [configuration]
-        )
+        let container = try ModelContainer(for: schema, configurations: [configuration])
         return (SwiftDataGoodDiveStore(container: container), container)
     }
 }

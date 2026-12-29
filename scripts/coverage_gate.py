@@ -111,6 +111,8 @@ PERSISTENCE_SWIFTDATA_REQUIRED = (
     "SwiftData/Mapping.swift",
     "SwiftData/Models.swift",
     "SwiftData/Schema.swift",
+    "SwiftData/StoreFactory.swift",
+    "SwiftData/StoreRebaseline.swift",
     "SwiftData/SwiftDataStore.swift",
 )
 
