@@ -19,7 +19,8 @@ struct StoreFactoryTests {
         let resolved = await GoodDiveStoreFactory.make(
             cloudKitCapable: false,
             containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: url
+            storeURL: url,
+            now: reference
         )
         guard case .ready(let store, let usesCloudKit) = resolved else {
             Issue.record("the local store must open, got \(resolved)")
@@ -55,7 +56,8 @@ struct StoreFactoryTests {
         let resolved = await GoodDiveStoreFactory.make(
             cloudKitCapable: false,
             containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: storeURL
+            storeURL: storeURL,
+            now: Date(timeIntervalSince1970: 1_800_000_000)
         )
         guard case .unavailable(let reason) = resolved else {
             Issue.record("an unopenable logbook must report unavailable, got \(resolved)")

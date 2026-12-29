@@ -129,6 +129,21 @@ public struct ResolvedDiveIdentity: Hashable, Sendable, Codable {
     }
 }
 
+/// The resolved outcome of opening the app's logbook (SPEC §3; ADR-0008).
+///
+/// There is no substitute store. A logbook that cannot be opened is reported as
+/// unavailable and the app shows the unavailable-logbook screen, so a launch can
+/// never log into a throwaway store and lose the session's dives on quit (#112).
+/// `InMemoryGoodDiveStore` remains for previews and tests only.
+public enum GoodDiveStoreSetup: Sendable {
+    /// The logbook opened. `usesCloudKit == false` means local-only, which the
+    /// shell shows as an informational chip.
+    case ready(store: any GoodDiveStore, usesCloudKit: Bool)
+    /// The on-disk logbook exists but cannot be opened. `reason` is shown to the
+    /// user; the store file itself is left in place.
+    case unavailable(reason: String)
+}
+
 /// Repository protocol over Sendable domain value types (SPEC §3; ADR-0008).
 ///
 /// The SwiftData + CloudKit implementation (#33) and the in-memory reference

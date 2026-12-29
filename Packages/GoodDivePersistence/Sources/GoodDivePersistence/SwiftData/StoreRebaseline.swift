@@ -12,15 +12,15 @@ import GoodDiveDomain
 /// classes, so every additive attribute added since first release changed v1's
 /// per-entity model hashes. A real device's store stamps the hashes its own
 /// build had, which match no schema this build can declare, and a staged
-/// manager refuses it. The store is a documented identifier (`1.0.0`) but the
-/// hashes are what decide, so the version alone cannot bridge it.
+/// manager refuses it. The store carries a `1.0.0` identifier, but the hashes
+/// are what decide, so the version alone cannot bridge it.
 ///
 /// So the rename is delivered once, by value:
 ///
 /// 1. **Read** the old store through the migration-only superset
 ///    (`GoodDiveMigrationSchema`: current models plus the frozen
-///    `TeammateEntity`, no plan), where additive inference opens it.
-///    Deciding that a store *is* pre-rename happens first, from its Core Data
+///    `TeammateEntity`, no plan), where additive inference opens it. Deciding
+///    that a store *is* pre-rename happens before that, from its Core Data
 ///    metadata (`state(of:)`): opening it with the current schema alone does
 ///    not fail, it silently drops the teammate table.
 /// 2. **Adopt** each `TeammateEntity` row into a `PersonEntity` with the same
@@ -30,6 +30,8 @@ import GoodDiveDomain
 ///    timestamped backup, create a clean store at the same URL and restore the
 ///    archive into it.
 ///
+/// Steps 1–3 run against a scratch copy of the store, so the previous build's
+/// file is never opened, migrated or written before it is safely backed up.
 /// The backup stays beside the store for one launch as a safety net. Everything
 /// here is one-time: a rebuilt store opens with the current schema alone, so a
 /// second launch never reaches this code.
@@ -47,6 +49,10 @@ enum StoreRebaseline {
     /// that wrote it.
     static let archiveAppVersion = "gooddive-rebaseline"
 
+    /// Entity name of the frozen historical people record. Its presence in a
+    /// store's metadata is what marks the store as pre-rename.
+    static let legacyEntityName = String(describing: TeammateEntity.self)
+
     enum RebaselineError: LocalizedError {
         case unreadableStore(String)
         case rebuildFailed(String)
@@ -54,17 +60,11 @@ enum StoreRebaseline {
         var errorDescription: String? {
             switch self {
             case .unreadableStore(let reason):
-                return "the logbook could not be read through the migration-only schema: \(reason)"
+                return "it could not be read as a pre-rename logbook (\(reason))"
             case .rebuildFailed(let reason):
-                return "the logbook could not be rebuilt: \(reason)"
+                return "it could not be rebuilt through the archive (\(reason))"
             }
         }
-    }
-
-    /// The migration-only superset schema together with the frozen historical
-    /// entity: the one schema that can still read a pre-rename store.
-    static var migrationOnlySchema: Schema {
-        GoodDiveMigrationSchema.schema()
     }
 
     // MARK: - Store state
@@ -106,18 +106,10 @@ enum StoreRebaseline {
         return hashes.keys.contains(legacyEntityName) ? .preRename : .other
     }
 
-    /// Entity name of the frozen historical people record. Its presence in a
-    /// store's metadata is what marks the store as pre-rename.
-    static let legacyEntityName = "TeammateEntity"
-
     // MARK: - Rebuild
 
     /// Rebuilds `storeURL` through the archive and returns a store opened with
     /// the current schema.
-    ///
-    /// The old store is handled through a scratch copy so the safety net stays
-    /// honest: the original file is never opened, migrated or written, and the
-    /// backup taken in step 4 is the previous build's store byte for byte.
     ///
     /// - Throws: when the old store cannot be read (a corrupt or foreign file
     ///   reaches this far), or when the rebuild itself fails. In both cases the
@@ -143,14 +135,9 @@ enum StoreRebaseline {
             .deletingLastPathComponent()
             .appendingPathComponent(archiveFileName)
         try archiveData.write(to: archiveURL)
+        defer { try? FileManager.default.removeItem(at: archiveURL) }
 
-        let moved: MovedStore
-        do {
-            moved = try moveStoreAside(storeURL: storeURL, now: now)
-        } catch {
-            try? FileManager.default.removeItem(at: archiveURL)
-            throw error
-        }
+        let moved = try moveStoreAside(storeURL: storeURL, now: now)
         do {
             let store = try SwiftDataGoodDiveStore.local(url: storeURL)
             do {
@@ -162,15 +149,13 @@ enum StoreRebaseline {
             } catch {
                 throw RebaselineError.rebuildFailed(String(describing: error))
             }
-            try? FileManager.default.removeItem(at: archiveURL)
             return store
         } catch {
             // A half-restored store must never survive at the store URL: the
             // next launch would open it and show an empty logbook. Put the
             // original back so the next launch retries the rebuild.
             try? removeStoreFiles(at: storeURL)
-            try? putBack(moved)
-            try? FileManager.default.removeItem(at: archiveURL)
+            putBack(moved)
             throw error
         }
     }
@@ -191,50 +176,59 @@ enum StoreRebaseline {
         }
     }
 
-    /// Opens the old store with the migration-only superset, adopts its
+    /// Opens the scratch copy with the migration-only superset, adopts its
     /// teammate rows as people and returns the archive of the result.
     ///
     /// The container is scoped to this function on purpose: it has to be
-    /// released before the caller moves the store file aside.
+    /// released before the caller moves on to the store file.
     private static func exportThroughMigrationOnlyContainer(
         storeURL: URL,
         now: Date
     ) async throws -> Data {
+        let store: SwiftDataGoodDiveStore
         do {
             let container = try ModelContainer(
-                for: migrationOnlySchema,
+                for: GoodDiveMigrationSchema.schema(),
                 configurations: [GoodDivePersistenceConfiguration.migrationOnly(url: storeURL)]
             )
             let context = ModelContext(container)
             try adoptTeammatesAsPeople(in: context)
-            let store = SwiftDataGoodDiveStore(container: container)
+            store = SwiftDataGoodDiveStore(container: container)
+        } catch {
+            throw RebaselineError.unreadableStore(String(describing: error))
+        }
+        do {
             return try await ArchiveExporter().export(
                 from: store,
                 exportedAt: now,
                 appVersion: archiveAppVersion
             )
         } catch {
-            throw RebaselineError.unreadableStore(String(describing: error))
+            throw RebaselineError.rebuildFailed(String(describing: error))
         }
     }
 
     /// Copies every `TeammateEntity` row into a `PersonEntity` and deletes the
     /// old row in the same save.
     ///
-    /// IDs, `createdAt`, `name`, `notes` and `schemaVersion` carry over as the
-    /// row's values: a Dive holds Person IDs in `teammateIDsData`, so preserving
-    /// the ID keeps every teammate link pointing at the same person without
-    /// rewriting the Dive table.
+    /// The ID carries over unchanged — a Dive holds Person IDs in
+    /// `teammateIDsData`, so preserving it keeps every teammate link pointing at
+    /// the same person without rewriting the Dive table. `createdAt`, `name` and
+    /// `notes` carry over too; the row is mapped through the same
+    /// `PersonEntity` mapping every other write uses.
     static func adoptTeammatesAsPeople(in context: ModelContext) throws {
         let teammates = try context.fetch(FetchDescriptor<TeammateEntity>())
         guard !teammates.isEmpty else { return }
         for row in teammates {
             let person = PersonEntity()
-            person.id = row.id
-            person.createdAt = row.createdAt
-            person.name = row.name
-            person.notes = row.notes
-            person.schemaVersion = row.schemaVersion
+            person.apply(
+                Person(
+                    id: row.id,
+                    createdAt: row.createdAt,
+                    name: row.name,
+                    notes: row.notes
+                )
+            )
             context.insert(person)
             context.delete(row)
         }
@@ -243,9 +237,9 @@ enum StoreRebaseline {
 
     // MARK: - Store files
 
-    /// One store file and where its backup lives.
-    private struct MovedStore {
-        var moves: [(original: URL, backup: URL)]
+    /// Store files moved aside, each paired with its backup location.
+    private struct StoreFileMoves {
+        var moves: [(original: URL, backup: URL)] = []
     }
 
     /// Moves the store and its SQLite journal siblings to timestamped backup
@@ -254,16 +248,15 @@ enum StoreRebaseline {
     /// `GoodDive-pre-rebaseline-20261229-124900.store-wal`.
     ///
     /// If one move fails, the ones already done are undone.
-    private static func moveStoreAside(storeURL: URL, now: Date) throws -> MovedStore {
+    private static func moveStoreAside(storeURL: URL, now: Date) throws -> StoreFileMoves {
         let directory = storeURL.deletingLastPathComponent()
         let storeName = storeURL.lastPathComponent
         let stem = storeURL.deletingPathExtension().lastPathComponent
         let extensionPart = storeURL.pathExtension.isEmpty ? "" : ".\(storeURL.pathExtension)"
         let backupStem = "\(stem)-\(backupMarker)-\(backupStamp(now))"
-        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-        var moved = MovedStore(moves: [])
+        var moved = StoreFileMoves()
         do {
-            for name in names where name == storeName || name.hasPrefix(storeName + "-") {
+            for name in try storeFileNames(named: storeName, in: directory) {
                 let original = directory.appendingPathComponent(name)
                 let suffix = name.dropFirst(storeName.count)
                 let backup = directory.appendingPathComponent(backupStem + extensionPart + suffix)
@@ -271,17 +264,18 @@ enum StoreRebaseline {
                 moved.moves.append((original: original, backup: backup))
             }
         } catch {
-            try? putBack(moved)
+            putBack(moved)
             throw error
         }
         return moved
     }
 
-    /// Puts the original store files back after a failed rebuild.
-    private static func putBack(_ moved: MovedStore) throws {
+    /// Puts the original store files back after a failed rebuild, best effort:
+    /// the caller is already throwing the rebuild's own error.
+    private static func putBack(_ moved: StoreFileMoves) {
         for move in moved.moves {
             try? FileManager.default.removeItem(at: move.original)
-            try FileManager.default.moveItem(at: move.backup, to: move.original)
+            try? FileManager.default.moveItem(at: move.backup, to: move.original)
         }
     }
 
@@ -289,10 +283,18 @@ enum StoreRebaseline {
     /// created at the same URL.
     private static func removeStoreFiles(at storeURL: URL) throws {
         let directory = storeURL.deletingLastPathComponent()
-        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-        for name in names where name == storeURL.lastPathComponent || name.hasPrefix(storeURL.lastPathComponent + "-") {
+        for name in try storeFileNames(named: storeURL.lastPathComponent, in: directory) {
             try FileManager.default.removeItem(at: directory.appendingPathComponent(name))
         }
+    }
+
+    /// The store file plus SQLite's `-wal` / `-shm` siblings, which follow the
+    /// store's name: `GoodDive.store`, `GoodDive.store-wal`, `GoodDive.store-shm`.
+    private static func storeFileNames(named storeName: String, in directory: URL) throws -> [String] {
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        return names
+            .filter { $0 == storeName || $0.hasPrefix(storeName + "-") }
+            .sorted()
     }
 
     /// Sortable, filename-safe stamp: `20261229-124900`.

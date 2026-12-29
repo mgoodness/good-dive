@@ -1,4 +1,5 @@
 #if canImport(SwiftData)
+import CoreData
 import Foundation
 import Testing
 import GoodDiveDomain
@@ -6,19 +7,23 @@ import GoodDiveDomain
 
 /// Acceptance tests for the one-time archive rebaseline (#112; ADR-0019).
 ///
-/// Every test opens the checked-in `Fixtures/Migration/LegacyV1Store.store`, a
-/// store written by a build from before the Teammate → Person rename. A store
-/// built in-process by today's model classes would carry today's model hashes
-/// and so prove nothing about a real upgrade — that false green is what shipped
-/// the empty-logbook bug this suite exists to catch.
+/// Every test here opens the checked-in `Fixtures/Migration/LegacyV1Store.store`,
+/// a store written by a build from before the Teammate → Person rename (see its
+/// README for provenance). A store built in-process by today's model classes
+/// would carry today's model hashes and so prove nothing about a real upgrade —
+/// that false green is what shipped the empty-logbook bug this suite exists to
+/// catch.
+///
+/// The clock is injected: backup names and archive stamps come from `now`, never
+/// from the wall clock.
 @Suite("Legacy store rebaseline")
 struct LegacyStoreRebaselineTests {
     /// IDs and bytes the fixture was written with (see `Fixtures/Migration/README.md`).
     private let siteID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
     private let personID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000002")!
     private let trainingLabelID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000003")!
-    private let caveLabelID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000004")!
     private let reference = Date(timeIntervalSince1970: 1_700_000_000)
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let serial = DiveComputerSerial("LEGACY-0001")
 
     // MARK: - Rebaseline
@@ -29,15 +34,7 @@ struct LegacyStoreRebaselineTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let storeURL = try copyFixture(into: directory)
 
-        let setup = await GoodDiveStoreFactory.make(
-            cloudKitCapable: false,
-            containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: storeURL
-        )
-        guard case .ready(let store, let usesCloudKit) = setup else {
-            Issue.record("the legacy store must open through the rebaseline, got \(setup)")
-            return
-        }
+        let (store, usesCloudKit) = try ready(await makeSetup(storeURL))
         #expect(!usesCloudKit)
 
         // Dives and their effective data.
@@ -84,6 +81,9 @@ struct LegacyStoreRebaselineTests {
         #expect(record.modelCode == 13)
         let chunks = try await store.sampleChunks(sourceRecordID: record.id)
         #expect(chunks.map(\.payload) == (0 ..< 3).map { Data([UInt8($0), 0x0A, 0x0B, 0x0C]) })
+
+        // The rebuilt store is stamped with the current schema version.
+        #expect(try versionIdentifiers(at: storeURL) == ["2.0.0"])
     }
 
     @Test("the old store is kept aside as one timestamped backup and no archive is left behind")
@@ -91,17 +91,14 @@ struct LegacyStoreRebaselineTests {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let storeURL = try copyFixture(into: directory)
+        #expect(try versionIdentifiers(at: storeURL) == ["1.0.0"])
 
         let expectedBackup = try Data(contentsOf: storeURL)
 
-        _ = await GoodDiveStoreFactory.make(
-            cloudKitCapable: false,
-            containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: storeURL
-        )
+        _ = await makeSetup(storeURL)
 
         let names = try directoryContents(directory)
-        let backups = names.filter { $0.contains("pre-rebaseline") && $0.hasSuffix(".store") }
+        let backups = try backupNames(in: directory)
         #expect(backups.count == 1)
         #expect(!names.contains { $0.hasSuffix(".zip") })
         #expect(names.contains("GoodDive.store"))
@@ -120,37 +117,20 @@ struct LegacyStoreRebaselineTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let storeURL = try copyFixture(into: directory)
 
-        _ = await GoodDiveStoreFactory.make(
-            cloudKitCapable: false,
-            containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: storeURL
-        )
-        let backupsAfterFirstLaunch = try directoryContents(directory)
-            .filter { $0.contains("pre-rebaseline") && $0.hasSuffix(".store") }
+        _ = await makeSetup(storeURL)
+        let backupsAfterFirstLaunch = try backupNames(in: directory)
         #expect(backupsAfterFirstLaunch.count == 1)
 
         // A store stamped with the current model hashes opens with the clean
-        // schema alone: the rebuilt store carries today's dump, not v1's.
+        // schema alone: the rebuilt store carries today's model, not v1's.
         let reopened = try SwiftDataGoodDiveStore.local(url: storeURL)
         #expect(try await reopened.allDives().count == 2)
 
-        let second = await GoodDiveStoreFactory.make(
-            cloudKitCapable: false,
-            containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: storeURL
-        )
-        guard case .ready(let store, _) = second else {
-            Issue.record("the rebuilt store must reopen, got \(second)")
-            return
-        }
+        let (store, _) = try ready(await makeSetup(storeURL))
         #expect(try await store.allDives().count == 2)
         #expect(try await store.allPeople().count == 1)
-        let names = try directoryContents(directory)
-        #expect(
-            names.filter { $0.contains("pre-rebaseline") && $0.hasSuffix(".store") }
-                == backupsAfterFirstLaunch
-        )
-        #expect(!names.contains { $0.hasSuffix(".zip") })
+        #expect(try backupNames(in: directory) == backupsAfterFirstLaunch)
+        #expect(!(try directoryContents(directory).contains { $0.hasSuffix(".zip") }))
     }
 
     // MARK: - Failure and fresh store
@@ -163,20 +143,12 @@ struct LegacyStoreRebaselineTests {
         let garbage = Data(repeating: 0x42, count: 4_096)
         try garbage.write(to: storeURL)
 
-        let setup = await GoodDiveStoreFactory.make(
-            cloudKitCapable: false,
-            containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: storeURL
-        )
-        guard case .unavailable(let reason) = setup else {
-            Issue.record("an unopenable store must report unavailable, got \(setup)")
-            return
-        }
+        let reason = try unavailable(await makeSetup(storeURL))
         #expect(!reason.isEmpty)
         // No substitute store, no backup and no write: the file is exactly as
         // it was, so a later launch can still recover it.
         #expect(try Data(contentsOf: storeURL) == garbage)
-        #expect(try directoryContents(directory).filter { $0.contains("pre-rebaseline") }.isEmpty)
+        #expect(try backupNames(in: directory).isEmpty)
         #expect(try directoryContents(directory) == ["GoodDive.store"])
     }
 
@@ -187,21 +159,15 @@ struct LegacyStoreRebaselineTests {
         let storeURL = directory.appendingPathComponent("GoodDive.store")
         let diveID = UUID(uuidString: "44444444-4444-4444-4444-444444444444")!
 
-        let setup = await GoodDiveStoreFactory.make(
-            cloudKitCapable: false,
-            containerIdentifier: "iCloud.com.gooddive.test",
-            storeURL: storeURL
-        )
-        guard case .ready(let store, _) = setup else {
-            Issue.record("a fresh store must open, got \(setup)")
-            return
-        }
-        try await store.saveDive(
-            Dive(id: diveID, createdAt: reference, name: "Fresh dive")
-        )
+        let (store, _) = try ready(await makeSetup(storeURL))
+        try await store.saveDive(Dive(id: diveID, createdAt: reference, name: "Fresh dive"))
 
-        #expect(try await SwiftDataGoodDiveStore.local(url: storeURL).dive(id: diveID)?.name == "Fresh dive")
-        #expect(try directoryContents(directory).filter { $0.contains("pre-rebaseline") }.isEmpty)
+        #expect(
+            try await SwiftDataGoodDiveStore.local(url: storeURL).dive(id: diveID)?.name
+                == "Fresh dive"
+        )
+        #expect(try versionIdentifiers(at: storeURL) == ["2.0.0"])
+        #expect(try backupNames(in: directory).isEmpty)
     }
 
     @Test("the checked-in fixture is still a store this build treats as pre-rename")
@@ -217,6 +183,31 @@ struct LegacyStoreRebaselineTests {
     }
 
     // MARK: - Helpers
+
+    private func makeSetup(_ storeURL: URL) async -> GoodDiveStoreSetup {
+        await GoodDiveStoreFactory.make(
+            cloudKitCapable: false,
+            containerIdentifier: "iCloud.com.gooddive.test",
+            storeURL: storeURL,
+            now: now
+        )
+    }
+
+    private func ready(
+        _ setup: GoodDiveStoreSetup
+    ) throws -> (store: any GoodDiveStore, usesCloudKit: Bool) {
+        guard case .ready(let store, let usesCloudKit) = setup else {
+            throw UnexpectedSetup(expected: "an open logbook", actual: setup)
+        }
+        return (store, usesCloudKit)
+    }
+
+    private func unavailable(_ setup: GoodDiveStoreSetup) throws -> String {
+        guard case .unavailable(let reason) = setup else {
+            throw UnexpectedSetup(expected: "an unavailable logbook", actual: setup)
+        }
+        return reason
+    }
 
     private func makeTempDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory
@@ -241,8 +232,33 @@ struct LegacyStoreRebaselineTests {
         try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
     }
 
-    private enum FixtureError: Error {
-        case missingFixturesDirectory
+    /// The timestamped backups of an older store, not their `-wal`/`-shm`
+    /// siblings.
+    private func backupNames(in directory: URL) throws -> [String] {
+        try directoryContents(directory).filter {
+            $0.contains(StoreRebaseline.backupMarker) && $0.hasSuffix(".store")
+        }
     }
+
+    /// The schema version identifier stamped in the store's own metadata.
+    private func versionIdentifiers(at storeURL: URL) throws -> [String] {
+        let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(
+            type: .sqlite,
+            at: storeURL
+        )
+        return metadata[NSStoreModelVersionIdentifiersKey] as? [String] ?? []
+    }
+}
+
+/// A factory result the test did not expect; thrown so the failure names both.
+private struct UnexpectedSetup: Error, CustomStringConvertible {
+    let expected: String
+    let actual: GoodDiveStoreSetup
+
+    var description: String { "expected \(expected), got \(actual)" }
+}
+
+private enum FixtureError: Error {
+    case missingFixturesDirectory
 }
 #endif

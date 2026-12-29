@@ -54,14 +54,11 @@ public enum GoodDiveSchemaV2: VersionedSchema {
 /// `GoodDiveSchemaV2` alone. Delete this enum and `LegacyV1Models.swift` once
 /// every device has passed through one launch.
 enum GoodDiveMigrationSchema {
-    static var models: [any PersistentModel.Type] {
-        GoodDiveSchemaV2.models + [TeammateEntity.self]
-    }
-
-    static var version: Schema.Version { GoodDiveSchemaV2.versionIdentifier }
-
     static func schema() -> Schema {
-        Schema(models, version: version)
+        Schema(
+            GoodDiveSchemaV2.models + [TeammateEntity.self],
+            version: GoodDiveSchemaV2.versionIdentifier
+        )
     }
 }
 
@@ -80,20 +77,19 @@ public enum GoodDivePersistenceConfiguration {
 
     /// Local on-disk configuration with CloudKit disabled (tests, offline).
     public static func local(url: URL) -> ModelConfiguration {
-        ModelConfiguration(
-            "GoodDive",
-            schema: Schema(versionedSchema: GoodDiveSchemaV2.self),
-            url: url,
-            cloudKitDatabase: .none
-        )
+        local(url: url, schema: Schema(versionedSchema: GoodDiveSchemaV2.self))
     }
 
     /// Local on-disk configuration for the migration-only superset, used to
     /// read a pre-rename store that the current schema cannot open (#112).
     static func migrationOnly(url: URL) -> ModelConfiguration {
+        local(url: url, schema: GoodDiveMigrationSchema.schema())
+    }
+
+    private static func local(url: URL, schema: Schema) -> ModelConfiguration {
         ModelConfiguration(
             "GoodDive",
-            schema: GoodDiveMigrationSchema.schema(),
+            schema: schema,
             url: url,
             cloudKitDatabase: .none
         )

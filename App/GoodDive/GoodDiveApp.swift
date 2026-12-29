@@ -19,23 +19,20 @@ struct GoodDiveApp: App {
     private var content: some View {
         switch launch.phase {
         case .openingLogbook:
-            ProgressView("Opening logbook…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityIdentifier("opening-logbook")
-        case .ready(let store, _):
+            LoadingView()
+        case .resolved(let setup):
             // Offline-first: the shell never requires iCloud or network access;
-            // sync state is informational only (SPEC §3, §6.4).
-            GoodDiveRootView(
-                store: store,
-                syncStatus: launch.syncStatus,
-                syncStatusUpdates: launch.syncStatusUpdates,
-                importCentral: launch.importCentral,
-                importContext: launch.importContext
-            )
-        case .unavailable(let reason):
-            // No shell, no substitute store: the logbook that failed to open is
-            // the only one this app may write to (#112).
-            LogbookUnavailableView(message: reason)
+            // sync state is informational only (SPEC §3, §6.4). A logbook that
+            // could not be opened shows the unavailable screen instead (#112).
+            LogbookLaunchView(setup) { store in
+                GoodDiveRootView(
+                    store: store,
+                    syncStatus: launch.syncStatus,
+                    syncStatusUpdates: launch.syncStatusUpdates,
+                    importCentral: launch.importCentral,
+                    importContext: launch.importContext
+                )
+            }
         }
     }
 }
@@ -50,8 +47,7 @@ struct GoodDiveApp: App {
 final class AppLaunch {
     enum Phase {
         case openingLogbook
-        case ready(store: any GoodDiveStore, usesCloudKit: Bool)
-        case unavailable(String)
+        case resolved(GoodDiveStoreSetup)
     }
 
     private(set) var phase: Phase = .openingLogbook
@@ -72,15 +68,12 @@ final class AppLaunch {
     /// backfill or reconcile runs against a store that is not the logbook.
     func open() async {
         guard case .openingLogbook = phase else { return }
-        switch await GoodDiveAppStore.make() {
-        case .unavailable(let reason):
-            phase = .unavailable(reason)
-        case .ready(let store, let usesCloudKit):
-            phase = .ready(store: store, usesCloudKit: usesCloudKit)
-            reconcileObserver = ReconcileObserver(store: store)
-            startSyncMonitor(cloudKitEnabled: usesCloudKit)
-            runLaunchMaintenance(on: store)
-        }
+        let setup = await GoodDiveAppStore.make()
+        phase = .resolved(setup)
+        guard case .ready(let store, let usesCloudKit) = setup else { return }
+        reconcileObserver = ReconcileObserver(store: store)
+        startSyncMonitor(cloudKitEnabled: usesCloudKit)
+        runLaunchMaintenance(on: store)
     }
 
     /// Starts the informational sync monitor for the resolved backend.
@@ -164,7 +157,8 @@ private final class ReconcileObserver: @unchecked Sendable {
     }
 }
 
-/// Builds the app's `GoodDiveStore` with offline-safe fallbacks.
+/// Builds the app's `GoodDiveStore`, reporting an unopenable logbook as
+/// unavailable rather than opening a substitute.
 ///
 /// CloudKit is the primary store only when this process carries the CloudKit
 /// entitlement (ADR-0008); unsigned, "Sign to Run Locally" and Linux/test

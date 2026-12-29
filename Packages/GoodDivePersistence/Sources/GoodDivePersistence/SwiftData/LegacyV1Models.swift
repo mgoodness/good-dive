@@ -8,8 +8,10 @@ import SwiftData
 // (`GoodDiveMigrationSchema`) can read a store written before Teammate became
 // Person: SwiftData cannot rename an entity, so the historical name has to stay
 // addressable. The current schema (`GoodDiveSchemaV2`) and every store read and
-// write use `PersonEntity`; nothing else may touch this file. Delete it with the
-// migration-only schema once every device has passed through one launch (#112).
+// write use `PersonEntity`. `GoodDiveMigrationSchema` and `StoreRebaseline` are
+// the only readers of this file, and nothing may edit it — its model hash is
+// what lets a real pre-rename store open. Delete it with the migration-only
+// schema once every device has passed through one launch (#112).
 
 /// A v1 store's reusable people record, still named for the Teammate role.
 @Model

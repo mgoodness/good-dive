@@ -2,21 +2,6 @@
 import Foundation
 import GoodDiveDomain
 
-/// The app's resolved persistence state (SPEC §3; ADR-0008).
-///
-/// There is no substitute store. An on-disk logbook that cannot be opened is
-/// reported as unavailable and the app shows the unavailable-logbook screen, so
-/// a launch can never log into a throwaway store and lose the session's dives on
-/// quit (#112). `InMemoryGoodDiveStore` remains for previews and tests only.
-public enum GoodDiveStoreSetup: Sendable {
-    /// The logbook opened. `usesCloudKit == false` means local-only, which the
-    /// shell shows as an informational chip.
-    case ready(store: any GoodDiveStore, usesCloudKit: Bool)
-    /// The on-disk logbook exists but cannot be opened. `reason` is shown to the
-    /// user; the store file itself is left in place.
-    case unavailable(reason: String)
-}
-
 /// Builds the app's `GoodDiveStore` (SPEC §3; ADR-0008, ADR-0019).
 ///
 /// CloudKit is only attempted when the process actually carries the CloudKit
@@ -48,9 +33,7 @@ public enum GoodDiveStoreFactory {
                 // URL, so a later entitled launch syncs through CloudKit.
                 return .ready(store: store, usesCloudKit: false)
             } catch {
-                return .unavailable(
-                    reason: "The logbook could not be opened: \(error.localizedDescription)"
-                )
+                return unavailable(error)
             }
         }
         if cloudKitCapable {
@@ -74,10 +57,13 @@ public enum GoodDiveStoreFactory {
             _ = try await store.settings()
             return .ready(store: store, usesCloudKit: false)
         } catch {
-            return .unavailable(
-                reason: "The logbook could not be opened: \(error.localizedDescription)"
-            )
+            return unavailable(error)
         }
+    }
+
+    /// The one wording shown on the unavailable-logbook screen.
+    private static func unavailable(_ error: any Error) -> GoodDiveStoreSetup {
+        .unavailable(reason: "The logbook could not be opened: \(error.localizedDescription)")
     }
 }
 #endif

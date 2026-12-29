@@ -119,8 +119,10 @@ Settings, Equipment & weights, Pre-dive lookup, Gas plan
 
 - `PreviewFixtures.store()` returns an in-memory `GoodDiveStore`; all
   `#Preview` blocks and tests use it, so previews need no network or iCloud
-  account. `GoodDiveApp` falls back from CloudKit to a local SwiftData store
-  and then to in-memory if the CloudKit container cannot be created.
+  account. `GoodDiveApp` falls back from CloudKit to the local SwiftData store,
+  and reports the logbook unavailable instead of creating a store if it cannot
+  be opened. `LogbookLaunchView` renders that outcome, so a failed open shows
+  the unavailable screen rather than a shell over a substitute store.
 - The layout resolver measures available width via `GeometryReader` instead of
   size classes, so iPad mini portrait (744 pt) and landscape both behave per
   SPEC §6.2. The breakpoint is documented on
