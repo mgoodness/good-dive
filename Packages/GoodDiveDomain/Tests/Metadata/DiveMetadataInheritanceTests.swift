@@ -432,6 +432,51 @@ struct DiveMetadataInheritanceTests {
         #expect(try roundTrip(splitPlan) == splitPlan)
     }
 
+    @Test("merge keeps the earliest Operator override; a split copies it to both halves and Unsplit restores it")
+    func mergeAndSplitOperatorOverride() throws {
+        let operatorA = makeID("81")
+        let operatorB = makeID("82")
+        let earliest = Dive(
+            id: makeID("01"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate)
+        )
+        let absorbed = Dive(
+            id: makeID("02"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(100)),
+            operatorOverrideID: operatorB
+        )
+
+        // The earliest dive's blank override is filled by the absorbed dive.
+        let merged = DiveMetadataInheritance.mergedMetadata(from: [absorbed, earliest])
+        #expect(merged.operatorOverrideID == operatorB)
+
+        // When the earliest dive has its own override, it wins.
+        var earliestWithOverride = earliest
+        earliestWithOverride.operatorOverrideID = operatorA
+        let plan = try #require(DiveMetadataInheritance.planMerge(of: [earliestWithOverride, absorbed]))
+        #expect(plan.mergedMetadata.operatorOverrideID == operatorA)
+        #expect(plan.orderedSourceMetadata.first?.metadata.operatorOverrideID == operatorA)
+        #expect(plan.orderedSourceMetadata.last?.metadata.operatorOverrideID == operatorB)
+        #expect(plan.mergedMetadata.applied(to: earliestWithOverride).operatorOverrideID == operatorA)
+
+        // A split copies the override onto both halves and Unsplit restores it.
+        let splitPlan = DiveMetadataInheritance.planSplit(of: earliestWithOverride)
+        #expect(splitPlan.inheritedMetadata.operatorOverrideID == operatorA)
+        let secondHalfBase = Dive(
+            id: makeID("03"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(600))
+        )
+        #expect(splitPlan.inheritedMetadata.applied(to: secondHalfBase).operatorOverrideID == operatorA)
+
+        var edited = splitPlan.inheritedMetadata.applied(to: earliestWithOverride)
+        edited.operatorOverrideID = nil
+        #expect(DiveMetadataInheritance.restoreUnsplit(edited, plan: splitPlan).operatorOverrideID == operatorA)
+        #expect(try roundTrip(splitPlan) == splitPlan)
+    }
+
     @Test("derivation metadata persisted before leadership existed decodes with both fields unset")
     func legacyDerivationPayloadDecodes() throws {
         let record = DiveDerivationRecord(splitRecord: DiveSplitRecord(
@@ -466,6 +511,7 @@ struct DiveMetadataInheritanceTests {
                 stripped.removeValue(forKey: "leadership")
                 stripped.removeValue(forKey: "ownRole")
                 stripped.removeValue(forKey: "tripID")
+                stripped.removeValue(forKey: "operatorOverrideID")
                 return stripped.mapValues(strippingNewKeys)
             }
             if let array = value as? [Any] {
@@ -488,6 +534,9 @@ struct DiveMetadataInheritanceTests {
         #expect(plan.originalMetadata.tripID == nil)
         #expect(plan.inheritedMetadata.tripID == nil)
         #expect(decoded.splitRecord?.originalDive.tripID == nil)
+        #expect(plan.originalMetadata.operatorOverrideID == nil)
+        #expect(plan.inheritedMetadata.operatorOverrideID == nil)
+        #expect(decoded.splitRecord?.originalDive.operatorOverrideID == nil)
     }
 
     @Test("undo warns once logbook revision changed since the derived operation")

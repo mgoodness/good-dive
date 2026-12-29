@@ -11,11 +11,14 @@ public extension DiveQuery {
     /// says whether the dive is hidden by a merge tombstone; tombstoned dives
     /// are excluded unless `includeTombstoned` is set. `computerSerials` are
     /// the serials of the dive's source records; a manual dive has none and
-    /// therefore matches no computer filter.
+    /// therefore matches no computer filter. `tripOperatorIDs` maps a Trip id to
+    /// its Operator so the Operator filter can match the **effective** value,
+    /// including one inherited from the dive's Trip.
     func matches(
         _ dive: Dive,
         isTombstoned: Bool = false,
-        computerSerials: Set<DiveComputerSerial> = []
+        computerSerials: Set<DiveComputerSerial> = [],
+        tripOperatorIDs: [UUID: UUID] = [:]
     ) -> Bool {
         if !includeTombstoned, isTombstoned {
             return false
@@ -39,6 +42,11 @@ public extension DiveQuery {
             return false
         }
         if let tripID, dive.tripID != tripID {
+            return false
+        }
+        if let operatorID,
+           EffectiveOperator.resolve(for: dive, tripOperatorIDs: tripOperatorIDs) != operatorID
+        {
             return false
         }
         if let computerSerial, !computerSerials.contains(computerSerial) {

@@ -27,6 +27,7 @@ extension DiveDetailViewModel {
         draft.leadershipPersonID = dive.leadership?.personID
         draft.ownRole = dive.ownRole
         draft.tripID = dive.tripID
+        draft.operatorOverrideID = dive.operatorOverrideID
         draft.labelIDs = Set(dive.labelIDs)
         draft.notes = dive.notes ?? ""
         draft.weather = dive.conditions.weather ?? ""
@@ -145,6 +146,7 @@ extension DiveDetailViewModel {
         )
         updated.ownRole = draft.ownRole
         updated.tripID = draft.tripID
+        updated.operatorOverrideID = draft.operatorOverrideID
         updated.labelIDs = draft.labelIDs.sorted {
             $0.uuidString < $1.uuidString
         }
@@ -216,5 +218,21 @@ extension DiveDetailViewModel {
         await createMetadataEntity(failurePrefix: "Could not create trip") {
             try await MetadataService(store: store).createTrip(name: name)
         }
+    }
+
+    func createOperator(name: String) async -> Operator? {
+        await createMetadataEntity(failurePrefix: "Could not create operator") {
+            try await MetadataService(store: store).createOperator(name: name)
+        }
+    }
+
+    /// Clears a Dive's Operator override so it inherits its Trip's Operator
+    /// again. Returns false when nothing was cleared or the save failed.
+    @discardableResult
+    func clearOperatorOverride() async -> Bool {
+        guard let current = dive, current.operatorOverrideID != nil else { return false }
+        var draft = logbookDraft
+        draft.operatorOverrideID = nil
+        return await saveLogbook(draft)
     }
 }

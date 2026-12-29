@@ -133,13 +133,20 @@ public actor SwiftDataGoodDiveStore: GoodDiveStore, ReconcileRunning {
         for record in try fetchAll(SourceRecordEntity.self, in: context) {
             recordSerials[record.id] = DiveComputerSerial(record.computerSerialRaw)
         }
+        var tripOperatorIDs: [UUID: UUID] = [:]
+        for trip in try fetchAll(TripEntity.self, in: context) {
+            if let operatorID = trip.operatorID {
+                tripOperatorIDs[trip.id] = operatorID
+            }
+        }
         return try fetchAll(DiveRecord.self, in: context)
             .map { $0.toDomain() }
             .filter {
                 query.matches(
                     $0,
                     isTombstoned: tombstonedIDs.contains($0.id),
-                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials)
+                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials),
+                    tripOperatorIDs: tripOperatorIDs
                 )
             }
             .sorted(by: Dive.ordering)

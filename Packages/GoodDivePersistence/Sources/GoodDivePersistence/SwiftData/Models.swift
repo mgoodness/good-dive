@@ -55,6 +55,9 @@ final class DiveRecord {
     /// The one optional Trip link; additive optional attribute (no schema bump).
     /// Nil when the dive is not grouped.
     var tripID: UUID?
+    /// The Dive's own Operator override; additive optional attribute (no schema
+    /// bump). Nil means the effective Operator is inherited from the Trip.
+    var operatorOverrideID: UUID?
     var logbookRevision: Int = 0
     var schemaVersion: Int = 1
 

@@ -52,6 +52,10 @@ struct MigrationTests {
         let reloadedDive = try await store.dive(id: diveID)
         #expect(reloadedDive?.name == "Migrated dive")
         #expect(reloadedDive?.diveSiteID == siteID)
+        // The Operator override is a new additive attribute, so a store that
+        // predates it reopens with it unset (ADR-0011).
+        #expect(reloadedDive?.operatorOverrideID == nil)
+        #expect(reloadedDive?.tripID == nil)
         #expect(try await store.diveSite(id: siteID)?.name == "Site")
         #expect(try await store.settings()?.teamSize == 2)
     }
@@ -115,6 +119,60 @@ struct MigrationTests {
         #expect(people.first?.notes == "GUE-F")
         #expect(try await store.person(id: personID)?.name == "Sam")
         #expect(try await store.dive(id: diveID)?.teammateIDs == [personID])
+    }
+
+    @Test("a Dive Operator override and Trip link survive reopening through the migration plan")
+    func operatorOverrideSurvivesReopen() async throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appendingPathComponent("GoodDive.store")
+
+        let diveID = UUID(uuidString: "55555555-5555-5555-5555-555555555555")!
+        let operatorID = UUID(uuidString: "66666666-6666-6666-6666-666666666666")!
+        let tripID = UUID(uuidString: "77777777-7777-7777-7777-777777777777")!
+        let reference = Date(timeIntervalSince1970: 1_800_000_000)
+
+        let schema = Schema(versionedSchema: GoodDiveSchemaV2.self)
+        let config = ModelConfiguration(
+            "GoodDive",
+            schema: schema,
+            url: storeURL,
+            cloudKitDatabase: .none
+        )
+        do {
+            let container = try ModelContainer(for: schema, configurations: [config])
+            let store = SwiftDataGoodDiveStore(container: container)
+            try await store.saveOperator(Operator(id: operatorID, createdAt: reference, name: "Shop"))
+            try await store.saveTrip(Trip(
+                id: tripID,
+                createdAt: reference,
+                name: "Baja 2026",
+                operatorID: operatorID
+            ))
+            try await store.saveDive(Dive(
+                id: diveID,
+                createdAt: reference,
+                tripID: tripID,
+                operatorOverrideID: operatorID
+            ))
+        }
+
+        let reopenedConfig = ModelConfiguration(
+            "GoodDive",
+            schema: schema,
+            url: storeURL,
+            cloudKitDatabase: .none
+        )
+        let container = try ModelContainer(
+            for: schema,
+            migrationPlan: GoodDiveMigrationPlan.self,
+            configurations: [reopenedConfig]
+        )
+        let store = SwiftDataGoodDiveStore(container: container)
+        #expect(try await store.dive(id: diveID)?.operatorOverrideID == operatorID)
+        #expect(try await store.dive(id: diveID)?.tripID == tripID)
+        #expect(try await store.trip(id: tripID)?.operatorID == operatorID)
+        #expect(try await store.dives(matching: DiveQuery(operatorID: operatorID)).map(\.id) == [diveID])
     }
 
     private func writeV1Store(

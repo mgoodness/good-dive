@@ -215,6 +215,10 @@ struct DiveLogContentView: View {
                 tripPicker(content)
             }
 
+            HStack(spacing: 12) {
+                operatorPicker(content)
+            }
+
             HStack(spacing: 10) {
                 Toggle(
                     "Date",
@@ -377,6 +381,27 @@ struct DiveLogContentView: View {
         }
         .pickerStyle(.menu)
         .accessibilityIdentifier("dive-log-filter-trip")
+    }
+
+    /// Filters by the **effective** Operator: the Dive's override or the value
+    /// inherited from its Trip (GLOSSARY: Operator; ADR-0019).
+    private func operatorPicker(_ content: DiveLogPresentation) -> some View {
+        Picker(
+            "Operator",
+            selection: Binding(
+                get: { model.filter.operatorID },
+                set: { newValue in
+                    Task { await model.setOperator(newValue) }
+                }
+            )
+        ) {
+            Text("All operators").tag(Optional<UUID>.none)
+            ForEach(content.operators) { diveOperator in
+                Text(diveOperator.name).tag(Optional(diveOperator.id))
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("dive-log-filter-operator")
     }
 
     private func computerPicker(_ content: DiveLogPresentation) -> some View {

@@ -21,6 +21,9 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
     /// Optional so derivation records and archives written before Trips
     /// existed still decode; also kept optional for the same Codable reason.
     public var tripID: UUID?
+    /// The Dive's own Operator override. Optional so derivation records and
+    /// archives written before Operator inheritance existed still decode.
+    public var operatorOverrideID: UUID?
 
     public init(
         name: String? = nil,
@@ -36,7 +39,8 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         weightCheckID: UUID? = nil,
         leadership: DiveLeadership? = nil,
         ownRole: OwnRole? = nil,
-        tripID: UUID? = nil
+        tripID: UUID? = nil,
+        operatorOverrideID: UUID? = nil
     ) {
         self.name = name
         self.diveNumber = diveNumber
@@ -52,6 +56,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         self.leadership = leadership
         self.ownRole = ownRole
         self.tripID = tripID
+        self.operatorOverrideID = operatorOverrideID
     }
 
     /// Captures the metadata fields of `dive`.
@@ -70,7 +75,8 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
             weightCheckID: dive.weightCheckID,
             leadership: dive.leadership,
             ownRole: dive.ownRole,
-            tripID: dive.tripID
+            tripID: dive.tripID,
+            operatorOverrideID: dive.operatorOverrideID
         )
     }
 
@@ -92,6 +98,7 @@ public struct DiveMetadata: Hashable, Sendable, Codable {
         updated.leadership = leadership
         updated.ownRole = ownRole
         updated.tripID = tripID
+        updated.operatorOverrideID = operatorOverrideID
         return updated
     }
 }
@@ -195,7 +202,8 @@ public enum DiveMetadataInheritance {
             weightCheckID: firstNonNil(ordered.map(\.weightCheckID)),
             leadership: firstNonNil(ordered.map(\.leadership)),
             ownRole: firstNonNil(ordered.map(\.ownRole)),
-            tripID: firstNonNil(ordered.map(\.tripID))
+            tripID: firstNonNil(ordered.map(\.tripID)),
+            operatorOverrideID: firstNonNil(ordered.map(\.operatorOverrideID))
         )
     }
 

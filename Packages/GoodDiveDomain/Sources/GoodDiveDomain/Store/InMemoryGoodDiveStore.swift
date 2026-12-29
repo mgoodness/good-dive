@@ -44,12 +44,18 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         let recordSerials: [UUID: DiveComputerSerial] = sourceRecordStorage.mapValues(
             \.computerSerial
         )
+        let tripOperatorIDs: [UUID: UUID] = tripStorage.reduce(into: [:]) { result, entry in
+            if let operatorID = entry.value.operatorID {
+                result[entry.key] = operatorID
+            }
+        }
         return diveStorage.values
             .filter {
                 query.matches(
                     $0,
                     isTombstoned: tombstonedIDs.contains($0.id),
-                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials)
+                    computerSerials: $0.computerSerials(sourceRecordSerials: recordSerials),
+                    tripOperatorIDs: tripOperatorIDs
                 )
             }
             .sorted(by: Dive.ordering)

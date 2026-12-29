@@ -67,6 +67,10 @@ public struct DiveQuery: Hashable, Sendable, Codable {
     public var instructorPersonID: UUID?
     /// Matches dives linked to this Trip (GLOSSARY: Trip; ADR-0019).
     public var tripID: UUID?
+    /// Matches dives whose **effective** Operator is this Operator, whether it
+    /// is the Dive's own override or inherited from its Trip (GLOSSARY:
+    /// Operator; ADR-0019).
+    public var operatorID: UUID?
     /// Matches dives with a source record from this computer; manual dives
     /// match no computer.
     public var computerSerial: DiveComputerSerial?
@@ -84,6 +88,7 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         leaderPersonID: UUID? = nil,
         instructorPersonID: UUID? = nil,
         tripID: UUID? = nil,
+        operatorID: UUID? = nil,
         computerSerial: DiveComputerSerial? = nil,
         startDate: LocalDateTime? = nil,
         endDate: LocalDateTime? = nil,
@@ -95,6 +100,7 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         self.leaderPersonID = leaderPersonID
         self.instructorPersonID = instructorPersonID
         self.tripID = tripID
+        self.operatorID = operatorID
         self.computerSerial = computerSerial
         self.startDate = startDate
         self.endDate = endDate
