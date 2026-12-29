@@ -26,6 +26,7 @@ extension DiveDetailViewModel {
         draft.leadershipRole = dive.leadership?.role
         draft.leadershipPersonID = dive.leadership?.personID
         draft.ownRole = dive.ownRole
+        draft.tripID = dive.tripID
         draft.labelIDs = Set(dive.labelIDs)
         draft.notes = dive.notes ?? ""
         draft.weather = dive.conditions.weather ?? ""
@@ -143,6 +144,7 @@ extension DiveDetailViewModel {
             personID: draft.leadershipPersonID
         )
         updated.ownRole = draft.ownRole
+        updated.tripID = draft.tripID
         updated.labelIDs = draft.labelIDs.sorted {
             $0.uuidString < $1.uuidString
         }
@@ -207,6 +209,12 @@ extension DiveDetailViewModel {
     func createLabel(name: String) async -> Label? {
         await createMetadataEntity(failurePrefix: "Could not create label") {
             try await MetadataService(store: store).createLabel(name: name)
+        }
+    }
+
+    func createTrip(name: String) async -> Trip? {
+        await createMetadataEntity(failurePrefix: "Could not create trip") {
+            try await MetadataService(store: store).createTrip(name: name)
         }
     }
 }

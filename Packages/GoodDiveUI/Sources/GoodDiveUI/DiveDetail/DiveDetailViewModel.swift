@@ -103,6 +103,7 @@ final class DiveDetailViewModel {
 
     var allSites: [DiveSite] { content?.allSites ?? [] }
     var allPeople: [Person] { content?.allPeople ?? [] }
+    var allTrips: [Trip] { content?.allTrips ?? [] }
     var allLabels: [Label] { content?.allLabels ?? [] }
     var allEquipmentConfigurations: [EquipmentConfiguration] {
         content?.allEquipmentConfigurations ?? []
@@ -159,11 +160,15 @@ final class DiveDetailViewModel {
 
             let sites = try await store.allDiveSites()
             let people = try await store.allPeople()
+            let trips = try await store.allTrips()
             let labels = try await store.allLabels()
             let sortedSites = sites.sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let sortedPeople = people.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            let sortedTrips = trips.sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             let sortedLabels = labels.sorted {
@@ -174,6 +179,7 @@ final class DiveDetailViewModel {
 
             let siteByID = Dictionary(uniqueKeysWithValues: sites.map { ($0.id, $0) })
             let personByID = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
+            let tripByID = Dictionary(uniqueKeysWithValues: trips.map { ($0.id, $0) })
             let labelByID = Dictionary(uniqueKeysWithValues: labels.map { ($0.id, $0) })
             let configurationByID = Dictionary(
                 uniqueKeysWithValues: configurations.map { ($0.id, $0) }
@@ -323,6 +329,7 @@ final class DiveDetailViewModel {
                     return "\(leadership.role.displayName) · \(name)"
                 },
                 ownRoleText: loaded.ownRole?.displayName,
+                tripName: loaded.tripID.flatMap { tripByID[$0]?.name },
                 labels: loaded.labelIDs.compactMap { labelByID[$0]?.name },
                 notes: nonBlank(loaded.notes),
                 weather: nonBlank(loaded.conditions.weather),
@@ -422,6 +429,7 @@ final class DiveDetailViewModel {
                 mergeChoices: loadedMergeChoices,
                 allSites: sortedSites,
                 allPeople: sortedPeople,
+                allTrips: sortedTrips,
                 allLabels: sortedLabels,
                 allEquipmentConfigurations: configurations,
                 allWeightChecks: weightChecks,

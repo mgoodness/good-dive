@@ -121,6 +121,50 @@ struct TripTests {
         #expect(try await store.dive(id: diveID)?.tripID == nil)
     }
 
+    @Test("linking a Dive to a Trip supplies no defaults for any Dive field")
+    func tripSuppliesNoDefaults() async throws {
+        let store = InMemoryGoodDiveStore()
+        let site = DiveSite(id: makeID("61"), createdAt: referenceDate, name: "Blue Hole")
+        try await store.saveDiveSite(site)
+        let shop = try await MetadataService(store: store).createOperator(
+            name: "Sea of Cortez Divers",
+            id: makeID("62"),
+            createdAt: referenceDate
+        )
+        let trip = Trip(
+            id: makeID("63"),
+            createdAt: referenceDate,
+            name: "Baja 2026",
+            startDay: LocalDate(year: 2026, month: 1, day: 15),
+            endDay: LocalDate(year: 2026, month: 1, day: 22),
+            operatorID: shop.id,
+            location: "Sea of Cortez",
+            notes: "Liveaboard week"
+        )
+        try await store.saveTrip(trip)
+        let diveID = makeID("64")
+        let dive = Dive(
+            id: diveID,
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
+            tripID: trip.id
+        )
+        try await store.saveDive(dive)
+
+        let stored = try #require(try await store.dive(id: diveID))
+        #expect(stored.tripID == trip.id)
+        #expect(stored.name == nil)
+        #expect(stored.diveSiteID == nil)
+        #expect(stored.teammateIDs.isEmpty)
+        #expect(stored.labelIDs.isEmpty)
+        #expect(stored.leadership == nil)
+        #expect(stored.ownRole == nil)
+        #expect(stored.notes == nil)
+        #expect(stored.conditions == DiveConditions())
+        #expect(stored.entry == nil)
+        #expect(stored.logbookRevision == 0)
+    }
+
     @Test("renaming a trip keeps its dive links; deleting it unlinks dives without deleting them")
     func renameAndDeleteTrip() async throws {
         let store = InMemoryGoodDiveStore()

@@ -89,12 +89,15 @@ public enum AppRoute: Hashable, Sendable {
     case managePeople
     /// Operator management pushed from Settings (ticket #107).
     case manageOperators
+    /// Trip management pushed from Settings (ticket #108).
+    case manageTrips
 
     public var screen: AppScreen {
         switch self {
         case let .diveDetail(id): .diveDetail(id: id)
         case .managePeople: .managePeople
         case .manageOperators: .manageOperators
+        case .manageTrips: .manageTrips
         }
     }
 }
@@ -105,6 +108,7 @@ public enum AppScreen: Hashable, Sendable {
     case diveDetail(id: UUID)
     case managePeople
     case manageOperators
+    case manageTrips
 
     /// The section whose sidebar/tab item should be highlighted.
     public var highlightedSection: AppSection {
@@ -113,6 +117,7 @@ public enum AppScreen: Hashable, Sendable {
         case .diveDetail: .diveLog
         case .managePeople: .settings
         case .manageOperators: .settings
+        case .manageTrips: .settings
         }
     }
 }

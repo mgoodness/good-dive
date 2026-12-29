@@ -10,6 +10,7 @@ struct DiveLogbookEditorView: View {
     @State private var addFailureMessage: String?
     @State private var newSiteName = ""
     @State private var newTeammateName = ""
+    @State private var newTripName = ""
     @State private var newLeaderName = ""
     @State private var newLabelName = ""
     @FocusState private var focusedField: Field?
@@ -124,6 +125,38 @@ struct DiveLogbookEditorView: View {
                     .buttonStyle(.bordered)
                     .disabled(trimmed(newSiteName).isEmpty)
                     .accessibilityLabel("Add dive site")
+                }
+            }
+            EditorDialogField("Trip", hint: "At most one") {
+                Picker("Trip", selection: $form.draft.tripID) {
+                    Text("None").tag(Optional<UUID>.none)
+                    ForEach(model.allTrips) { trip in
+                        Text(trip.name).tag(Optional(trip.id))
+                    }
+                }
+            }
+            EditorDialogRow(label: "New trip name") {
+                HStack(spacing: 8) {
+                    TextField("New trip name", text: $newTripName)
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .accessibilityLabel("New trip name")
+                        .onChange(of: newTripName) { _, _ in addFailureMessage = nil }
+                    Button("Add") {
+                        let name = newTripName
+                        Task {
+                            if let trip = await model.createTrip(name: name) {
+                                form.draft.tripID = trip.id
+                                newTripName = ""
+                                addFailureMessage = nil
+                            } else {
+                                addFailureMessage = model.errorMessage ?? "Could not create trip."
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(trimmed(newTripName).isEmpty)
+                    .accessibilityLabel("Add trip")
                 }
             }
         }

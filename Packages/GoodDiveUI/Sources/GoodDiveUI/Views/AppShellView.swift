@@ -46,6 +46,8 @@ struct AppShellView: View {
                         PersonManagementScreen()
                     case .manageOperators:
                         OperatorManagementScreen()
+                    case .manageTrips:
+                        TripManagementScreen()
                     }
                 }
         }

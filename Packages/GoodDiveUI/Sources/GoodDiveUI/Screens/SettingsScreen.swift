@@ -127,6 +127,7 @@ struct SettingsFormContent: View {
         importSection
         peopleSection
         operatorsSection
+        tripsSection
         diveComputersSection
         iCloudSyncSection
         archiveSection
@@ -288,6 +289,23 @@ struct SettingsFormContent: View {
             Text("Operators")
         } footer: {
             Text("Create, edit and delete dive shops, resorts and liveaboards.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Trips
+
+    private var tripsSection: some View {
+        Section {
+            Button("Manage trips") {
+                shell.openTrips()
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("settings-manage-trips")
+        } header: {
+            Text("Trips")
+        } footer: {
+            Text("Create, edit and delete the trips that group your dives.")
                 .foregroundStyle(.secondary)
         }
     }
