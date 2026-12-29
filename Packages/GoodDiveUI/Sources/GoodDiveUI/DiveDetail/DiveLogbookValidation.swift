@@ -16,6 +16,7 @@ enum DiveLogbookEditorValidationIssue: String, Hashable, Sendable {
     case invalidWeightCarriedBucket
     case weightCarriedTotalRequired
     case weightCarriedDistributionMismatch
+    case leadershipPersonRequired
 
     var message: String {
         switch self {
@@ -43,6 +44,8 @@ enum DiveLogbookEditorValidationIssue: String, Hashable, Sendable {
             return "Enter the total weight carried"
         case .weightCarriedDistributionMismatch:
             return "Weight buckets must add up to the total weight carried"
+        case .leadershipPersonRequired:
+            return "Choose a person for the leader or Instructor"
         }
     }
 }
@@ -59,6 +62,21 @@ enum DiveLogbookValidation {
         let value = trimmed(text)
         guard !value.isEmpty else { return nil }
         return parseDiveNumber(value) == nil ? .invalidDiveNumber : nil
+    }
+
+    /// Message for a leadership role the diver chose without a Person yet. A
+    /// Dive holds at most one leadership relationship, so a role alone is not
+    /// a value to save (GLOSSARY: Dive leader, Instructor; ADR-0019).
+    static func leadershipPersonMessage(role: DiveLeadershipRole?, personID: UUID?) -> String? {
+        guard let role, personID == nil else { return nil }
+        return "Choose a person for the \(role.displayName)"
+    }
+
+    /// The single optional leadership relationship the draft describes; nil
+    /// when no role is chosen (or no Person is available for it).
+    static func leadership(role: DiveLeadershipRole?, personID: UUID?) -> DiveLeadership? {
+        guard let role, let personID else { return nil }
+        return DiveLeadership(role: role, personID: personID)
     }
 
     static func visibilityIssue(_ text: String) -> DiveLogbookEditorValidationIssue? {

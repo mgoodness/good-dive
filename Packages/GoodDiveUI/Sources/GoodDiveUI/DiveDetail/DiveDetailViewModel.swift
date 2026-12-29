@@ -316,6 +316,13 @@ final class DiveDetailViewModel {
                 importedDiveNumberText: sourceDiveNumber.map(String.init),
                 siteName: nonBlank(siteName),
                 teammates: loaded.teammateIDs.compactMap { personByID[$0]?.name },
+                leadershipText: loaded.leadership.map { leadership in
+                    guard let name = personByID[leadership.personID]?.name else {
+                        return leadership.role.displayName
+                    }
+                    return "\(leadership.role.displayName) · \(name)"
+                },
+                ownRoleText: loaded.ownRole?.displayName,
                 labels: loaded.labelIDs.compactMap { labelByID[$0]?.name },
                 notes: nonBlank(loaded.notes),
                 weather: nonBlank(loaded.conditions.weather),

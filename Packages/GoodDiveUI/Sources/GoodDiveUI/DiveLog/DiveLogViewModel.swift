@@ -8,6 +8,11 @@ struct DiveLogFilter: Hashable, Sendable {
     var labelIDs: Set<UUID> = []
     var diveSiteID: UUID?
     var teammateID: UUID?
+    /// Matches dives whose Dive leader is this Person.
+    var leaderID: UUID?
+    /// Matches dives whose Instructor is this Person; distinct from `leaderID`
+    /// and from `teammateID` (GLOSSARY: Dive leader, Instructor; ADR-0019).
+    var instructorID: UUID?
     /// Matches dives from this computer; manual dives match no computer.
     var computerSerial: DiveComputerSerial?
     /// Inclusive first calendar day of the date filter.
@@ -19,6 +24,8 @@ struct DiveLogFilter: Hashable, Sendable {
         !labelIDs.isEmpty
             || diveSiteID != nil
             || teammateID != nil
+            || leaderID != nil
+            || instructorID != nil
             || computerSerial != nil
             || startDay != nil
             || endDay != nil
@@ -39,6 +46,8 @@ struct DiveLogFilter: Hashable, Sendable {
             labelIDs: Array(labelIDs),
             diveSiteID: diveSiteID,
             teammateID: teammateID,
+            leaderPersonID: leaderID,
+            instructorPersonID: instructorID,
             computerSerial: computerSerial,
             startDate: startDate,
             endDate: endDate
@@ -265,6 +274,18 @@ final class DiveLogViewModel {
     func setTeammate(_ teammateID: UUID?) async {
         guard canFilter else { return }
         filter.teammateID = teammateID
+        await reload()
+    }
+
+    func setLeader(_ personID: UUID?) async {
+        guard canFilter else { return }
+        filter.leaderID = personID
+        await reload()
+    }
+
+    func setInstructor(_ personID: UUID?) async {
+        guard canFilter else { return }
+        filter.instructorID = personID
         await reload()
     }
 

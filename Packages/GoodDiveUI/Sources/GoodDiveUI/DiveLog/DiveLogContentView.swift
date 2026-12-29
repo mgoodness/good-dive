@@ -186,6 +186,11 @@ struct DiveLogContentView: View {
                 computerPicker(content)
             }
 
+            HStack(spacing: 12) {
+                leaderPicker(content)
+                instructorPicker(content)
+            }
+
             HStack(spacing: 10) {
                 Toggle(
                     "Date",
@@ -291,6 +296,44 @@ struct DiveLogContentView: View {
             }
         }
         .pickerStyle(.menu)
+    }
+
+    private func leaderPicker(_ content: DiveLogPresentation) -> some View {
+        Picker(
+            "Dive leader",
+            selection: Binding(
+                get: { model.filter.leaderID },
+                set: { newValue in
+                    Task { await model.setLeader(newValue) }
+                }
+            )
+        ) {
+            Text("All Dive leaders").tag(Optional<UUID>.none)
+            ForEach(content.teammates) { person in
+                Text(person.name).tag(Optional(person.id))
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("dive-log-filter-leader")
+    }
+
+    private func instructorPicker(_ content: DiveLogPresentation) -> some View {
+        Picker(
+            "Instructor",
+            selection: Binding(
+                get: { model.filter.instructorID },
+                set: { newValue in
+                    Task { await model.setInstructor(newValue) }
+                }
+            )
+        ) {
+            Text("All Instructors").tag(Optional<UUID>.none)
+            ForEach(content.teammates) { person in
+                Text(person.name).tag(Optional(person.id))
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("dive-log-filter-instructor")
     }
 
     private func computerPicker(_ content: DiveLogPresentation) -> some View {

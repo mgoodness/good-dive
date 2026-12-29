@@ -7,6 +7,38 @@ public enum Entry: String, Codable, Sendable, CaseIterable {
     case other
 }
 
+/// The leadership role a Person held on a Dive (GLOSSARY: Dive leader,
+/// Instructor; ADR-0019).
+public enum DiveLeadershipRole: String, Codable, Sendable, CaseIterable {
+    case diveLeader
+    case instructor
+}
+
+/// One optional leadership relationship on a Dive: the role plus the Person who
+/// held it.
+///
+/// Modelling leadership as a single value is what makes "Dive leader and
+/// Instructor both set" unrepresentable — choosing the other role replaces the
+/// relationship (GLOSSARY: Dive leader, Instructor; ADR-0019).
+public struct DiveLeadership: Hashable, Sendable, Codable {
+    public var role: DiveLeadershipRole
+    public var personID: UUID
+
+    public init(role: DiveLeadershipRole, personID: UUID) {
+        self.role = role
+        self.personID = personID
+    }
+}
+
+/// The part the diver logging the Dive played — Dive leader, Instructor or
+/// Student (GLOSSARY: Own role; ADR-0019). Unset means an ordinary
+/// recreational dive; it is chosen by the diver, never derived.
+public enum OwnRole: String, Codable, Sendable, CaseIterable {
+    case diveLeader
+    case instructor
+    case student
+}
+
 /// Good Dive-owned logbook conditions on a dive (SPEC §2.4).
 public struct DiveConditions: Hashable, Sendable, Codable {
     public var weather: String?
@@ -96,6 +128,12 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
     public var equipmentConfigurationID: UUID?
     /// A dive links at most one Weight check (SPEC §2.3).
     public var weightCheckID: UUID?
+    /// The optional leadership relationship: a Dive leader or an Instructor,
+    /// never both (GLOSSARY: Dive leader, Instructor; ADR-0019).
+    public var leadership: DiveLeadership?
+    /// The diver's own part in the dive; nil is an ordinary recreational dive
+    /// (GLOSSARY: Own role; ADR-0019).
+    public var ownRole: OwnRole?
     /// Incremented whenever derived logbook fields change; lets Unmerge/Unsplit
     /// detect edits made since the derived operation (SPEC §2.1).
     public var logbookRevision: Int
@@ -119,6 +157,8 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         weightCarried: WeightCarried? = nil,
         equipmentConfigurationID: UUID? = nil,
         weightCheckID: UUID? = nil,
+        leadership: DiveLeadership? = nil,
+        ownRole: OwnRole? = nil,
         logbookRevision: Int = 0
     ) {
         self.id = id
@@ -139,6 +179,8 @@ public struct Dive: Identifiable, Hashable, Sendable, Codable {
         self.weightCarried = weightCarried
         self.equipmentConfigurationID = equipmentConfigurationID
         self.weightCheckID = weightCheckID
+        self.leadership = leadership
+        self.ownRole = ownRole
         self.logbookRevision = logbookRevision
     }
 }

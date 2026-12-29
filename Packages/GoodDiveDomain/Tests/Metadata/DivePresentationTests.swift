@@ -116,6 +116,15 @@ struct DivePresentationTests {
         #expect(rowD.siteName == nil)
     }
 
+    @Test("leadership and Own role have stable user-facing names")
+    func roleDisplayNames() {
+        #expect(DiveLeadershipRole.diveLeader.displayName == "Dive leader")
+        #expect(DiveLeadershipRole.instructor.displayName == "Instructor")
+        #expect(OwnRole.diveLeader.displayName == "Dive leader")
+        #expect(OwnRole.instructor.displayName == "Instructor")
+        #expect(OwnRole.student.displayName == "Student")
+    }
+
     @Test("list and detail groupings follow the spec order without legacy strings")
     func listAndDetailGroupings() {
         #expect(DiveListLayout.fields == [.displayName, .dateTime, .duration, .maxDepth, .siteName])
@@ -128,7 +137,7 @@ struct DivePresentationTests {
         ])
         #expect(DiveDetailLayout.fields(in: .header) == [.name, .site, .date, .duration, .maxDepth])
         #expect(DiveDetailLayout.fields(in: .logbook) == [
-            .diveNumber, .teammates, .conditions, .entry, .labels, .notes,
+            .diveNumber, .teammates, .leadership, .ownRole, .conditions, .entry, .labels, .notes,
         ])
         #expect(DiveDetailLayout.fields(in: .equipmentAndWeightCheck) == [.equipmentConfiguration, .weightCheck])
         #expect(DiveDetailLayout.fields(in: .derivedValues) == [.scr, .surfaceInterval])

@@ -82,6 +82,9 @@ extension DiveRecord {
         weightCarriedData = dive.weightCarried.map { encodeJSON($0) }
         equipmentConfigurationID = dive.equipmentConfigurationID
         weightCheckID = dive.weightCheckID
+        leadershipRoleRaw = dive.leadership?.role.rawValue
+        leadershipPersonID = dive.leadership?.personID
+        ownRoleRaw = dive.ownRole?.rawValue
         logbookRevision = dive.logbookRevision
         schemaVersion = goodDiveCurrentSchemaVersion
     }
@@ -110,8 +113,21 @@ extension DiveRecord {
             weightCarried: decodeJSON(WeightCarried.self, from: weightCarriedData),
             equipmentConfigurationID: equipmentConfigurationID,
             weightCheckID: weightCheckID,
+            leadership: toDomainLeadership(),
+            ownRole: ownRoleRaw.flatMap(OwnRole.init(rawValue:)),
             logbookRevision: logbookRevision
         )
+    }
+
+    /// Rebuilds the single optional leadership relationship; a role without a
+    /// Person (or vice versa) is not a valid relationship and decodes as unset.
+    private func toDomainLeadership() -> DiveLeadership? {
+        guard let role = leadershipRoleRaw.flatMap(DiveLeadershipRole.init(rawValue:)),
+              let personID = leadershipPersonID
+        else {
+            return nil
+        }
+        return DiveLeadership(role: role, personID: personID)
     }
 }
 

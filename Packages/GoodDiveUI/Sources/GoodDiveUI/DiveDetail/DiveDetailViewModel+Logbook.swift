@@ -23,6 +23,9 @@ extension DiveDetailViewModel {
         draft.diveNumber = dive.diveNumber.map(String.init) ?? ""
         draft.diveSiteID = dive.diveSiteID
         draft.teammateIDs = Set(dive.teammateIDs)
+        draft.leadershipRole = dive.leadership?.role
+        draft.leadershipPersonID = dive.leadership?.personID
+        draft.ownRole = dive.ownRole
         draft.labelIDs = Set(dive.labelIDs)
         draft.notes = dive.notes ?? ""
         draft.weather = dive.conditions.weather ?? ""
@@ -91,6 +94,13 @@ extension DiveDetailViewModel {
             return false
         }
         let parsedNumber = DiveLogbookValidation.parseDiveNumber(draft.diveNumber)
+        if let message = DiveLogbookValidation.leadershipPersonMessage(
+            role: draft.leadershipRole,
+            personID: draft.leadershipPersonID
+        ) {
+            errorMessage = message
+            return false
+        }
         if let issue = DiveLogbookValidation.airTemperatureIssue(draft.airTemperature) {
             errorMessage = issue.message
             return false
@@ -128,6 +138,11 @@ extension DiveDetailViewModel {
         updated.teammateIDs = draft.teammateIDs.sorted {
             $0.uuidString < $1.uuidString
         }
+        updated.leadership = DiveLogbookValidation.leadership(
+            role: draft.leadershipRole,
+            personID: draft.leadershipPersonID
+        )
+        updated.ownRole = draft.ownRole
         updated.labelIDs = draft.labelIDs.sorted {
             $0.uuidString < $1.uuidString
         }

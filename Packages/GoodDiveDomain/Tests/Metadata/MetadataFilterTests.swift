@@ -62,6 +62,56 @@ struct MetadataFilterTests {
         #expect(DiveQuery().matches(fixture.dives[0]))
     }
 
+    @Test("Dive leader and Instructor filters match the leadership role and stay distinct from Teammate")
+    func leadershipFilters() {
+        let guide = makeID("41")
+        let coach = makeID("42")
+        let buddy = makeID("43")
+
+        let led = Dive(
+            id: makeID("51"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate),
+            teammateIDs: [guide],
+            leadership: DiveLeadership(role: .diveLeader, personID: guide)
+        )
+        let taught = Dive(
+            id: makeID("52"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(60)),
+            leadership: DiveLeadership(role: .instructor, personID: coach)
+        )
+        let taughtWithTeammates = Dive(
+            id: makeID("53"),
+            createdAt: referenceDate,
+            startDateTime: LocalDateTime(storedWallClock: referenceDate.addingTimeInterval(120)),
+            teammateIDs: [coach, guide],
+            leadership: DiveLeadership(role: .instructor, personID: coach)
+        )
+        let dives = [led, taught, taughtWithTeammates]
+
+        func ids(_ query: DiveQuery) -> [UUID] {
+            dives.filter { query.matches($0) }.map(\.id)
+        }
+
+        #expect(ids(DiveQuery(leaderPersonID: guide)) == [led.id])
+        #expect(ids(DiveQuery(instructorPersonID: coach)) == [taught.id, taughtWithTeammates.id])
+
+        // The filters are role-sensitive: the same Person in the other role does not match.
+        #expect(ids(DiveQuery(leaderPersonID: coach)).isEmpty)
+        #expect(ids(DiveQuery(instructorPersonID: guide)).isEmpty)
+        #expect(ids(DiveQuery(leaderPersonID: buddy)).isEmpty)
+
+        // Teammate stays its own filter: being a Teammate does not imply leading or teaching.
+        #expect(ids(DiveQuery(teammateID: guide)) == [led.id, taughtWithTeammates.id])
+        #expect(ids(DiveQuery(teammateID: buddy)).isEmpty)
+
+        // Leadership filters combine with the other filters.
+        #expect(ids(DiveQuery(teammateID: guide, leaderPersonID: guide)) == [led.id])
+        #expect(ids(DiveQuery(teammateID: coach, instructorPersonID: coach)) == [taughtWithTeammates.id])
+        #expect(ids(DiveQuery(teammateID: buddy, leaderPersonID: guide)).isEmpty)
+    }
+
     @Test("site, teammate and inclusive date filters combine with labels in any-match")
     func combinedFilters() {
         let fixture = makeDives()

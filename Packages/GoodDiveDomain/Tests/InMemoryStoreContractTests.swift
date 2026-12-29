@@ -21,6 +21,11 @@ struct InMemoryStoreContractTests {
         try await contract.diveQueriesFilterByMetadataAndDates()
     }
 
+    @Test("dive leadership and Own role persist, filter and survive re-import")
+    func diveLeadershipAndOwnRolePersist() async throws {
+        try await contract.diveLeadershipAndOwnRolePersist()
+    }
+
     @Test("source record bundle upsert is idempotent and preserves logbook")
     func sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook() async throws {
         try await contract.sourceRecordBundleUpsertIsIdempotentAndPreservesLogbook()

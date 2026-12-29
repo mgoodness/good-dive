@@ -25,6 +25,10 @@ struct DiveMergeTests {
             startDateTime: LocalDateTime(storedWallClock: mergeReferenceDate),
             name: "First",
             notes: "",
+            leadership: DiveLeadership(
+                role: .diveLeader,
+                personID: UUID(uuidString: "00000000-0000-0000-0000-0000000000c1")!
+            ),
             logbookRevision: 1
         )
         let diveB = Dive(
@@ -36,6 +40,7 @@ struct DiveMergeTests {
             name: "Second",
             notes: "Filled from absorbed",
             entry: .boat,
+            ownRole: .student,
             logbookRevision: 4
         )
         let plan = try DiveMerger.merge(
@@ -59,6 +64,10 @@ struct DiveMergeTests {
         #expect(plan.mergedDive.name == "First")
         #expect(plan.mergedDive.notes == "Filled from absorbed")
         #expect(plan.mergedDive.entry == .boat)
+        // The earliest dive's leadership wins; the absorbed dive fills Own role.
+        #expect(plan.mergedDive.leadership == diveA.leadership)
+        #expect(plan.mergedDive.ownRole == .student)
+        #expect(plan.metadataPlan.mergedMetadata.leadership == diveA.leadership)
         #expect(plan.mergedDive.logbookRevision == 1)
         #expect(plan.mergedDive.sourceRecordIDs == [sourceA, sourceB].sorted { $0.uuidString < $1.uuidString })
 

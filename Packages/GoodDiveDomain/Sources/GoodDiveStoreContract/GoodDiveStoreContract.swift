@@ -281,6 +281,80 @@ public struct GoodDiveStoreContract<Store: GoodDiveStore>: Sendable {
         )
     }
 
+    /// A Dive's leadership relationship (Dive leader or Instructor, never both)
+    /// and its Own role persist, filter independently of Teammate, clear, and
+    /// survive a re-import of their source record.
+    public func diveLeadershipAndOwnRolePersist() async throws {
+        let store = try await makeStore()
+        let guide = Self.uuid("41")
+        let coach = Self.uuid("42")
+        try await store.savePerson(Person(id: guide, createdAt: Self.date(), name: "Guide"))
+        try await store.savePerson(Person(id: coach, createdAt: Self.date(), name: "Coach"))
+
+        let ledDiveID = Self.uuid("71")
+        let taughtDiveID = Self.uuid("72")
+        try await store.saveDive(Dive(
+            id: ledDiveID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(),
+            teammateIDs: [guide],
+            leadership: DiveLeadership(role: .diveLeader, personID: guide),
+            ownRole: .diveLeader
+        ))
+        try await store.saveDive(Dive(
+            id: taughtDiveID,
+            createdAt: Self.date(),
+            startDateTime: Self.start(100),
+            leadership: DiveLeadership(role: .instructor, personID: coach),
+            ownRole: .student
+        ))
+
+        #expect(try await store.dive(id: ledDiveID)?.leadership == DiveLeadership(role: .diveLeader, personID: guide))
+        #expect(try await store.dive(id: ledDiveID)?.ownRole == .diveLeader)
+        #expect(try await store.dive(id: taughtDiveID)?.leadership == DiveLeadership(role: .instructor, personID: coach))
+        #expect(try await store.dive(id: taughtDiveID)?.ownRole == .student)
+
+        // The single relationship cannot hold both roles: switching replaces it.
+        var switched = try #require(try await store.dive(id: ledDiveID))
+        switched.leadership = DiveLeadership(role: .instructor, personID: coach)
+        switched.logbookRevision += 1
+        try await store.saveDive(switched)
+        #expect(try await store.dive(id: ledDiveID)?.leadership == DiveLeadership(role: .instructor, personID: coach))
+
+        // Dive leader and Instructor filters are role-sensitive and distinct
+        // from the Teammate filter.
+        #expect(try await store.dives(matching: DiveQuery(leaderPersonID: guide)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(instructorPersonID: coach)).map(\.id) == [taughtDiveID, ledDiveID])
+        #expect(try await store.dives(matching: DiveQuery(instructorPersonID: guide)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(leaderPersonID: coach)).isEmpty)
+        #expect(try await store.dives(matching: DiveQuery(teammateID: guide)).map(\.id) == [ledDiveID])
+        #expect(try await store.dives(matching: DiveQuery(teammateID: coach)).isEmpty)
+        #expect(try await store.dives(
+            matching: DiveQuery(teammateID: guide, instructorPersonID: coach)
+        ).map(\.id) == [ledDiveID])
+
+        // Clearing leadership and Own role works.
+        var cleared = try #require(try await store.dive(id: ledDiveID))
+        cleared.leadership = nil
+        cleared.ownRole = nil
+        try await store.saveDive(cleared)
+        #expect(try await store.dive(id: ledDiveID)?.leadership == nil)
+        #expect(try await store.dive(id: ledDiveID)?.ownRole == nil)
+
+        // Re-import refreshes source-derived fields only, so the logbook's
+        // leadership and Own role survive an upsert of the same identity.
+        let bundle = Self.makeBundle(serial: "SYNC01", fingerprint: 0x201)
+        _ = try await store.upsertImportedBundle(bundle)
+        var imported = try #require(try await store.dive(id: bundle.dive.id))
+        imported.leadership = DiveLeadership(role: .diveLeader, personID: guide)
+        imported.ownRole = .instructor
+        imported.logbookRevision += 1
+        try await store.saveDive(imported)
+        _ = try await store.upsertImportedBundle(bundle)
+        #expect(try await store.dive(id: bundle.dive.id)?.leadership == DiveLeadership(role: .diveLeader, personID: guide))
+        #expect(try await store.dive(id: bundle.dive.id)?.ownRole == .instructor)
+    }
+
     /// Transactional bundle upsert commits source record, dive, chunks, gas
     /// supplies and gaps together; re-upserting the same canonical identity
     /// refreshes source-derived data without duplicating or clobbering logbook

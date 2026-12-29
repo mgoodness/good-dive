@@ -51,13 +51,20 @@ public enum SourceRecordUpsertOutcome: Hashable, Sendable, Codable {
     case resolvedToAlias([UUID])
 }
 
-/// Query for dives, combining any-match label filtering with site, teammate and
-/// inclusive date bounds (SPEC §2.4, §7.3).
+/// Query for dives, combining any-match label filtering with site, teammate,
+/// Dive leader, Instructor, computer and inclusive date bounds (SPEC §2.4,
+/// §7.3; ADR-0019).
 public struct DiveQuery: Hashable, Sendable, Codable {
     /// When non-empty, a dive matches if it carries at least one of these labels.
     public var labelIDs: [UUID]
     public var diveSiteID: UUID?
     public var teammateID: UUID?
+    /// Matches dives whose leadership relationship is this Person as Dive leader.
+    /// Distinct from `teammateID`: leading a dive does not make the Person a
+    /// Teammate (GLOSSARY: Dive leader; ADR-0019).
+    public var leaderPersonID: UUID?
+    /// Matches dives whose leadership relationship is this Person as Instructor.
+    public var instructorPersonID: UUID?
     /// Matches dives with a source record from this computer; manual dives
     /// match no computer.
     public var computerSerial: DiveComputerSerial?
@@ -72,6 +79,8 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         labelIDs: [UUID] = [],
         diveSiteID: UUID? = nil,
         teammateID: UUID? = nil,
+        leaderPersonID: UUID? = nil,
+        instructorPersonID: UUID? = nil,
         computerSerial: DiveComputerSerial? = nil,
         startDate: LocalDateTime? = nil,
         endDate: LocalDateTime? = nil,
@@ -80,6 +89,8 @@ public struct DiveQuery: Hashable, Sendable, Codable {
         self.labelIDs = labelIDs
         self.diveSiteID = diveSiteID
         self.teammateID = teammateID
+        self.leaderPersonID = leaderPersonID
+        self.instructorPersonID = instructorPersonID
         self.computerSerial = computerSerial
         self.startDate = startDate
         self.endDate = endDate

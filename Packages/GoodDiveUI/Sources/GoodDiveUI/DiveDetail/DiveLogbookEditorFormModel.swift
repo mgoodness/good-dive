@@ -76,6 +76,9 @@ final class DiveLogbookEditorFormModel {
         if let issue = weightCarriedIssue {
             issues.append(issue)
         }
+        if leadershipPersonValidationMessage != nil {
+            issues.append(.leadershipPersonRequired)
+        }
         return issues
     }
 
@@ -108,6 +111,14 @@ final class DiveLogbookEditorFormModel {
         default:
             return nil
         }
+    }
+
+    /// Inline message for a chosen leadership role that has no Person yet.
+    var leadershipPersonValidationMessage: String? {
+        DiveLogbookValidation.leadershipPersonMessage(
+            role: draft.leadershipRole,
+            personID: draft.leadershipPersonID
+        )
     }
 
     var diveNumberValidationMessage: String? {
