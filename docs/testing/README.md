@@ -23,6 +23,8 @@ needing CI.
   becomes the commit on `main` and the changelog line; a push to `main` skips it.
 - **`version agreement`** — `version.txt` and `MARKETING_VERSION` must equal the
   last released version.
+- **`release-scripts`** — the shell the release workflow uses, tested without
+  waiting for a tag: `scripts/release-notes.tests.sh`.
 
 A dispatch-only **`persistence-crash-loop`** job also lives in `ci.yml` and is
 not part of the required check (see §Crash diagnostics below).

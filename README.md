@@ -48,7 +48,8 @@ docs/
   adr/                   architecture decision records 0001–0014
   testing/               CI gates, golden-snapshot workflow, manual CloudKit / Peregrine TX checklists
   agents/                issue-tracker, triage-label and domain conventions
-scripts/                 check-coverage.sh + coverage_gate.py (coverage thresholds)
+scripts/                 check-coverage.sh + coverage_gate.py (coverage thresholds),
+                         release-zip.sh + release-notes.sh (the macOS release artifact)
 SPEC.md, GLOSSARY.md     product/architecture specification and ubiquitous language
 ```
 
@@ -142,8 +143,12 @@ no release. Releases run on a **0.x line** until v1 is earned — `v0.1.0` is th
 first tag, a `feat:` moves the patch and a breaking change the minor, and
 `Release-As: 1.0.0` in a commit body is the one deliberate way to promote — so
 the app's `MARKETING_VERSION` says `0.1.0` too, and `version agreement` fails if
-the version files stop following the tag. The App identity, the one-time setup
-script, the config's settings of record and why each is what it is live in
+the version files stop following the tag. The tag then builds the macOS artifact:
+`.github/workflows/release-macos.yml` archives, ad-hoc signs and verifies the app
+and attaches `GoodDive-<version>.zip` (plus the one-time Gatekeeper step) to that
+same draft — hardened and sandboxed, but not notarised, so the first launch takes
+a right-click → **Open**. It never publishes. The App identity, the one-time
+setup script, the config's settings of record and why each is what it is live in
 [`docs/agents/releases.md`](docs/agents/releases.md).
 
 ### Manual checklists (before releases)

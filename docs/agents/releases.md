@@ -22,15 +22,83 @@ This file is the settings of record, like
 3. Merging that PR creates tag `vX.Y.Z` and the GitHub release as a **draft**,
    with the changelog as its body. The tag exists at once (`force-tag-creation`),
    so nothing downstream waits on a publish; the notes are not public yet.
-4. Publish the draft when its notes read right — that is the human's decision,
+4. The tag fires
+   [`.github/workflows/release-macos.yml`](../../.github/workflows/release-macos.yml),
+   which builds, ad-hoc signs and verifies the macOS app, attaches
+   `GoodDive-<version>.zip` to that draft and writes the install step into its
+   notes. It does not publish. See [The macOS zip](#the-macos-zip).
+5. Publish the draft when its notes read right — that is the human's decision,
    and the one moment the text can be edited, because immutable releases freeze
    a published release. See [Publishing a release](#publishing-a-release).
-5. There is no step 5. A release nobody asked for is a PR title that was not a
+6. There is no step 6. A release nobody asked for is a PR title that was not a
    Conventional Commit, which is why `pr-title` is a required check.
 
-Nothing consumes the tag yet: building and attaching binaries is out of scope
-until there is an artifact pipeline. When there is one, it triggers on
-`tags: ["v*"]` and gets fired by the App-authored tag push (see below).
+## The macOS zip
+
+`release-macos.yml` is the only consumer of a `v*` tag, so it is also what makes
+the App-authored push matter: release-please pushes the tag as
+`mgoodness-release-please`, and a `GITHUB_TOKEN`-authored tag would never start
+the workflow (the loop-trap). It checks out **the tag**, not `main`'s tip, so the
+archive carries the version files the release names.
+
+**It never zips what CI builds.** `ci.yml` archives with
+`CODE_SIGNING_ALLOWED=NO`, which strips the entitlements, and an unsandboxed
+GoodDive reads the stale non-sandboxed store instead of the real container —
+[`live-store.md`](live-store.md) records that failure being shipped once. So
+`scripts/release-zip.sh` archives unsigned and then signs explicitly:
+
+```sh
+codesign --force --sign - --options runtime \
+  --entitlements App/GoodDive/GoodDive.entitlements GoodDive.app
+```
+
+That is a sandboxed, hardened, **ad-hoc** signature — the same binary #146
+notarises later, with no entitlement change in between.
+
+**It proves it rather than asserting it**, and the run summary carries the
+evidence:
+
+| Check | What #148 expects |
+| --- | --- |
+| `codesign --verify --strict` | valid, and it satisfies its Designated Requirement |
+| `codesign -dvvv` | `flags=0x10002(adhoc,runtime)` and `Signature=adhoc`, with no `Authority=` |
+| `codesign -d --entitlements :-` | app-sandbox and device-bluetooth, and **no** `icloud-services` |
+| `CFBundleShortVersionString` | equal to the tag's version, and to `version.txt` |
+| `spctl -a -vvv -t exec` | `rejected` — recorded verbatim, never smoothed over |
+| the extracted zip | the same signature, entitlements and version, proved by unzipping the asset rather than trusting the directory |
+
+**The ad-hoc identity is asserted, not assumed.** A build signed with a real
+certificate but not notarised fails on a reader's Mac exactly as this one does,
+while *looking* verified here, so a `source=` naming an Apple identity fails the
+run instead of decorating the summary.
+
+**`spctl` answers for the machine it runs on.** Where Gatekeeper assessments are
+disabled (`override=security disabled`), `spctl` accepts anything; the run records
+that it could not measure rather than inventing a pass, and the distribution
+policy check (`syspolicy_check distribution`) corroborates the same verdict with
+`Adhoc Signed App` and `Notary Ticket Missing`. Neither answer is ever written as
+verified.
+
+**It attaches and stops.** The asset goes on with `gh release upload`, so the
+workflow refuses to start when the release is not already a draft — an immutable
+release cannot take an asset, and publishing is not this workflow's decision.
+`--clobber` lets a re-run replace its own asset instead of failing on it, and a
+final check asserts exactly one asset with the version's name and the draft still
+a draft. A missing App credential fails the first step, before anything is
+built.
+
+**The notes carry the install step.** Gatekeeper refuses the first launch of an
+ad-hoc build, so `scripts/release-notes.sh` fences a section at the top of the
+body: right-click → **Open**, or
+`xattr -dr com.apple.quarantine /Applications/GoodDive.app`. A re-run replaces its
+own section instead of growing a second copy — the notes are release-please's
+changelog with this section woven in, which is why the section is fenced by
+HTML comments. The section goes first because the first release's body is every
+commit in the repo's history.
+
+No version file is touched: the archive reads `version.txt` and `MARKETING_VERSION`
+and fails when either disagrees with the tag, which is `version agreement` applied
+at the one moment it matters.
 
 ## Settings of record
 
@@ -44,7 +112,7 @@ until there is an artifact pipeline. When there is one, it triggers on
 | `.release-please-manifest.json` | `{".": "0.0.0"}` | `0.0.0` is release-please's "no previous release" sentinel: it takes the first version from `initial-version` instead of bumping from the manifest |
 | `extra-files` | `App/GoodDive.xcodeproj/project.pbxproj` (generic) | Bumps `MARKETING_VERSION` with the release, so the tag and the build's `CFBundleShortVersionString` cannot drift |
 | `version.txt` | `0.1.0` at the repo root | `simple`'s version file, and the one file it will not create: release-please updates it on the release branch only if it is already committed |
-| `draft` / `force-tag-creation` | both `true` | A draft keeps the notes editable until they read right, which is the only window immutable releases leave; `force-tag-creation` pushes the tag at creation anyway, so a draft does not defer the tag and a `v*` trigger still fires (the draft-trap). A future build pipeline attaches its assets to that draft before anyone publishes |
+| `draft` / `force-tag-creation` | both `true` | A draft keeps the notes editable until they read right, which is the only window immutable releases leave; `force-tag-creation` pushes the tag at creation anyway, so a draft does not defer the tag and a `v*` trigger still fires (the draft-trap). `release-macos.yml` attaches its asset to that draft before anyone publishes |
 | token | `mgoodness-release-please` App | A `GITHUB_TOKEN`-authored tag or push cannot trigger another workflow run, so the downstream build never fires and nothing fails (the **loop-trap**). The App token also keeps the release PR out of the "Approve and run" gate |
 | changelog source | PR titles | The repo squash-merges with `squash_merge_commit_title=PR_TITLE` ([repo-hardening](repo-hardening.md)), so a PR title is the only durable record. Commit messages inside a branch are deliberately not the source |
 | release PR approval | one human click | The ruleset's `require_extra_approval_for_unattributed_changes` (a server default the JSON does not set) makes a bot-authored PR wait for one approval, so every release needs one click. Kept deliberately: a `bypass_actors` entry would also let the App merge red ([repo-hardening](repo-hardening.md)) |
@@ -94,8 +162,11 @@ permanent — which is exactly why it should not be one stray click away.
 
 ## Publishing a release
 
-The release arrives as a draft, with the generated changelog as its body. Read it,
-curate it if it needs it, publish it:
+The release arrives as a draft with the generated changelog as its body, an
+install section `release-macos.yml` wrote above it, and `GoodDive-<version>.zip`
+among its assets. Read the notes, curate them if they need it (the install section
+is fenced by HTML comments, so a later re-run replaces only that section), publish
+it:
 
 ```sh
 gh-personal release list --repo mgoodness/good-dive             # the draft and its tag
@@ -144,7 +215,7 @@ never to hand-edit the number and leave the marker off.
 
 ## One-time setup: the App credentials
 
-The workflow reads two repository credentials, and only a human installs an App.
+Both workflows read the same two repository credentials, and only a human installs an App.
 `scripts/setup-release-please-app.sh` is the whole command; run it with
 `--dry-run` first to see the two writes it makes:
 
