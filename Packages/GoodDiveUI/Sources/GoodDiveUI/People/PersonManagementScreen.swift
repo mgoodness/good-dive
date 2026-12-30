@@ -14,161 +14,61 @@ public struct PersonManagementScreen: View {
     public init() {}
 
     public var body: some View {
-        PersonManagementContent(store: store)
+        ManagementSurface(
+            store: store,
+            makeModel: { PersonManagementViewModel(store: $0) },
+            copy: .people,
+            label: { _, person in PersonManagementRowLabel(person: person) },
+            editor: { model, person in PersonEditorSheet(model: model, editing: person) }
+        )
     }
 }
 
-struct PersonManagementContent: View {
-    @State private var model: PersonManagementViewModel
-    @State private var editorTarget: PersonEditorTarget?
-    @State private var pendingDeletion: Person?
-
-    init(store: any GoodDiveStore) {
-        _model = State(initialValue: PersonManagementViewModel(store: store))
-    }
-
-    var body: some View {
-        LoadStateView(state: model.state) { presentation in
-            Form {
-                PersonManagementFormSections(
-                    presentation: presentation,
-                    errorMessages: errorMessages,
-                    onNew: { editorTarget = PersonEditorTarget(person: nil) },
-                    onEdit: { person in editorTarget = PersonEditorTarget(person: person) },
-                    onDelete: { person in pendingDeletion = person }
-                )
-            }
-            #if os(macOS)
-                .formStyle(.grouped)
-            #endif
+extension ManagementSurfaceCopy {
+    static let people = ManagementSurfaceCopy(
+        title: "People",
+        emptyMessage: "No people yet.",
+        newItemTitle: "New person",
+        newItemIdentifier: "person-new",
+        footer: "People are reusable records you can add to any dive as a Teammate, Dive leader or Instructor.",
+        deleteTitle: "Delete person?",
+        identifierPrefix: "person",
+        deleteMessage: { name in
+            """
+            Delete “\(name)”? They are unlinked from every Dive's Teammates, \
+            Dive leader and Instructor roles; the Dives themselves are kept.
+            """
         }
-        .navigationTitle("People")
-        .task {
-            await model.reload()
-        }
-        .sheet(item: $editorTarget) { target in
-            PersonEditorSheet(model: model, editing: target.person)
-        }
-        .confirmationDialog(
-            "Delete person?",
-            isPresented: Binding(
-                get: { pendingDeletion != nil },
-                set: { if !$0 { pendingDeletion = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                guard let person = pendingDeletion else { return }
-                pendingDeletion = nil
-                Task { await model.deletePerson(id: person.id) }
-            }
-            Button("Cancel", role: .cancel) {
-                pendingDeletion = nil
-            }
-        } message: {
-            if let person = pendingDeletion {
-                Text(
-                    """
-                    Delete “\(person.name)”? They are unlinked from every Dive's \
-                    Teammates, Dive leader and Instructor roles; the Dives \
-                    themselves are kept.
-                    """
-                )
-            }
-        }
-    }
-
-    private var errorMessages: [String] {
-        [model.errorMessage, model.reloadErrorMessage].compactMap { $0 }
-    }
+    )
 }
 
-/// The People sections of the management form, matching the house
-/// `EditorDialogField` row style used by Settings.
-struct PersonManagementFormSections: View {
-    let presentation: PeoplePresentation
-    let errorMessages: [String]
-    let onNew: () -> Void
-    let onEdit: (Person) -> Void
-    let onDelete: (Person) -> Void
-
-    var body: some View {
-        errorSections
-        peopleSection
-    }
-
-    private var errorSections: some View {
-        ForEach(Array(errorMessages.enumerated()), id: \.offset) { _, message in
-            Section {
-                EditorDialogErrorBanner(message: message)
-            }
-        }
-    }
-
-    private var peopleSection: some View {
-        Section {
-            if presentation.isEmpty {
-                Text("No people yet.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(presentation.people) { person in
-                    PersonManagementRow(
-                        person: person,
-                        onEdit: { onEdit(person) },
-                        onDelete: { onDelete(person) }
-                    )
-                }
-            }
-
-            Button(action: onNew) {
-                Label("New person", systemImage: "plus")
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("person-new")
-        } header: {
-            Text("People")
-        } footer: {
-            Text("People are reusable records you can add to any dive as a Teammate, Dive leader or Instructor.")
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// The record a Person editor sheet is open for: nil edits a new Person.
-private struct PersonEditorTarget: Identifiable {
-    let id = UUID()
-    let person: Person?
-}
-
-/// One Person row in the management list: name and optional notes in the label
-/// column, Edit and Delete in the control column — the Settings Dive computer
-/// row layout.
-struct PersonManagementRow: View {
+/// One Person row's label: name and optional notes.
+struct PersonManagementRowLabel: View {
     let person: Person
-    let onEdit: () -> Void
-    let onDelete: () -> Void
 
     var body: some View {
-        EditorDialogRow(label: {
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(person.name)
-                if let notes = person.notes {
-                    Text(notes)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }) {
-            HStack(spacing: 8) {
-                Button("Edit", action: onEdit)
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("person-edit-\(person.id.uuidString)")
-                Button("Delete", role: .destructive, action: onDelete)
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("person-delete-\(person.id.uuidString)")
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(person.name)
+            if let notes = person.notes {
+                Text(notes)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+extension PersonManagementViewModel: ManagementSurfaceModel {
+    func records(in presentation: PeoplePresentation) -> [Person] {
+        presentation.people
+    }
+
+    func isEmpty(_ presentation: PeoplePresentation) -> Bool {
+        presentation.isEmpty
+    }
+
+    func delete(_ record: Person) async {
+        await deletePerson(id: record.id)
     }
 }

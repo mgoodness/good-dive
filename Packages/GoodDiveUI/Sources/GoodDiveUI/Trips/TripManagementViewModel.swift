@@ -10,8 +10,8 @@ struct TripsPresentation: Equatable {
     var operators: [Operator]
 
     init(trips: [Trip] = [], operators: [Operator] = []) {
-        self.trips = trips.sorted(by: Self.ordering)
-        self.operators = operators
+        self.trips = trips.sorted(by: Trip.ordering)
+        self.operators = operators.sorted(by: Operator.ordering)
     }
 
     /// True when the store holds no Trip at all.
@@ -21,13 +21,6 @@ struct TripsPresentation: Equatable {
     func operatorName(for id: UUID?) -> String? {
         guard let id else { return nil }
         return operators.first { $0.id == id }?.name
-    }
-
-    private static func ordering(_ lhs: Trip, _ rhs: Trip) -> Bool {
-        let left = lhs.name.lowercased()
-        let right = rhs.name.lowercased()
-        if left != right { return left < right }
-        return lhs.id.uuidString < rhs.id.uuidString
     }
 }
 

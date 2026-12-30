@@ -14,183 +14,96 @@ public struct OperatorManagementScreen: View {
     public init() {}
 
     public var body: some View {
-        OperatorManagementContent(store: store)
+        ManagementSurface(
+            store: store,
+            makeModel: { OperatorManagementViewModel(store: $0) },
+            copy: .operators,
+            label: { _, operatorRecord in OperatorManagementRowLabel(operatorRecord: operatorRecord) },
+            filters: { model, presentation in
+                OperatorTypeFilter(
+                    selected: presentation.typeFilter,
+                    onSelect: { type in
+                        Task { await model.setTypeFilter(type) }
+                    }
+                )
+            },
+            editor: { model, operatorRecord in OperatorEditorSheet(model: model, editing: operatorRecord) }
+        )
     }
 }
 
-struct OperatorManagementContent: View {
-    @State private var model: OperatorManagementViewModel
-    @State private var editorTarget: OperatorEditorTarget?
-    @State private var pendingDeletion: Operator?
+extension ManagementSurfaceCopy {
+    static let operators = ManagementSurfaceCopy(
+        title: "Operators",
+        emptyMessage: "No operators yet.",
+        newItemTitle: "New operator",
+        newItemIdentifier: "operators-new",
+        footer: "Dive shops, resorts and liveaboards you can attach to dives and trips.",
+        deleteTitle: "Delete operator?",
+        identifierPrefix: "operator",
+        deleteMessage: { name in "Delete “\(name)”? Dives and trips are kept." }
+    )
+}
 
-    init(store: any GoodDiveStore) {
-        _model = State(initialValue: OperatorManagementViewModel(store: store))
-    }
+/// The Operator type filter above the list, in "all types" reset form.
+struct OperatorTypeFilter: View {
+    let selected: OperatorType?
+    let onSelect: (OperatorType?) -> Void
 
     var body: some View {
-        LoadStateView(state: model.state) { presentation in
-            Form {
-                OperatorManagementFormSections(
-                    presentation: presentation,
-                    errorMessages: errorMessages,
-                    onNew: { editorTarget = OperatorEditorTarget(operatorRecord: nil) },
-                    onEdit: { operatorRecord in
-                        editorTarget = OperatorEditorTarget(operatorRecord: operatorRecord)
-                    },
-                    onDelete: { operatorRecord in pendingDeletion = operatorRecord },
-                    onTypeFilter: { type in Task { await model.setTypeFilter(type) } }
-                )
-            }
-            #if os(macOS)
-                .formStyle(.grouped)
-            #endif
-        }
-        .navigationTitle("Operators")
-        .task {
-            await model.reload()
-        }
-        .sheet(item: $editorTarget) { target in
-            OperatorEditorSheet(model: model, editing: target.operatorRecord)
-        }
-        .confirmationDialog(
-            "Delete operator?",
-            isPresented: Binding(
-                get: { pendingDeletion != nil },
-                set: { if !$0 { pendingDeletion = nil } }
-            ),
-            titleVisibility: .visible
+        Picker(
+            "Type",
+            selection: Binding(
+                get: { selected },
+                set: { onSelect($0) }
+            )
         ) {
-            Button("Delete", role: .destructive) {
-                guard let operatorRecord = pendingDeletion else { return }
-                pendingDeletion = nil
-                Task { await model.deleteOperator(id: operatorRecord.id) }
-            }
-            Button("Cancel", role: .cancel) {
-                pendingDeletion = nil
-            }
-        } message: {
-            if let operatorRecord = pendingDeletion {
-                Text("Delete “\(operatorRecord.name)”? Dives and trips are kept.")
+            Text("All types").tag(OperatorType?.none)
+            ForEach(OperatorType.allCases, id: \.self) { type in
+                Text(type.displayName).tag(Optional(type))
             }
         }
-    }
-
-    private var errorMessages: [String] {
-        [model.errorMessage, model.reloadErrorMessage].compactMap { $0 }
+        .accessibilityIdentifier("operators-filter-type")
     }
 }
 
-/// The Operator sections of the management form, matching the house
-/// `EditorDialogField` row style used by Settings.
-struct OperatorManagementFormSections: View {
-    let presentation: OperatorsPresentation
-    let errorMessages: [String]
-    let onNew: () -> Void
-    let onEdit: (Operator) -> Void
-    let onDelete: (Operator) -> Void
-    let onTypeFilter: (OperatorType?) -> Void
-
-    var body: some View {
-        errorSections
-        operatorsSection
-    }
-
-    private var errorSections: some View {
-        ForEach(Array(errorMessages.enumerated()), id: \.offset) { _, message in
-            Section {
-                EditorDialogErrorBanner(message: message)
-            }
-        }
-    }
-
-    private var operatorsSection: some View {
-        Section {
-            Picker(
-                "Type",
-                selection: Binding(
-                    get: { presentation.typeFilter },
-                    set: { onTypeFilter($0) }
-                )
-            ) {
-                Text("All types").tag(OperatorType?.none)
-                ForEach(OperatorType.allCases, id: \.self) { type in
-                    Text(type.displayName).tag(Optional(type))
-                }
-            }
-            .accessibilityIdentifier("operators-filter-type")
-
-            if presentation.isEmpty {
-                Text("No operators yet.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else if presentation.hasNoMatches {
-                Text("No operators of this type.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(presentation.operators) { operatorRecord in
-                    OperatorManagementRow(
-                        operatorRecord: operatorRecord,
-                        onEdit: { onEdit(operatorRecord) },
-                        onDelete: { onDelete(operatorRecord) }
-                    )
-                }
-            }
-
-            Button(action: onNew) {
-                Label("New operator", systemImage: "plus")
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("operators-new")
-        } header: {
-            Text("Operators")
-        } footer: {
-            Text("Dive shops, resorts and liveaboards you can attach to dives and trips.")
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// The record an Operator editor sheet is open for: nil creates a new one.
-private struct OperatorEditorTarget: Identifiable {
-    let id = UUID()
-    let operatorRecord: Operator?
-}
-
-/// One Operator row in the management list: name, optional type and optional
-/// location in the label column, Edit and Delete in the control column - the
-/// Settings Dive computer row layout. An untyped operator simply omits the
-/// type line.
-struct OperatorManagementRow: View {
+/// One Operator row's label: name, optional type and optional location. An
+/// untyped operator simply omits the type line.
+struct OperatorManagementRowLabel: View {
     let operatorRecord: Operator
-    let onEdit: () -> Void
-    let onDelete: () -> Void
 
     var body: some View {
-        EditorDialogRow(label: {
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(operatorRecord.name)
-                if let type = operatorRecord.type {
-                    Text(type.displayName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if let location = operatorRecord.location {
-                    Text(location)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(operatorRecord.name)
+            if let type = operatorRecord.type {
+                Text(type.displayName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-        }) {
-            HStack(spacing: 8) {
-                Button("Edit", action: onEdit)
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("operator-edit-\(operatorRecord.id.uuidString)")
-                Button("Delete", role: .destructive, action: onDelete)
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("operator-delete-\(operatorRecord.id.uuidString)")
+            if let location = operatorRecord.location {
+                Text(location)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+extension OperatorManagementViewModel: ManagementSurfaceModel {
+    func records(in presentation: OperatorsPresentation) -> [Operator] {
+        presentation.operators
+    }
+
+    func isEmpty(_ presentation: OperatorsPresentation) -> Bool {
+        presentation.isEmpty
+    }
+
+    func noMatchesMessage(_ presentation: OperatorsPresentation) -> String? {
+        presentation.hasNoMatches ? "No operators of this type." : nil
+    }
+
+    func delete(_ record: Operator) async {
+        await deleteOperator(id: record.id)
     }
 }

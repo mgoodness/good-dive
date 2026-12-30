@@ -44,11 +44,7 @@ public actor InMemoryGoodDiveStore: GoodDiveStore, ReconcileRunning {
         let recordSerials: [UUID: DiveComputerSerial] = sourceRecordStorage.mapValues(
             \.computerSerial
         )
-        let tripOperatorIDs: [UUID: UUID] = tripStorage.reduce(into: [:]) { result, entry in
-            if let operatorID = entry.value.operatorID {
-                result[entry.key] = operatorID
-            }
-        }
+        let tripOperatorIDs = EffectiveOperator.tripOperatorIDs(from: Array(tripStorage.values))
         return diveStorage.values
             .filter {
                 query.matches(

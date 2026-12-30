@@ -41,8 +41,9 @@ codebase chose, and the traps it paid for.
   there, that is a signal to define it, not to invent a synonym. Owner:
   `docs/agents/domain.md`.
 - **Duplication is a defect when two copies can disagree.** The Trip→Operator
-  resolution is the standing example: one rule, three implementations, two
-  styles. Prefer one function both callers use over two that happen to match.
+  resolution was the standing example: one rule, three implementations, two
+  styles. It now builds its map in one place, `EffectiveOperator.tripOperatorIDs(from:)`.
+  Prefer one function both callers use over two that happen to match.
 
 ## Where the rest lives
 

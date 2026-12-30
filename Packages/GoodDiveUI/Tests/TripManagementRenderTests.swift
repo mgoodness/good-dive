@@ -31,7 +31,7 @@
             await model.reload()
 
             let text = renderedPDFText(
-                framed(sections(model), width: 700, height: 900),
+                framed(try sections(model), width: 700, height: 900),
                 size: CGSize(width: 700, height: 900)
             )
 
@@ -51,7 +51,7 @@
             await model.reload()
 
             let text = renderedPDFText(
-                framed(sections(model), width: 700, height: 600),
+                framed(try sections(model), width: 700, height: 600),
                 size: CGSize(width: 700, height: 600)
             )
 
@@ -69,10 +69,21 @@
             #expect(size.height < 900)
         }
 
-        private func sections(_ model: TripManagementViewModel) -> some View {
-            TripManagementFormSections(
-                presentation: model.state.content ?? TripsPresentation(),
+        private func sections(_ model: TripManagementViewModel) throws -> some View {
+            let presentation = try #require(model.state.content)
+            return ManagementFormSections(
+                copy: .trips,
+                records: model.records(in: presentation),
+                isEmpty: model.isEmpty(presentation),
+                noMatchesMessage: model.noMatchesMessage(presentation),
                 errorMessages: [],
+                label: { trip in
+                    TripManagementRowLabel(
+                        trip: trip,
+                        operatorName: presentation.operatorName(for: trip.operatorID)
+                    )
+                },
+                filters: EmptyView(),
                 onNew: {},
                 onEdit: { _ in },
                 onDelete: { _ in }

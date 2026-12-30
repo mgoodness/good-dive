@@ -85,10 +85,10 @@ struct TripEditorSheet: View {
         }
     }
 
+    /// Operators arrive name-ordered by `TripsPresentation`; the editor shows
+    /// them in that one order rather than re-sorting.
     private var operators: [Operator] {
-        (model.state.content?.operators ?? []).sorted {
-            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
+        model.state.content?.operators ?? []
     }
 
     private func save() async {

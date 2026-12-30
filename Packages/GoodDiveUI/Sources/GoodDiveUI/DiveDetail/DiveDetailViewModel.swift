@@ -324,11 +324,7 @@ final class DiveDetailViewModel {
             }
             // The Effective Operator is resolved live: the Dive's own override,
             // otherwise the Operator of the Trip it is linked to (ADR-0019).
-            let tripOperatorIDs: [UUID: UUID] = trips.reduce(into: [:]) { result, trip in
-                if let operatorID = trip.operatorID {
-                    result[trip.id] = operatorID
-                }
-            }
+            let tripOperatorIDs = EffectiveOperator.tripOperatorIDs(from: trips)
             let effectiveOperatorID = EffectiveOperator.resolve(
                 for: loaded,
                 tripOperatorIDs: tripOperatorIDs

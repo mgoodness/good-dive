@@ -129,12 +129,9 @@
             for record in try fetchAll(SourceRecordEntity.self, in: context) {
                 recordSerials[record.id] = DiveComputerSerial(record.computerSerialRaw)
             }
-            var tripOperatorIDs: [UUID: UUID] = [:]
-            for trip in try fetchAll(TripEntity.self, in: context) {
-                if let operatorID = trip.operatorID {
-                    tripOperatorIDs[trip.id] = operatorID
-                }
-            }
+            let tripOperatorIDs = EffectiveOperator.tripOperatorIDs(
+                from: try fetchAll(TripEntity.self, in: context).map { $0.toDomain() }
+            )
             return try fetchAll(DiveRecord.self, in: context)
                 .map { $0.toDomain() }
                 .filter {

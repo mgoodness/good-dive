@@ -119,6 +119,16 @@ public enum MetadataPropagation {
         return updated
     }
 
+    /// Links a Dive to a Trip, bumping `logbookRevision` so Unmerge/Unsplit can
+    /// see the edit. Nil when the Dive is already linked to that Trip.
+    public static func linkingTrip(to tripID: UUID, in dive: Dive) -> Dive? {
+        guard dive.tripID != tripID else { return nil }
+        var updated = dive
+        updated.tripID = tripID
+        updated.logbookRevision += 1
+        return updated
+    }
+
     public static func clearingOperator(id: UUID, in trip: Trip) -> Trip? {
         guard trip.operatorID == id else { return nil }
         var updated = trip

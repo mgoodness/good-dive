@@ -9,7 +9,8 @@ import Foundation
 /// while an explicit override survives.
 ///
 /// Every consumer — store queries, archive and UI — resolves through these
-/// rules so they all agree on the inherited value.
+/// rules so they all agree on the inherited value, and builds the Trip→Operator
+/// map with `tripOperatorIDs(from:)` rather than in its own loop.
 public enum EffectiveOperator {
     /// The effective Operator id for a Dive with this override and Trip link.
     ///
@@ -41,5 +42,17 @@ public enum EffectiveOperator {
     /// Whether the Dive holds its own Operator rather than inheriting it.
     public static func isOverridden(_ dive: Dive) -> Bool {
         dive.operatorOverrideID != nil
+    }
+
+    /// The Trip→Operator map `resolve` reads, built from the loaded Trips.
+    ///
+    /// Every consumer builds it here, so stores and UI cannot disagree about
+    /// which Operator a Trip supplies; a Trip with no Operator has no entry.
+    public static func tripOperatorIDs(from trips: [Trip]) -> [UUID: UUID] {
+        trips.reduce(into: [:]) { map, trip in
+            if let operatorID = trip.operatorID {
+                map[trip.id] = operatorID
+            }
+        }
     }
 }

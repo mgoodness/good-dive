@@ -50,9 +50,15 @@
         }
 
         private func sections(_ model: PersonManagementViewModel) throws -> some View {
-            PersonManagementFormSections(
-                presentation: try #require(model.state.content),
+            let presentation = try #require(model.state.content)
+            return ManagementFormSections(
+                copy: .people,
+                records: model.records(in: presentation),
+                isEmpty: model.isEmpty(presentation),
+                noMatchesMessage: model.noMatchesMessage(presentation),
                 errorMessages: [],
+                label: { PersonManagementRowLabel(person: $0) },
+                filters: EmptyView(),
                 onNew: {},
                 onEdit: { _ in },
                 onDelete: { _ in }
