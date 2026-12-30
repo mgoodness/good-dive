@@ -47,9 +47,16 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          set -euo pipefail
           if [ "$EVENT" != pull_request ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          # Without both SHAs the diff below would be empty, which this job reads
+          # as "docs only" and would skip the suites. Fail instead.
+          if [ -z "${BASE_SHA:-}" ] || [ -z "${HEAD_SHA:-}" ]; then
+            echo "::error::pull_request event without base/head SHA; refusing to skip the Swift suites"
+            exit 1
           fi
           changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
           echo "changed files:"
@@ -186,18 +193,25 @@ jobs:
     steps:
       - name: Require every gate above to pass
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
           LINUX_RESULT: ${{ needs.swift-test-linux.result }}
           MACOS_RESULT: ${{ needs.swift-test-macos.result }}
           VERSION_RESULT: ${{ needs.version-agreement.result }}
           TITLE_RESULT: ${{ needs.pr-title.result }}
         run: |
+          # Explicit, so the gate does not depend on the runner's implicit `-e`.
+          set -euo pipefail
+          echo "changes: ${CHANGES_RESULT}"
           echo "Linux: ${LINUX_RESULT}"
           echo "macOS: ${MACOS_RESULT}"
           echo "version agreement: ${VERSION_RESULT}"
           echo "PR title: ${TITLE_RESULT}"
+          # `changes` decides whether the two runners may be skipped, so a failed
+          # `changes` job skips them both — and `skipped` is a pass below. Assert
+          # it first, or a broken diff check reports green with no tests run.
+          test "${CHANGES_RESULT}" = "success"
           # `skipped` passes for the two runners (a docs-only PR skips them) and
-          # for the title job (it runs only on pull_request). A failure in
-          # `changes` is caught here too, rather than silently skipping tests.
+          # for the title job (it runs only on pull_request).
           test "${LINUX_RESULT}" = "success" || test "${LINUX_RESULT}" = "skipped"
           test "${MACOS_RESULT}" = "success" || test "${MACOS_RESULT}" = "skipped"
           test "${VERSION_RESULT}" = "success"
