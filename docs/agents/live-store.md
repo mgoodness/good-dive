@@ -16,8 +16,8 @@ This page exists so that no agent has to rediscover it from a chat log.
   taken before the rebaseline work began. Copy from it rather than from the
   live store when you need a pre-migration shape.
 - **The rebaseline backup:** `GoodDive-pre-rebaseline-<stamp>.store` beside the
-  store, with a `README-backup.md` next to it that says plainly this build
-  cannot restore it — see below.
+  store. The maintainer's copy carries a `README-backup.md` with the same warning
+  as below; a backup kept anywhere else needs that note put with it.
 - **User-facing archives:** `~/Library/Containers/com.gooddive.GoodDive/Data/Documents/GoodDive-archive-*.zip`.
 
 ## The rule
@@ -47,10 +47,13 @@ A store shape a build has shipped gets a checked-in fixture under
 `Packages/GoodDivePersistence/Tests/Fixtures/`, with provenance and a SHA-256 in
 its README, and tests copy it to a temp directory before opening it. Generate it
 from the build that wrote that shape in a scratch worktree, with synthetic data
-only, and update the hash in the same commit. A store written by today's classes
-carries today's model hashes and can never reproduce a real upgrade. None is
-checked in today: the only one this repo kept existed for the Teammate → Person
-rebaseline, and it was deleted with that code (#119).
+only, and update the hash in the same commit. The test target declares
+`resources: [.copy("Fixtures")]` so `Bundle.module` can find it; the manifest
+dropped that entry with the last fixture, so add it back in the same commit as
+the new one. A store written by today's classes carries today's model hashes and
+can never reproduce a real upgrade. None is checked in today: the only one this
+repo kept existed for the Teammate → Person rebaseline, and it was deleted with
+that code (#119).
 
 ## The pre-rebaseline backup is not a restore path
 

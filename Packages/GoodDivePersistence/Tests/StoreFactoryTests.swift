@@ -10,19 +10,13 @@
     struct StoreFactoryTests {
         @Test("Without the CloudKit entitlement the factory opens the local on-disk store")
         func unentitledChoiceUsesLocalStore() async throws {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("gooddive-factory-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let directory = try makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let url = directory.appendingPathComponent("GoodDive.store")
             let diveID = UUID(uuidString: "44444444-4444-4444-4444-444444444444")!
             let reference = Date(timeIntervalSince1970: 1_800_000_000)
 
-            let resolved = await GoodDiveStoreFactory.make(
-                cloudKitCapable: false,
-                containerIdentifier: "iCloud.com.gooddive.test",
-                storeURL: url
-            )
+            let resolved = await makeSetup(url)
             guard case .ready(let store, let usesCloudKit) = resolved else {
                 Issue.record("the local store must open, got \(resolved)")
                 return
@@ -45,19 +39,13 @@
 
         @Test("A fresh logbook opens with the current schema and is stamped with its version")
         func freshStoreOpensStampedWithCurrentVersion() async throws {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("gooddive-fresh-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let directory = try makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let storeURL = directory.appendingPathComponent("GoodDive.store")
             let diveID = UUID(uuidString: "55555555-5555-4444-8888-555555555555")!
             let reference = Date(timeIntervalSince1970: 1_800_000_000)
 
-            let resolved = await GoodDiveStoreFactory.make(
-                cloudKitCapable: false,
-                containerIdentifier: "iCloud.com.gooddive.test",
-                storeURL: storeURL
-            )
+            let resolved = await makeSetup(storeURL)
             guard case .ready(let store, _) = resolved else {
                 Issue.record("a fresh logbook must open, got \(resolved)")
                 return
@@ -78,18 +66,12 @@
         func unopenableStoreReportsUnavailable() async throws {
             // A directory where the store file belongs cannot be opened as a store,
             // and no substitute may open in its place.
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("gooddive-unopenable-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let directory = try makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let storeURL = directory.appendingPathComponent("GoodDive.store")
             try FileManager.default.createDirectory(at: storeURL, withIntermediateDirectories: true)
 
-            let resolved = await GoodDiveStoreFactory.make(
-                cloudKitCapable: false,
-                containerIdentifier: "iCloud.com.gooddive.test",
-                storeURL: storeURL
-            )
+            let resolved = await makeSetup(storeURL)
             guard case .unavailable(let reason) = resolved else {
                 Issue.record("an unopenable logbook must report unavailable, got \(resolved)")
                 return
@@ -99,19 +81,13 @@
 
         @Test("A logbook whose contents cannot be read is reported unavailable and left untouched")
         func unreadableLogbookIsReportedAndLeftAlone() async throws {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("gooddive-unreadable-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let directory = try makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let storeURL = directory.appendingPathComponent("GoodDive.store")
             let garbage = Data(repeating: 0x42, count: 4_096)
             try garbage.write(to: storeURL)
 
-            let resolved = await GoodDiveStoreFactory.make(
-                cloudKitCapable: false,
-                containerIdentifier: "iCloud.com.gooddive.test",
-                storeURL: storeURL
-            )
+            let resolved = await makeSetup(storeURL)
             guard case .unavailable(let reason) = resolved else {
                 Issue.record("an unreadable logbook must report unavailable, got \(resolved)")
                 return
@@ -125,19 +101,13 @@
 
         @Test("Another app's store is refused rather than opened as an empty logbook")
         func foreignStoreIsRefusedAndLeftUntouched() async throws {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("gooddive-foreign-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let directory = try makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let storeURL = directory.appendingPathComponent("GoodDive.store")
             try writeForeignStore(at: storeURL)
             let before = try directoryContents(directory).filter { $0.hasPrefix("GoodDive.store") }
 
-            let resolved = await GoodDiveStoreFactory.make(
-                cloudKitCapable: false,
-                containerIdentifier: "iCloud.com.gooddive.test",
-                storeURL: storeURL
-            )
+            let resolved = await makeSetup(storeURL)
             guard case .unavailable(let reason) = resolved else {
                 Issue.record("another app's store must be refused, got \(resolved)")
                 return
@@ -153,14 +123,26 @@
 
         // MARK: - Helpers
 
+        private func makeSetup(_ storeURL: URL) async -> GoodDiveStoreSetup {
+            await GoodDiveStoreFactory.make(
+                cloudKitCapable: false,
+                containerIdentifier: "iCloud.com.gooddive.test",
+                storeURL: storeURL
+            )
+        }
+
+        private func makeTempDirectory() throws -> URL {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("gooddive-factory-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            return url
+        }
+
         /// Writes a store belonging to a different app: one entity this schema
         /// does not declare. Opening it with the current schema would not fail —
         /// it would drop the foreign entity and show an empty logbook.
         private func writeForeignStore(at storeURL: URL) throws {
-            let schema = Schema([ForeignStoreRecord.self])
-            let configuration = ModelConfiguration("Foreign", schema: schema, url: storeURL)
-            let container = try ModelContainer(for: schema, configurations: [configuration])
-            let context = ModelContext(container)
+            let context = ModelContext(try foreignContainer(at: storeURL))
             let row = ForeignStoreRecord()
             row.title = "Someone else's note"
             context.insert(row)
@@ -168,10 +150,16 @@
         }
 
         private func foreignRows(at storeURL: URL) throws -> [ForeignStoreRecord] {
+            try ModelContext(try foreignContainer(at: storeURL))
+                .fetch(FetchDescriptor<ForeignStoreRecord>())
+        }
+
+        /// The container the other app would open: one schema both the write and
+        /// the read-back use, so they cannot disagree about which store they made.
+        private func foreignContainer(at storeURL: URL) throws -> ModelContainer {
             let schema = Schema([ForeignStoreRecord.self])
             let configuration = ModelConfiguration("Foreign", schema: schema, url: storeURL)
-            let container = try ModelContainer(for: schema, configurations: [configuration])
-            return try ModelContext(container).fetch(FetchDescriptor<ForeignStoreRecord>())
+            return try ModelContainer(for: schema, configurations: [configuration])
         }
 
         private func directoryContents(_ directory: URL) throws -> [String] {

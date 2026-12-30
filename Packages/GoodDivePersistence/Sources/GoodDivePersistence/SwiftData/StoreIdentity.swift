@@ -9,8 +9,13 @@
     /// migration is additive: a file carrying entities this schema does not
     /// declare opens without an error, loses the tables it does not know and
     /// looks like an empty logbook. That silent substitution is the failure mode
-    /// that shipped the empty-logbook bug, so the file is classified first and
-    /// only a logbook this build understands is opened.
+    /// that shipped the empty-logbook bug, so the file is classified first and a
+    /// file with none of this app's entities is never opened.
+    ///
+    /// The classification is by overlap, not by exact match: a store holding this
+    /// app's entities *and* others reads as `.current` and is opened, dropping the
+    /// extra tables. The retired `GoodDive-pre-rebaseline-*` backup has exactly
+    /// that shape, so no such file may sit at the live store URL.
     enum StoreIdentity {
         /// What the file at a store URL holds.
         enum State: Equatable {

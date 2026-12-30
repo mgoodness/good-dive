@@ -29,9 +29,7 @@
 
         @Test("no store file yet is absent")
         func missingFileIsAbsent() throws {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("gooddive-absent-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let directory = try makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
 
             #expect(
@@ -41,14 +39,19 @@
 
         @Test("a zero-byte store is an initialisation that never finished, not a foreign file")
         func zeroByteFileIsCurrent() throws {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("gooddive-empty-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let directory = try makeTempDirectory()
             defer { try? FileManager.default.removeItem(at: directory) }
             let storeURL = directory.appendingPathComponent("GoodDive.store")
             try Data().write(to: storeURL)
 
             #expect(StoreIdentity.state(of: storeURL) == .current)
+        }
+
+        private func makeTempDirectory() throws -> URL {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("gooddive-identity-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            return url
         }
     }
 #endif

@@ -12,11 +12,16 @@
     /// The CloudKit and local configurations share the same store URL, so data
     /// logged while local-only is picked up if a later signed build syncs.
     ///
-    /// A file that is not a logbook this build understands is reported unavailable
-    /// rather than opened: another app's store, or one whose contents cannot be
-    /// read. Additive inference would open either without an error and leave it
-    /// looking like an empty logbook. A store this build does understand opens
-    /// straight with the current schema — no migration stage, no rebuild.
+    /// A file holding none of this app's entities, or one whose metadata cannot
+    /// be read, is reported unavailable rather than opened: additive inference
+    /// would open either without an error and leave it looking like an empty
+    /// logbook. A file this build does understand opens straight with the current
+    /// schema — no migration stage, no rebuild.
+    ///
+    /// The guard is not a general model check: a file that carries both this
+    /// app's entities and ones it does not declare classifies as current and is
+    /// opened, so a shape like the retired `GoodDive-pre-rebaseline-*` backup
+    /// still depends on no such store being left at the live URL.
     public enum GoodDiveStoreFactory {
         public static func make(
             cloudKitCapable: Bool,

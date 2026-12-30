@@ -159,19 +159,20 @@ a schema change — additive or a rename — may land (ADR-0008, ADR-0011).
 A rename cannot use a staged `SchemaMigrationPlan` here: the old schema was
 never frozen, so a store a shipped build wrote carries per-entity model hashes
 that match no declared version and the staged manager refuses it. That gap was
-bridged once, by hand, for the Teammate → Person rename: the logbook was rebuilt
-through the export archive into a clean store, and that rebaseline is retired
-(#112, #119) along with its pre-rename fixture. The store now opens with the
-current schema alone, and a file this build would only *appear* to open — another
-app's store, or one whose contents cannot be read — shows the unavailable-logbook
-screen rather than being silently replaced by an empty logbook (`StoreIdentity`,
-`StoreFactoryTests`).
+bridged once by a one-time rebuild on launch, for the Teammate → Person rename:
+the logbook was rebuilt through the export archive into a clean store, and that
+rebaseline is retired (#112, #119) along with its pre-rename fixture. The store
+now opens with the current schema alone, and a file it would only *appear* to
+open — no entity this build declares, or metadata that cannot be read — shows
+the unavailable-logbook screen rather than being silently replaced by an empty
+logbook (`StoreIdentity`, `StoreFactoryTests`).
 
 Any store shape a build has shipped and later breaks needs a **checked-in
 fixture** under `Packages/GoodDivePersistence/Tests/Fixtures/`, with provenance
-in its README. A store written at test time by the current model classes always
-carries the current hashes, so it can never test an upgrade — that false green
-hid the empty-logbook bug that fixture once caught.
+in its README, plus `resources: [.copy("Fixtures")]` in the test target so
+`Bundle.module` can load it. A store written at test time by the current model
+classes always carries the current hashes, so it can never test an upgrade —
+that false green hid the empty-logbook bug the last fixture once caught.
 
 ## QA pass record
 
