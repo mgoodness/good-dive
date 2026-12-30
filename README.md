@@ -116,6 +116,15 @@ scripts/watch-ci.sh 110      # a PR number or a branch; prints one line per job,
 scripts/ci-failures.sh       # only the ✘ / error lines from the latest run, prefixes stripped
 ```
 
+A test helper that dies from a signal leaves no summary line, so the macOS job
+keeps its own evidence: a failed run uploads `diagnostics-swift-test-macos-<sha>-attempt-<n>`
+(crash reports plus the test output, with the tests that had started).
+`persistence-crash-loop` turns a one-off crash into a rate — dispatch
+`gh-personal workflow run ci.yml --ref <branch> -f loop_runs=20`, default N is
+10 — and the same loop runs locally as
+`scripts/persistence-loop.sh --runs 20`. See
+[`docs/testing/README.md`](docs/testing/README.md) §Crash diagnostics.
+
 
 ### Releases
 
