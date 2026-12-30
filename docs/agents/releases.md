@@ -115,6 +115,11 @@ Two rules: do not publish a release nobody asked for, and do not hand-edit
 `CHANGELOG.md` to match — the release PR regenerates the file, while the draft's
 body is the surface that survives.
 
+Write the summary from what the release ships, not from [`SPEC.md`](../../SPEC.md)'s
+full scope: README's [Status](../../README.md#status) and
+[What it does](../../README.md#what-it-does) carry the split between shipped,
+shipped-but-hidden and post-v1, and they move whenever a feature is hidden or deferred.
+
 ## `MARKETING_VERSION` follows the tag, mechanically
 
 Both `MARKETING_VERSION` lines in `project.pbxproj` end in

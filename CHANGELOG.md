@@ -2,8 +2,30 @@
 
 ## 0.1.0 (2026-12-30)
 
+### What is in it
 
-### Features
+- **Direct BLE import** from the Peregrine TX: a pure-Swift SLIP/V1 client, LRE + XOR,
+  PNF record decoding, manifest-driven incremental download, per-dive atomic commits,
+  idempotent retry, and local diagnostics that hold no personal data.
+- **The logbook**: reusable dive sites, people (teammates, plus a Dive leader or Instructor
+  and your own role), operators and trips; conditions, entry, labels, the computer's water
+  type with an override, and the weight carried; manual split and merge of dives; derived
+  SCR, surface intervals and in-water window values; a profile with reasoned pressure gaps;
+  filters by site, person, role, trip, operator, computer and date, with multi-select Add to
+  Trip; and a dive-computer registry.
+- **GUE gas planning**: SCR and planning SCR, CAT Minimum Gas with GUE's per-unit-system
+  constants, All/Half/Thirds, minimum fill, team gas matching, cylinder and gas-mix presets,
+  and per-cylinder-set planning tables.
+- **Wetnotes printing**: Avery 5388 notecards, one cylinder-set table per card.
+- **A logbook you can take away**: a local-first SwiftData store behind a `GoodDiveStore`
+  seam, a versioned full-fidelity archive export and restore, and a logbook written by an
+  older build rebuilt once through that archive instead of being replaced.
+
+Released as 0.1.0: v1 is a deliberate promotion once the on-device gates pass.
+
+<details><summary>All 113 commits</summary>
+
+#### Features
 
 * add workspace and CI foundation ([85bcec6](https://github.com/mgoodness/good-dive/commit/85bcec6358942f8b82366aefc2aad865c59ba9a6))
 * **app:** show an unavailable-logbook screen instead of a substitute store ([#112](https://github.com/mgoodness/good-dive/issues/112)) ([5a8cd08](https://github.com/mgoodness/good-dive/commit/5a8cd08505806282e6c44ce119fec453b6ddb3b5))
@@ -58,15 +80,14 @@
 * **ui:** implement gas plan screen and Avery 5388 notecard print ([0f3b33d](https://github.com/mgoodness/good-dive/commit/0f3b33da11238b6a82d5f66f51ca3f2c211ac19d))
 * **ui:** implement Variant A app shell and navigation ([10ce09c](https://github.com/mgoodness/good-dive/commit/10ce09c2be1d8708bcca8acc66c67642a2a183ea))
 * **ui:** map metadata validation failures to inline-friendly messages ([9b035fc](https://github.com/mgoodness/good-dive/commit/9b035fccdef71f861c208661078c6cfd8bfd7b79))
-* **ui:** pre-select configured default cylinder in gas plan ([b8abcab](https://github.com/mgoodness/good-dive/commit/b8abcabd777fd55dc5108bfb502330dec001c0b0))
+* **ui:** preselect configured default cylinder in gas plan ([b8abcab](https://github.com/mgoodness/good-dive/commit/b8abcabd777fd55dc5108bfb502330dec001c0b0))
 * **ui:** rebuild Settings screen layout as a grouped form ([#97](https://github.com/mgoodness/good-dive/issues/97)) ([bb01335](https://github.com/mgoodness/good-dive/commit/bb0133528ec8b42f4251fda9eaafce2b0c97df8c))
 * **ui:** restyle dive logbook editor dialog with shared sheet ([474e091](https://github.com/mgoodness/good-dive/commit/474e0910592141ac6d0f014f14eaf96384ec8c18))
 * **ui:** restyle equipment configuration editor dialog ([a083a91](https://github.com/mgoodness/good-dive/commit/a083a91b98baac364560f272fd8b3c877ed7de34))
 * **ui:** restyle gas supply cylinder editor sheet with validation ([dfeec7e](https://github.com/mgoodness/good-dive/commit/dfeec7e5697d087f073850c65f0bfd361adf4f89))
 * **ui:** restyle metadata add/edit dialogs with shared editor sheet ([56a8c49](https://github.com/mgoodness/good-dive/commit/56a8c49ea24c31895fad437bc54f0fb47e647080))
 
-
-### Bug Fixes
+#### Bug Fixes
 
 * address code-review findings for weight carried and hidden weight checks ([d8558a1](https://github.com/mgoodness/good-dive/commit/d8558a115f66d52975444f3ac227536626450da8))
 * **ci:** enforce package warnings-as-errors in test gate ([a978b27](https://github.com/mgoodness/good-dive/commit/a978b27147a0fff8df6a260fe55b7338f8622010))
@@ -122,3 +143,5 @@
 * **ui:** show scan guidance only when import is idle ([d257dc5](https://github.com/mgoodness/good-dive/commit/d257dc533a003d35d3f85f251e1adee0bdc4c8bf))
 * **ui:** use an iOS-available button style for the dive start revert ([ad817ec](https://github.com/mgoodness/good-dive/commit/ad817ece720beaa90a7e0b07fc0d4c95056302dd))
 * **ui:** use UIPrintInteractionController.canPrint for iOS printing ([3cd2b66](https://github.com/mgoodness/good-dive/commit/3cd2b667a85912fb93279dcd10dc0255553192da))
+
+</details>
