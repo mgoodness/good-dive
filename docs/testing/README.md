@@ -7,6 +7,12 @@ suite uses the network, iCloud, Bluetooth hardware, or real clocks.
 
 The required `swift test` check runs the jobs in `.github/workflows/ci.yml`:
 
+- **`changes`** — decides whether the change can affect the Swift build. A PR
+touching only docs, `README.md`, `CHANGELOG.md`, `SPEC.md`, `AGENTS.md`,
+`GLOSSARY.md`, `CODING_STANDARDS.md` or `.github/rulesets/` skips the two
+runners below; anything else, any `push` to `main` and any `workflow_dispatch`
+runs them. The allowlist is the docs set, so an unexpected path defaults to
+needing CI.
 - **Linux Swift container (`swift:6.4.4`)** — `GoodDiveDomain`,
   `GoodDiveImport`, and the pure `GoodDivePersistence` reconcile pass /
   in-memory `GoodDiveStore` contract.

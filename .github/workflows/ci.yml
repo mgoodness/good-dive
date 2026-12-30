@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # `main` only: a PR's branch is already covered by the pull_request run below,
+  # and running both meant every push built the app twice.
   push:
+    branches: [main]
   # `edited` so a retitled PR is re-checked: the title is the squash commit on
   # main, and therefore what release-please reads to decide the next version.
   pull_request:
@@ -13,9 +16,56 @@ on:
 permissions:
   contents: read
 
+# A superseded push on a PR cancels the run it replaced, instead of queueing a
+# second ten-minute macOS build behind it. `main` is left to finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # A README fix should not rebuild the app. This job answers "can this change
+  # affect the Swift build?" once; the two runners below are gated on it, and the
+  # required `swift test` aggregate treats their `skipped` as a pass. A push to
+  # main, a dispatch, or a path nobody thought of always runs the full suites —
+  # the allowlist is docs-only, so an unknown file defaults to needing CI.
+  changes:
+    name: changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether the Swift build is affected
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "changed files:"
+          printf '%s\n' "$changed"
+          if [ -z "$changed" ]; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          elif grep -qvE '^(docs/|README\.md|CHANGELOG\.md|AGENTS\.md|GLOSSARY\.md|SPEC\.md|CODING_STANDARDS\.md|\.codespellrc|\.github/(dependabot\.yml|rulesets/))' <<<"$changed"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   swift-test-linux:
     name: swift test (Linux, pure packages + coverage gates)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     container:
       image: swift:6.4.4
@@ -44,6 +94,8 @@ jobs:
 
   swift-test-macos:
     name: swift test (macOS, all packages + coverage gates)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-latest
     steps:
       - name: Check out repository
@@ -125,6 +177,7 @@ jobs:
     name: swift test
     if: always()
     needs:
+      - changes
       - swift-test-linux
       - swift-test-macos
       - pr-title
@@ -142,8 +195,10 @@ jobs:
           echo "macOS: ${MACOS_RESULT}"
           echo "version agreement: ${VERSION_RESULT}"
           echo "PR title: ${TITLE_RESULT}"
-          test "${LINUX_RESULT}" = "success"
-          test "${MACOS_RESULT}" = "success"
+          # `skipped` passes for the two runners (a docs-only PR skips them) and
+          # for the title job (it runs only on pull_request). A failure in
+          # `changes` is caught here too, rather than silently skipping tests.
+          test "${LINUX_RESULT}" = "success" || test "${LINUX_RESULT}" = "skipped"
+          test "${MACOS_RESULT}" = "success" || test "${MACOS_RESULT}" = "skipped"
           test "${VERSION_RESULT}" = "success"
-          # The title job runs only on pull_request; a push to main skips it.
           test "${TITLE_RESULT}" = "success" || test "${TITLE_RESULT}" = "skipped"

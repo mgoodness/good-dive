@@ -60,6 +60,17 @@ assets does it before the maintainer publishes.
   **patch-level** updates only. Minor and major bumps wait for a human: a major
   action bump is a real compatibility question. This is safe only because the
   ruleset above requires `swift test`.
+- **A docs-only PR skips the Swift runners.** The `changes` job in `ci.yml`
+  compares the PR against its base: a change touching only `docs/`,
+  `README.md`, `CHANGELOG.md`, `SPEC.md`, `AGENTS.md`, `GLOSSARY.md`,
+  `CODING_STANDARDS.md`, `.codespellrc` or `.github/rulesets/` does not build
+  the app. This is not a bypass of the required check: `swift test` still
+  reports on every PR and passes a `skipped` runner, the allowlist is
+  docs-only so any unexpected path runs the full suites, a failure in
+  `changes` itself fails the check, and a push to `main` always runs
+  everything. `pr-title` and `version agreement` run on every PR regardless.
+  What it trades away is narrow and worth saying: a docs-only PR no longer
+  proves the repo builds.
 - Dependabot security updates and vulnerability alerts are on; secret scanning
   and push protection were already on.
 - `sha_pinning_required` is on for Actions, since every `uses:` is already a
@@ -70,8 +81,9 @@ assets does it before the maintainer publishes.
 - **Never push to `main`.** It is rejected now, for every identity including
   admin. Work on a branch in a worktree and open a PR.
 - **Title the PR as a Conventional Commit** — it becomes the squashed commit.
-- **Wait for the run with `scripts/watch-ci.sh <pr>`**, not by polling; the
-  required check is the two-runner `swift test` job and takes a while.
+- **Wait for the run with `scripts/watch-ci.sh <pr>`**, not by polling. A PR that
+  changes only docs skips the Swift runners and finishes in under a minute;
+  anything else runs the two-runner `swift test` and takes several.
 - **Do not add a bypass** to unblock yourself. A red PR staying red is the
   feature.
 
