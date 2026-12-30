@@ -49,7 +49,7 @@ docs/
   testing/               CI gates, golden-snapshot workflow, manual CloudKit / Peregrine TX checklists
   agents/                issue-tracker, triage-label and domain conventions
 scripts/                 check-coverage.sh + coverage_gate.py (coverage thresholds),
-                         release-zip.sh + release-notes.sh (the macOS release artifact)
+                         release-artifact.sh + release-notes.sh (the macOS release artifact)
 SPEC.md, GLOSSARY.md     product/architecture specification and ubiquitous language
 ```
 
@@ -104,7 +104,7 @@ bash scripts/check-coverage.sh GoodDivePersistence  # ≥90% (incl. SwiftData on
 - **Linux Swift container** (`swift:6.4.4`) — `GoodDiveDomain`, `GoodDiveImport`, and the pure `GoodDivePersistence` contract/reconcile path.
 - **macOS runner** — all packages (including SwiftData and `GoodDiveUI`) plus the macOS and iOS Simulator app builds.
 
-All actions are pinned to full commit SHAs. A PR that changes only docs skips the two Swift runners (the `changes` job in `ci.yml`; see [`docs/testing/README.md`](docs/testing/README.md)). Any other change needs both runners to succeed, plus the two release gates beside them: `pr-title` (the title is the changelog line) and `version agreement` (`version.txt` and `MARKETING_VERSION` follow the last release). Golden snapshots are updated only via the reviewed-diff **Golden snapshots** workflow (`GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1`), documented in [`docs/testing/golden-snapshots.md`](docs/testing/golden-snapshots.md).
+All actions are pinned to full commit SHAs. A PR that changes only docs skips the two Swift runners (the `changes` job in `ci.yml`; see [`docs/testing/README.md`](docs/testing/README.md)). Any other change needs both runners to succeed, plus the three release gates beside them: `pr-title` (the title is the changelog line), `version agreement` (`version.txt` and `MARKETING_VERSION` follow the last release) and `release-scripts` (the shell the release workflow runs, tested without a tag). Golden snapshots are updated only via the reviewed-diff **Golden snapshots** workflow (`GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1`), documented in [`docs/testing/golden-snapshots.md`](docs/testing/golden-snapshots.md).
 
 `main` is gated by the `protect-main` ruleset: `swift test` is required, changes arrive through a PR, history is linear (squash only), and force-pushes and branch deletion are rejected. The PR title becomes the squashed commit, so it must read as a Conventional Commit. Merge settings, the dependency bot and the apply script are recorded in [`docs/agents/repo-hardening.md`](docs/agents/repo-hardening.md).
 

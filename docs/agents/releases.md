@@ -45,7 +45,7 @@ archive carries the version files the release names.
 `CODE_SIGNING_ALLOWED=NO`, which strips the entitlements, and an unsandboxed
 GoodDive reads the stale non-sandboxed store instead of the real container —
 [`live-store.md`](live-store.md) records that failure being shipped once. So
-`scripts/release-zip.sh` archives unsigned and then signs explicitly:
+`scripts/release-artifact.sh` archives unsigned and then signs explicitly:
 
 ```sh
 codesign --force --sign - --options runtime \
@@ -55,17 +55,17 @@ codesign --force --sign - --options runtime \
 That is a sandboxed, hardened, **ad-hoc** signature — the same binary #146
 notarises later, with no entitlement change in between.
 
-**It proves it rather than asserting it**, and the run summary carries the
-evidence:
+**It checks the artifact rather than describing the build that made it**, and the
+run summary carries the evidence:
 
 | Check | What #148 expects |
 | --- | --- |
 | `codesign --verify --strict` | valid, and it satisfies its Designated Requirement |
-| `codesign -dvvv` | `flags=0x10002(adhoc,runtime)` and `Signature=adhoc`, with no `Authority=` |
+| `codesign -dvvv` | `flags=…(adhoc,runtime)` and `Signature=adhoc`, with no `Authority=` |
 | `codesign -d --entitlements :-` | app-sandbox and device-bluetooth, and **no** `icloud-services` |
 | `CFBundleShortVersionString` | equal to the tag's version, and to `version.txt` |
-| `spctl -a -vvv -t exec` | `rejected` — recorded verbatim, never smoothed over |
-| the extracted zip | the same signature, entitlements and version, proved by unzipping the asset rather than trusting the directory |
+| `spctl -a -vvv -t exec` | `rejected`, recorded verbatim; where the runner has assessments disabled, the distribution policy must say not distributable instead |
+| the extracted zip | every check again, on the bundle unzipped from the asset, rather than on the directory it was made from |
 
 **The ad-hoc identity is asserted, not assumed.** A build signed with a real
 certificate but not notarised fails on a reader's Mac exactly as this one does,
@@ -74,10 +74,11 @@ run instead of decorating the summary.
 
 **`spctl` answers for the machine it runs on.** Where Gatekeeper assessments are
 disabled (`override=security disabled`), `spctl` accepts anything; the run records
-that it could not measure rather than inventing a pass, and the distribution
-policy check (`syspolicy_check distribution`) corroborates the same verdict with
-`Adhoc Signed App` and `Notary Ticket Missing`. Neither answer is ever written as
-verified.
+that it could not measure rather than inventing a pass, and then *asserts* the
+verdict the machine cannot give — `syspolicy_check distribution` must say
+`Adhoc Signed App` and `Notary Ticket Missing`. A runner where neither answers
+fails the run: a green release must carry a record that this build is rejected or
+not distributable, never a shrug.
 
 **It attaches and stops.** The asset goes on with `gh release upload`, so the
 workflow refuses to start when the release is not already a draft — an immutable
@@ -98,7 +99,9 @@ commit in the repo's history.
 
 No version file is touched: the archive reads `version.txt` and `MARKETING_VERSION`
 and fails when either disagrees with the tag, which is `version agreement` applied
-at the one moment it matters.
+at the one moment it matters. The tags and refusals above are tested without
+waiting for a tag — `scripts/release-scripts.tests.sh`, run by the
+`release-scripts` job in `ci.yml`.
 
 ## Settings of record
 

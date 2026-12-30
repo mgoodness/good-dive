@@ -14,7 +14,7 @@ name: Release macOS zip
 # Signing is explicit here rather than by `xcodebuild`: `ci.yml` builds with
 # CODE_SIGNING_ALLOWED=NO, which strips the entitlements, and an unsandboxed
 # GoodDive reads the stale non-sandboxed store instead of the real container
-# (docs/agents/live-store.md). Do not zip that artifact — `scripts/release-zip.sh`
+# (docs/agents/live-store.md). Do not zip that artifact — `scripts/release-artifact.sh`
 # archives, signs and verifies.
 on:
   push:
@@ -70,11 +70,15 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          source scripts/lib/release.sh
           version="${TAG#v}"
-          if [ "$version" = "$TAG" ] || ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            printf '::error::tag %s is not vX.Y.Z, and this workflow names the asset after the version rather than guessing\n' "$TAG"
+          if [ "$version" = "$TAG" ]; then
+            printf '::error::tag %s does not start with v, and this workflow names the asset after the version rather than guessing\n' "$TAG"
             exit 1
           fi
+          # The same X.Y.Z rule both release scripts enforce, so the asset this
+          # workflow uploads cannot be named by a looser one.
+          require_version "$version"
           echo "VERSION=${version}" >> "$GITHUB_ENV"
 
       # The same shared App release-please pushes as. It needs Contents write for
@@ -108,7 +112,7 @@ jobs:
       - name: Archive, sign, verify and zip
         run: |
           set -euo pipefail
-          bash scripts/release-zip.sh --version "$VERSION" --out-dir "$RUNNER_TEMP/release"
+          bash scripts/release-artifact.sh --version "$VERSION" --out-dir "$RUNNER_TEMP/release"
 
       - name: Attach the zip to the draft
         env:
@@ -116,7 +120,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          zip="$RUNNER_TEMP/release/GoodDive-${VERSION}.zip"
+          source scripts/lib/release.sh
+          zip="$RUNNER_TEMP/release/$(asset_name_for "$VERSION")"
           [ -f "$zip" ] || { printf '::error::%s was not built; nothing to attach\n' "$zip"; exit 1; }
           # `--clobber` so a re-run of this workflow replaces its own asset
           # instead of failing on it. It is the only write this workflow makes
@@ -146,7 +151,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          expected="GoodDive-${VERSION}.zip"
+          source scripts/lib/release.sh
+          expected=$(asset_name_for "$VERSION")
           read -r draft assets < <(gh release view "$TAG" --json isDraft,assets \
             -q '( .isDraft|tostring ) + " " + ( [.assets[].name]|join(",") )')
           if [ "$draft" != "true" ]; then

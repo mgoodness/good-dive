@@ -23,6 +23,10 @@
 # instructions nobody reads.
 set -euo pipefail
 
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck disable=SC1091
+source "$root/scripts/lib/release.sh"
+
 start='<!-- gooddive-install:start -->'
 end='<!-- gooddive-install:end -->'
 
@@ -58,10 +62,8 @@ done
 # The version names the asset, and the asset name is what a reader has to match
 # against the download list. An unset or half-typed version would produce notes
 # pointing at a file that does not exist, so refuse rather than guess.
-if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    printf 'release-notes: --version needs a full X.Y.Z (got %s)\n' "${version:-nothing}" >&2
-    exit 2
-fi
+require_version "$version"
+asset=$(asset_name_for "$version")
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -75,7 +77,7 @@ section=$(cat <<'SECTION'
 
 **Requires macOS 15 or later.**
 
-1. Download **`GoodDive-@VERSION@.zip`**, open it, and drag `GoodDive.app` into `/Applications`.
+1. Download **`@ASSET@`**, open it, and drag `GoodDive.app` into `/Applications`.
 2. **The first launch needs one Gatekeeper exception.** In `/Applications`, right-click (or
    Control-click) `GoodDive.app` and choose **Open**, then **Open** again in the dialog macOS
    shows. It opens normally from then on.
@@ -93,7 +95,7 @@ warning to click past; notarisation is tracked separately and will drop this ste
 <!-- gooddive-install:end -->
 SECTION
 )
-section=${section//@VERSION@/$version}
+section=${section//@ASSET@/$asset}
 
 # Rewrite over a copy rather than in place: a release body is quoted in a shell
 # somewhere, and a half-consumed body must never reach `gh release edit`.

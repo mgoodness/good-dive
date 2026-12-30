@@ -263,8 +263,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test the release notes annotation
-        run: bash scripts/release-notes.tests.sh
+      - name: Test the release scripts
+        run: bash scripts/release-scripts.tests.sh
 
   # Required status check: configure "swift test" in branch protection.
   swift-test:

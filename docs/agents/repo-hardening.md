@@ -68,7 +68,8 @@ assets does it before the maintainer publishes.
   reports on every PR and passes a `skipped` runner, the allowlist is
   docs-only so any unexpected path runs the full suites, a failure in
   `changes` itself fails the check, and a push to `main` always runs
-  everything. `pr-title` and `version agreement` run on every PR regardless.
+  everything. `pr-title`, `version agreement` and `release-scripts` run on every
+  PR regardless.
   What it trades away is narrow and worth saying: a docs-only PR no longer
   proves the repo builds.
 - Dependabot security updates and vulnerability alerts are on; secret scanning
