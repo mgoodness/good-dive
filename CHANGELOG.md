@@ -4,22 +4,11 @@
 
 ### What is in it
 
-- **Direct BLE import** from the Peregrine TX: a pure-Swift SLIP/V1 client, LRE + XOR,
-  PNF record decoding, manifest-driven incremental download, per-dive atomic commits,
-  idempotent retry, and local diagnostics that hold no personal data.
-- **The logbook**: reusable dive sites, people (teammates, plus a Dive leader or Instructor
-  and your own role), operators and trips; conditions, entry, labels, the computer's water
-  type with an override, and the weight carried; manual split and merge of dives; derived
-  SCR, surface intervals and in-water window values; a profile with reasoned pressure gaps;
-  filters by site, person, role, trip, operator, computer and date, with multi-select Add to
-  Trip; and a dive-computer registry.
-- **GUE gas planning**: SCR and planning SCR, CAT Minimum Gas with GUE's per-unit-system
-  constants, All/Half/Thirds, minimum fill, team gas matching, cylinder and gas-mix presets,
-  and per-cylinder-set planning tables.
+- **Direct BLE import** from the Peregrine TX: a pure-Swift SLIP/V1 client, LRE + XOR, PNF record decoding, manifest-driven incremental download, per-dive atomic commits, idempotent retry, and local diagnostics that hold no personal data.
+- **The logbook**: reusable dive sites, people (teammates, plus a Dive leader or Instructor and your own role), operators and trips; conditions, entry, labels, the computer's water type with an override, and the weight carried; manual split and merge of dives; derived SCR, surface intervals and in-water window values; a profile with reasoned pressure gaps; filters by site, person, role, trip, operator, computer and date, with multi-select Add to Trip; and a dive-computer registry.
+- **GUE gas planning**: SCR and planning SCR, CAT Minimum Gas with GUE's per-unit-system constants, All/Half/Thirds, minimum fill, team gas matching, cylinder and gas-mix presets, and per-cylinder-set planning tables.
 - **Wetnotes printing**: Avery 5388 notecards, one cylinder-set table per card.
-- **A logbook you can take away**: a local-first SwiftData store behind a `GoodDiveStore`
-  seam, a versioned full-fidelity archive export and restore, and a logbook written by an
-  older build rebuilt once through that archive instead of being replaced.
+- **A logbook you can take away**: a local-first SwiftData store behind a `GoodDiveStore` seam, a versioned full-fidelity archive export and restore, and a logbook written by an older build rebuilt once through that archive instead of being replaced.
 
 Released as 0.1.0: v1 is a deliberate promotion once the on-device gates pass.
 
