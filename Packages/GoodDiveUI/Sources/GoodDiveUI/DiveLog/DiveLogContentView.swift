@@ -288,136 +288,103 @@ struct DiveLogContentView: View {
     }
 
     private func sitePicker(_ content: DiveLogPresentation) -> some View {
-        Picker(
-            "Site",
-            selection: Binding(
-                get: { model.filter.diveSiteID },
-                set: { newValue in
-                    Task { await model.setSite(newValue) }
-                }
-            )
+        FilterMenuPicker(
+            title: "Site",
+            allCopy: "All sites",
+            selection: model.filter.diveSiteID,
+            identifier: "dive-log-filter-site",
+            onSelect: { newValue in Task { await model.setSite(newValue) } }
         ) {
-            Text("All sites").tag(Optional<UUID>.none)
             ForEach(content.sites) { site in
                 Text(site.name).tag(Optional(site.id))
             }
         }
-        .pickerStyle(.menu)
     }
 
     private func teammatePicker(_ content: DiveLogPresentation) -> some View {
-        Picker(
-            "Teammate",
-            selection: Binding(
-                get: { model.filter.teammateID },
-                set: { newValue in
-                    Task { await model.setTeammate(newValue) }
-                }
-            )
+        FilterMenuPicker(
+            title: "Teammate",
+            allCopy: "All teammates",
+            selection: model.filter.teammateID,
+            identifier: "dive-log-filter-teammate",
+            onSelect: { newValue in Task { await model.setTeammate(newValue) } }
         ) {
-            Text("All teammates").tag(Optional<UUID>.none)
             ForEach(content.allPeople) { person in
                 Text(person.name).tag(Optional(person.id))
             }
         }
-        .pickerStyle(.menu)
     }
 
     private func leaderPicker(_ content: DiveLogPresentation) -> some View {
-        Picker(
-            "Dive leader",
-            selection: Binding(
-                get: { model.filter.leaderID },
-                set: { newValue in
-                    Task { await model.setLeader(newValue) }
-                }
-            )
+        FilterMenuPicker(
+            title: "Dive leader",
+            allCopy: "All Dive leaders",
+            selection: model.filter.leaderID,
+            identifier: "dive-log-filter-leader",
+            onSelect: { newValue in Task { await model.setLeader(newValue) } }
         ) {
-            Text("All Dive leaders").tag(Optional<UUID>.none)
             ForEach(content.allPeople) { person in
                 Text(person.name).tag(Optional(person.id))
             }
         }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier("dive-log-filter-leader")
     }
 
     private func instructorPicker(_ content: DiveLogPresentation) -> some View {
-        Picker(
-            "Instructor",
-            selection: Binding(
-                get: { model.filter.instructorID },
-                set: { newValue in
-                    Task { await model.setInstructor(newValue) }
-                }
-            )
+        FilterMenuPicker(
+            title: "Instructor",
+            allCopy: "All Instructors",
+            selection: model.filter.instructorID,
+            identifier: "dive-log-filter-instructor",
+            onSelect: { newValue in Task { await model.setInstructor(newValue) } }
         ) {
-            Text("All Instructors").tag(Optional<UUID>.none)
             ForEach(content.allPeople) { person in
                 Text(person.name).tag(Optional(person.id))
             }
         }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier("dive-log-filter-instructor")
     }
 
     private func tripPicker(_ content: DiveLogPresentation) -> some View {
-        Picker(
-            "Trip",
-            selection: Binding(
-                get: { model.filter.tripID },
-                set: { newValue in
-                    Task { await model.setTrip(newValue) }
-                }
-            )
+        FilterMenuPicker(
+            title: "Trip",
+            allCopy: "All trips",
+            selection: model.filter.tripID,
+            identifier: "dive-log-filter-trip",
+            onSelect: { newValue in Task { await model.setTrip(newValue) } }
         ) {
-            Text("All trips").tag(Optional<UUID>.none)
             ForEach(content.trips) { trip in
                 Text(trip.name).tag(Optional(trip.id))
             }
         }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier("dive-log-filter-trip")
     }
 
     /// Filters by the **effective** Operator: the Dive's override or the value
     /// inherited from its Trip (GLOSSARY: Operator; ADR-0019).
     private func operatorPicker(_ content: DiveLogPresentation) -> some View {
-        Picker(
-            "Operator",
-            selection: Binding(
-                get: { model.filter.operatorID },
-                set: { newValue in
-                    Task { await model.setOperator(newValue) }
-                }
-            )
+        FilterMenuPicker(
+            title: "Operator",
+            allCopy: "All operators",
+            selection: model.filter.operatorID,
+            identifier: "dive-log-filter-operator",
+            onSelect: { newValue in Task { await model.setOperator(newValue) } }
         ) {
-            Text("All operators").tag(Optional<UUID>.none)
             ForEach(content.operators) { operatorRecord in
                 Text(operatorRecord.name).tag(Optional(operatorRecord.id))
             }
         }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier("dive-log-filter-operator")
     }
 
     private func computerPicker(_ content: DiveLogPresentation) -> some View {
-        Picker(
-            "Computer",
-            selection: Binding(
-                get: { model.filter.computerSerial },
-                set: { newValue in
-                    Task { await model.setDiveComputer(newValue) }
-                }
-            )
+        FilterMenuPicker(
+            title: "Computer",
+            allCopy: "All computers",
+            selection: model.filter.computerSerial,
+            identifier: "dive-log-filter-computer",
+            onSelect: { newValue in Task { await model.setDiveComputer(newValue) } }
         ) {
-            Text("All computers").tag(Optional<DiveComputerSerial>.none)
             ForEach(content.computers) { computer in
                 Text(computer.displayName).tag(Optional(computer.serial))
             }
         }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier("dive-log-filter-computer")
     }
 
     var mergeBar: some View {
@@ -447,20 +414,17 @@ struct DiveLogContentView: View {
             Text("\(model.selectedDiveIDs.count) selected")
                 .font(.callout)
             Spacer()
-            Picker(
-                "Trip",
-                selection: Binding(
-                    get: { model.tripSelectionTripID },
-                    set: { model.setTripSelectionTrip($0) }
-                )
+            FilterMenuPicker(
+                title: "Trip",
+                allCopy: "Choose a trip",
+                selection: model.tripSelectionTripID,
+                identifier: "dive-log-trip-picker",
+                onSelect: { model.setTripSelectionTrip($0) }
             ) {
-                Text("Choose a trip").tag(Optional<UUID>.none)
                 ForEach(content.trips) { trip in
                     Text(trip.name).tag(Optional(trip.id))
                 }
             }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("dive-log-trip-picker")
             Button("Add to Trip") {
                 Task { await model.addSelectedToTrip() }
             }

@@ -68,6 +68,24 @@ import Testing
             )
         }
 
+        @Test("A shared menu picker's identifier argument is a picker identifier")
+        func findsSharedHelperIdentifier() {
+            let source = """
+                filterPicker(
+                    "Trip",
+                    allCopy: "All trips",
+                    selection: $trip,
+                    identifier: "dive-log-filter-trip",
+                    onSelect: { _ in }
+                ) {
+                    Text("All trips").tag(Optional(UUID).none)
+                }
+                .pickerStyle(.menu)
+                """
+            #expect(GoodDiveUISource.picker(declares: "dive-log-filter-trip", in: source))
+            #expect(!GoodDiveUISource.picker(declares: "dive-log-filter-site", in: source))
+        }
+
         @Test("A view member's picker is found, and only that member's")
         func findsPickerInsideMember() throws {
             #expect(

@@ -5,7 +5,7 @@
     import GoodDiveDomain
     @testable import GoodDiveUI
 
-    private let operatorManagementSource = "Operators/OperatorManagementScreen.swift"
+    private let operatorFilterSource = "Operators/OperatorTypeFilter.swift"
 
     @Suite("Operator management render")
     @MainActor
@@ -28,7 +28,7 @@
             await model.reload()
 
             let text = renderedPDFText(
-                framed(sections(model), width: 700, height: 900),
+                framed(try sections(model), width: 700, height: 900),
                 size: CGSize(width: 700, height: 900)
             )
 
@@ -52,8 +52,10 @@
         @Test("An operator row without a type renders only its name and controls")
         func rendersUntypedOperatorRow() {
             let operatorRecord = Operator(createdAt: diveUITestReference, name: "Unknown Operator")
-            let row = OperatorManagementRow(
-                operatorRecord: operatorRecord,
+            let row = ManagementRecordRow(
+                label: OperatorManagementRowLabel(operatorRecord: operatorRecord),
+                identifierPrefix: "operator",
+                recordID: operatorRecord.id,
                 onEdit: {},
                 onDelete: {}
             )
@@ -74,7 +76,7 @@
             await model.reload()
 
             let text = renderedPDFText(
-                framed(sections(model), width: 700, height: 600),
+                framed(try sections(model), width: 700, height: 600),
                 size: CGSize(width: 700, height: 600)
             )
 
@@ -93,7 +95,7 @@
             await model.setTypeFilter(.resort)
 
             let text = renderedPDFText(
-                framed(sections(model), width: 700, height: 600),
+                framed(try sections(model), width: 700, height: 600),
                 size: CGSize(width: 700, height: 600)
             )
 
@@ -106,24 +108,29 @@
             )
         }
 
-        /// The type filter is declared in `operatorsSection`; a headless render
+        /// The type filter is declared in `OperatorTypeFilter`; a headless render
         /// cannot read its `accessibilityIdentifier` (see `docs/testing/README.md`).
         private func typeFilterCarriesItsIdentifier() throws -> Bool {
             try GoodDiveUISource.picker(
-                operatorManagementSource,
-                in: "operatorsSection",
+                operatorFilterSource,
+                in: "body",
                 declares: "operators-filter-type"
             )
         }
 
-        private func sections(_ model: OperatorManagementViewModel) -> some View {
-            OperatorManagementFormSections(
-                presentation: model.state.content ?? OperatorsPresentation(),
+        private func sections(_ model: OperatorManagementViewModel) throws -> some View {
+            let presentation = try #require(model.state.content)
+            return ManagementFormSections(
+                copy: .operators,
+                records: model.records(in: presentation),
+                isEmpty: model.isEmpty(presentation),
+                noMatchesMessage: model.noMatchesMessage(presentation),
                 errorMessages: [],
+                label: { OperatorManagementRowLabel(operatorRecord: $0) },
+                filters: OperatorTypeFilter(selected: presentation.typeFilter, onSelect: { _ in }),
                 onNew: {},
                 onEdit: { _ in },
-                onDelete: { _ in },
-                onTypeFilter: { _ in }
+                onDelete: { _ in }
             )
         }
 

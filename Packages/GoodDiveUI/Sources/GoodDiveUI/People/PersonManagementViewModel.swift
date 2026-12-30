@@ -8,17 +8,10 @@ struct PeoplePresentation: Equatable {
     var people: [Person]
 
     init(people: [Person] = []) {
-        self.people = people.sorted(by: Self.ordering)
+        self.people = people.sorted(by: Person.ordering)
     }
 
     var isEmpty: Bool { people.isEmpty }
-
-    private static func ordering(_ lhs: Person, _ rhs: Person) -> Bool {
-        let left = lhs.name.lowercased()
-        let right = rhs.name.lowercased()
-        if left != right { return left < right }
-        return lhs.id.uuidString < rhs.id.uuidString
-    }
 }
 
 /// `@MainActor` view model for the Person management surface (SPEC §2.4, §6.2).

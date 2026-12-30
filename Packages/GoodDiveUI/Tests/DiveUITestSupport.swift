@@ -101,7 +101,10 @@ func diveUITestGasSupplyDraft() -> DiveGasSupplyDraft {
         /// ignoring any identifier on another control and any commented-out code.
         static func picker(declares identifier: String, in source: String) -> Bool {
             let code = strippingComments(source)
-            let marker = ".accessibilityIdentifier(\"\(identifier)\")"
+            let markers = [
+                ".accessibilityIdentifier(\"\(identifier)\")",
+                "identifier: \"\(identifier)\"",
+            ]
             var searchStart = code.startIndex
             while let declaration = code.range(of: "Picker(", range: searchStart..<code.endIndex) {
                 let argumentsStart = code.index(declaration.lowerBound, offsetBy: "Picker".count)
@@ -109,7 +112,8 @@ func diveUITestGasSupplyDraft() -> DiveGasSupplyDraft {
                     searchStart = code.index(after: declaration.lowerBound)
                     continue
                 }
-                if code[declaration.lowerBound..<end].contains(marker) { return true }
+                let declarationText = code[declaration.lowerBound..<end]
+                if markers.contains(where: { declarationText.contains($0) }) { return true }
                 searchStart = end
             }
             return false

@@ -89,4 +89,28 @@ struct EffectiveOperatorTests {
         #expect(EffectiveOperator.resolve(for: inheriting, tripOperatorIDs: tripOperatorIDs) == nil)
         #expect(EffectiveOperator.resolve(for: overridden, tripOperatorIDs: tripOperatorIDs) == makeID("11"))
     }
+
+    @Test("the shared Trip→Operator map keeps only Trips that reference an Operator")
+    func tripOperatorIDsMap() {
+        let withOperator = Trip(id: makeID("02"), createdAt: referenceDate, name: "Baja", operatorID: makeID("12"))
+        let withoutOperator = Trip(id: makeID("03"), createdAt: referenceDate, name: "Weekend")
+
+        let map = EffectiveOperator.tripOperatorIDs(from: [withOperator, withoutOperator])
+
+        #expect(map == [withOperator.id: makeID("12")])
+        #expect(map[withoutOperator.id] == nil)
+        #expect(EffectiveOperator.tripOperatorIDs(from: []) == [:])
+    }
+
+    @Test("the map's entries resolve a Dive's effective Operator")
+    func mapResolvesDives() {
+        let tripOperator = makeID("12")
+        let trip = Trip(id: makeID("02"), createdAt: referenceDate, name: "Baja", operatorID: tripOperator)
+        let inheriting = Dive(id: makeID("01"), createdAt: referenceDate, tripID: trip.id)
+
+        #expect(
+            EffectiveOperator.resolve(for: inheriting, tripOperatorIDs: EffectiveOperator.tripOperatorIDs(from: [trip]))
+                == tripOperator
+        )
+    }
 }

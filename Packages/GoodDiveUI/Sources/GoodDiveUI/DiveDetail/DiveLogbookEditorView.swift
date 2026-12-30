@@ -104,30 +104,16 @@ struct DiveLogbookEditorView: View {
                     }
                 }
             }
-            EditorDialogRow(label: "New site name") {
-                HStack(spacing: 8) {
-                    TextField("New site name", text: $newSiteName)
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
-                        .accessibilityLabel("New site name")
-                        .onChange(of: newSiteName) { _, _ in addFailureMessage = nil }
-                    Button("Add") {
-                        let name = newSiteName
-                        Task {
-                            if let site = await model.createSite(name: name) {
-                                form.draft.diveSiteID = site.id
-                                newSiteName = ""
-                                addFailureMessage = nil
-                            } else {
-                                addFailureMessage = model.errorMessage ?? "Could not create dive site."
-                            }
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(trimmed(newSiteName).isEmpty)
-                    .accessibilityLabel("Add dive site")
-                }
-            }
+            LogbookInlineCreateRow(
+                label: "New site name",
+                addLabel: "Add dive site",
+                fallbackFailure: "Could not create dive site.",
+                name: $newSiteName,
+                failureMessage: $addFailureMessage,
+                create: { await model.createSite(name: $0) },
+                createFailure: { model.errorMessage },
+                apply: { site in form.draft.diveSiteID = site.id }
+            )
             EditorDialogField("Trip", hint: "At most one") {
                 Picker("Trip", selection: $form.draft.tripID) {
                     Text("None").tag(Optional<UUID>.none)
@@ -136,30 +122,16 @@ struct DiveLogbookEditorView: View {
                     }
                 }
             }
-            EditorDialogRow(label: "New trip name") {
-                HStack(spacing: 8) {
-                    TextField("New trip name", text: $newTripName)
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
-                        .accessibilityLabel("New trip name")
-                        .onChange(of: newTripName) { _, _ in addFailureMessage = nil }
-                    Button("Add") {
-                        let name = newTripName
-                        Task {
-                            if let trip = await model.createTrip(name: name) {
-                                form.draft.tripID = trip.id
-                                newTripName = ""
-                                addFailureMessage = nil
-                            } else {
-                                addFailureMessage = model.errorMessage ?? "Could not create trip."
-                            }
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(trimmed(newTripName).isEmpty)
-                    .accessibilityLabel("Add trip")
-                }
-            }
+            LogbookInlineCreateRow(
+                label: "New trip name",
+                addLabel: "Add trip",
+                fallbackFailure: "Could not create trip.",
+                name: $newTripName,
+                failureMessage: $addFailureMessage,
+                create: { await model.createTrip(name: $0) },
+                createFailure: { model.errorMessage },
+                apply: { trip in form.draft.tripID = trip.id }
+            )
             EditorDialogField(
                 "Operator",
                 hint: inheritedOperatorHint
@@ -172,30 +144,16 @@ struct DiveLogbookEditorView: View {
                 }
                 .accessibilityLabel("Dive operator")
             }
-            EditorDialogRow(label: "New operator name") {
-                HStack(spacing: 8) {
-                    TextField("New operator name", text: $newOperatorName)
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
-                        .accessibilityLabel("New operator name")
-                        .onChange(of: newOperatorName) { _, _ in addFailureMessage = nil }
-                    Button("Add") {
-                        let name = newOperatorName
-                        Task {
-                            if let operatorRecord = await model.createOperator(name: name) {
-                                form.draft.operatorOverrideID = operatorRecord.id
-                                newOperatorName = ""
-                                addFailureMessage = nil
-                            } else {
-                                addFailureMessage = model.errorMessage ?? "Could not create operator."
-                            }
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(trimmed(newOperatorName).isEmpty)
-                    .accessibilityLabel("Add operator")
-                }
-            }
+            LogbookInlineCreateRow(
+                label: "New operator name",
+                addLabel: "Add operator",
+                fallbackFailure: "Could not create operator.",
+                name: $newOperatorName,
+                failureMessage: $addFailureMessage,
+                create: { await model.createOperator(name: $0) },
+                createFailure: { model.errorMessage },
+                apply: { operatorRecord in form.draft.operatorOverrideID = operatorRecord.id }
+            )
         }
     }
 
@@ -302,30 +260,16 @@ struct DiveLogbookEditorView: View {
                         }
                     }
                 }
-                EditorDialogRow(label: "New person name") {
-                    HStack(spacing: 8) {
-                        TextField("New person name", text: $newLeaderName)
-                            .textFieldStyle(.roundedBorder)
-                            .labelsHidden()
-                            .accessibilityLabel("New person name")
-                            .onChange(of: newLeaderName) { _, _ in addFailureMessage = nil }
-                        Button("Add") {
-                            let name = newLeaderName
-                            Task {
-                                if let person = await model.createPerson(name: name) {
-                                    form.draft.leadershipPersonID = person.id
-                                    newLeaderName = ""
-                                    addFailureMessage = nil
-                                } else {
-                                    addFailureMessage = model.errorMessage ?? "Could not create person."
-                                }
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(trimmed(newLeaderName).isEmpty)
-                        .accessibilityLabel("Add \(role.displayName) person")
-                    }
-                }
+                LogbookInlineCreateRow(
+                    label: "New person name",
+                    addLabel: "Add \(role.displayName) person",
+                    fallbackFailure: "Could not create person.",
+                    name: $newLeaderName,
+                    failureMessage: $addFailureMessage,
+                    create: { await model.createPerson(name: $0) },
+                    createFailure: { model.errorMessage },
+                    apply: { person in form.draft.leadershipPersonID = person.id }
+                )
             }
             EditorDialogField("Own role", hint: "Optional") {
                 Picker("Own role", selection: $form.draft.ownRole) {
@@ -364,30 +308,16 @@ struct DiveLogbookEditorView: View {
                     .accessibilityLabel(person.name)
                 }
             }
-            EditorDialogRow(label: "New teammate name") {
-                HStack(spacing: 8) {
-                    TextField("New teammate name", text: $newTeammateName)
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
-                        .accessibilityLabel("New teammate name")
-                        .onChange(of: newTeammateName) { _, _ in addFailureMessage = nil }
-                    Button("Add") {
-                        let name = newTeammateName
-                        Task {
-                            if let person = await model.createPerson(name: name) {
-                                form.draft.teammateIDs.insert(person.id)
-                                newTeammateName = ""
-                                addFailureMessage = nil
-                            } else {
-                                addFailureMessage = model.errorMessage ?? "Could not create teammate."
-                            }
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(trimmed(newTeammateName).isEmpty)
-                    .accessibilityLabel("Add teammate")
-                }
-            }
+            LogbookInlineCreateRow(
+                label: "New teammate name",
+                addLabel: "Add teammate",
+                fallbackFailure: "Could not create teammate.",
+                name: $newTeammateName,
+                failureMessage: $addFailureMessage,
+                create: { await model.createPerson(name: $0) },
+                createFailure: { model.errorMessage },
+                apply: { person in form.draft.teammateIDs.insert(person.id) }
+            )
 
             groupHeader("Labels")
                 .padding(.top, 4)
@@ -413,30 +343,16 @@ struct DiveLogbookEditorView: View {
                     .accessibilityLabel(label.name)
                 }
             }
-            EditorDialogRow(label: "New label name") {
-                HStack(spacing: 8) {
-                    TextField("New label name", text: $newLabelName)
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
-                        .accessibilityLabel("New label name")
-                        .onChange(of: newLabelName) { _, _ in addFailureMessage = nil }
-                    Button("Add") {
-                        let name = newLabelName
-                        Task {
-                            if let label = await model.createLabel(name: name) {
-                                form.draft.labelIDs.insert(label.id)
-                                newLabelName = ""
-                                addFailureMessage = nil
-                            } else {
-                                addFailureMessage = model.errorMessage ?? "Could not create label."
-                            }
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(trimmed(newLabelName).isEmpty)
-                    .accessibilityLabel("Add label")
-                }
-            }
+            LogbookInlineCreateRow(
+                label: "New label name",
+                addLabel: "Add label",
+                fallbackFailure: "Could not create label.",
+                name: $newLabelName,
+                failureMessage: $addFailureMessage,
+                create: { await model.createLabel(name: $0) },
+                createFailure: { model.errorMessage },
+                apply: { label in form.draft.labelIDs.insert(label.id) }
+            )
         }
     }
 
@@ -748,8 +664,50 @@ struct DiveLogbookEditorView: View {
     private var scrUnitSymbol: String {
         model.dive?.unitSystem.scrUnitSymbol ?? model.displayUnitSystem.scrUnitSymbol
     }
+}
 
-    private func trimmed(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
+/// Inline "New <record> name" row shared by every quick-create control in the
+/// logbook editor (#127): type a name, press Add, and the created record is
+/// selected on the draft. A failure keeps the typed name and shows the model's
+/// message.
+struct LogbookInlineCreateRow<Created: Identifiable>: View {
+    let label: String
+    let addLabel: String
+    let fallbackFailure: String
+    @Binding var name: String
+    @Binding var failureMessage: String?
+    let create: @MainActor (String) async -> Created?
+    let createFailure: @MainActor () -> String?
+    let apply: @MainActor (Created) -> Void
+
+    var body: some View {
+        EditorDialogRow(label: label) {
+            HStack(spacing: 8) {
+                TextField(label, text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                    .accessibilityLabel(label)
+                    .onChange(of: name) { _, _ in failureMessage = nil }
+                Button("Add") {
+                    let requested = name
+                    Task {
+                        guard let created = await create(requested) else {
+                            failureMessage = createFailure() ?? fallbackFailure
+                            return
+                        }
+                        apply(created)
+                        name = ""
+                        failureMessage = nil
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(isBlank)
+                .accessibilityLabel(addLabel)
+            }
+        }
+    }
+
+    private var isBlank: Bool {
+        DiveLogbookValidation.trimmed(name).isEmpty
     }
 }

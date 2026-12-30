@@ -12,7 +12,7 @@ struct OperatorsPresentation: Equatable {
     var typeFilter: OperatorType?
 
     init(operators: [Operator] = [], typeFilter: OperatorType? = nil) {
-        let sorted = operators.sorted(by: Self.ordering)
+        let sorted = operators.sorted(by: Operator.ordering)
         self.allOperators = sorted
         self.typeFilter = typeFilter
         if let typeFilter {
@@ -27,13 +27,6 @@ struct OperatorsPresentation: Equatable {
 
     /// True when the type filter hides a list that is not itself empty.
     var hasNoMatches: Bool { !allOperators.isEmpty && operators.isEmpty }
-
-    private static func ordering(_ lhs: Operator, _ rhs: Operator) -> Bool {
-        let left = lhs.name.lowercased()
-        let right = rhs.name.lowercased()
-        if left != right { return left < right }
-        return lhs.id.uuidString < rhs.id.uuidString
-    }
 }
 
 /// `@MainActor` view model for the Operator management surface (#107).

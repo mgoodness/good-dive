@@ -13,7 +13,7 @@ public struct GeoCoordinates: Hashable, Sendable, Codable {
 
 /// A reusable named place where a dive happens: a name, optional location
 /// text and optional coordinates (GLOSSARY: Dive site; ADR-0007).
-public struct DiveSite: Identifiable, Hashable, Sendable, Codable {
+public struct DiveSite: Identifiable, Hashable, Sendable, Codable, ReusableMetadataRecord {
     public let id: UUID
     public var createdAt: Date
     public var name: String
@@ -37,7 +37,7 @@ public struct DiveSite: Identifiable, Hashable, Sendable, Codable {
 
 /// A reusable person in the logbook: a name plus optional notes, referenced by
 /// a Dive as a Teammate (GLOSSARY: Person; ADR-0007, ADR-0019).
-public struct Person: Identifiable, Hashable, Sendable, Codable {
+public struct Person: Identifiable, Hashable, Sendable, Codable, ReusableMetadataRecord {
     public let id: UUID
     public var createdAt: Date
     public var name: String
@@ -71,7 +71,7 @@ public enum OperatorType: String, CaseIterable, Hashable, Sendable, Codable {
 /// A reusable dive operator - a dive shop, resort, liveaboard or other
 /// organisation that ran or hosted a dive or trip: a name plus an optional
 /// type, location text and notes (GLOSSARY: Operator; ADR-0007, ADR-0019).
-public struct Operator: Identifiable, Hashable, Sendable, Codable {
+public struct Operator: Identifiable, Hashable, Sendable, Codable, ReusableMetadataRecord {
     public let id: UUID
     public var createdAt: Date
     public var name: String
@@ -103,7 +103,7 @@ public struct Operator: Identifiable, Hashable, Sendable, Codable {
 /// A Trip is deliberately flat: no parent/side-trip link, no multi-part
 /// structure. Its dates are stored rather than derived from member Dives, and
 /// it supplies no defaults to them.
-public struct Trip: Identifiable, Hashable, Sendable, Codable {
+public struct Trip: Identifiable, Hashable, Sendable, Codable, ReusableMetadataRecord {
     public let id: UUID
     public var createdAt: Date
     public var name: String
@@ -137,7 +137,7 @@ public struct Trip: Identifiable, Hashable, Sendable, Codable {
 /// A flat, user-defined classification label applied to dives for filtering and
 /// querying (GLOSSARY: Label; ADR-0007). Case-insensitive uniqueness and
 /// rename/delete semantics are owned by the metadata model (#37).
-public struct Label: Identifiable, Hashable, Sendable, Codable {
+public struct Label: Identifiable, Hashable, Sendable, Codable, ReusableMetadataRecord {
     public let id: UUID
     public var createdAt: Date
     public var name: String

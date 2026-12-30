@@ -185,22 +185,12 @@ final class DiveLogViewModel {
     func reload() async {
         loadState.beginLoad()
         do {
-            let loadedLabels = try await store.allLabels().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let loadedSites = try await store.allDiveSites().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let loadedPeople = try await store.allPeople().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let loadedTrips = try await store.allTrips().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
+            let loadedLabels = try await store.allLabels().sorted(by: Label.ordering)
+            let loadedSites = try await store.allDiveSites().sorted(by: DiveSite.ordering)
+            let loadedPeople = try await store.allPeople().sorted(by: Person.ordering)
+            let loadedTrips = try await store.allTrips().sorted(by: Trip.ordering)
             let tripNames = Dictionary(uniqueKeysWithValues: loadedTrips.map { ($0.id, $0.name) })
-            let loadedOperators = try await store.allOperators().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
+            let loadedOperators = try await store.allOperators().sorted(by: Operator.ordering)
             let loadedComputers = try await store.allDiveComputers()
             let computerBySerial = Dictionary(
                 uniqueKeysWithValues: loadedComputers.map { ($0.serial, $0) }
@@ -313,44 +303,38 @@ final class DiveLogViewModel {
     }
 
     func setSite(_ siteID: UUID?) async {
-        guard canFilter else { return }
-        filter.diveSiteID = siteID
-        await reload()
+        await setFilter(by: \.diveSiteID, to: siteID)
     }
 
     func setTeammate(_ teammateID: UUID?) async {
-        guard canFilter else { return }
-        filter.teammateID = teammateID
-        await reload()
+        await setFilter(by: \.teammateID, to: teammateID)
     }
 
     func setLeader(_ personID: UUID?) async {
-        guard canFilter else { return }
-        filter.leaderID = personID
-        await reload()
+        await setFilter(by: \.leaderID, to: personID)
     }
 
     func setInstructor(_ personID: UUID?) async {
-        guard canFilter else { return }
-        filter.instructorID = personID
-        await reload()
+        await setFilter(by: \.instructorID, to: personID)
     }
 
     func setTrip(_ tripID: UUID?) async {
-        guard canFilter else { return }
-        filter.tripID = tripID
-        await reload()
+        await setFilter(by: \.tripID, to: tripID)
     }
 
     func setOperator(_ operatorID: UUID?) async {
-        guard canFilter else { return }
-        filter.operatorID = operatorID
-        await reload()
+        await setFilter(by: \.operatorID, to: operatorID)
     }
 
     func setDiveComputer(_ serial: DiveComputerSerial?) async {
+        await setFilter(by: \.computerSerial, to: serial)
+    }
+
+    /// One field-set-then-reload path for every single-valued filter, so a new
+    /// filter costs a key path rather than another copy of the guard.
+    private func setFilter<Value>(by keyPath: WritableKeyPath<DiveLogFilter, Value>, to value: Value) async {
         guard canFilter else { return }
-        filter.computerSerial = serial
+        filter[keyPath: keyPath] = value
         await reload()
     }
 
@@ -458,11 +442,9 @@ final class DiveLogViewModel {
         do {
             var changed = 0
             for diveID in selectedDiveIDs {
-                guard var dive = try await store.dive(id: diveID) else { continue }
-                guard dive.tripID != tripID else { continue }
-                dive.tripID = tripID
-                dive.logbookRevision += 1
-                try await store.saveDive(dive)
+                guard let dive = try await store.dive(id: diveID) else { continue }
+                guard let linked = MetadataPropagation.linkingTrip(to: tripID, in: dive) else { continue }
+                try await store.saveDive(linked)
                 changed += 1
             }
             errorMessage = nil
@@ -483,17 +465,19 @@ final class DiveLogViewModel {
     func removeFromTrip(_ diveID: UUID) async -> Bool {
         guard state.content != nil else { return false }
         do {
-            guard var dive = try await store.dive(id: diveID) else {
+            guard let dive = try await store.dive(id: diveID) else {
                 errorMessage = "Dive not found"
                 return false
             }
-            guard dive.tripID != nil else {
+            guard let tripID = dive.tripID else {
                 errorMessage = nil
                 return true
             }
-            dive.tripID = nil
-            dive.logbookRevision += 1
-            try await store.saveDive(dive)
+            guard let cleared = MetadataPropagation.clearingTrip(id: tripID, in: dive) else {
+                errorMessage = "Could not remove the dive from its trip"
+                return false
+            }
+            try await store.saveDive(cleared)
             errorMessage = nil
             statusMessage = "Removed from the trip"
             await reload()

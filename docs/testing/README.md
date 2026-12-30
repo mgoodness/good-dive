@@ -94,7 +94,9 @@ that, and which part depends on the OS:
   `GoodDiveUISource.picker(_:in:declares:)` in `Tests/DiveUITestSupport.swift`,
   which finds the `Picker` inside the named view function or computed property
   — `tripPicker` in `DiveLogContentView.swift`, for example — and checks the
-  modifier on it.
+  modifier on it. A picker built by the shared `FilterMenuPicker` passes the
+  identifier as an argument, so the scan also accepts `identifier: "…"`
+  within the declaration.
 
 Which options a menu lists is data, so `DiveLogViewModelTests` covers the
 people, Trip and Operator lists and `OperatorFormTests.offersEveryType` covers
