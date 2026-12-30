@@ -13,13 +13,12 @@ public struct TripManagementScreen: View {
 
     public var body: some View {
         ManagementSurface(
-            store: store,
-            makeModel: { TripManagementViewModel(store: $0) },
+            makeModel: { TripManagementViewModel(store: store) },
             copy: .trips,
-            label: { model, trip in
+            label: { presentation, trip in
                 TripManagementRowLabel(
                     trip: trip,
-                    operatorName: model.state.content?.operatorName(for: trip.operatorID)
+                    operatorName: presentation.operatorName(for: trip.operatorID)
                 )
             },
             editor: { model, trip in TripEditorSheet(model: model, editing: trip) }

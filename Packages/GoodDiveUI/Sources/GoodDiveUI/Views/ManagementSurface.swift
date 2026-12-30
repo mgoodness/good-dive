@@ -29,7 +29,7 @@ struct ManagementSurfaceCopy: Sendable {
 /// The loaded list a `ManagementSurface` renders.
 @MainActor
 protocol ManagementSurfaceModel {
-    associatedtype Record: NamedMetadataRecord
+    associatedtype Record: ReusableMetadataRecord
     associatedtype Presentation
 
     /// Loaded presentation; `.initialLoading` until the first load completes.
@@ -59,12 +59,12 @@ extension ManagementSurfaceModel {
 /// the shared confirmation dialog and inline error banners.
 ///
 /// The three screens previously copied this scaffolding, and had already
-/// drifted; one surface parameterised by title, row label and delete copy keeps
-/// their behaviour identical.
+/// drifted; one surface parameterised by title, row label, filter control and
+/// delete copy keeps their behaviour identical.
 struct ManagementSurface<Model: ManagementSurfaceModel, RowLabel: View, Filters: View, Editor: View>: View {
     @State private var model: Model
     let copy: ManagementSurfaceCopy
-    let label: (Model, Model.Record) -> RowLabel
+    let label: (Model.Presentation, Model.Record) -> RowLabel
     let filters: (Model, Model.Presentation) -> Filters
     let editor: (Model, Model.Record?) -> Editor
 
@@ -72,14 +72,13 @@ struct ManagementSurface<Model: ManagementSurfaceModel, RowLabel: View, Filters:
     @State private var pendingDeletion: Model.Record?
 
     init(
-        store: any GoodDiveStore,
-        makeModel: (any GoodDiveStore) -> Model,
+        makeModel: @escaping () -> Model,
         copy: ManagementSurfaceCopy,
-        @ViewBuilder label: @escaping (Model, Model.Record) -> RowLabel,
+        @ViewBuilder label: @escaping (Model.Presentation, Model.Record) -> RowLabel,
         @ViewBuilder filters: @escaping (Model, Model.Presentation) -> Filters,
         @ViewBuilder editor: @escaping (Model, Model.Record?) -> Editor
     ) {
-        _model = State(initialValue: makeModel(store))
+        _model = State(initialValue: makeModel())
         self.copy = copy
         self.label = label
         self.filters = filters
@@ -95,7 +94,7 @@ struct ManagementSurface<Model: ManagementSurfaceModel, RowLabel: View, Filters:
                     isEmpty: model.isEmpty(presentation),
                     noMatchesMessage: model.noMatchesMessage(presentation),
                     errorMessages: errorMessages,
-                    label: { record in label(model, record) },
+                    label: { record in label(presentation, record) },
                     filters: filters(model, presentation),
                     onNew: { editorTarget = ManagementEditorTarget(record: nil) },
                     onEdit: { record in editorTarget = ManagementEditorTarget(record: record) },
@@ -143,14 +142,12 @@ struct ManagementSurface<Model: ManagementSurfaceModel, RowLabel: View, Filters:
 
 extension ManagementSurface where Filters == EmptyView {
     init(
-        store: any GoodDiveStore,
-        makeModel: (any GoodDiveStore) -> Model,
+        makeModel: @escaping () -> Model,
         copy: ManagementSurfaceCopy,
-        @ViewBuilder label: @escaping (Model, Model.Record) -> RowLabel,
+        @ViewBuilder label: @escaping (Model.Presentation, Model.Record) -> RowLabel,
         @ViewBuilder editor: @escaping (Model, Model.Record?) -> Editor
     ) {
         self.init(
-            store: store,
             makeModel: makeModel,
             copy: copy,
             label: label,
@@ -162,7 +159,7 @@ extension ManagementSurface where Filters == EmptyView {
 
 /// The sections of a management form, matching the house `EditorDialogField`
 /// row style used by Settings.
-struct ManagementFormSections<Record: NamedMetadataRecord, RowLabel: View, Filters: View>: View {
+struct ManagementFormSections<Record: ReusableMetadataRecord, RowLabel: View, Filters: View>: View {
     let copy: ManagementSurfaceCopy
     let records: [Record]
     let isEmpty: Bool

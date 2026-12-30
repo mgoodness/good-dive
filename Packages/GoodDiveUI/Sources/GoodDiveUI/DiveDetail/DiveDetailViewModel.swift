@@ -164,21 +164,11 @@ final class DiveDetailViewModel {
             let trips = try await store.allTrips()
             let operators = try await store.allOperators()
             let labels = try await store.allLabels()
-            let sortedSites = sites.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let sortedPeople = people.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let sortedTrips = trips.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let sortedOperators = operators.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let sortedLabels = labels.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
+            let sortedSites = sites.sorted(by: DiveSite.ordering)
+            let sortedPeople = people.sorted(by: Person.ordering)
+            let sortedTrips = trips.sorted(by: Trip.ordering)
+            let sortedOperators = operators.sorted(by: Operator.ordering)
+            let sortedLabels = labels.sorted(by: Label.ordering)
             let configurations = try await store.allEquipmentConfigurations()
             let weightChecks = try await store.allWeightChecks()
 

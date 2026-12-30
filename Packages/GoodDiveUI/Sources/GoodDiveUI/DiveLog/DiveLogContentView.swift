@@ -287,34 +287,9 @@ struct DiveLogContentView: View {
         )
     }
 
-    /// One `.menu` filter picker: title, "all" reset option, the option list and
-    /// the identifier the render tests pin. Every filter uses this, so a new
-    /// filter costs an option list rather than another copy of the idiom.
-    private func filterPicker<Value: Hashable, Options: View>(
-        _ title: String,
-        allCopy: String,
-        selection: Value?,
-        identifier: String,
-        onSelect: @escaping (Value?) -> Void,
-        @ViewBuilder options: () -> Options
-    ) -> some View {
-        Picker(
-            title,
-            selection: Binding(
-                get: { selection },
-                set: { onSelect($0) }
-            )
-        ) {
-            Text(allCopy).tag(Optional<Value>.none)
-            options()
-        }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier(identifier)
-    }
-
     private func sitePicker(_ content: DiveLogPresentation) -> some View {
-        filterPicker(
-            "Site",
+        FilterMenuPicker(
+            title: "Site",
             allCopy: "All sites",
             selection: model.filter.diveSiteID,
             identifier: "dive-log-filter-site",
@@ -327,8 +302,8 @@ struct DiveLogContentView: View {
     }
 
     private func teammatePicker(_ content: DiveLogPresentation) -> some View {
-        filterPicker(
-            "Teammate",
+        FilterMenuPicker(
+            title: "Teammate",
             allCopy: "All teammates",
             selection: model.filter.teammateID,
             identifier: "dive-log-filter-teammate",
@@ -341,8 +316,8 @@ struct DiveLogContentView: View {
     }
 
     private func leaderPicker(_ content: DiveLogPresentation) -> some View {
-        filterPicker(
-            "Dive leader",
+        FilterMenuPicker(
+            title: "Dive leader",
             allCopy: "All Dive leaders",
             selection: model.filter.leaderID,
             identifier: "dive-log-filter-leader",
@@ -355,8 +330,8 @@ struct DiveLogContentView: View {
     }
 
     private func instructorPicker(_ content: DiveLogPresentation) -> some View {
-        filterPicker(
-            "Instructor",
+        FilterMenuPicker(
+            title: "Instructor",
             allCopy: "All Instructors",
             selection: model.filter.instructorID,
             identifier: "dive-log-filter-instructor",
@@ -369,8 +344,8 @@ struct DiveLogContentView: View {
     }
 
     private func tripPicker(_ content: DiveLogPresentation) -> some View {
-        filterPicker(
-            "Trip",
+        FilterMenuPicker(
+            title: "Trip",
             allCopy: "All trips",
             selection: model.filter.tripID,
             identifier: "dive-log-filter-trip",
@@ -385,8 +360,8 @@ struct DiveLogContentView: View {
     /// Filters by the **effective** Operator: the Dive's override or the value
     /// inherited from its Trip (GLOSSARY: Operator; ADR-0019).
     private func operatorPicker(_ content: DiveLogPresentation) -> some View {
-        filterPicker(
-            "Operator",
+        FilterMenuPicker(
+            title: "Operator",
             allCopy: "All operators",
             selection: model.filter.operatorID,
             identifier: "dive-log-filter-operator",
@@ -399,8 +374,8 @@ struct DiveLogContentView: View {
     }
 
     private func computerPicker(_ content: DiveLogPresentation) -> some View {
-        filterPicker(
-            "Computer",
+        FilterMenuPicker(
+            title: "Computer",
             allCopy: "All computers",
             selection: model.filter.computerSerial,
             identifier: "dive-log-filter-computer",
@@ -439,8 +414,8 @@ struct DiveLogContentView: View {
             Text("\(model.selectedDiveIDs.count) selected")
                 .font(.callout)
             Spacer()
-            filterPicker(
-                "Trip",
+            FilterMenuPicker(
+                title: "Trip",
                 allCopy: "Choose a trip",
                 selection: model.tripSelectionTripID,
                 identifier: "dive-log-trip-picker",

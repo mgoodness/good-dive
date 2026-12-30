@@ -15,8 +15,7 @@ public struct PersonManagementScreen: View {
 
     public var body: some View {
         ManagementSurface(
-            store: store,
-            makeModel: { PersonManagementViewModel(store: $0) },
+            makeModel: { PersonManagementViewModel(store: store) },
             copy: .people,
             label: { _, person in PersonManagementRowLabel(person: person) },
             editor: { model, person in PersonEditorSheet(model: model, editing: person) }

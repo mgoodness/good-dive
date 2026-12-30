@@ -5,7 +5,7 @@
     import GoodDiveDomain
     @testable import GoodDiveUI
 
-    private let operatorManagementSource = "Operators/OperatorManagementScreen.swift"
+    private let operatorFilterSource = "Operators/OperatorTypeFilter.swift"
 
     @Suite("Operator management render")
     @MainActor
@@ -112,8 +112,9 @@
         /// cannot read its `accessibilityIdentifier` (see `docs/testing/README.md`).
         private func typeFilterCarriesItsIdentifier() throws -> Bool {
             try GoodDiveUISource.picker(
-                declares: "operators-filter-type",
-                in: GoodDiveUISource.text(operatorManagementSource)
+                operatorFilterSource,
+                in: "body",
+                declares: "operators-filter-type"
             )
         }
 

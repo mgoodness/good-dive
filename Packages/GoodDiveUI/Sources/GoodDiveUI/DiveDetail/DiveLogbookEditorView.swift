@@ -708,6 +708,6 @@ struct LogbookInlineCreateRow<Created: Identifiable>: View {
     }
 
     private var isBlank: Bool {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        DiveLogbookValidation.trimmed(name).isEmpty
     }
 }

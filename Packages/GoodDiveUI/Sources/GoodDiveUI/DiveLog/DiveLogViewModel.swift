@@ -185,22 +185,12 @@ final class DiveLogViewModel {
     func reload() async {
         loadState.beginLoad()
         do {
-            let loadedLabels = try await store.allLabels().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let loadedSites = try await store.allDiveSites().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let loadedPeople = try await store.allPeople().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-            let loadedTrips = try await store.allTrips().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
+            let loadedLabels = try await store.allLabels().sorted(by: Label.ordering)
+            let loadedSites = try await store.allDiveSites().sorted(by: DiveSite.ordering)
+            let loadedPeople = try await store.allPeople().sorted(by: Person.ordering)
+            let loadedTrips = try await store.allTrips().sorted(by: Trip.ordering)
             let tripNames = Dictionary(uniqueKeysWithValues: loadedTrips.map { ($0.id, $0.name) })
-            let loadedOperators = try await store.allOperators().sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
+            let loadedOperators = try await store.allOperators().sorted(by: Operator.ordering)
             let loadedComputers = try await store.allDiveComputers()
             let computerBySerial = Dictionary(
                 uniqueKeysWithValues: loadedComputers.map { ($0.serial, $0) }
@@ -484,8 +474,8 @@ final class DiveLogViewModel {
                 return true
             }
             guard let cleared = MetadataPropagation.clearingTrip(id: tripID, in: dive) else {
-                errorMessage = nil
-                return true
+                errorMessage = "Could not remove the dive from its trip"
+                return false
             }
             try await store.saveDive(cleared)
             errorMessage = nil

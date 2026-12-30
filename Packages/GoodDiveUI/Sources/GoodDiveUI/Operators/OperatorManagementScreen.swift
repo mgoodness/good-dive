@@ -15,8 +15,7 @@ public struct OperatorManagementScreen: View {
 
     public var body: some View {
         ManagementSurface(
-            store: store,
-            makeModel: { OperatorManagementViewModel(store: $0) },
+            makeModel: { OperatorManagementViewModel(store: store) },
             copy: .operators,
             label: { _, operatorRecord in OperatorManagementRowLabel(operatorRecord: operatorRecord) },
             filters: { model, presentation in
@@ -43,28 +42,6 @@ extension ManagementSurfaceCopy {
         identifierPrefix: "operator",
         deleteMessage: { name in "Delete “\(name)”? Dives and trips are kept." }
     )
-}
-
-/// The Operator type filter above the list, in "all types" reset form.
-struct OperatorTypeFilter: View {
-    let selected: OperatorType?
-    let onSelect: (OperatorType?) -> Void
-
-    var body: some View {
-        Picker(
-            "Type",
-            selection: Binding(
-                get: { selected },
-                set: { onSelect($0) }
-            )
-        ) {
-            Text("All types").tag(OperatorType?.none)
-            ForEach(OperatorType.allCases, id: \.self) { type in
-                Text(type.displayName).tag(Optional(type))
-            }
-        }
-        .accessibilityIdentifier("operators-filter-type")
-    }
 }
 
 /// One Operator row's label: name, optional type and optional location. An

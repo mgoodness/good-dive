@@ -105,6 +105,10 @@ _Avoid_: Excursion, group
 A flat, user-defined classification tag applied to **Dives** for filtering and querying.
 _Avoid_: Tag
 
+**Reusable metadata record**:
+A **Dive site**, **Person**, **Operator**, **Trip** or **Label** — a user-owned record created in Good Dive, referenced by id from **Dives**, and listed by name wherever the app offers one for selection.
+_Avoid_: Metadata record (bare), entity
+
 **Entry**:
 How a dive entered the water — Shore, Boat, or Other.
 _Avoid_: Platform, mode
