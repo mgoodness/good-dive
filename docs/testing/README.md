@@ -23,12 +23,15 @@ needing CI.
   becomes the commit on `main` and the changelog line; a push to `main` skips it.
 - **`version agreement`** — `version.txt` and `MARKETING_VERSION` must equal the
   last released version.
+- **`release-scripts`** — the shell the release workflow runs, tested without
+  waiting for a tag: `scripts/release-scripts.tests.sh` (the notes annotation and
+  `release-artifact.sh`'s refusals).
 
 A dispatch-only **`persistence-crash-loop`** job also lives in `ci.yml` and is
 not part of the required check (see §Crash diagnostics below).
 
-Both of those are release rules, so [`docs/agents/releases.md`](../agents/releases.md)
-owns them; this list only says they are part of the required check.
+Those release gates are [`docs/agents/releases.md`](../agents/releases.md)'s to
+describe; this list only says they are part of the required check.
 
 All actions are pinned to full commit SHAs and the test gates keep
 warnings-as-errors on domain/import/persistence via

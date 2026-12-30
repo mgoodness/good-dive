@@ -1,0 +1,170 @@
+name: Release macOS zip
+
+# The free half of the macOS artifact pipeline (#148): a `v*` tag builds the app,
+# signs it ad-hoc with the entitlements it ships with, verifies what was built,
+# and attaches `GoodDive-<version>.zip` to that tag's **draft** release. It never
+# publishes: the draft's notes are still the maintainer's to read and edit
+# (docs/agents/releases.md).
+#
+# Triggered by the tag, not by `main`: the tag is what the release is. The push
+# that creates it is App-authored — release-please pushes as
+# `mgoodness-release-please` — because a `GITHUB_TOKEN`-authored tag would never
+# start this workflow (the loop-trap).
+#
+# Signing is explicit here rather than by `xcodebuild`: `ci.yml` builds with
+# CODE_SIGNING_ALLOWED=NO, which strips the entitlements, and an unsandboxed
+# GoodDive reads the stale non-sandboxed store instead of the real container
+# (docs/agents/live-store.md). Do not zip that artifact — `scripts/release-artifact.sh`
+# archives, signs and verifies.
+on:
+  push:
+    tags: ["v*"]
+
+# Nothing here writes with the default token; the App token minted below uploads
+# the asset, and checkout only needs to read.
+permissions:
+  contents: read
+
+# A tag is cut once, so two runs cannot race — but a re-run must not overlap the
+# one it replaces, and both would attach the same asset name.
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos-zip:
+    name: package the macOS app
+    runs-on: macos-latest
+    # An archive plus a universal build takes minutes; this is the ceiling that
+    # turns a wedged xcodebuild into a failed run rather than a stuck one.
+    timeout-minutes: 45
+    steps:
+      # Before the checkout, because the failure it reports has nothing to do
+      # with the code: a missing credential must fail the run loudly and attach
+      # nothing, never a partial or unsigned-for-the-wrong-reason asset.
+      - name: Require the release credentials
+        env:
+          CLIENT_ID: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${CLIENT_ID}" ] || missing+=("variable RELEASE_PLEASE_APP_CLIENT_ID")
+          [ -n "${PRIVATE_KEY}" ] || missing+=("secret RELEASE_PLEASE_APP_PRIVATE_KEY")
+          if [ "${#missing[@]}" -ne 0 ]; then
+            printf '::error::release credential missing: %s. scripts/setup-release-please-app.sh wires both (docs/agents/releases.md). Nothing was built and nothing was attached.\n' \
+              "${missing[*]}"
+            exit 1
+          fi
+
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tag, not main's tip: the release names this commit, and the
+          # version files the build reads are the ones the tag carries.
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Derive the version from the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          source scripts/lib/release.sh
+          version="${TAG#v}"
+          if [ "$version" = "$TAG" ]; then
+            printf '::error::tag %s does not start with v, and this workflow names the asset after the version rather than guessing\n' "$TAG"
+            exit 1
+          fi
+          # The same X.Y.Z rule both release scripts enforce, so the asset this
+          # workflow uploads cannot be named by a looser one.
+          require_version "$version"
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
+      # The same shared App release-please pushes as. It needs Contents write for
+      # the asset upload and nothing else.
+      - name: Mint the App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      # A published release is immutable, so an upload would fail there anyway —
+      # but the honest reason to stop is that publishing is a human's decision,
+      # and this workflow must not be the thing that discovers it is too late.
+      - name: Confirm the release exists and is still a draft
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! is_draft=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null); then
+            printf '::error::no release found for tag %s; release-please creates the draft this attaches to, so a hand-pushed tag has nothing to attach to\n' "$TAG"
+            exit 1
+          fi
+          if [ "$is_draft" != "true" ]; then
+            printf '::error::the release for %s is already published; an immutable release cannot take an asset, and publishing it is a decision this workflow does not make\n' "$TAG"
+            exit 1
+          fi
+
+      - name: Archive, sign, verify and zip
+        run: |
+          set -euo pipefail
+          bash scripts/release-artifact.sh --version "$VERSION" --out-dir "$RUNNER_TEMP/release"
+
+      - name: Attach the zip to the draft
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          source scripts/lib/release.sh
+          zip="$RUNNER_TEMP/release/$(asset_name_for "$VERSION")"
+          [ -f "$zip" ] || { printf '::error::%s was not built; nothing to attach\n' "$zip"; exit 1; }
+          # `--clobber` so a re-run of this workflow replaces its own asset
+          # instead of failing on it. It is the only write this workflow makes
+          # besides the notes below.
+          gh release upload "$TAG" "$zip" --clobber
+
+      # Gatekeeper rejects an ad-hoc, unnotarised build on first launch. A reader
+      # who meets that dialog with no instruction in the notes has been failed by
+      # this workflow, so the notes are written from the build, not remembered.
+      - name: Write the install step into the draft's notes
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json body -q .body >"$RUNNER_TEMP/release/body.md"
+          bash scripts/release-notes.sh --version "$VERSION" \
+            <"$RUNNER_TEMP/release/body.md" >"$RUNNER_TEMP/release/notes.md"
+          # No `--draft`: the notes are edited and the release stays a draft.
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release/notes.md"
+
+      # The whole point, checked rather than assumed: exactly one asset with the
+      # version's name, and the draft still a draft.
+      - name: Confirm one asset and an unpublished draft
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          source scripts/lib/release.sh
+          expected=$(asset_name_for "$VERSION")
+          read -r draft assets < <(gh release view "$TAG" --json isDraft,assets \
+            -q '( .isDraft|tostring ) + " " + ( [.assets[].name]|join(",") )')
+          if [ "$draft" != "true" ]; then
+            printf '::error::the release for %s is no longer a draft; nothing here publishes a release\n' "$TAG"
+            exit 1
+          fi
+          if [ "$assets" != "$expected" ]; then
+            printf '::error::the draft carries assets "%s"; expected exactly "%s"\n' "$assets" "$expected"
+            exit 1
+          fi
+          {
+            echo
+            echo "**Attached** \`${expected}\` to the draft release for \`${TAG}\`, which is still a draft."
+            echo "Publishing stays a human click — see docs/agents/releases.md."
+          } >> "$GITHUB_STEP_SUMMARY"

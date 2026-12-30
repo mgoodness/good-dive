@@ -250,6 +250,22 @@ jobs:
       - name: Version files agree with the release
         run: bash scripts/check-version-agreement.sh
 
+  # The release-adjacent shell lives in scripts/ so it can be tested without a
+  # tag: the install step written into a draft's notes is what stops a reader
+  # meeting Gatekeeper with no instruction, and it has to survive being run
+  # over its own output (#148).
+  release-scripts:
+    name: release script tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the release scripts
+        run: bash scripts/release-scripts.tests.sh
+
   # Required status check: configure "swift test" in branch protection.
   swift-test:
     name: swift test
@@ -260,6 +276,7 @@ jobs:
       - swift-test-macos
       - pr-title
       - version-agreement
+      - release-scripts
     runs-on: ubuntu-latest
     steps:
       - name: Require every gate above to pass
@@ -269,6 +286,7 @@ jobs:
           MACOS_RESULT: ${{ needs.swift-test-macos.result }}
           VERSION_RESULT: ${{ needs.version-agreement.result }}
           TITLE_RESULT: ${{ needs.pr-title.result }}
+          SCRIPTS_RESULT: ${{ needs.release-scripts.result }}
         run: |
           # Explicit, so the gate does not depend on the runner's implicit `-e`.
           set -euo pipefail
@@ -277,6 +295,7 @@ jobs:
           echo "macOS: ${MACOS_RESULT}"
           echo "version agreement: ${VERSION_RESULT}"
           echo "PR title: ${TITLE_RESULT}"
+          echo "release scripts: ${SCRIPTS_RESULT}"
           # `changes` decides whether the two runners may be skipped, so a failed
           # `changes` job skips them both — and `skipped` is a pass below. Assert
           # it first, or a broken diff check reports green with no tests run.
@@ -286,4 +305,5 @@ jobs:
           test "${LINUX_RESULT}" = "success" || test "${LINUX_RESULT}" = "skipped"
           test "${MACOS_RESULT}" = "success" || test "${MACOS_RESULT}" = "skipped"
           test "${VERSION_RESULT}" = "success"
+          test "${SCRIPTS_RESULT}" = "success"
           test "${TITLE_RESULT}" = "success" || test "${TITLE_RESULT}" = "skipped"
