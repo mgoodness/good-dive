@@ -24,6 +24,9 @@ needing CI.
 - **`version agreement`** — `version.txt` and `MARKETING_VERSION` must equal the
   last released version.
 
+A dispatch-only **`persistence-crash-loop`** job also lives in `ci.yml` and is
+not part of the required check (see §Crash diagnostics below).
+
 Both of those are release rules, so [`docs/agents/releases.md`](../agents/releases.md)
 owns them; this list only says they are part of the required check.
 
@@ -73,8 +76,10 @@ no test. Two paths cover that (#130):
 - **A failed macOS job uploads what names the crash.** `scripts/check-coverage.sh`
   tee's its test output when `GOODDIVE_TEST_LOG` is set, and a `if: failure()` step
   in the macOS job runs `scripts/collect-test-diagnostics.sh`, which copies the
-  last three hours of `~/Library/Logs/DiagnosticReports` and every retained test
-  output into an artifact named `diagnostics-swift-test-macos-<sha>-attempt-<n>`.
+  last three hours of crash reports (`.ips`/`.crash`/`.spin`/`.hang` from
+  `~/Library/Logs/DiagnosticReports` and `/Library/Logs/DiagnosticReports`, after
+  waiting briefly for ReportCrash to write it) and every retained test output
+  into an artifact named `diagnostics-swift-test-macos-<sha>-attempt-<n>`.
   Its `summary.txt` lists the tests each run had started; the backtrace in the
   `.ips` says where it died.
 - **`persistence-crash-loop` repeats the Persistence target in one job** and

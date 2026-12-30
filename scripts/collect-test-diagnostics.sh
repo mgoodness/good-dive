@@ -2,10 +2,11 @@
 # Gather the evidence a crashed test run leaves where the job can upload it.
 #
 # A macOS test step that dies with signal 11 uploads nothing by default: the
-# crash reports live under ~/Library/Logs/DiagnosticReports, outside the
-# checkout, and the helper dies before it prints a summary, so the job log names
-# no test. This copies the recent reports, every test output it is given, and a
-# summary that names the tests each output had started (#130).
+# crash reports live under `~/Library/Logs/DiagnosticReports` (or the system
+# `/Library/Logs/DiagnosticReports`), outside the checkout, and the helper dies
+# before it prints a summary, so the job log names no test. This copies the
+# recent reports, every test output it is given, and a summary that names the
+# tests each output had started (#130).
 #
 #   scripts/collect-test-diagnostics.sh <destination> [log-or-directory ...]
 #
@@ -14,41 +15,40 @@
 # reason to lose the rest of the evidence.
 set -uo pipefail
 
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck disable=SC1091
+source "${repo_root}/scripts/lib/diagnostics.sh"
+
 dest="${1:?usage: collect-test-diagnostics.sh <destination> [log-or-directory ...]}"
 shift
 
 mkdir -p "${dest}/DiagnosticReports" "${dest}/logs"
 
-# Crash reports: .ips is the macOS 12+ format, .crash the older one, and a
-# hung test helper leaves .spin/.hang instead. Only the last three hours are
-# copied: a fresh runner has nothing older, and on a developer machine the
-# directory also holds unrelated failures from previous days.
+# Only the last three hours of crash reports are copied: a fresh runner has
+# nothing older, and on a developer machine the directory also holds unrelated
+# failures from previous days.
 #
-# Two places, and a wait: ReportCrash writes the report a few seconds after the
-# process dies, which is after the failed step has already returned. A probe run
-# of the induced crash (#130) collected zero reports three seconds in, so this
-# polls briefly rather than trusting the first look.
-report_dirs=("${HOME}/Library/Logs/DiagnosticReports" "/Library/Logs/DiagnosticReports")
+# A wait, too: ReportCrash writes the report a few seconds after the process
+# dies, which is after the failed step has already returned. A probe run of the
+# induced crash (#130) collected zero reports three seconds in, so this polls
+# briefly rather than trusting the first look.
 collect_reports() {
-    local dir
-    for dir in "${report_dirs[@]}"; do
-        [[ -d "$dir" ]] || continue
-        find "$dir" -maxdepth 2 -type f -mmin -180 \
-            \( -name '*.ips' -o -name '*.crash' -o -name '*.spin' -o -name '*.hang' \) \
-            -exec cp {} "${dest}/DiagnosticReports/" \; 2>/dev/null
-    done
+    local report
+    while IFS= read -r report; do
+        cp "$report" "${dest}/DiagnosticReports/" 2>/dev/null
+    done < <(gooddive_crash_reports 180)
 }
 
-collected_report() {
-    find "${dest}/DiagnosticReports" -type f -print -quit 2>/dev/null
+has_report() {
+    [[ -n "$(find "${dest}/DiagnosticReports" -type f -print -quit 2>/dev/null)" ]]
 }
 
 collect_reports
-if [[ -z "$(collected_report)" ]]; then
+if ! has_report; then
     for attempt in 1 2 3 4 5 6; do
         sleep 5
         collect_reports
-        [[ -n "$(collected_report)" ]] && break
+        has_report && break
         echo "collect-test-diagnostics: no crash report after $((attempt * 5)) s"
     done
 fi
@@ -84,7 +84,7 @@ summary="${dest}/summary.txt"
         found_any=true
         echo
         echo "== ${log##*/}"
-        grep -a -E '◇ Test ".*" started' "$log" | tail -5 || true
+        gooddive_started_tests "$log" 5
     done
     if [[ "$found_any" == false ]]; then
         echo

@@ -28,15 +28,13 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 package_path="$repo_root/Packages/$package"
 
 echo "::group::coverage ${package}"
-test_output() {
-    swift test --package-path "$package_path" --enable-code-coverage \
-        -Xswiftc -warnings-as-errors
-}
+swift_test=(swift test --package-path "$package_path" --enable-code-coverage
+    -Xswiftc -warnings-as-errors)
 if [[ -n "${GOODDIVE_TEST_LOG:-}" ]]; then
     mkdir -p "$(dirname "${GOODDIVE_TEST_LOG}")"
-    test_output 2>&1 | tee "${GOODDIVE_TEST_LOG}"
+    "${swift_test[@]}" 2>&1 | tee "${GOODDIVE_TEST_LOG}"
 else
-    test_output
+    "${swift_test[@]}"
 fi
 coverage_json="$(python3 - "$package_path" "$package" <<'PY'
 import pathlib

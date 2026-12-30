@@ -24,11 +24,15 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck disable=SC1091
+source "${repo_root}/scripts/lib/diagnostics.sh"
 runs=10
 log_dir=""
 
 usage() {
-    sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    # The whole header comment, from line 2 down to the first `set` line: a
+    # fixed range silently drops the last paragraphs as the header grows.
+    awk 'NR > 1 && /^set / { exit } NR > 1' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -64,24 +68,29 @@ fi
 mkdir -p "$log_dir"
 echo "persistence loop: ${runs} runs, logs in ${log_dir}"
 
-crash_reports() {
-    local reports="$HOME/Library/Logs/DiagnosticReports"
-    [[ -d "$reports" ]] || return 0
-    find "$reports" -type f \( -name '*.ips' -o -name '*.crash' \) -mmin -60 2>/dev/null | sort
-}
-
 report_failure() {
-    local run="$1" status="$2" log="$3"
+    local run="$1" status="$2" log="$3" attempt reports=""
     echo "::error::persistence loop run ${run}/${runs} failed with status ${status}; stopped at the first failure"
     echo "tests that had started in that run (last five first):"
-    grep -a -E '◇ Test ".*" started' "$log" | tail -5 || true
-    local reports
-    reports="$(crash_reports)"
+    gooddive_started_tests "$log" 5
+    # ReportCrash writes the report a few seconds after the process dies, so a
+    # report from this run may not exist yet when the failure is printed. Poll
+    # briefly for one written in the last minutes rather than listing an older
+    # failure's report; the artifact step waits longer than this.
+    for attempt in 1 2 3; do
+        reports="$(gooddive_crash_reports 3 | sort)"
+        if [[ -n "$reports" ]]; then
+            break
+        fi
+        if ((attempt < 3)); then
+            sleep 5
+        fi
+    done
     if [[ -n "$reports" ]]; then
-        echo "diagnostic reports written during this loop:"
+        echo "diagnostic report(s) from this run:"
         printf '%s\n' "$reports"
     else
-        echo "no diagnostic report was written in the last hour"
+        echo "no diagnostic report appeared within 10 s; the failure artifact step waits longer"
     fi
 }
 
