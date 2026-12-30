@@ -87,8 +87,8 @@ no test. Two paths cover that (#130):
   queued full runs. Dispatch with
   `gh-personal workflow run ci.yml --ref <branch> -f loop_runs=20`; the default
   N is **10**, `loop_runs=0` skips the job, and one run is a few seconds once
-  the package is built. Locally the same loop is
-  `scripts/persistence-loop.sh --runs 20`.
+  the package is built, so a default dispatch finishes in about two minutes.
+  Locally the same loop is `scripts/persistence-loop.sh --runs 20`.
 
 The loop runs the identical command the gate runs — coverage instrumentation
 included — and is not part of the required `swift test` check: the gate runs the

@@ -15,8 +15,9 @@
 #   scripts/persistence-loop.sh -n 3 -o /tmp/loop-logs
 #
 # Default N is 10. One run is a warm coverage build plus the 95-test suite, a few
-# seconds on an M-series Mac, so the default loop is a couple of minutes locally
-# and roughly five on a macOS runner including checkout and the first build.
+# seconds on an M-series Mac, so the default loop takes about a minute locally; a
+# 20-run dispatch on a macOS runner measured 1 m 41 s and 2 m 06 s including
+# checkout and the first build.
 #
 # Every run's output is kept under the log directory (default: a new directory
 # under $TMPDIR), because the kept output is what names the crashing test. Exits

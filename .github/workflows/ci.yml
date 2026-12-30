@@ -188,11 +188,11 @@ jobs:
   #
   #   gh-personal workflow run ci.yml --ref <branch> -f loop_runs=20
   #
-  # `loop_runs` defaults to 10 and one run is a few seconds warm, so the default
-  # dispatch spends roughly five minutes here including checkout and the first
-  # build. It is deliberately not part of the `swift test` gate: the gate runs
-  # the suite once, and a loop of ten executions would make that check mean
-  # something else.
+  # `loop_runs` defaults to 10 and one run is a few seconds warm, so a default
+  # ten-run dispatch finishes in about two minutes here including checkout and
+  # the first build (20 runs measured 1 m 41 s and 2 m 06 s). It is deliberately
+  # not part of the `swift test` gate: the gate runs the suite once, and a loop of
+  # ten executions would make that check mean something else.
   persistence-crash-loop:
     name: persistence crash loop
     if: github.event_name == 'workflow_dispatch' && inputs.loop_runs != '0'
