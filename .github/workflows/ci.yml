@@ -11,7 +11,15 @@ on:
     types: [opened, reopened, edited, synchronize]
   # Lets a single commit be re-run on demand, which is how an intermittent
   # failure on the macOS runner gets a failure rate instead of a coin flip.
+  # `loop_runs` (default 10) is the crash loop at the bottom of this file; 0
+  # skips it and leaves a dispatch meaning "run the required suites once".
   workflow_dispatch:
+    inputs:
+      loop_runs:
+        description: Runs of the Persistence bundle in the crash loop (0 skips it)
+        required: false
+        default: "10"
+        type: string
 
 permissions:
   contents: read
@@ -127,6 +135,11 @@ jobs:
         run: bash scripts/check-coverage.sh GoodDiveImport
 
       - name: Test GoodDivePersistence with coverage gate (SwiftData)
+        env:
+          # Kept when the step dies: a signal 11 kills the test helper before it
+          # prints a summary, and the retained output names the tests it had
+          # started. The failure steps below upload it (#130).
+          GOODDIVE_TEST_LOG: ${{ runner.temp }}/test-output/GoodDivePersistence.log
         run: bash scripts/check-coverage.sh GoodDivePersistence
 
       - name: Test GoodDiveUI
@@ -149,6 +162,64 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      # A crashing test step uploads nothing on its own: the crash reports sit in
+      # ~/Library/Logs/DiagnosticReports, outside the checkout, and the job log
+      # names no test. Both steps run only after a failure, so a green run pays
+      # nothing for them; the artifact is named by job and commit (#130).
+      - name: Collect crash reports and test output
+        if: failure()
+        run: bash scripts/collect-test-diagnostics.sh "${{ runner.temp }}/ci-diagnostics" "${{ runner.temp }}/test-output"
+
+      - name: Attach diagnostics to the failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-${{ github.job }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-diagnostics
+          if-no-files-found: warn
+          retention-days: 7
+
+  # #130: the Persistence bundle's helper exited with signal 11 once under
+  # coverage (run 52590643506, 2026-12-29) and not again in the runs since; one
+  # occurrence is not a rate. This repeats the same coverage-instrumented command
+  # in one job and fails on the first crash, so a dispatch answers "how often"
+  # in about ten minutes instead of ten queued full macOS runs:
+  #
+  #   gh-personal workflow run ci.yml --ref <branch> -f loop_runs=20
+  #
+  # `loop_runs` defaults to 10 and one run is a few seconds warm, so the default
+  # dispatch spends roughly five minutes here including checkout and the first
+  # build. It is deliberately not part of the `swift test` gate: the gate runs
+  # the suite once, and a loop of ten executions would make that check mean
+  # something else.
+  persistence-crash-loop:
+    name: persistence crash loop
+    if: github.event_name == 'workflow_dispatch' && inputs.loop_runs != '0'
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Repeat the Persistence coverage run and stop at the first crash
+        env:
+          LOOP_RUNS: ${{ inputs.loop_runs }}
+        run: bash scripts/persistence-loop.sh --runs "${LOOP_RUNS}" --log-dir "${{ runner.temp }}/persistence-loop"
+
+      - name: Collect crash reports and loop output
+        if: failure()
+        run: bash scripts/collect-test-diagnostics.sh "${{ runner.temp }}/ci-diagnostics" "${{ runner.temp }}/persistence-loop"
+
+      - name: Attach diagnostics to the failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-${{ github.job }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-diagnostics
+          if-no-files-found: warn
+          retention-days: 7
 
   # A title that is not a Conventional Commit is a release that silently does
   # not happen (or a `fix:` where `feat:` was meant, which bumps the wrong

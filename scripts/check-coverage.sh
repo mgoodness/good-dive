@@ -11,6 +11,11 @@
 # instead of `.treatAllWarnings(as: .error)` in the package manifests: Xcode's
 # app-target build adds `-suppress-warnings` to local package dependency
 # targets, which conflicts with the manifest-emitted `-warnings-as-errors`.
+#
+# GOODDIVE_TEST_LOG=<path> also writes the test output there. A helper that
+# dies with signal 11 prints no summary and no coverage JSON, so without this
+# the only record is the job log; with it the run leaves the tests it had
+# started, which is what names the crash (#130).
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -23,8 +28,16 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 package_path="$repo_root/Packages/$package"
 
 echo "::group::coverage ${package}"
-swift test --package-path "$package_path" --enable-code-coverage \
-    -Xswiftc -warnings-as-errors
+test_output() {
+    swift test --package-path "$package_path" --enable-code-coverage \
+        -Xswiftc -warnings-as-errors
+}
+if [[ -n "${GOODDIVE_TEST_LOG:-}" ]]; then
+    mkdir -p "$(dirname "${GOODDIVE_TEST_LOG}")"
+    test_output 2>&1 | tee "${GOODDIVE_TEST_LOG}"
+else
+    test_output
+fi
 coverage_json="$(python3 - "$package_path" "$package" <<'PY'
 import pathlib
 import sys

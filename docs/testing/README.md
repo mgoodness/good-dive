@@ -65,6 +65,31 @@ The import suite's test execution is currently well under the ~5 s budget
 (build time excluded); the golden 61-dive decode and pipeline checks are in
 memory and fixture-driven.
 
+### Crash diagnostics and the Persistence crash loop
+
+A test helper killed by a signal prints no summary line, so a failed step names
+no test. Two paths cover that (#130):
+
+- **A failed macOS job uploads what names the crash.** `scripts/check-coverage.sh`
+  tee's its test output when `GOODDIVE_TEST_LOG` is set, and a `if: failure()` step
+  in the macOS job runs `scripts/collect-test-diagnostics.sh`, which copies the
+  last three hours of `~/Library/Logs/DiagnosticReports` and every retained test
+  output into an artifact named `diagnostics-swift-test-macos-<sha>-attempt-<n>`.
+  Its `summary.txt` lists the tests each run had started; the backtrace in the
+  `.ips` says where it died.
+- **`persistence-crash-loop` repeats the Persistence target in one job** and
+  fails on the first crash, so one occurrence becomes a rate instead of ten
+  queued full runs. Dispatch with
+  `gh-personal workflow run ci.yml --ref <branch> -f loop_runs=20`; the default
+  N is **10**, `loop_runs=0` skips the job, and one run is a few seconds once
+  the package is built. Locally the same loop is
+  `scripts/persistence-loop.sh --runs 20`.
+
+The loop runs the identical command the gate runs — coverage instrumentation
+included — and is not part of the required `swift test` check: the gate runs the
+suite once, and the loop answers "how often", not "does it pass". Neither skips
+nor retries a test to reach green.
+
 ### Golden snapshots
 
 See [golden-snapshots.md](golden-snapshots.md). Snapshots are only updated
