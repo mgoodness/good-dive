@@ -18,7 +18,11 @@ deadline=$((SECONDS + timeout))
 
 pr_json() { gh-personal pr view "$target" --json statusCheckRollup 2>/dev/null; }
 
-if pr_json | jq -e '.statusCheckRollup | length > 0' >/dev/null 2>&1; then
+# The argument's shape decides the mode; the rollup does not. A PR has no checks
+# for the first seconds after it opens, and reading that emptiness as "this is a
+# branch" left the loop polling a branch named after a PR number until the
+# deadline — the normal case, right after opening the PR.
+if [[ "$target" =~ ^[0-9]+$ ]]; then
     scope="pr"
 else
     scope="branch"
@@ -27,8 +31,11 @@ fi
 while ((SECONDS < deadline)); do
     if [ "$scope" = pr ]; then
         rollup=$(pr_json)
-        pending=$(jq '[.statusCheckRollup[] | select(.status != "COMPLETED")] | length' <<<"$rollup")
-        if [ "$pending" = 0 ]; then
+        # A rollup that has not appeared yet is "not started", never "nothing
+        # failed": exiting 0 on it would report a pass this script never saw.
+        total=$(jq '[(.statusCheckRollup // [])[]] | length' <<<"$rollup" 2>/dev/null)
+        pending=$(jq '[(.statusCheckRollup // [])[] | select(.status != "COMPLETED")] | length' <<<"$rollup" 2>/dev/null)
+        if [ "${total:-0}" -gt 0 ] && [ "${pending:-1}" = 0 ]; then
             jq -r '.statusCheckRollup[] | "\(.name)\t\(.conclusion // "-")"' <<<"$rollup"
             jq -e '[.statusCheckRollup[] | select(.conclusion != "SUCCESS" and .conclusion != "SKIPPED" and .conclusion != "NEUTRAL")] | length == 0' <<<"$rollup" >/dev/null && exit 0 || exit 1
         fi
