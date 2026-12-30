@@ -14,15 +14,11 @@
             #expect(schema.entities.count >= 16)
             #expect(schema.entities.contains { $0.name == "PersonEntity" })
             #expect(!schema.entities.contains { $0.name == "TeammateEntity" })
-            // The rename is delivered by the archive rebaseline, not a stage: an
-            // unfrozen v1 schema cannot produce hashes a shipped store matches
-            // (#112). Only the migration-only superset still addresses the old
-            // entity, and it is deleted once every device has passed through one
-            // launch.
-            let migrationOnlySchema = GoodDiveMigrationSchema.schema()
-            #expect(migrationOnlySchema.entities.contains { $0.name == "TeammateEntity" })
-            #expect(migrationOnlySchema.entities.contains { $0.name == "PersonEntity" })
-            #expect(migrationOnlySchema.entities.count == GoodDiveSchemaV2.models.count + 1)
+            // The Teammate → Person rename was carried once by the archive
+            // rebaseline, which is retired (#112, #119): no migration plan and no
+            // migration-only schema remain, so no entity outside this schema is
+            // addressable at all.
+            #expect(GoodDiveSchemaV2.models.count == schema.entities.count)
         }
 
         @Test("every stored attribute is optional or defaulted and none are unique")

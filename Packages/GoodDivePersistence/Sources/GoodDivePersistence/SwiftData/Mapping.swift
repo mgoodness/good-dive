@@ -6,9 +6,9 @@
     ///
     /// Optional/defaulted fields added after v1 decode absent as their default and
     /// keep this version (ADR-0011); a breaking change older clients cannot safely
-    /// ignore (a rename, a removal, a required field) is delivered by an archive
-    /// rebaseline, not by a `SchemaMigrationPlan` stage — see ADR-0019 and #112. It
-    /// is 2 since `TeammateEntity` became `PersonEntity`.
+    /// ignore (a rename, a removal, a required field) takes an archive rebaseline,
+    /// not a `SchemaMigrationPlan` stage — see ADR-0019 and #112. It is 2 since
+    /// `TeammateEntity` became `PersonEntity`.
     let goodDiveCurrentSchemaVersion = 2
     let goodDiveSettingsRecordID = UUID(uuidString: "00000000-0000-0000-0000-0000000005E7")!
 
