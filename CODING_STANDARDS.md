@@ -33,10 +33,12 @@ codebase chose, and the traps it paid for.
   screen; there is no substitute store and no placeholder content standing in
   for data that failed to load. Owner: `SPEC.md` §Migrations, ADR-0019.
 - **Tests carry their own clock and their own store.** Injected `Date`, no
-  `sleep`, no network, no hardware; persistence tests open a *copy* of a
-  checked-in fixture rather than writing a store with today's classes — the
-  false green that hid the empty-logbook bug. Owner:
-  `Packages/GoodDivePersistence/Tests/Fixtures/Migration/README.md`, ADR-0019.
+  `sleep`, no network, no hardware; when a test needs a store shape an older
+  build wrote, it opens a *copy* of a checked-in fixture rather than writing one
+  with today's classes, because a store written at test time can never reproduce
+  that shape — the false green that hid the empty-logbook bug. Owner:
+  `docs/testing/README.md` §"Schema changes and logbook compatibility",
+  ADR-0019.
 - **Vocabulary comes from `GLOSSARY.md`.** If a concept you need is missing
   there, that is a signal to define it, not to invent a synonym. Owner:
   `docs/agents/domain.md`.
