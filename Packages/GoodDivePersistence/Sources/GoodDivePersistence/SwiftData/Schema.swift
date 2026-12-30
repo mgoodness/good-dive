@@ -15,8 +15,9 @@
     /// never frozen, so a store written by a shipped build carries per-entity model
     /// hashes that match no schema this build can declare, and a staged manager
     /// refuses to open it ("Cannot use staged migration with an unknown model
-    /// version"). A store that cannot open with this schema is rebuilt through the
-    /// archive instead — see `StoreRebaseline` and #112.
+    /// version"). The one-time archive rebaseline that carried pre-rename stores
+    /// over that gap has been retired (#119); `StoreIdentity` still refuses a file
+    /// this schema would only appear to open.
     public enum GoodDiveSchemaV2: VersionedSchema {
         public static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
 
@@ -45,23 +46,6 @@
         }
     }
 
-    /// The migration-only superset: the current models plus the frozen historical
-    /// `TeammateEntity` (#112; ADR-0019).
-    ///
-    /// Used only to read a store written before the rename so its rows can be
-    /// exported through the archive. It is not an app schema and never opens a
-    /// store the user works in: the rebuilt store is opened with
-    /// `GoodDiveSchemaV2` alone. Delete this enum and `LegacyV1Models.swift` once
-    /// every device has passed through one launch.
-    enum GoodDiveMigrationSchema {
-        static func schema() -> Schema {
-            Schema(
-                GoodDiveSchemaV2.models + [TeammateEntity.self],
-                version: GoodDiveSchemaV2.versionIdentifier
-            )
-        }
-    }
-
     /// CloudKit-specific container configuration kept in one place for the app,
     /// while tests use the local/in-memory configurations below.
     public enum GoodDivePersistenceConfiguration {
@@ -77,19 +61,9 @@
 
         /// Local on-disk configuration with CloudKit disabled (tests, offline).
         public static func local(url: URL) -> ModelConfiguration {
-            local(url: url, schema: Schema(versionedSchema: GoodDiveSchemaV2.self))
-        }
-
-        /// Local on-disk configuration for the migration-only superset, used to
-        /// read a pre-rename store that the current schema cannot open (#112).
-        static func migrationOnly(url: URL) -> ModelConfiguration {
-            local(url: url, schema: GoodDiveMigrationSchema.schema())
-        }
-
-        private static func local(url: URL, schema: Schema) -> ModelConfiguration {
             ModelConfiguration(
                 "GoodDive",
-                schema: schema,
+                schema: Schema(versionedSchema: GoodDiveSchemaV2.self),
                 url: url,
                 cloudKitDatabase: .none
             )

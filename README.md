@@ -41,8 +41,8 @@ Packages/
                          metadata, dive editing (split/merge, in-water window), archive, store protocol
   GoodDiveImport/        pure Swift: PNF decoder, LRE/XOR, manifest parser, BLE V1 client + session,
                          import pipeline, diagnostics, fixtures (observed + synthetic + transcripts)
-  GoodDivePersistence/   SwiftData models, CloudKit-compatible schema, one archive rebaseline for
-                         pre-rename logbooks, reconcile, SwiftDataGoodDiveStore
+  GoodDivePersistence/   SwiftData models, CloudKit-compatible schema, store identity guard,
+                         reconcile, SwiftDataGoodDiveStore
   GoodDiveUI/            shared SwiftUI app shell (Variant A navigation), screens and view models
 docs/
   adr/                   architecture decision records 0001–0014

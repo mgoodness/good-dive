@@ -15,14 +15,18 @@ This page exists so that no agent has to rediscover it from a chat log.
 - **Pre-change forensic copy:** `~/gooddive-forensics-20261229-075635/{sandboxed,unsandboxed}/`,
   taken before the rebaseline work began. Copy from it rather than from the
   live store when you need a pre-migration shape.
+- **The rebaseline backup:** `GoodDive-pre-rebaseline-<stamp>.store` beside the
+  store, with a `README-backup.md` next to it that says plainly this build
+  cannot restore it — see below.
 - **User-facing archives:** `~/Library/Containers/com.gooddive.GoodDive/Data/Documents/GoodDive-archive-*.zip`.
 
 ## The rule
 
-Never point a build at the live store until the fixture tests are green. A
-launch that opens it can migrate, checkpoint or rewrite it, and the failure mode
-this repo already shipped once is silent: an in-memory substitute showing an
-empty logbook while the real file sat unread.
+Never point a build at the live store until the persistence suites are green
+(`bash scripts/check-coverage.sh GoodDivePersistence`). A launch that opens it
+can migrate, checkpoint or rewrite it, and the failure mode this repo already
+shipped once is silent: an in-memory substitute showing an empty logbook while
+the real file sat unread.
 
 ## The repro, over a copy
 
@@ -39,9 +43,22 @@ copy problem.
 
 ## Fixtures
 
-Real migration evidence lives in
-`Packages/GoodDivePersistence/Tests/Fixtures/Migration/`, with provenance and a
-SHA-256 in its README. Generate a fixture from `main` (any pre-#104 commit) in a
-scratch worktree, with synthetic data only, and update the hash in the same
-commit. A store written by today's classes carries today's model hashes and can
-never reproduce a real upgrade.
+A store shape a build has shipped gets a checked-in fixture under
+`Packages/GoodDivePersistence/Tests/Fixtures/`, with provenance and a SHA-256 in
+its README, and tests copy it to a temp directory before opening it. Generate it
+from the build that wrote that shape in a scratch worktree, with synthetic data
+only, and update the hash in the same commit. A store written by today's classes
+carries today's model hashes and can never reproduce a real upgrade. None is
+checked in today: the only one this repo kept existed for the Teammate → Person
+rebaseline, and it was deleted with that code (#119).
+
+## The pre-rebaseline backup is not a restore path
+
+The one launch that rebuilt a pre-rename logbook left
+`GoodDive-pre-rebaseline-<stamp>.store` (with its `-wal`/`-shm` siblings) beside
+the store in the container's `Application Support/GoodDive/`. **This build
+cannot read it faithfully**: its people are `TeammateEntity` rows, no current
+schema declares that entity, so opening it drops them and shows a logbook
+missing every person — the same silent substitution this page warns about.
+Restoring one needs a build from #112's generation, not this one. Keep it as
+evidence of what the store held, never as the thing to restore from.

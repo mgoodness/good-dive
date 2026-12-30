@@ -40,8 +40,8 @@ struct GoodDiveApp: App {
 /// Opens the logbook and owns everything that needs it: the reconcile observer,
 /// the sync-status monitor and the one-shot launch maintenance passes.
 ///
-/// Resolution is asynchronous because a logbook written by an older build is
-/// rebuilt through the archive before it is handed to the shell (#112).
+/// Resolution is asynchronous because opening the logbook touches the store
+/// file before it is handed to the shell (#112).
 @MainActor
 @Observable
 final class AppLaunch {
@@ -163,9 +163,9 @@ private final class ReconcileObserver: @unchecked Sendable {
 /// CloudKit is the primary store only when this process carries the CloudKit
 /// entitlement (ADR-0008); unsigned, "Sign to Run Locally" and Linux/test
 /// builds go straight to the local on-disk SwiftData store without
-/// constructing a CloudKit configuration or `CKContainer`. A logbook written by
-/// an older build is rebuilt through the archive first, and one that cannot be
-/// opened at all is reported, never replaced (#112). CloudKit and local share
+/// constructing a CloudKit configuration or `CKContainer`. A file that is not a
+/// logbook this build can faithfully open is reported, never replaced (#112,
+/// #119). CloudKit and local share
 /// one store URL so local-only data is picked up if the app later runs entitled.
 enum GoodDiveAppStore {
     static let cloudKitContainerIdentifier = "iCloud.com.gooddive.GoodDive"

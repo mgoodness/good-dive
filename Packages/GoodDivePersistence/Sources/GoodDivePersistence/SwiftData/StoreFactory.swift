@@ -12,39 +12,26 @@
     /// The CloudKit and local configurations share the same store URL, so data
     /// logged while local-only is picked up if a later signed build syncs.
     ///
-    /// A local store written before the Teammate → Person rename is rebuilt once
-    /// through the archive (`StoreRebaseline`); a store the current schema cannot
-    /// open for any other reason is reported unavailable rather than replaced.
-    ///
-    /// The pre-rename check runs before the CloudKit attempt: an additive open —
-    /// CloudKit or local — silently drops the old teammate table, so the rebuild has
-    /// to happen before anything opens the file.
+    /// A file that is not a logbook this build understands is reported unavailable
+    /// rather than opened: another app's store, or one whose contents cannot be
+    /// read. Additive inference would open either without an error and leave it
+    /// looking like an empty logbook. A store this build does understand opens
+    /// straight with the current schema — no migration stage, no rebuild.
     public enum GoodDiveStoreFactory {
         public static func make(
             cloudKitCapable: Bool,
             containerIdentifier: String,
-            storeURL: URL,
-            now: Date = Date()
+            storeURL: URL
         ) async -> GoodDiveStoreSetup {
-            switch StoreRebaseline.state(of: storeURL) {
-            case .preRename:
-                do {
-                    let store = try await StoreRebaseline.rebuild(storeURL: storeURL, now: now)
-                    // Local-only for this launch: the rebuilt store sits at the same
-                    // URL, so a later entitled launch syncs through CloudKit.
-                    return .ready(store: store, usesCloudKit: false)
-                } catch {
-                    return unavailable(error)
-                }
-            case .unknown:
-                // The file is there but says nothing about what it holds. Opening it
-                // is the one path that could drop the retired teammate table
-                // without a word, so refuse and say so instead.
-                return unavailable(because: "its contents could not be read")
+            switch StoreIdentity.state(of: storeURL) {
             case .foreign:
                 // Another app's store: opening it could only write into data this
                 // app does not own, and would then look like an empty logbook.
                 return unavailable(because: "it is not a Good Dive logbook")
+            case .unreadable:
+                // The file is there but says nothing about what it holds, so
+                // opening it would infer an empty logbook over whatever it is.
+                return unavailable(because: "its contents could not be read")
             case .absent, .current:
                 break
             }
