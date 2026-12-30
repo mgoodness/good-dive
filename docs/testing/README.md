@@ -5,7 +5,7 @@ suite uses the network, iCloud, Bluetooth hardware, or real clocks.
 
 ## Automated gates (CI)
 
-The required `swift test` check runs two jobs (`.github/workflows/ci.yml`):
+The required `swift test` check runs the jobs in `.github/workflows/ci.yml`:
 
 - **Linux Swift container (`swift:6.4.4`)** — `GoodDiveDomain`,
   `GoodDiveImport`, and the pure `GoodDivePersistence` reconcile pass /
@@ -13,6 +13,13 @@ The required `swift test` check runs two jobs (`.github/workflows/ci.yml`):
 - **macOS runner** — every package, including `GoodDivePersistence` with
   SwiftData and `GoodDiveUI`, plus the app builds for macOS and the iOS
   Simulator.
+- **`pr-title`** — the PR title must read as a Conventional Commit, because it
+  becomes the commit on `main` and the changelog line; a push to `main` skips it.
+- **`version agreement`** — `version.txt` and `MARKETING_VERSION` must equal the
+  last released version.
+
+Both of those are release rules, so [`docs/agents/releases.md`](../agents/releases.md)
+owns them; this list only says they are part of the required check.
 
 All actions are pinned to full commit SHAs and the test gates keep
 warnings-as-errors on domain/import/persistence via

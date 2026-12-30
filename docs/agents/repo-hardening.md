@@ -19,12 +19,14 @@ rules an agent follows because of them.
 
 **Bypass list: empty, deliberately.** Rulesets carry no implicit admin
 exemption, so `bypass_actors: []` binds the owner too. The release-please App
-(#132) needs no entry: with `required_approving_review_count: 0` there is no
-approval gate to step around, and an App-authored PR runs its own checks, so
-release-please merges its green PR as an ordinary actor. If a future bot's PRs
-land in `action_required`, the fix is the App token and the fork-PR approval
-policy, never a bypass that also lets it merge red. Re-read the `repo-hardening`
-skill §1 before adding one.
+gets no entry either ([releases.md](releases.md)): `required_approving_review_count`
+is 0, but `require_extra_approval_for_unattributed_changes` is `true` — a server
+default this JSON does not set — so a bot-authored release PR waits for one human
+approval. That click is the deliberate cost of keeping the bypass list empty: a
+`bypass_actors` entry would let the App merge red as well as skip the click. If a
+future bot's PRs land in `action_required`, the fix is the App token and the
+fork-PR approval policy, never a bypass. Re-read the `repo-hardening` skill §1
+before adding one.
 
 ## Merge settings (repo-level, beside the ruleset)
 
@@ -37,12 +39,15 @@ skill §1 before adding one.
 **Consequence: the PR title is the squash commit's subject on `main`**, with
 GitHub's `(#N)` appended. Write it as a
 Conventional Commit (`fix(import): …`, `docs(adr): …`), because that subject is
-what release-please (#132) reads to decide the next version. A PR body still
-explains the change; the title is the durable record.
+what release-please reads to decide the next version ([releases.md](releases.md)),
+and the `pr-title` job in `ci.yml` rejects a title that is not one. A PR body
+still explains the change; the title is the durable record.
 
-Immutable releases are on: a published release locks its tag and assets, so
-whatever attaches assets must publish late — release-please's draft mode with
-`force-tag-creation` — rather than attaching to a live release.
+Immutable releases are on: a published release locks its tag and assets, so a
+workflow cannot attach them to a live release. release-please therefore publishes
+each release as a draft with `force-tag-creation` ([releases.md](releases.md)) —
+the tag exists immediately, the notes stay editable, and whatever attaches
+assets does it before the maintainer publishes.
 
 ## Automation
 

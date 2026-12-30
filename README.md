@@ -101,7 +101,7 @@ bash scripts/check-coverage.sh GoodDivePersistence  # ≥90% (incl. SwiftData on
 - **Linux Swift container** (`swift:6.4.4`) — `GoodDiveDomain`, `GoodDiveImport`, and the pure `GoodDivePersistence` contract/reconcile path.
 - **macOS runner** — all packages (including SwiftData and `GoodDiveUI`) plus the macOS and iOS Simulator app builds.
 
-All actions are pinned to full commit SHAs. The required check passes only when both runners succeed. Golden snapshots are updated only via the reviewed-diff **Golden snapshots** workflow (`GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1`), documented in [`docs/testing/golden-snapshots.md`](docs/testing/golden-snapshots.md).
+All actions are pinned to full commit SHAs. The required check passes only when both runners succeed, and when the two release gates beside them pass: `pr-title` (the title is the changelog line) and `version agreement` (`version.txt` and `MARKETING_VERSION` follow the last release). Golden snapshots are updated only via the reviewed-diff **Golden snapshots** workflow (`GOODDIVE_UPDATE_SNAPSHOTS=1` / `GOODDIVE_UPDATE_TRANSCRIPT=1`), documented in [`docs/testing/golden-snapshots.md`](docs/testing/golden-snapshots.md).
 
 `main` is gated by the `protect-main` ruleset: `swift test` is required, changes arrive through a PR, history is linear (squash only), and force-pushes and branch deletion are rejected. The PR title becomes the squashed commit, so it must read as a Conventional Commit. Merge settings, the dependency bot and the apply script are recorded in [`docs/agents/repo-hardening.md`](docs/agents/repo-hardening.md).
 
@@ -114,6 +114,26 @@ scripts/watch-ci.sh 110      # a PR number or a branch; prints one line per job,
 scripts/ci-failures.sh       # only the ✘ / error lines from the latest run, prefixes stripped
 ```
 
+
+### Releases
+
+Versions come from Conventional Commits, not from anyone typing a number.
+`.github/workflows/release-please.yml` runs
+[release-please](https://github.com/googleapis/release-please) on every push to
+`main`; it opens one PR titled `chore(main): release X.Y.Z` whose diff is
+`CHANGELOG.md`, `.release-please-manifest.json` and whichever of `version.txt`
+and `MARKETING_VERSION` the new number changes, and merging it creates the
+`vX.Y.Z` tag plus a **draft** GitHub release carrying the changelog — the tag is
+immediate, the notes are published when you have read them. `main` squash-merges
+with the PR title as the commit subject, so a title that is not a Conventional
+Commit is caught by the required `pr-title` check instead of silently producing
+no release. Releases run on a **0.x line** until v1 is earned — `v0.1.0` is the
+first tag, a `feat:` moves the patch and a breaking change the minor, and
+`Release-As: 1.0.0` in a commit body is the one deliberate way to promote — so
+the app's `MARKETING_VERSION` says `0.1.0` too, and `version agreement` fails if
+the version files stop following the tag. The App identity, the one-time setup
+script, the config's settings of record and why each is what it is live in
+[`docs/agents/releases.md`](docs/agents/releases.md).
 
 ### Manual checklists (before releases)
 
@@ -128,7 +148,7 @@ scripts/ci-failures.sh       # only the ✘ / error lines from the latest run, p
 | [`GLOSSARY.md`](GLOSSARY.md) | Canonical terms and the synonyms to avoid |
 | [`docs/adr/`](docs/adr/) | Why the architecture and calculations are the way they are (14 ADRs) |
 | [`docs/testing/`](docs/testing/) | Test gates, QA record, golden snapshots and manual checklists |
-| [`docs/agents/`](docs/agents/) | Issue-tracker, triage-label, domain-doc and repo-gating conventions for contributors/agents |
+| [`docs/agents/`](docs/agents/) | Issue-tracker, triage-label, domain-doc, live-store, repo-gating and release-flow conventions for contributors/agents |
 | [`Packages/GoodDiveUI/README.md`](Packages/GoodDiveUI/README.md) | Navigation model, routes and environment seams of the shared UI package |
 
 ## Data, privacy and licensing notes
