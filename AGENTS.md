@@ -28,6 +28,8 @@ Touching persistence, migration or the app's launch path, or about to run any bu
 
 `main` is protected: no direct push, PRs only, squash merge, required `swift test`. The PR title becomes the commit on `main`, so it must read as a Conventional Commit. Settings of record, the bypass decision and the audit commands → `docs/agents/repo-hardening.md`; apply changes with `scripts/apply-repo-hardening.sh`.
 
+**Solo maintainer.** A merge with no review is the normal state here: the owner's merge is the approval, and its diff is what was approved.
+
 ### Releases
 
 `main` cuts versions. Never edit a version number, a tag or `CHANGELOG.md` by hand: release-please derives all three from the Conventional Commits on `main`, and the release PR it opens is the only way a `vX.Y.Z` tag should ever appear. The flow, the App credentials and the settings of record → `docs/agents/releases.md`.
